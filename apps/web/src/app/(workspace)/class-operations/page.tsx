@@ -10,7 +10,8 @@ import { UserPicker } from "@/components/user-picker";
 import { apiRequest, previewApiFile } from "@/lib/api-client";
 import { MaterialSearchControls, useMaterialSearch } from "@/components/material-search";
 import { hasPermission } from "@/lib/access-control";
-import type { ClassRoster, EnrollmentImportResult, Exam, InstructorRole, LearningClass, Material } from "@/lib/learning-types";
+import type { ChatReport, ClassRoster, EnrollmentImportResult, Exam, InstructorRole, LearningClass, Material } from "@/lib/learning-types";
+import { activeLocale } from "@/i18n/runtime";
 import { useApp } from "@/providers/app-provider";
 
 type ReviewDecision = "APPROVE" | "RETURN";
@@ -29,7 +30,9 @@ export default function ClassOperationsPage() {
   const [decision, setDecision] = useState<ReviewDecision>("APPROVE");
   const [reviewNote, setReviewNote] = useState("");
   const [reviewing, setReviewing] = useState(false);
-  const [activeTab, setActiveTab] = useState<"members" | "materials" | "exams">("members");
+  const [activeTab, setActiveTab] = useState<"members" | "materials" | "exams" | "chat-reports">("members");
+  const [chatReportView, setChatReportView] = useState<"OPEN" | "DONE">("OPEN");
+  const [chatReports, setChatReports] = useState<ChatReport[]>([]);
 
   const materialSearch = useMaterialSearch(session.roleCode, { visibility: "DRAFT" }, canManage, session.user.id);
   const materials = materialSearch.items;
@@ -65,6 +68,28 @@ export default function ClassOperationsPage() {
   }, [load]);
 
   useEffect(() => { const timer = window.setTimeout(() => void loadRoster(member.classId), 0); return () => window.clearTimeout(timer); }, [loadRoster, member.classId]);
+
+  /** Nạp báo cáo tin nhắn đang chờ hoặc đã xử lý. */
+  const loadChatReports = useCallback(async () => {
+    if (!canManage) return;
+    try { setChatReports(await apiRequest<ChatReport[]>(`/chat/reports?view=${chatReportView}`, { roleCode: session.roleCode })); }
+    catch (error) { notify(error instanceof Error ? error.message : "Không tải được báo cáo tin nhắn.", "error"); }
+  }, [canManage, chatReportView, notify, session.roleCode]);
+
+  useEffect(() => { const timer = window.setTimeout(() => void loadChatReports(), 0); return () => window.clearTimeout(timer); }, [loadChatReports]);
+
+  /** Thu hồi tin vi phạm hoặc bỏ qua báo cáo, kèm ghi chú không bắt buộc. */
+  const resolveChatReport = async (report: ChatReport, action: "RECALL" | "DISMISS") => {
+    const note = window.prompt(action === "RECALL" ? "Ghi chú khi thu hồi tin nhắn (không bắt buộc)" : "Ghi chú khi bỏ qua báo cáo (không bắt buộc)");
+    if (note === null) return;
+    try {
+      await apiRequest(`/chat/reports/${report.id}`, { method: "PATCH", roleCode: session.roleCode, body: JSON.stringify({ action, note: note.trim() || undefined }) });
+      notify(action === "RECALL" ? "Đã thu hồi tin nhắn và thông báo người báo cáo." : "Đã bỏ qua báo cáo và thông báo người báo cáo.");
+      await loadChatReports();
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Không xử lý được báo cáo.", "error");
+    }
+  };
 
   /** Gọi đúng endpoint để phân công giảng viên hoặc ghi danh học viên đã chọn. */
   const assign = async (kind: "instructors" | "enrollments") => {
@@ -166,7 +191,7 @@ export default function ClassOperationsPage() {
   return (
     <div className="mx-auto max-w-7xl px-5 py-8 md:px-8 md:py-10">
       <PageHeader eyebrow="Center Management" title="Điều hành lớp học" description="Phân công, ghi danh, duyệt học liệu và phê duyệt đề thi theo đúng vai trò." />
-      <Tabs className="mt-6" items={[{ value: "members", label: "Thành viên lớp", count: (roster?.instructors.length ?? 0) + (roster?.enrollments.filter((item) => item.status === "ACTIVE").length ?? 0) }, { value: "materials", label: "Học liệu chờ duyệt", count: materialSearch.total }, { value: "exams", label: "Đề thi chờ duyệt", count: pendingExams.length }]} label="Chọn nghiệp vụ điều hành" onChange={setActiveTab} value={activeTab} />
+      <Tabs className="mt-6" items={[{ value: "members", label: "Thành viên lớp", count: (roster?.instructors.length ?? 0) + (roster?.enrollments.filter((item) => item.status === "ACTIVE").length ?? 0) }, { value: "materials", label: "Học liệu chờ duyệt", count: materialSearch.total }, { value: "exams", label: "Đề thi chờ duyệt", count: pendingExams.length }, { value: "chat-reports", label: "Báo cáo tin nhắn", count: chatReportView === "OPEN" ? chatReports.length : undefined }]} label="Chọn nghiệp vụ điều hành" onChange={setActiveTab} value={activeTab} />
 
       {activeTab === "members" ? <section className="mt-7 overflow-hidden border-y border-[var(--rule-strong)] bg-[var(--surface)]/65">
         <div className="border-b border-slate-100 bg-gradient-to-r from-sky-50 to-[var(--surface)] p-6">
@@ -210,6 +235,33 @@ export default function ClassOperationsPage() {
                 <Button onClick={() => openExamReview(item)} variant="secondary"><CheckCheck size={15} />Xem xét</Button>
               </div>
             )) : <p className="py-8 text-center text-sm text-slate-400">Không có đề thi chờ phê duyệt.</p>}
+          </div>
+        </section> : null}
+
+      {activeTab === "chat-reports" ? <section className="mt-7 border-y border-[var(--rule-strong)] bg-[var(--surface)]/65 p-6">
+          <h2 className="font-heading text-xl font-extrabold">Báo cáo tin nhắn</h2>
+          <div className="mt-4 flex gap-2">
+            <Button onClick={() => setChatReportView("OPEN")} type="button" variant={chatReportView === "OPEN" ? "primary" : "ghost"}>Cần xử lý</Button>
+            <Button onClick={() => setChatReportView("DONE")} type="button" variant={chatReportView === "DONE" ? "primary" : "ghost"}>Đã xử lý</Button>
+          </div>
+          <div className="mt-4 space-y-3">
+            {chatReports.length ? chatReports.map((report) => (
+              <article className="rounded-xl bg-slate-50 p-4" key={report.id}>
+                <p className="text-xs text-slate-500">{report.conversationType === "CLASS" ? "Chat lớp" : "Chat riêng"}: {report.conversationTitle} · {new Date(report.createdAt).toLocaleString(activeLocale())}</p>
+                <div className="mt-2 rounded-lg border border-[var(--rule)] bg-[var(--surface)] p-3 text-sm">
+                  <p className="text-xs font-bold text-[var(--accent)]">{report.message.senderName}{report.message.recalled ? " · đã thu hồi" : ""}</p>
+                  <p className="mt-1 whitespace-pre-wrap break-words">{report.message.content}</p>
+                  {report.message.attachmentNames.length ? <p className="mt-1 text-xs text-slate-500">Tệp: {report.message.attachmentNames.join(", ")}</p> : null}
+                </div>
+                <p className="mt-2 text-sm"><span className="font-bold">{report.reporterName}</span> báo cáo: {report.reason}</p>
+                {report.status === "OPEN" ? (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button onClick={() => void resolveChatReport(report, "RECALL")} type="button" variant="danger"><Undo2 size={15} />Thu hồi tin nhắn</Button>
+                    <Button onClick={() => void resolveChatReport(report, "DISMISS")} type="button" variant="secondary">Bỏ qua</Button>
+                  </div>
+                ) : <p className="mt-2 text-xs text-slate-500">{report.status === "RESOLVED" ? "Đã thu hồi tin nhắn" : "Đã bỏ qua"}{report.resolvedAt ? ` · ${new Date(report.resolvedAt).toLocaleString(activeLocale())}` : ""}{report.resolution ? ` · ${report.resolution}` : ""}</p>}
+              </article>
+            )) : <p className="py-8 text-center text-sm text-slate-400">{chatReportView === "OPEN" ? "Không có báo cáo tin nhắn cần xử lý." : "Chưa có báo cáo tin nhắn đã xử lý."}</p>}
           </div>
         </section> : null}
 

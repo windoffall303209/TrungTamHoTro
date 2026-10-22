@@ -109,5 +109,6 @@
   "Xóa hẳn học liệu \"{{0}}\" cùng mọi phiên bản? Không thể hoàn tác.": "Permanently delete material \"{{0}}\" and all its versions? This cannot be undone.",
   "Trùng nội dung với câu {{0}}.": "Duplicates the content of question {{0}}.",
   "chưa lưu được {{0}} câu — sẽ tự lưu lại khi có mạng": "could not save {{0}} questions — will save again when back online",
-  "Còn {{0}} câu chưa lưu được. Kiểm tra kết nối rồi bấm nộp lại.": "{{0}} questions could not be saved. Check your connection and submit again."
+  "Còn {{0}} câu chưa lưu được. Kiểm tra kết nối rồi bấm nộp lại.": "{{0}} questions could not be saved. Check your connection and submit again.",
+  "Thả {{0}}": "React {{0}}"
 }

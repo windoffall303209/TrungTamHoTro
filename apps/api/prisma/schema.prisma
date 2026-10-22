@@ -1522,11 +1522,28 @@ model ChatMessage {
   attachments     ChatMessageAttachment[]
   mentions        ChatMessageMention[]
   reports         ChatMessageReport[]
+  reactions       ChatMessageReaction[]
+  editedAt        DateTime?        @map("edited_at")
+  deletedAt       DateTime?        @map("deleted_at")
+  deletedById     String?          @map("deleted_by_id") @db.VarChar(191)
   createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @default(now()) @updatedAt @map("updated_at")
 
   @@unique([senderId, clientMessageId])
   @@index([conversationId, createdAt])
+  @@index([conversationId, updatedAt])
   @@map("chat_messages")
+}
+
+model ChatMessageReaction {
+  messageId String      @map("message_id")
+  userId    String      @map("user_id")
+  emoji     String      @db.VarChar(16)
+  message   ChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  createdAt DateTime    @default(now()) @map("created_at")
+
+  @@id([messageId, userId, emoji])
+  @@map("chat_message_reactions")
 }
 
 model ChatMessageAttachment {
@@ -1561,6 +1578,9 @@ model ChatMessageReport {
   reporterId String      @map("reporter_id") @db.VarChar(191)
   reason     String      @db.VarChar(1000)
   status     String      @default("OPEN") @db.VarChar(30)
+  resolvedById String?   @map("resolved_by_id") @db.VarChar(191)
+  resolvedAt DateTime?   @map("resolved_at")
+  resolution String?     @db.VarChar(1000)
   message    ChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
   createdAt  DateTime    @default(now()) @map("created_at")
 

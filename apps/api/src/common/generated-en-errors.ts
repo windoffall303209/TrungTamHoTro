@@ -732,5 +732,11 @@ export const apiEnglishErrors: Readonly<Record<string, string>> = Object.freeze(
   "Chỉ người tải lên mới xóa được học liệu này.": "Only the uploader can delete this material.",
   "Học liệu cần quản lý trung tâm duyệt trước khi phát hành.": "The material must be approved by a center manager before it is published.",
   "Học liệu đang được đính kèm trong diễn đàn nên chưa thể xóa.": "The material is attached to a forum post and cannot be deleted yet.",
-  "Tệp đang bị cách ly nên không thể gửi duyệt.": "The file is quarantined and cannot be submitted for review."
+  "Tệp đang bị cách ly nên không thể gửi duyệt.": "The file is quarantined and cannot be submitted for review.",
+  "Báo cáo này đã được xử lý.": "This report has already been handled.",
+  "Biểu tượng cảm xúc không được hỗ trợ.": "This reaction is not supported.",
+  "Cần nhập nội dung tin nhắn.": "Enter the message content.",
+  "Chỉ người gửi mới sửa hoặc thu hồi được tin nhắn này.": "Only the sender can edit or recall this message.",
+  "Không tìm thấy báo cáo tin nhắn.": "Message report not found.",
+  "Tin nhắn đã được thu hồi.": "The message has been recalled."
 });

@@ -7,6 +7,7 @@ import type {
   Exam,
   ExamAttempt,
   ExamAttemptReview,
+  GradeHistoryRecord,
   GradingQueueGroup,
   LiveSession,
   RegradeRequest,
@@ -31,6 +32,21 @@ export function useTeachingModel() {
   const [gradingQueue, setGradingQueue] = useState<GradingQueueGroup[]>([]);
 
   const [regrades, setRegrades] = useState<RegradeRequest[]>([]);
+
+  const [regradeView, setRegradeView] = useState<"PENDING" | "DONE">("PENDING");
+
+  // Yêu cầu đang chờ theo thứ tự gửi; yêu cầu đã xử lý mới nhất lên trước để tra lại kết luận.
+  const visibleRegrades = useMemo(
+    () =>
+      regradeView === "PENDING"
+        ? regrades.filter((item) => item.status === "OPEN" || item.status === "IN_REVIEW")
+        : regrades
+            .filter((item) => item.status === "RESOLVED" || item.status === "REJECTED")
+            .sort((left, right) => (right.resolvedAt ?? "").localeCompare(left.resolvedAt ?? "")),
+    [regradeView, regrades],
+  );
+
+  const [gradeHistory, setGradeHistory] = useState<GradeHistoryRecord[]>([]);
 
   const [exams, setExams] = useState<Exam[]>([]);
 
@@ -127,11 +143,7 @@ export function useTeachingModel() {
           }),
         ]);
       setAttempts(attemptData);
-      setRegrades(
-        regradeData.filter(
-          (item) => item.status === "OPEN" || item.status === "IN_REVIEW",
-        ),
-      );
+      setRegrades(regradeData);
       setExams(examData);
       setGradingQueue(queueData);
       setSelectedExamId(
@@ -224,13 +236,21 @@ export function useTeachingModel() {
     setActiveRegrade(regrade);
     setRegradeResolution("");
     setReview(null);
+    setGradeHistory([]);
     setReviewLoading(true);
     try {
-      const detail = await apiRequest<ExamAttemptReview>(
-        `/instructor/exam-attempts/${item.id}/review`,
-        { roleCode: session.roleCode },
-      );
+      const [detail, history] = await Promise.all([
+        apiRequest<ExamAttemptReview>(
+          `/instructor/exam-attempts/${item.id}/review`,
+          { roleCode: session.roleCode },
+        ),
+        apiRequest<GradeHistoryRecord[]>(
+          `/instructor/exam-attempts/${item.id}/grade-history`,
+          { roleCode: session.roleCode },
+        ),
+      ]);
       setReview(detail);
+      setGradeHistory(history);
       setQuestionScores(
         Object.fromEntries(
           detail.questions
@@ -475,6 +495,10 @@ export function useTeachingModel() {
     attempts,
     gradingQueue,
     regrades,
+    regradeView,
+    setRegradeView,
+    visibleRegrades,
+    gradeHistory,
     exams,
     selectedExamId,
     setSelectedExamId,

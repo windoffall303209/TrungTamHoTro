@@ -7,6 +7,7 @@ import {
   Param,
   Patch,
   Post,
+  type MessageEvent,
   Query,
   Sse,
   StreamableFile,
@@ -17,14 +18,17 @@ import { FilesInterceptor } from "@nestjs/platform-express";
 import { ApiTags } from "@nestjs/swagger";
 import type { AuthenticatedSession } from "../auth/auth.service.js";
 import { CurrentSession } from "../auth/current-session.decorator.js";
-import { RequireAuthentication } from "../auth/require-permissions.decorator.js";
+import { RequireAuthentication, RequirePermissions } from "../auth/require-permissions.decorator.js";
 import {
   BlockUserDto,
+  EditChatMessageDto,
   MuteConversationDto,
   OpenClassConversationDto,
   OpenDirectConversationDto,
   ReportChatMessageDto,
+  ResolveChatReportDto,
   SendChatMessageDto,
+  ToggleChatReactionDto,
 } from "./chat.dto.js";
 import { ChatService } from "./chat.service.js";
 import type {
@@ -32,6 +36,7 @@ import type {
   ChatDirectoryEntry,
   ChatMessagePage,
   ChatMessageView,
+  ChatReportView,
 } from "./chat.types.js";
 import type { Observable } from "rxjs";
 
@@ -48,6 +53,13 @@ export class ChatController {
     @Query("q") query = "",
   ): Promise<ChatDirectoryEntry[]> {
     return this.chat.directory(session, query);
+  }
+
+  /** Mốc cập nhật mới nhất của các hội thoại để giao diện tự tải lại danh sách khi có tin mới. */
+  @Get("conversations/updates") conversationUpdates(
+    @CurrentSession() session: AuthenticatedSession,
+  ): Promise<{ latestUpdatedAt?: string }> {
+    return this.chat.latestConversationUpdate(session);
   }
 
   /** Liệt kê hội thoại của tài khoản hiện tại. */
@@ -93,7 +105,7 @@ export class ChatController {
   events(
     @Param("conversationId") conversationId: string,
     @CurrentSession() session: AuthenticatedSession,
-  ): Observable<{ data: ChatMessageView }> {
+  ): Observable<MessageEvent> {
     return this.chat.watchMessages(conversationId, session);
   }
 
@@ -159,6 +171,48 @@ export class ChatController {
       input.mutedUntil,
       session,
     );
+  }
+
+  /** Người gửi sửa nội dung tin nhắn của mình. */
+  @Patch("messages/:messageId") edit(
+    @Param("messageId") messageId: string,
+    @Body() input: EditChatMessageDto,
+    @CurrentSession() session: AuthenticatedSession,
+  ): Promise<ChatMessageView> {
+    return this.chat.editMessage(messageId, input.content, session);
+  }
+
+  /** Người gửi thu hồi tin nhắn của mình. */
+  @Delete("messages/:messageId") recall(
+    @Param("messageId") messageId: string,
+    @CurrentSession() session: AuthenticatedSession,
+  ): Promise<ChatMessageView> {
+    return this.chat.recallMessage(messageId, session);
+  }
+
+  /** Bật hoặc tắt một biểu tượng cảm xúc trên tin nhắn. */
+  @Post("messages/:messageId/reactions") react(
+    @Param("messageId") messageId: string,
+    @Body() input: ToggleChatReactionDto,
+    @CurrentSession() session: AuthenticatedSession,
+  ): Promise<ChatMessageView> {
+    return this.chat.toggleReaction(messageId, input.emoji, session);
+  }
+
+  /** Quản lý xem báo cáo tin nhắn đang chờ hoặc đã xử lý. */
+  @Get("reports") @RequirePermissions("class:manage") reports(
+    @Query("view") view?: string,
+  ): Promise<ChatReportView[]> {
+    return this.chat.listReports(view === "DONE" ? "DONE" : "OPEN");
+  }
+
+  /** Quản lý thu hồi tin vi phạm hoặc bỏ qua báo cáo. */
+  @Patch("reports/:reportId") @RequirePermissions("class:manage") resolveReport(
+    @Param("reportId") reportId: string,
+    @Body() input: ResolveChatReportDto,
+    @CurrentSession() session: AuthenticatedSession,
+  ): Promise<{ id: string; status: string }> {
+    return this.chat.resolveReport(reportId, input.action, input.note, session);
   }
 
   /** Báo cáo một tin nhắn trong hội thoại đang xem. */

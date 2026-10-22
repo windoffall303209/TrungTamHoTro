@@ -1,5 +1,6 @@
 import { Transform } from "class-transformer";
 import { ArrayMaxSize, IsArray, IsDateString, IsIn, IsOptional, IsString, MaxLength, MinLength } from "class-validator";
+import { CHAT_REACTIONS } from "./chat.types.js";
 
 /** Chuyển danh sách mention từ multipart JSON và giữ dữ liệu lỗi để lớp validation trả 400. */
 function parseMentionedUserIds(value: unknown): unknown {
@@ -39,4 +40,17 @@ export class ReportChatMessageDto {
 export class BlockUserDto {
   @IsString() @MinLength(1) @MaxLength(191) userId!: string;
   @IsOptional() @IsString() @MaxLength(500) reason?: string;
+}
+
+export class EditChatMessageDto {
+  @IsString() @MaxLength(5_000) content!: string;
+}
+
+export class ToggleChatReactionDto {
+  @IsIn(CHAT_REACTIONS) emoji!: string;
+}
+
+export class ResolveChatReportDto {
+  @IsIn(["RECALL", "DISMISS"]) action!: "RECALL" | "DISMISS";
+  @IsOptional() @IsString() @MaxLength(1000) note?: string;
 }

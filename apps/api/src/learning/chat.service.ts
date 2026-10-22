@@ -1,7 +1,9 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
+  type MessageEvent,
   NotFoundException,
 } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
@@ -10,36 +12,35 @@ import { PrismaService } from "../database/prisma.service.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { AntivirusService } from "../infrastructure/antivirus.service.js";
 import { ObjectStorageService } from "../infrastructure/object-storage.service.js";
-import type {
-  ChatConversationView,
-  ChatDirectoryEntry,
-  ChatMessagePage,
-  ChatMessageView,
+import {
+  CHAT_REACTIONS,
+  type ChatConversationView,
+  type ChatDirectoryEntry,
+  type ChatMessagePage,
+  type ChatMessageView,
+  type ChatReportView,
 } from "./chat.types.js";
 import { defer, from, interval, type Observable } from "rxjs";
 import { concatMap, finalize, mergeMap } from "rxjs/operators";
+
+// Dữ liệu kèm theo mỗi tin nhắn khi ánh xạ ra giao diện.
+const messageInclude = {
+  sender: true,
+  replyTo: { include: { sender: true } },
+  attachments: true,
+  mentions: true,
+  reactions: true,
+} as const satisfies Prisma.ChatMessageInclude;
 
 type ConversationRow = Prisma.ChatConversationGetPayload<{
   include: {
     class: true;
     members: { include: { user: true } };
-    messages: {
-      include: {
-        sender: true;
-        replyTo: { include: { sender: true } };
-        attachments: true;
-        mentions: true;
-      };
-    };
+    messages: { include: typeof messageInclude };
   };
 }>;
 type MessageRow = Prisma.ChatMessageGetPayload<{
-  include: {
-    sender: true;
-    replyTo: { include: { sender: true } };
-    attachments: true;
-    mentions: true;
-  };
+  include: typeof messageInclude;
 }>;
 type DirectoryClassRow = Prisma.LearningClassGetPayload<{
   include: {
@@ -259,12 +260,7 @@ export class ChatService {
         messages: {
           orderBy: { createdAt: "desc" },
           take: 1,
-          include: {
-            sender: true,
-            replyTo: { include: { sender: true } },
-            attachments: true,
-            mentions: true,
-          },
+          include: messageInclude,
         },
       },
       orderBy: { updatedAt: "desc" },
@@ -308,12 +304,7 @@ export class ChatService {
       },
       orderBy: { createdAt: "desc" },
       take: take + 1,
-      include: {
-        sender: true,
-        replyTo: { include: { sender: true } },
-        attachments: true,
-        mentions: true,
-      },
+      include: messageInclude,
     });
     const hasNext = rows.length > take;
     const page = rows.slice(0, take);
@@ -353,24 +344,7 @@ export class ChatService {
       conversationId,
       session.user.id,
     );
-    if (membership.status !== "ACTIVE")
-      throw new ConflictException(
-        "Bạn đã rời hội thoại và chỉ còn quyền đọc lịch sử.",
-      );
-    if (membership.conversation.class?.status === "CLOSED")
-      throw new ConflictException(
-        "Lớp đã đóng; hội thoại lớp chỉ cho phép đọc.",
-      );
-    if (membership.conversation.type === "DIRECT") {
-      const other = await this.prisma.chatConversationMember.findFirst({
-        where: { conversationId, userId: { not: session.user.id } },
-        select: { userId: true },
-      });
-      if (other && (await this.isBlockedPair(session.user.id, other.userId)))
-        throw new ConflictException(
-          "Không thể gửi tin vì một trong hai tài khoản đã chặn liên hệ riêng.",
-        );
-    }
+    await this.assertCanWrite(membership, session.user.id);
     this.validateFiles(files);
     const content = input.content?.trim() ?? "";
     if (!content && !files.length)
@@ -397,12 +371,7 @@ export class ChatService {
           clientMessageId: input.clientMessageId,
         },
       },
-      include: {
-        sender: true,
-        replyTo: { include: { sender: true } },
-        attachments: true,
-        mentions: true,
-      },
+      include: messageInclude,
     });
     if (existing) {
       if (existing.conversationId !== conversationId)
@@ -512,12 +481,7 @@ export class ChatService {
         });
         return transaction.chatMessage.findUniqueOrThrow({
           where: { id: message.id },
-          include: {
-            sender: true,
-            replyTo: { include: { sender: true } },
-            attachments: true,
-            mentions: true,
-          },
+          include: messageInclude,
         });
       });
       return this.mapMessageForActor(row, session.user.id);
@@ -545,13 +509,13 @@ export class ChatService {
     return { readAt: readAt.toISOString() };
   }
 
-  /** Phát tin mới qua SSE, đồng thời ghi nhận người đang xem để tránh notification dư thừa. */
+  /** Phát tin mới hoặc vừa sửa/thu hồi/thả cảm xúc qua SSE, kèm sự kiện "read" khi người kia đã xem. */
   watchMessages(
     conversationId: string,
     session: AuthenticatedSession,
-  ): Observable<{ data: ChatMessageView }> {
+  ): Observable<MessageEvent> {
     const viewerKey = `${conversationId}:${session.user.id}`;
-    let cursor = new Date();
+    const state = { cursor: new Date(), peerReadAt: "" };
     const seen = new Set<string>();
     return defer(async () => {
       await this.resolveMembership(conversationId, session.user.id);
@@ -560,16 +524,247 @@ export class ChatService {
     }).pipe(
       mergeMap(() => interval(2_000)),
       concatMap(() =>
-        from(this.pollMessages(conversationId, session.user.id, cursor, seen)),
+        from(
+          Promise.all([
+            this.pollMessages(conversationId, session.user.id, state, seen),
+            this.peerLastReadAt(conversationId, session.user.id),
+          ]),
+        ),
       ),
-      mergeMap((messages) => {
+      mergeMap(([messages, peerReadAt]) => {
         this.activeViewers.set(viewerKey, Date.now());
-        if (messages.length)
-          cursor = new Date(messages[messages.length - 1]!.createdAt);
-        return from(messages.map((message) => ({ data: message })));
+        const events: MessageEvent[] = messages.map((message) => ({
+          data: message,
+        }));
+        if (peerReadAt && peerReadAt !== state.peerReadAt) {
+          state.peerReadAt = peerReadAt;
+          events.push({ type: "read", data: { readAt: peerReadAt } });
+        }
+        return from(events);
       }),
       finalize(() => this.activeViewers.delete(viewerKey)),
     );
+  }
+
+  /** Mốc đã đọc của người còn lại trong chat riêng, dùng để hiện "Đã xem". */
+  private async peerLastReadAt(
+    conversationId: string,
+    userId: string,
+  ): Promise<string | undefined> {
+    const peer = await this.prisma.chatConversationMember.findFirst({
+      where: {
+        conversationId,
+        userId: { not: userId },
+        conversation: { type: "DIRECT" },
+      },
+      select: { lastReadAt: true },
+    });
+    return peer?.lastReadAt?.toISOString();
+  }
+
+  /** Sửa nội dung tin của chính mình; tệp đính kèm và người được nhắc giữ nguyên. */
+  async editMessage(
+    messageId: string,
+    rawContent: string,
+    session: AuthenticatedSession,
+  ): Promise<ChatMessageView> {
+    const message = await this.ownMessageForChange(messageId, session);
+    const content = rawContent.trim();
+    if (!content && !message.attachments.length)
+      throw new BadRequestException("Cần nhập nội dung tin nhắn.");
+    if (content === message.content)
+      return this.mapMessageForActor(message, session.user.id);
+    const row = await this.prisma.chatMessage.update({
+      where: { id: messageId },
+      data: { content, editedAt: new Date() },
+      include: messageInclude,
+    });
+    return this.mapMessageForActor(row, session.user.id);
+  }
+
+  /** Thu hồi tin của chính mình: ẩn với mọi người nhưng vẫn lưu để quản lý xử lý báo cáo. */
+  async recallMessage(
+    messageId: string,
+    session: AuthenticatedSession,
+  ): Promise<ChatMessageView> {
+    await this.ownMessageForChange(messageId, session);
+    const row = await this.prisma.chatMessage.update({
+      where: { id: messageId },
+      data: { deletedAt: new Date(), deletedById: session.user.id },
+      include: messageInclude,
+    });
+    return this.mapMessageForActor(row, session.user.id);
+  }
+
+  /** Bật hoặc tắt một biểu tượng cảm xúc của người dùng trên tin nhắn. */
+  async toggleReaction(
+    messageId: string,
+    emoji: string,
+    session: AuthenticatedSession,
+  ): Promise<ChatMessageView> {
+    if (!(CHAT_REACTIONS as readonly string[]).includes(emoji))
+      throw new BadRequestException("Biểu tượng cảm xúc không được hỗ trợ.");
+    const message = await this.prisma.chatMessage.findUnique({
+      where: { id: messageId },
+    });
+    if (!message || message.deletedAt)
+      throw new NotFoundException("Không tìm thấy tin nhắn.");
+    const membership = await this.resolveMembership(
+      message.conversationId,
+      session.user.id,
+    );
+    await this.assertCanWrite(membership, session.user.id);
+    const userId = session.user.id;
+    const row = await this.prisma.$transaction(async (transaction) => {
+      const removed = await transaction.chatMessageReaction.deleteMany({
+        where: { messageId, userId, emoji },
+      });
+      if (!removed.count)
+        await transaction.chatMessageReaction.createMany({
+          data: [{ messageId, userId, emoji }],
+          skipDuplicates: true,
+        });
+      // Đổi updated_at để luồng SSE phát lại tin cho những người đang xem.
+      return transaction.chatMessage.update({
+        where: { id: messageId },
+        data: { updatedAt: new Date() },
+        include: messageInclude,
+      });
+    });
+    return this.mapMessageForActor(row, userId);
+  }
+
+  /** Mốc cập nhật mới nhất của các hội thoại, để giao diện biết khi nào cần tải lại danh sách. */
+  async latestConversationUpdate(
+    session: AuthenticatedSession,
+  ): Promise<{ latestUpdatedAt?: string }> {
+    const result = await this.prisma.chatConversation.aggregate({
+      where: { members: { some: { userId: session.user.id } } },
+      _max: { updatedAt: true },
+    });
+    return { latestUpdatedAt: result._max.updatedAt?.toISOString() };
+  }
+
+  /** Hàng báo cáo tin nhắn cho quản lý: đang chờ (cũ nhất trước) hoặc đã xử lý (mới nhất trước). */
+  async listReports(
+    view: "OPEN" | "DONE",
+  ): Promise<ChatReportView[]> {
+    const rows = await this.prisma.chatMessageReport.findMany({
+      where: {
+        status: view === "OPEN" ? "OPEN" : { in: ["RESOLVED", "DISMISSED"] },
+      },
+      orderBy: { createdAt: view === "OPEN" ? "asc" : "desc" },
+      take: 100,
+      include: {
+        message: {
+          include: {
+            sender: true,
+            attachments: true,
+            conversation: {
+              include: { class: true, members: { include: { user: true } } },
+            },
+          },
+        },
+      },
+    });
+    const reporters = new Map(
+      (
+        await this.prisma.user.findMany({
+          where: { id: { in: [...new Set(rows.map((row) => row.reporterId))] } },
+          select: { id: true, displayName: true },
+        })
+      ).map((user) => [user.id, user.displayName]),
+    );
+    return rows.map((row) => {
+      const conversation = row.message.conversation;
+      return {
+        id: row.id,
+        status: row.status as ChatReportView["status"],
+        reason: row.reason,
+        reporterName: reporters.get(row.reporterId) ?? row.reporterId,
+        createdAt: row.createdAt.toISOString(),
+        resolution: row.resolution ?? undefined,
+        resolvedAt: row.resolvedAt?.toISOString(),
+        conversationType: conversation.type,
+        conversationTitle:
+          conversation.type === "CLASS"
+            ? (conversation.class?.name ?? conversation.id)
+            : conversation.members.map((member) => member.user.displayName).join(" – "),
+        message: {
+          id: row.message.id,
+          senderName: row.message.sender.displayName,
+          // Quản lý luôn thấy nội dung gốc, kể cả khi người gửi đã thu hồi.
+          content: row.message.content,
+          attachmentNames: row.message.attachments.map((item) => item.originalName),
+          createdAt: row.message.createdAt.toISOString(),
+          recalled: Boolean(row.message.deletedAt),
+        },
+      };
+    });
+  }
+
+  /** Quản lý kết luận báo cáo: thu hồi tin vi phạm (đóng mọi báo cáo của tin đó) hoặc bỏ qua. */
+  async resolveReport(
+    reportId: string,
+    action: "RECALL" | "DISMISS",
+    rawNote: string | undefined,
+    session: AuthenticatedSession,
+  ): Promise<{ id: string; status: string }> {
+    const report = await this.prisma.chatMessageReport.findUnique({
+      where: { id: reportId },
+      include: { message: true },
+    });
+    if (!report) throw new NotFoundException("Không tìm thấy báo cáo tin nhắn.");
+    if (report.status !== "OPEN")
+      throw new ConflictException("Báo cáo này đã được xử lý.");
+    const resolution = rawNote?.trim() || undefined;
+    const resolvedAt = new Date();
+    const status = action === "RECALL" ? "RESOLVED" : "DISMISSED";
+    await this.prisma.$transaction(async (transaction) => {
+      const affected = await transaction.chatMessageReport.findMany({
+        where:
+          action === "RECALL"
+            ? { messageId: report.messageId, status: "OPEN" }
+            : { id: reportId, status: "OPEN" },
+        select: { id: true, reporterId: true },
+      });
+      if (!affected.length)
+        throw new ConflictException("Báo cáo này đã được xử lý.");
+      if (action === "RECALL" && !report.message.deletedAt)
+        await transaction.chatMessage.update({
+          where: { id: report.messageId },
+          data: { deletedAt: resolvedAt, deletedById: session.user.id },
+        });
+      await transaction.chatMessageReport.updateMany({
+        where: { id: { in: affected.map((item) => item.id) } },
+        data: { status, resolvedById: session.user.id, resolvedAt, resolution },
+      });
+      await transaction.notification.createMany({
+        data: affected.map((item) => ({
+          id: `notification-${randomUUID()}`,
+          recipientId: item.reporterId,
+          type: "CHAT_REPORT_RESOLVED",
+          title:
+            action === "RECALL"
+              ? "Báo cáo tin nhắn của bạn đã được xử lý: tin nhắn đã bị thu hồi."
+              : "Báo cáo tin nhắn của bạn đã được xem xét: không có vi phạm.",
+          entityType: "CHAT_CONVERSATION",
+          entityId: report.message.conversationId,
+          dedupKey: `chat-report-resolved:${item.id}`,
+        })),
+        skipDuplicates: true,
+      });
+      await transaction.auditLog.create({
+        data: {
+          actorId: session.user.id,
+          action: action === "RECALL" ? "CHAT_MESSAGE_RECALLED_BY_MODERATOR" : "CHAT_REPORT_DISMISSED",
+          entityType: "CHAT_MESSAGE",
+          entityId: report.messageId,
+          context: { reportIds: affected.map((item) => item.id), resolution },
+        },
+      });
+    });
+    return { id: reportId, status };
   }
 
   /** Tìm tối đa 100 tin trong phạm vi lịch sử người dùng còn được phép đọc. */
@@ -588,6 +783,7 @@ export class ChatService {
     const rows = await this.prisma.chatMessage.findMany({
       where: {
         conversationId,
+        deletedAt: null,
         content: { contains: query, mode: "insensitive" },
         ...(membership.removedAt
           ? { createdAt: { lte: membership.removedAt } }
@@ -595,12 +791,7 @@ export class ChatService {
       },
       orderBy: { createdAt: "desc" },
       take: 100,
-      include: {
-        sender: true,
-        replyTo: { include: { sender: true } },
-        attachments: true,
-        mentions: true,
-      },
+      include: messageInclude,
     });
     return Promise.all(
       rows.map((row) => this.mapMessageForActor(row, session.user.id)),
@@ -724,7 +915,8 @@ export class ChatService {
       where: { id: attachmentId, messageId },
       include: { message: true },
     });
-    if (!attachment) throw new NotFoundException("Không tìm thấy tệp chat.");
+    if (!attachment || attachment.message.deletedAt)
+      throw new NotFoundException("Không tìm thấy tệp chat.");
     const membership = await this.resolveMembership(
       attachment.message.conversationId,
       session.user.id,
@@ -891,12 +1083,7 @@ export class ChatService {
         messages: {
           orderBy: { createdAt: "desc" },
           take: 1,
-          include: {
-            sender: true,
-            replyTo: { include: { sender: true } },
-            attachments: true,
-            mentions: true,
-          },
+          include: messageInclude,
         },
       },
     });
@@ -915,6 +1102,7 @@ export class ChatService {
       where: {
         conversationId,
         senderId: { not: userId },
+        deletedAt: null,
         createdAt: {
           gt: member.lastReadAt ?? member.joinedAt,
           ...(member.removedAt ? { lte: member.removedAt } : {}),
@@ -923,41 +1111,93 @@ export class ChatService {
     });
   }
 
-  /** Đọc các tin phát sinh sau cursor, loại trùng ở ranh giới timestamp và giữ quyền lịch sử. */
+  /** Đọc các tin mới hoặc vừa đổi sau cursor, loại trùng ở ranh giới timestamp và giữ quyền lịch sử. */
   private async pollMessages(
     conversationId: string,
     actorId: string,
-    cursor: Date,
+    state: { cursor: Date },
     seen: Set<string>,
   ): Promise<ChatMessageView[]> {
     const membership = await this.resolveMembership(conversationId, actorId);
     const rows = await this.prisma.chatMessage.findMany({
       where: {
         conversationId,
-        createdAt: {
-          gte: cursor,
-          ...(membership.removedAt ? { lte: membership.removedAt } : {}),
-        },
+        updatedAt: { gte: state.cursor },
+        ...(membership.removedAt
+          ? { createdAt: { lte: membership.removedAt } }
+          : {}),
       },
-      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      orderBy: [{ updatedAt: "asc" }, { id: "asc" }],
       take: 100,
-      include: {
-        sender: true,
-        replyTo: { include: { sender: true } },
-        attachments: true,
-        mentions: true,
-      },
+      include: messageInclude,
     });
-    const fresh = rows.filter((row) => !seen.has(row.id));
-    for (const row of fresh) seen.add(row.id);
+    // Khóa theo cả thời điểm cập nhật để một tin được phát lại mỗi khi nó đổi.
+    const fresh = rows.filter(
+      (row) => !seen.has(`${row.id}@${row.updatedAt.toISOString()}`),
+    );
+    for (const row of fresh) seen.add(`${row.id}@${row.updatedAt.toISOString()}`);
     if (seen.size > 500) {
-      const keep = new Set(fresh.map((row) => row.id));
+      const keep = fresh.map((row) => `${row.id}@${row.updatedAt.toISOString()}`);
       seen.clear();
-      for (const id of keep) seen.add(id);
+      for (const key of keep) seen.add(key);
     }
+    const last = rows[rows.length - 1];
+    if (last) state.cursor = last.updatedAt;
     return Promise.all(
       fresh.map((row) => this.mapMessageForActor(row, actorId)),
     );
+  }
+
+  /** Lấy tin của chính người dùng để sửa/thu hồi, kèm kiểm tra quyền ghi của hội thoại. */
+  private async ownMessageForChange(
+    messageId: string,
+    session: AuthenticatedSession,
+  ): Promise<MessageRow> {
+    const message = await this.prisma.chatMessage.findUnique({
+      where: { id: messageId },
+      include: messageInclude,
+    });
+    if (!message) throw new NotFoundException("Không tìm thấy tin nhắn.");
+    if (message.senderId !== session.user.id)
+      throw new ForbiddenException(
+        "Chỉ người gửi mới sửa hoặc thu hồi được tin nhắn này.",
+      );
+    if (message.deletedAt)
+      throw new ConflictException("Tin nhắn đã được thu hồi.");
+    const membership = await this.resolveMembership(
+      message.conversationId,
+      session.user.id,
+    );
+    await this.assertCanWrite(membership, session.user.id);
+    return message;
+  }
+
+  /** Chặn thao tác ghi khi đã rời hội thoại, lớp đã đóng hoặc liên hệ riêng bị chặn. */
+  private async assertCanWrite(
+    membership: ConversationMembershipRow,
+    userId: string,
+  ): Promise<void> {
+    if (membership.status !== "ACTIVE")
+      throw new ConflictException(
+        "Bạn đã rời hội thoại và chỉ còn quyền đọc lịch sử.",
+      );
+    if (membership.conversation.class?.status === "CLOSED")
+      throw new ConflictException(
+        "Lớp đã đóng; hội thoại lớp chỉ cho phép đọc.",
+      );
+    if (membership.conversation.type === "DIRECT") {
+      const other = await this.prisma.chatConversationMember.findFirst({
+        where: {
+          conversationId: membership.conversationId,
+          userId: { not: userId },
+        },
+        select: { userId: true },
+      });
+      if (other && (await this.isBlockedPair(userId, other.userId)))
+        throw new ConflictException(
+          "Không thể gửi tin vì một trong hai tài khoản đã chặn liên hệ riêng.",
+        );
+    }
   }
 
   /** Xác định người nhận còn giữ luồng SSE sống trong khoảng heartbeat an toàn. */
@@ -994,6 +1234,8 @@ export class ChatService {
       unreadCount,
       readOnly: actor?.status === "REMOVED" || row.class?.status === "CLOSED",
       mutedUntil: actor?.mutedUntil?.toISOString(),
+      peerLastReadAt:
+        row.type === "DIRECT" ? other?.lastReadAt?.toISOString() : undefined,
       updatedAt: row.updatedAt.toISOString(),
     };
   }
@@ -1003,6 +1245,28 @@ export class ChatService {
     row: MessageRow,
     actorId: string,
   ): Promise<ChatMessageView> {
+    if (row.deletedAt)
+      return {
+        id: row.id,
+        conversationId: row.conversationId,
+        senderId: row.senderId,
+        senderName: row.sender.displayName,
+        clientMessageId: row.clientMessageId,
+        content: "",
+        attachments: [],
+        mentionedUserIds: [],
+        reactions: [],
+        recalled: row.deletedById && row.deletedById !== row.senderId ? "MODERATOR" : "SENDER",
+        createdAt: row.createdAt.toISOString(),
+      };
+    const reactions = new Map<string, { count: number; mine: boolean }>();
+    for (const item of row.reactions) {
+      const current = reactions.get(item.emoji) ?? { count: 0, mine: false };
+      reactions.set(item.emoji, {
+        count: current.count + 1,
+        mine: current.mine || item.userId === actorId,
+      });
+    }
     const context =
       row.contextType &&
       row.contextId &&
@@ -1027,7 +1291,8 @@ export class ChatService {
         ? {
             id: row.replyTo.id,
             senderName: row.replyTo.sender.displayName,
-            content: row.replyTo.content.slice(0, 160),
+            content: row.replyTo.deletedAt ? "" : row.replyTo.content.slice(0, 160),
+            recalled: Boolean(row.replyTo.deletedAt),
           }
         : undefined,
       attachments: row.attachments.map((item) => ({
@@ -1042,6 +1307,10 @@ export class ChatService {
       })),
       mentionedUserIds: row.mentions.map((item) => item.mentionedUserId),
       context,
+      reactions: CHAT_REACTIONS.filter((emoji) => reactions.has(emoji)).map(
+        (emoji) => ({ emoji, ...reactions.get(emoji)! }),
+      ),
+      editedAt: row.editedAt?.toISOString(),
       createdAt: row.createdAt.toISOString(),
     };
   }
@@ -1085,12 +1354,8 @@ export class ChatService {
                 select: { classId: true },
               })
             )?.classId
-          : (
-              await this.prisma.material.findUnique({
-                where: { id: contextId },
-                select: { classId: true },
-              })
-            )?.classId;
+          : await this.materialContextClassId(contextId);
+    if (classId === true) return true;
     if (!classId) return false;
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -1114,6 +1379,28 @@ export class ChatService {
         select: { id: true },
       }),
     );
+  }
+
+  /** Lớp của học liệu để kiểm tra quyền; true nếu là học liệu dùng chung đã phát hành, ai cũng xem được. */
+  private async materialContextClassId(
+    materialId: string,
+  ): Promise<string | true | null | undefined> {
+    const material = await this.prisma.material.findUnique({
+      where: { id: materialId },
+      select: {
+        classId: true,
+        scope: true,
+        visibility: true,
+        quarantinedAt: true,
+      },
+    });
+    if (
+      material?.scope === "SHARED" &&
+      material.visibility === "PUBLISHED" &&
+      !material.quarantinedAt
+    )
+      return true;
+    return material?.classId;
   }
 
   /** Tạo nhãn và đường dẫn sâu cho thẻ ngữ cảnh đã được cấp quyền. */

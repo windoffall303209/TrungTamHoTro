@@ -30,6 +30,16 @@ import { ExamEditorDialog } from "./exam-editor-dialog";
 import { ExamPreviewDialog } from "./exam-preview-dialog";
 import { useExamsModel } from "./use-exams-model";
 
+/** Được phúc khảo khi không có yêu cầu đang xử lý và còn trong 7 ngày kể từ lúc công bố điểm. */
+function canRequestRegrade(result: {
+  attempt: { gradePublishedAt?: string };
+  regradeRequest?: { status: string };
+}): boolean {
+  if (["OPEN", "IN_REVIEW"].includes(result.regradeRequest?.status ?? "")) return false;
+  const publishedAt = new Date(result.attempt.gradePublishedAt ?? "").getTime();
+  return Number.isFinite(publishedAt) && Date.now() <= publishedAt + 7 * 86_400_000;
+}
+
 /** Đề đã phát hành nhưng qua giờ đóng thì hiển thị là đã đóng. */
 function staffExamStatus(item: { status: string; closeAt: string }): string {
   return item.status === "PUBLISHED" && new Date(item.closeAt).getTime() <= Date.now()
@@ -464,6 +474,12 @@ export default function ExamsScreen() {
                     <p className="mt-2 text-sm text-slate-600">
                       {result.attempt.feedback ?? "Chưa có nhận xét bổ sung."}
                     </p>
+                    {result.regradeRequest?.resolution ? (
+                      <p className="mt-2 text-sm text-[var(--ink)]">
+                        <span className="font-bold">Kết luận phúc khảo:</span>{" "}
+                        {result.regradeRequest.resolution}
+                      </p>
+                    ) : null}
                     <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-500">
                       {result.answerBreakdown.map((answer, index) => (
                         <span key={answer.questionId}>
@@ -482,7 +498,7 @@ export default function ExamsScreen() {
                         trên {result.exam.totalScore}
                       </p>
                     </div>
-                    {!result.regradeRequest ? (
+                    {canRequestRegrade(result) ? (
                       <Button
                         onClick={() => {
                           setSelectedResult(result);

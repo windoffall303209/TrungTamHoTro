@@ -1,5 +1,6 @@
 "use client";
 import { Button, Field, inputClass, Modal, RichText } from "@/components/ui";
+import { activeLocale } from "@/i18n/runtime";
 import { CheckCircle2, XCircle } from "lucide-react";
 
 import type { useTeachingModel } from "./use-teaching-model";
@@ -18,6 +19,7 @@ export function ExamGradingDialog({
     | "setRegradeResolution"
     | "review"
     | "setReview"
+    | "gradeHistory"
     | "reviewLoading"
     | "gradeSaving"
     | "questionScores"
@@ -39,6 +41,7 @@ export function ExamGradingDialog({
     setRegradeResolution,
     review,
     setReview,
+    gradeHistory,
     reviewLoading,
     gradeSaving,
     questionScores,
@@ -161,6 +164,22 @@ export function ExamGradingDialog({
                 Tự động {objectiveScore} · Tự luận {manualScore}
               </p>
             </div>
+            {gradeHistory.length ? (
+              <div className="border-b border-[var(--rule)] pb-4">
+                <p className="text-sm font-bold">Lịch sử sửa điểm</p>
+                <ul className="mt-2 space-y-2 text-xs">
+                  {gradeHistory.map((entry) => (
+                    <li key={entry.id}>
+                      <span className="font-bold tabular-nums">
+                        {entry.previousScore ?? "—"} → {entry.nextScore}
+                      </span>{" "}
+                      · {new Date(entry.createdAt).toLocaleString(activeLocale())}
+                      <p className="mt-0.5 text-[var(--ink-soft)]">{entry.reason}</p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
             <Field label="Phản hồi">
               <textarea
                 className={inputClass}

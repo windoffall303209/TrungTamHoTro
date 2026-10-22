@@ -1,3 +1,6 @@
+// Bộ biểu tượng cảm xúc cố định, giống nhóm mặc định của Teams.
+export const CHAT_REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"] as const;
+
 export interface ChatDirectoryEntry {
   id: string;
   displayName: string;
@@ -18,11 +21,16 @@ export interface ChatMessageView {
   senderId: string;
   senderName: string;
   clientMessageId: string;
+  /** Rỗng khi tin đã bị thu hồi. */
   content: string;
-  replyTo?: { id: string; senderName: string; content: string };
+  replyTo?: { id: string; senderName: string; content: string; recalled?: boolean };
   attachments: Array<{ id: string; originalName: string; mimeType: string; sizeBytes: number; canPreview: boolean }>;
   mentionedUserIds: string[];
   context?: { type: "ASSIGNMENT" | "EXAM" | "MATERIAL"; id: string; title: string; href: string };
+  reactions: Array<{ emoji: string; count: number; mine: boolean }>;
+  editedAt?: string;
+  /** Có giá trị khi tin đã bị người gửi hoặc quản lý thu hồi. */
+  recalled?: "SENDER" | "MODERATOR";
   createdAt: string;
 }
 
@@ -36,7 +44,29 @@ export interface ChatConversationView {
   unreadCount: number;
   readOnly: boolean;
   mutedUntil?: string;
+  /** Chỉ có ở chat riêng: lúc người còn lại đọc gần nhất, dùng để hiện "Đã xem". */
+  peerLastReadAt?: string;
   updatedAt: string;
+}
+
+export interface ChatReportView {
+  id: string;
+  status: "OPEN" | "RESOLVED" | "DISMISSED";
+  reason: string;
+  reporterName: string;
+  createdAt: string;
+  resolution?: string;
+  resolvedAt?: string;
+  conversationType: "DIRECT" | "CLASS";
+  conversationTitle: string;
+  message: {
+    id: string;
+    senderName: string;
+    content: string;
+    attachmentNames: string[];
+    createdAt: string;
+    recalled: boolean;
+  };
 }
 
 export interface ChatMessagePage {

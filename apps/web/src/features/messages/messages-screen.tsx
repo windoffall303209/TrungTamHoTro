@@ -15,24 +15,35 @@ import {
   MessageCircle,
   Mic,
   Paperclip,
+  Pencil,
   Plus,
   Reply,
   RotateCcw,
   Search,
   ShieldAlert,
+  SmilePlus,
   Square,
+  Undo2,
   Users,
   UserX,
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { InlineChatImage, roleLabels } from "./messages.shared";
+import { chatReactions, InlineChatImage, roleLabels } from "./messages.shared";
 import { useMessagesModel } from "./use-messages-model";
 
 /** Lắp ghép màn hình tin nhắn từ trạng thái, hành động và các thành phần nghiệp vụ. */
 export default function MessagesScreen() {
   const model = useMessagesModel();
   const {
+    editingMessage,
+    startEdit,
+    cancelEdit,
+    recallMessage,
+    toggleReaction,
+    reactionPickerId,
+    setReactionPickerId,
+    seenMessageId,
     session,
     locale,
     conversations,
@@ -173,8 +184,10 @@ export default function MessagesScreen() {
                     ) : null}
                   </span>
                   <small className="mt-1 block truncate text-[var(--ink-muted)]">
-                    {item.lastMessage?.content ??
-                      (item.type === "CLASS" ? "Nhóm lớp" : "Chưa có tin nhắn")}
+                    {item.lastMessage?.recalled
+                      ? "Tin nhắn đã được thu hồi"
+                      : (item.lastMessage?.content ??
+                        (item.type === "CLASS" ? "Nhóm lớp" : "Chưa có tin nhắn"))}
                   </small>
                 </button>
               ))
@@ -337,26 +350,67 @@ export default function MessagesScreen() {
                             );
                         }}
                       >
-                        {mine ? (
-                          <button
-                            aria-label="Trả lời"
-                            className={`grid size-8 shrink-0 place-items-center rounded-full text-[var(--ink-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--ink)] group-focus-within:opacity-100 group-hover:opacity-100 ${activeActionMessageId === message.id ? "opacity-100" : "opacity-0"}`}
-                            onClick={() => setReplyTo(message)}
-                            title="Trả lời"
-                            type="button"
+                        {mine && !message.recalled ? (
+                          <div
+                            className={`flex shrink-0 items-center transition group-focus-within:opacity-100 group-hover:opacity-100 ${activeActionMessageId === message.id ? "opacity-100" : "opacity-0"}`}
                           >
-                            <Reply aria-hidden="true" size={15} />
-                          </button>
+                            <button
+                              aria-label="Trả lời"
+                              className="grid size-8 place-items-center rounded-full text-[var(--ink-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink)]"
+                              onClick={() => setReplyTo(message)}
+                              title="Trả lời"
+                              type="button"
+                            >
+                              <Reply aria-hidden="true" size={15} />
+                            </button>
+                            {!selected.readOnly ? (
+                              <>
+                                <button
+                                  aria-label="Thả cảm xúc"
+                                  className="grid size-8 place-items-center rounded-full text-[var(--ink-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink)]"
+                                  onClick={() =>
+                                    setReactionPickerId(
+                                      reactionPickerId === message.id ? "" : message.id,
+                                    )
+                                  }
+                                  title="Thả cảm xúc"
+                                  type="button"
+                                >
+                                  <SmilePlus aria-hidden="true" size={15} />
+                                </button>
+                                <button
+                                  aria-label="Sửa"
+                                  className="grid size-8 place-items-center rounded-full text-[var(--ink-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink)]"
+                                  onClick={() => startEdit(message)}
+                                  title="Sửa"
+                                  type="button"
+                                >
+                                  <Pencil aria-hidden="true" size={15} />
+                                </button>
+                                <button
+                                  aria-label="Thu hồi"
+                                  className="grid size-8 place-items-center rounded-full text-[var(--ink-muted)] hover:bg-rose-50 hover:text-[var(--danger)]"
+                                  onClick={() => void recallMessage(message)}
+                                  title="Thu hồi"
+                                  type="button"
+                                >
+                                  <Undo2 aria-hidden="true" size={15} />
+                                </button>
+                              </>
+                            ) : null}
+                          </div>
                         ) : null}
                         <article
                           className={`max-w-[82%] rounded-xl px-4 py-3 text-left text-sm ${mine ? "bg-[var(--action)] text-[var(--action-ink)]" : "border border-[var(--rule)] bg-[var(--surface)]"}`}
                         >
-                          {message.replyTo ? (
+                          {message.replyTo && !message.recalled ? (
                             <span
                               className={`mb-2 block rounded-md px-2 py-1 text-xs ${mine ? "bg-white/10 text-white/75" : "bg-[var(--surface-muted)] text-[var(--ink-muted)]"}`}
                             >
                               {message.replyTo.senderName}:{" "}
-                              {message.replyTo.content}
+                              {message.replyTo.recalled
+                                ? "Tin nhắn đã được thu hồi"
+                                : message.replyTo.content}
                             </span>
                           ) : null}
                           {!mine ? (
@@ -364,9 +418,22 @@ export default function MessagesScreen() {
                               {message.senderName}
                             </strong>
                           ) : null}
-                          <span className="whitespace-pre-wrap break-words">
-                            {message.content}
-                          </span>
+                          {message.recalled ? (
+                            <span className="italic opacity-75">
+                              {message.recalled === "MODERATOR"
+                                ? "Tin nhắn đã bị quản lý thu hồi"
+                                : "Tin nhắn đã được thu hồi"}
+                            </span>
+                          ) : (
+                            <span className="whitespace-pre-wrap break-words">
+                              {message.content}
+                              {message.editedAt ? (
+                                <span className="ml-1 text-[11px] opacity-70">
+                                  (đã sửa)
+                                </span>
+                              ) : null}
+                            </span>
+                          )}
                           {message.context ? (
                             <Link
                               className={`mt-2 block rounded-lg border px-3 py-2 font-bold ${mine ? "border-white/20 bg-white/10" : "border-[var(--rule)] bg-[var(--surface-muted)]"}`}
@@ -443,8 +510,26 @@ export default function MessagesScreen() {
                               })}
                             </div>
                           ) : null}
+                          {message.reactions?.length ? (
+                            <div className="mt-2 flex flex-wrap gap-1">
+                              {message.reactions.map((reaction) => (
+                                <button
+                                  aria-pressed={reaction.mine}
+                                  className={`rounded-full border px-2 py-0.5 text-xs ${reaction.mine ? (mine ? "border-white bg-white/20" : "border-[var(--accent)] bg-[var(--surface-muted)]") : mine ? "border-white/30" : "border-[var(--rule)]"}`}
+                                  disabled={selected.readOnly}
+                                  key={reaction.emoji}
+                                  onClick={() =>
+                                    void toggleReaction(message, reaction.emoji)
+                                  }
+                                  type="button"
+                                >
+                                  {reaction.emoji} {reaction.count}
+                                </button>
+                              ))}
+                            </div>
+                          ) : null}
                         </article>
-                        {!mine ? (
+                        {!mine && !message.recalled ? (
                           <div
                             className={`flex shrink-0 items-center transition group-focus-within:opacity-100 group-hover:opacity-100 ${activeActionMessageId === message.id ? "opacity-100" : "opacity-0"}`}
                           >
@@ -457,6 +542,21 @@ export default function MessagesScreen() {
                             >
                               <Reply aria-hidden="true" size={15} />
                             </button>
+                            {!selected.readOnly ? (
+                              <button
+                                aria-label="Thả cảm xúc"
+                                className="grid size-8 place-items-center rounded-full text-[var(--ink-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink)]"
+                                onClick={() =>
+                                  setReactionPickerId(
+                                    reactionPickerId === message.id ? "" : message.id,
+                                  )
+                                }
+                                title="Thả cảm xúc"
+                                type="button"
+                              >
+                                <SmilePlus aria-hidden="true" size={15} />
+                              </button>
+                            ) : null}
                             <button
                               aria-label="Báo cáo"
                               className="grid size-8 place-items-center rounded-full text-[var(--ink-muted)] hover:bg-rose-50 hover:text-[var(--danger)]"
@@ -472,6 +572,28 @@ export default function MessagesScreen() {
                           </div>
                         ) : null}
                       </div>
+                      {reactionPickerId === message.id ? (
+                        <div
+                          className={`mb-2 flex gap-1 ${mine ? "justify-end" : "justify-start"}`}
+                        >
+                          {chatReactions.map((emoji) => (
+                            <button
+                              aria-label={`Thả ${emoji}`}
+                              className="grid size-9 place-items-center rounded-full border border-[var(--rule)] bg-[var(--surface)] text-lg hover:bg-[var(--surface-muted)]"
+                              key={emoji}
+                              onClick={() => void toggleReaction(message, emoji)}
+                              type="button"
+                            >
+                              {emoji}
+                            </button>
+                          ))}
+                        </div>
+                      ) : null}
+                      {message.id === seenMessageId ? (
+                        <p className="mb-2 text-right text-[11px] text-[var(--ink-muted)]">
+                          Đã xem
+                        </p>
+                      ) : null}
                     </div>
                   );
                 })}
@@ -486,6 +608,17 @@ export default function MessagesScreen() {
                   className="shrink-0 border-t border-[var(--rule-strong)] bg-[var(--surface)] p-3"
                   onSubmit={(event) => void sendMessage(event)}
                 >
+                  {editingMessage ? (
+                    <div className="mb-2 flex items-center justify-between gap-3 bg-[var(--surface-muted)] px-3 py-2 text-xs">
+                      <span className="truncate">
+                        <Pencil className="mr-1 inline" size={13} />
+                        Đang sửa tin nhắn
+                      </span>
+                      <button onClick={cancelEdit} type="button">
+                        Hủy
+                      </button>
+                    </div>
+                  ) : null}
                   {replyTo ? (
                     <div className="mb-2 flex items-center justify-between gap-3 bg-[var(--surface-muted)] px-3 py-2 text-xs">
                       <span className="truncate">

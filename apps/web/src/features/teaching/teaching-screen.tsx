@@ -34,7 +34,9 @@ export default function TeachingScreen() {
     canManageTeaching,
     attempts,
     gradingQueue,
-    regrades,
+    regradeView,
+    setRegradeView,
+    visibleRegrades,
     exams,
     selectedExamId,
     setSelectedExamId,
@@ -276,7 +278,7 @@ export default function TeachingScreen() {
               <Scale className="mt-0.5 text-[var(--accent)]" />
               <div>
                 <h2 className="font-heading text-xl font-extrabold">
-                  Phúc khảo cần xử lý
+                  Phúc khảo
                 </h2>
                 <p className="mt-1 text-sm text-[var(--ink-soft)]">
                   Nhận yêu cầu, mở lại đúng bài làm và trả kết quả cho học viên
@@ -284,9 +286,25 @@ export default function TeachingScreen() {
                 </p>
               </div>
             </div>
-            {regrades.length ? (
+            <div className="mt-4 flex gap-2">
+              <Button
+                onClick={() => setRegradeView("PENDING")}
+                type="button"
+                variant={regradeView === "PENDING" ? "primary" : "ghost"}
+              >
+                Cần xử lý
+              </Button>
+              <Button
+                onClick={() => setRegradeView("DONE")}
+                type="button"
+                variant={regradeView === "DONE" ? "primary" : "ghost"}
+              >
+                Đã xử lý
+              </Button>
+            </div>
+            {visibleRegrades.length ? (
               <div className="mt-4 divide-y divide-[var(--rule)] border-y border-[var(--rule)]">
-                {regrades.map((request) => {
+                {visibleRegrades.map((request) => {
                   const item = attempts.find(
                     (attempt) => attempt.id === request.attemptId,
                   );
@@ -314,6 +332,11 @@ export default function TeachingScreen() {
                             activeLocale(),
                           )}
                         </p>
+                        {request.resolution ? (
+                          <p className="mt-1 text-xs leading-5 text-[var(--ink)]">
+                            Kết luận: {request.resolution}
+                          </p>
+                        ) : null}
                       </div>
                       {["OPEN", "IN_REVIEW"].includes(request.status) ? (
                         <Button
@@ -336,7 +359,9 @@ export default function TeachingScreen() {
               </div>
             ) : (
               <p className="mt-4 border-y border-[var(--rule)] py-8 text-center text-sm text-[var(--ink-muted)]">
-                Không có yêu cầu phúc khảo đang mở.
+                {regradeView === "PENDING"
+                  ? "Không có yêu cầu phúc khảo đang mở."
+                  : "Chưa có yêu cầu phúc khảo đã xử lý."}
               </p>
             )}
           </div>

@@ -53,6 +53,22 @@ export function useMessagesModel() {
 
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
 
+  const [editingMessage, setEditingMessage] = useState<ChatMessage | null>(null);
+
+  const [reactionPickerId, setReactionPickerId] = useState("");
+
+  // Mốc "đã xem" mới nhất nhận qua SSE, gắn với hội thoại để không lẫn khi đổi hội thoại.
+  const [livePeerRead, setLivePeerRead] = useState<{
+    conversationId: string;
+    readAt: string;
+  } | null>(null);
+
+  // Mốc cập nhật mới nhất của danh sách hội thoại đang hiển thị, để biết khi nào cần tải lại.
+  const latestConversationUpdate = useRef("");
+
+  // Bản sao danh sách tin cho callback SSE phân biệt tin mới với tin vừa đổi.
+  const messagesRef = useRef<ChatMessage[]>([]);
+
   const [failedMessage, setFailedMessage] = useState<{
     content: string;
     clientMessageId: string;
@@ -212,6 +228,10 @@ export function useMessagesModel() {
     const rows = await apiRequest<ChatConversation[]>("/chat/conversations", {
       roleCode: session.roleCode,
     });
+    latestConversationUpdate.current = rows.reduce(
+      (latest, row) => (row.updatedAt > latest ? row.updatedAt : latest),
+      "",
+    );
     setConversations(rows);
     setSelectedId((current) =>
       current && rows.some((item) => item.id === current)
@@ -369,11 +389,14 @@ export function useMessagesModel() {
       try {
         const message = normalizeChatMessage(JSON.parse(event.data));
         if (!message) return;
+        // Tin đã có (vừa sửa, thu hồi, thả cảm xúc) thì thay tại chỗ; tin mới thì thêm cuối.
+        const isNew = !messagesRef.current.some((item) => item.id === message.id);
         setMessages((current) =>
           current.some((item) => item.id === message.id)
-            ? current
+            ? current.map((item) => (item.id === message.id ? message : item))
             : [...current, message],
         );
+        if (!isNew) return;
         void apiRequest(`/chat/conversations/${selectedId}/read`, {
           method: "PATCH",
           roleCode: session.roleCode,
@@ -389,6 +412,16 @@ export function useMessagesModel() {
         // EventSource tự nối lại; lịch sử ban đầu vẫn là nguồn phục hồi khi payload lỗi.
       }
     };
+    events.addEventListener("read", (event) => {
+      try {
+        const { readAt } = JSON.parse((event as MessageEvent<string>).data) as {
+          readAt?: string;
+        };
+        if (readAt) setLivePeerRead({ conversationId: selectedId, readAt });
+      } catch {
+        // Bỏ qua payload lỗi; lần tải danh sách sau vẫn đồng bộ mốc đã xem.
+      }
+    });
     return () => {
       window.clearTimeout(initialTimer);
       events.close();
@@ -482,6 +515,10 @@ export function useMessagesModel() {
   ) => {
     event?.preventDefault();
     if (!selectedId || selected?.readOnly) return;
+    if (editingMessage && !retry) {
+      await saveEdit(editingMessage);
+      return;
+    }
     const payload = retry ?? {
       content: draft.trim(),
       clientMessageId: crypto.randomUUID(),
@@ -540,6 +577,140 @@ export function useMessagesModel() {
       setSending(false);
     }
   };
+
+  /** Thay tin đã có bằng bản mới từ máy chủ, hoặc thêm vào cuối nếu chưa có. */
+  const upsertMessage = (message: ChatMessage) =>
+    setMessages((current) =>
+      current.some((item) => item.id === message.id)
+        ? current.map((item) => (item.id === message.id ? message : item))
+        : [...current, message],
+    );
+
+  /** Đưa nội dung tin của mình vào ô soạn để sửa. */
+  const startEdit = (message: ChatMessage) => {
+    setReplyTo(null);
+    setEditingMessage(message);
+    updateDraft(message.content);
+  };
+
+  /** Bỏ sửa tin và xóa nội dung đang soạn. */
+  const cancelEdit = () => {
+    setEditingMessage(null);
+    updateDraft("");
+  };
+
+  /** Lưu nội dung đã sửa của tin nhắn. */
+  const saveEdit = async (message: ChatMessage) => {
+    setSending(true);
+    try {
+      const updated = normalizeChatMessage(
+        await apiRequest<ChatMessage>(`/chat/messages/${message.id}`, {
+          method: "PATCH",
+          roleCode: session.roleCode,
+          body: JSON.stringify({ content: draft }),
+        }),
+      );
+      if (updated) upsertMessage(updated);
+      setEditingMessage(null);
+      updateDraft("");
+      await loadConversations();
+    } catch (error) {
+      notify(
+        error instanceof Error ? error.message : "Không sửa được tin nhắn.",
+        "error",
+      );
+    } finally {
+      setSending(false);
+    }
+  };
+
+  /** Thu hồi tin của mình sau khi xác nhận. */
+  const recallMessage = async (message: ChatMessage) => {
+    if (!window.confirm("Thu hồi tin nhắn này? Mọi người sẽ không xem được nội dung nữa."))
+      return;
+    try {
+      const updated = normalizeChatMessage(
+        await apiRequest<ChatMessage>(`/chat/messages/${message.id}`, {
+          method: "DELETE",
+          roleCode: session.roleCode,
+        }),
+      );
+      if (updated) upsertMessage(updated);
+      if (editingMessage?.id === message.id) cancelEdit();
+      await loadConversations();
+    } catch (error) {
+      notify(
+        error instanceof Error ? error.message : "Không thu hồi được tin nhắn.",
+        "error",
+      );
+    }
+  };
+
+  /** Bật hoặc tắt một biểu tượng cảm xúc trên tin nhắn. */
+  const toggleReaction = async (message: ChatMessage, emoji: string) => {
+    setReactionPickerId("");
+    try {
+      const updated = normalizeChatMessage(
+        await apiRequest<ChatMessage>(`/chat/messages/${message.id}/reactions`, {
+          method: "POST",
+          roleCode: session.roleCode,
+          body: JSON.stringify({ emoji }),
+        }),
+      );
+      if (updated) upsertMessage(updated);
+    } catch (error) {
+      notify(
+        error instanceof Error ? error.message : "Không thả được cảm xúc.",
+        "error",
+      );
+    }
+  };
+
+  // Mốc người kia đã xem trong chat riêng: lấy mốc mới hơn giữa danh sách hội thoại và SSE.
+  const peerReadAt = [
+    selected?.peerLastReadAt ?? "",
+    livePeerRead?.conversationId === selectedId ? livePeerRead.readAt : "",
+  ].reduce((latest, value) => (value > latest ? value : latest), "");
+
+  // Tin cuối cùng của mình mà người kia đã xem, để hiện "Đã xem" ngay dưới tin đó.
+  const seenMessageId = useMemo(() => {
+    if (selected?.type !== "DIRECT" || !peerReadAt) return "";
+    for (let index = messages.length - 1; index >= 0; index -= 1) {
+      const message = messages[index]!;
+      if (
+        message.senderId === session.user.id &&
+        !message.recalled &&
+        message.createdAt <= peerReadAt
+      )
+        return message.id;
+    }
+    return "";
+  }, [messages, peerReadAt, selected?.type, session.user.id]);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
+  // Hỏi mốc cập nhật mỗi 5 giây khi tab đang mở; có hội thoại mới hoặc tin mới thì tải lại danh sách.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      void apiRequest<{ latestUpdatedAt?: string }>(
+        "/chat/conversations/updates",
+        { roleCode: session.roleCode },
+      )
+        .then((result) => {
+          if (
+            result.latestUpdatedAt &&
+            result.latestUpdatedAt !== latestConversationUpdate.current
+          )
+            void loadConversations();
+        })
+        // Lỗi mạng tạm thời chỉ bỏ qua một lượt; lượt sau sẽ thử lại.
+        .catch(() => undefined);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [loadConversations, session.roleCode]);
 
   /** Tìm tin trong hội thoại mà không thay đổi mốc đọc hoặc danh sách hiện tại. */
   const searchConversation = async (event: React.FormEvent) => {
@@ -663,6 +834,14 @@ export function useMessagesModel() {
     return [...byId.values()];
   }, [directory]);
   return {
+    editingMessage,
+    startEdit,
+    cancelEdit,
+    recallMessage,
+    toggleReaction,
+    reactionPickerId,
+    setReactionPickerId,
+    seenMessageId,
     session,
     locale,
     conversations,
