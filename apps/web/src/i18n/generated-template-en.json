@@ -110,5 +110,8 @@
   "Trùng nội dung với câu {{0}}.": "Duplicates the content of question {{0}}.",
   "chưa lưu được {{0}} câu — sẽ tự lưu lại khi có mạng": "could not save {{0}} questions — will save again when back online",
   "Còn {{0}} câu chưa lưu được. Kiểm tra kết nối rồi bấm nộp lại.": "{{0}} questions could not be saved. Check your connection and submit again.",
-  "Thả {{0}}": "React {{0}}"
+  "Thả {{0}}": "React {{0}}",
+  "Bỏ đính kèm {{0}}": "Remove attachment {{0}}",
+  "Bỏ nhắc {{0}}": "Remove mention of {{0}}",
+  "Xóa chủ đề \"{{0}}\"? Mọi bài viết trong chủ đề sẽ không còn hiển thị.": "Delete topic \"{{0}}\"? All posts in the topic will no longer be shown."
 }

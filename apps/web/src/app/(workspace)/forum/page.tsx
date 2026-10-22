@@ -2,8 +2,9 @@
 
 import { activeLocale } from "@/i18n/runtime";
 
-import { Eye, EyeOff, Flag, Lock, MessageCircle, Paperclip, Pencil, Pin, Plus, Send, ShieldCheck, Trash2, Unlock } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { AtSign, Eye, EyeOff, Flag, Lock, MessageCircle, Paperclip, Pencil, Pin, Plus, Reply, Search, Send, ShieldCheck, Trash2, Unlock, X } from "lucide-react";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AccessDenied } from "@/components/access-denied";
 import { PageHeader } from "@/components/page-header";
@@ -11,9 +12,10 @@ import { SectionState } from "@/components/section-state";
 import { SearchableSelect } from "@/components/searchable-select";
 import { Button, Field, inputClass, Modal, Pagination, StatusBadge, usePagination } from "@/components/ui";
 import { apiRequest } from "@/lib/api-client";
-import { MaterialSearchControls, useMaterialSearch } from "@/components/material-search";
+import { useMaterialSearch } from "@/components/material-search";
 import type {
   ContentReport,
+  ForumMember,
   ForumPost,
   ForumTopic,
   LearningClass,
@@ -22,7 +24,36 @@ import type {
 import { useApp } from "@/providers/app-provider";
 import { hasPermission } from "@/lib/access-control";
 
-/** Điều phối thảo luận lớp, thông báo, báo cáo nội dung và quy trình kiểm duyệt. */
+// Nhãn dễ đọc cho lịch sử hồ sơ kiểm duyệt.
+const MODERATION_ACTION_LABELS: Record<string, string> = {
+  CLAIM: "Nhận xử lý",
+  HIDE_CONTENT: "Ẩn nội dung",
+  KEEP_CONTENT: "Giữ nội dung",
+  ESCALATE_ADMIN: "Chuyển quản trị hệ thống",
+  APPEAL: "Kháng nghị",
+};
+
+// Máy chủ chỉ cho trả lời lồng tối đa 2 cấp dưới bài gốc.
+const MAX_REPLY_DEPTH = 2;
+
+/** Định dạng ngày giờ ngắn gọn theo ngôn ngữ đang dùng. */
+function formatTime(value: string): string {
+  return new Date(value).toLocaleString(activeLocale(), { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
+/** Dòng tác giả: tên, nhãn giảng viên, thời gian và dấu đã sửa. */
+function AuthorLine({ name, isInstructor, time, edited }: { name: string; isInstructor?: boolean; time: string; edited?: boolean }) {
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--ink-muted)]">
+      <strong className="text-sm text-[var(--ink)]">{name}</strong>
+      {isInstructor ? <span className="rounded-md bg-sky-50 px-1.5 py-0.5 text-[10px] font-bold text-sky-700">Giảng viên</span> : null}
+      <span>{formatTime(time)}</span>
+      {edited ? <span>· đã sửa</span> : null}
+    </p>
+  );
+}
+
+/** Diễn đàn theo lớp: chủ đề, luồng trả lời, điều phối và báo cáo nội dung. */
 export default function ForumPage() {
   const { session, notify } = useApp();
   const searchParams = useSearchParams();
@@ -30,26 +61,30 @@ export default function ForumPage() {
   const instructor = session.roleCode === "INSTRUCTOR";
   const learner = session.roleCode === "LEARNER";
   const manager = ["SYSTEM_ADMIN", "CENTER_MANAGER"].includes(session.roleCode) && hasPermission(session, "forum:moderate");
+  // Thành viên lớp (giảng viên, học viên) được đăng bài; giảng viên của lớp và quản lý được điều phối.
+  const canParticipate = instructor || learner;
+  const canModerate = manager || (instructor && hasPermission(session, "forum:moderate"));
   const [topics, setTopics] = useState<ForumTopic[]>([]);
   const [posts, setPosts] = useState<ForumPost[]>([]);
   const [reports, setReports] = useState<ContentReport[]>([]);
   const [classes, setClasses] = useState<LearningClass[]>([]);
+  const [members, setMembers] = useState<ForumMember[]>([]);
   const [selected, setSelected] = useState<ForumTopic | null>(null);
-  const materialSearch = useMaterialSearch(session.roleCode, { classId: selected?.classId ?? "", visibility: "PUBLISHED" }, learner && Boolean(selected), session.user.id);
-  const materials = materialSearch.items;
+  const [classFilter, setClassFilter] = useState(searchParams.get("classId") ?? "");
+  const [topicQuery, setTopicQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
   const [post, setPost] = useState("");
-  const [attachmentIds, setAttachmentIds] = useState<string[]>([]);
-  const [mentionedUserIds, setMentionedUserIds] = useState<string[]>([]);
+  const [attachments, setAttachments] = useState<Array<{ id: string; name: string }>>([]);
+  const [mentions, setMentions] = useState<ForumMember[]>([]);
+  const [composerTool, setComposerTool] = useState<"" | "mention" | "attach">("");
   const [replyTo, setReplyTo] = useState<ForumPost | null>(null);
-  const [editingPost, setEditingPost] = useState<ForumPost | null>(null);
-  const [editBody, setEditBody] = useState("");
-  const [topicAction, setTopicAction] = useState<{ isLocked?: boolean; isPinned?: boolean; label: string } | null>(null);
+  const [editing, setEditing] = useState<{ kind: "TOPIC" | "POST"; id: string; title: string; body: string } | null>(null);
+  const [topicAction, setTopicAction] = useState<{ isLocked?: boolean; isPinned?: boolean; isHidden?: boolean; label: string } | null>(null);
   const [topicReason, setTopicReason] = useState("");
   const [hideTarget, setHideTarget] = useState<ForumPost | null>(null);
   const [hideReason, setHideReason] = useState("");
-  const [reportTarget, setReportTarget] = useState<ForumTopic | null>(null);
+  const [reportTarget, setReportTarget] = useState<{ type: "TOPIC" | "POST"; id: string; label: string } | null>(null);
   const [reportForm, setReportForm] = useState({ reason: "Nội dung không phù hợp", details: "" });
   const [moderationTarget, setModerationTarget] = useState<ContentReport | null>(null);
   const [moderationContext, setModerationContext] = useState<ModerationContext | null>(null);
@@ -57,32 +92,40 @@ export default function ForumPage() {
   const [appealTarget, setAppealTarget] = useState<ContentReport | null>(null);
   const [appealReason, setAppealReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [form, setForm] = useState({
-    classId: "",
-    title: "",
-    body: "",
-    tags: "",
-    isPinned: false,
-  });
-  const topicPagination = usePagination(topics);
-  const postPagination = usePagination(posts);
-  /** Nạp các lớp, chủ đề và hàng đợi kiểm duyệt phù hợp với vai trò. */
+  const [form, setForm] = useState({ classId: "", title: "", body: "", tags: "", isPinned: false });
+
+  const selectedClass = classes.find((item) => item.id === selected?.classId);
+  const materialSearch = useMaterialSearch(session.roleCode, { courseId: selectedClass?.courseId ?? "", visibility: "PUBLISHED" }, canParticipate && Boolean(selectedClass), session.user.id);
+  // Chỉ đính kèm được học liệu của lớp chủ đề hoặc học liệu dùng chung của môn.
+  const attachableMaterials = materialSearch.items.filter((item) => (item.classId === selected?.classId || item.scope === "SHARED") && !attachments.some((file) => file.id === item.id));
+
+  const filteredTopics = useMemo(() => {
+    const needle = topicQuery.trim().toLocaleLowerCase("vi");
+    return topics.filter((topic) =>
+      (!classFilter || topic.classId === classFilter) &&
+      (!needle || `${topic.title} ${topic.body} ${topic.authorName ?? ""}`.toLocaleLowerCase("vi").includes(needle)));
+  }, [classFilter, topicQuery, topics]);
+  const topicPagination = usePagination(filteredTopics);
+
+  // Bài gốc được chia trang; trả lời luôn nằm ngay dưới bài được trả lời.
+  const rootPosts = useMemo(() => posts.filter((item) => !item.parentId), [posts]);
+  const repliesByParent = useMemo(() => {
+    const map = new Map<string, ForumPost[]>();
+    for (const item of posts) if (item.parentId) map.set(item.parentId, [...(map.get(item.parentId) ?? []), item]);
+    return map;
+  }, [posts]);
+  const postPagination = usePagination(rootPosts);
+
+  /** Nạp lớp, chủ đề và báo cáo phù hợp vai trò; giữ chủ đề đang mở nếu vẫn còn. */
   const load = useCallback(async () => {
     if (!allowed) return;
     setLoading(true);
-    setTopics([]);
-    setSelected(null);
-    setPosts([]);
     try {
       const [topicData, classData, reportData] = await Promise.all([
-        apiRequest<ForumTopic[]>("/forum/topics", {
-          roleCode: session.roleCode,
-        }),
+        apiRequest<ForumTopic[]>("/forum/topics", { roleCode: session.roleCode }),
         apiRequest<LearningClass[]>("/classes", { roleCode: session.roleCode }),
         manager
-          ? apiRequest<ContentReport[]>("/manager/forum/reports", {
-              roleCode: session.roleCode,
-            })
+          ? apiRequest<ContentReport[]>("/manager/forum/reports", { roleCode: session.roleCode })
           : learner
             ? apiRequest<ContentReport[]>("/learner/content-reports", { roleCode: session.roleCode })
             : Promise.resolve([]),
@@ -90,139 +133,174 @@ export default function ForumPage() {
       setTopics(topicData);
       setClasses(classData);
       setReports(reportData);
-      const requestedClassId = searchParams.get("classId");
-      if (requestedClassId && classData.some((item) => item.id === requestedClassId)) setForm((current) => ({ ...current, classId: requestedClassId }));
+      setSelected((current) => (current ? topicData.find((item) => item.id === current.id) ?? null : null));
     } catch (error) {
-      notify(
-        error instanceof Error ? error.message : "Không tải được diễn đàn.",
-        "error",
-      );
+      notify(error instanceof Error ? error.message : "Không tải được diễn đàn.", "error");
     } finally {
       setLoading(false);
     }
-  }, [allowed, learner, manager, notify, searchParams, session.roleCode]);
+  }, [allowed, learner, manager, notify, session.roleCode]);
+
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 0);
     return () => window.clearTimeout(timer);
   }, [load]);
-  /** Chọn chủ đề và nạp toàn bộ bài viết trong luồng thảo luận đó. */
+
+  /** Mở chủ đề: nạp toàn bộ bài viết và danh sách thành viên lớp để nhắc tên. */
   const choose = useCallback(async (topic: ForumTopic) => {
     setSelected(topic);
-    setAttachmentIds([]);
-    setMentionedUserIds([]);
     setReplyTo(null);
+    setAttachments([]);
+    setMentions([]);
+    setComposerTool("");
     try {
-      setPosts(
-        await apiRequest<ForumPost[]>(`/forum/topics/${topic.id}/posts`, {
-          roleCode: session.roleCode,
-        }),
-      );
+      const [postData, memberData] = await Promise.all([
+        apiRequest<ForumPost[]>(`/forum/topics/${topic.id}/posts`, { roleCode: session.roleCode }),
+        apiRequest<ForumMember[]>(`/forum/classes/${topic.classId}/members`, { roleCode: session.roleCode }),
+      ]);
+      setPosts(postData);
+      setMembers(memberData);
     } catch (error) {
-      notify(
-        error instanceof Error ? error.message : "Không tải được thảo luận.",
-        "error",
-      );
+      notify(error instanceof Error ? error.message : "Không tải được thảo luận.", "error");
     }
   }, [notify, session.roleCode]);
+
+  // Tự mở chủ đề đầu tiên của bộ lọc khi chưa chọn chủ đề nào.
   useEffect(() => {
-    const requestedClassId = searchParams.get("classId");
-    const firstTopic = topics.find((topic) => topic.classId === requestedClassId) ?? topics[0];
-    if (!selected && firstTopic) {
-      const timer = window.setTimeout(() => void choose(firstTopic), 0);
-      return () => window.clearTimeout(timer);
-    }
-  }, [choose, searchParams, selected, topics]);
-  /** Tạo chủ đề mới trong lớp đang chọn rồi mở ngay luồng vừa tạo. */
+    const first = filteredTopics[0];
+    if (selected || !first) return;
+    const timer = window.setTimeout(() => void choose(first), 0);
+    return () => window.clearTimeout(timer);
+  }, [choose, filteredTopics, selected]);
+
+  /** Nạp lại bài viết của chủ đề đang mở và số trả lời ở danh sách. */
+  const refreshThread = async () => {
+    if (!selected) return;
+    await choose(selected);
+    await load();
+  };
+
+  /** Tạo chủ đề mới trong lớp đã chọn rồi mở ngay chủ đề đó. */
   const createTopic = async (event: React.FormEvent) => {
     event.preventDefault();
+    setSubmitting(true);
     try {
-      const actorPath = learner ? "learner" : "instructor";
-      await apiRequest(`/${actorPath}/classes/${form.classId}/forum/topics`, {
+      const created = await apiRequest<ForumTopic>(`/${learner ? "learner" : "instructor"}/classes/${form.classId}/forum/topics`, {
         method: "POST",
         roleCode: session.roleCode,
-        body: JSON.stringify({
-          ...form,
-          classId: undefined,
-          tags: form.tags
-            .split(",")
-            .map((v) => v.trim())
-            .filter(Boolean),
-        }),
+        body: JSON.stringify({ ...form, classId: undefined, tags: form.tags.split(",").map((value) => value.trim()).filter(Boolean) }),
       });
       notify("Đã mở chủ đề thảo luận.");
       setOpen(false);
+      setForm({ classId: form.classId, title: "", body: "", tags: "", isPinned: false });
       await load();
+      await choose(created);
     } catch (error) {
-      notify(
-        error instanceof Error ? error.message : "Không tạo được chủ đề.",
-        "error",
-      );
+      notify(error instanceof Error ? error.message : "Không tạo được chủ đề.", "error");
+    } finally {
+      setSubmitting(false);
     }
   };
-  /** Đăng bài hoặc phản hồi vào chủ đề hiện tại và đồng bộ lại luồng. */
+
+  /** Đăng bài hoặc trả lời vào chủ đề đang mở. */
   const createPost = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!selected) return;
+    setSubmitting(true);
     try {
       await apiRequest(`/learner/forum/topics/${selected.id}/posts`, {
         method: "POST",
         roleCode: session.roleCode,
-        body: JSON.stringify({
-          body: post,
-          parentId: replyTo?.id,
-          attachmentIds,
-          mentionedUserIds,
-        }),
+        body: JSON.stringify({ body: post, parentId: replyTo?.id, attachmentIds: attachments.map((file) => file.id), mentionedUserIds: mentions.map((member) => member.id) }),
       });
       setPost("");
-      setAttachmentIds([]);
-      setMentionedUserIds([]);
-      setReplyTo(null);
-      notify(replyTo ? "Đã gửi phản hồi theo luồng." : "Đã gửi bình luận.");
-      await choose(selected);
+      notify(replyTo ? "Đã gửi trả lời." : "Đã đăng bài.");
+      await refreshThread();
     } catch (error) {
-      notify(
-        error instanceof Error ? error.message : "Không gửi được bình luận.",
-        "error",
-      );
+      notify(error instanceof Error ? error.message : "Không đăng được bài.", "error");
+    } finally {
+      setSubmitting(false);
     }
   };
-  /** Lưu nội dung chỉnh sửa của bài viết thuộc quyền người dùng. */
-  const updatePost = async (event: React.FormEvent) => {
+
+  /** Lưu nội dung đã sửa của chủ đề hoặc bài viết thuộc về mình. */
+  const saveEdit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!editingPost || !selected) return;
+    if (!editing) return;
+    setSubmitting(true);
     try {
-      await apiRequest(`/learner/forum/posts/${editingPost.id}`, { method: "PATCH", roleCode: session.roleCode, body: JSON.stringify({ body: editBody }) });
-      setEditingPost(null); setEditBody(""); notify("Đã sửa phản hồi và lưu lịch sử phiên bản."); await choose(selected);
-    } catch (error) { notify(error instanceof Error ? error.message : "Không sửa được phản hồi.", "error"); }
+      if (editing.kind === "TOPIC")
+        await apiRequest(`/forum/topics/${editing.id}`, { method: "PATCH", roleCode: session.roleCode, body: JSON.stringify({ title: editing.title, body: editing.body }) });
+      else
+        await apiRequest(`/learner/forum/posts/${editing.id}`, { method: "PATCH", roleCode: session.roleCode, body: JSON.stringify({ body: editing.body }) });
+      setEditing(null);
+      notify("Đã lưu chỉnh sửa.");
+      await refreshThread();
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Không lưu được chỉnh sửa.", "error");
+    } finally {
+      setSubmitting(false);
+    }
   };
-  /** Xóa mềm bài viết sau xác nhận rồi nạp lại chủ đề để phản ánh trạng thái. */
+
+  /** Xóa bài viết của mình sau khi xác nhận; vị trí trong luồng vẫn được giữ. */
   const deletePost = async (item: ForumPost) => {
-    if (!selected) return;
+    if (!window.confirm("Xóa bài viết này?")) return;
     try {
       await apiRequest(`/learner/forum/posts/${item.id}/delete`, { method: "POST", roleCode: session.roleCode });
-      notify("Đã xóa mềm phản hồi; cấu trúc hội thoại vẫn được giữ."); await choose(selected);
-    } catch (error) { notify(error instanceof Error ? error.message : "Không xóa được phản hồi.", "error"); }
+      notify("Đã xóa bài viết.");
+      await refreshThread();
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Không xóa được bài viết.", "error");
+    }
   };
-  /** Áp dụng thao tác kiểm duyệt ở cấp chủ đề cùng lý do bắt buộc. */
+
+  /** Xóa chủ đề của mình sau khi xác nhận. */
+  const deleteTopic = async (topic: ForumTopic) => {
+    if (!window.confirm(`Xóa chủ đề "${topic.title}"? Mọi bài viết trong chủ đề sẽ không còn hiển thị.`)) return;
+    try {
+      await apiRequest(`/forum/topics/${topic.id}/delete`, { method: "POST", roleCode: session.roleCode });
+      notify("Đã xóa chủ đề.");
+      setSelected(null);
+      setPosts([]);
+      await load();
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Không xóa được chủ đề.", "error");
+    }
+  };
+
+  /** Ghim, khóa hoặc ẩn chủ đề kèm lý do bắt buộc. */
   const moderateTopic = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!selected || !topicAction) return;
     try {
       const updated = await apiRequest<ForumTopic>(`/instructor/forum/topics/${selected.id}`, { method: "PATCH", roleCode: session.roleCode, body: JSON.stringify({ ...topicAction, label: undefined, reason: topicReason }) });
-      setSelected(updated); setTopics((current) => current.map((item) => item.id === updated.id ? updated : item)); setTopicAction(null); setTopicReason(""); notify("Đã cập nhật trạng thái chủ đề và ghi audit.");
-    } catch (error) { notify(error instanceof Error ? error.message : "Không điều phối được chủ đề.", "error"); }
+      setSelected((current) => (current ? { ...current, ...updated } : current));
+      setTopics((current) => current.map((item) => (item.id === updated.id ? { ...item, ...updated } : item)));
+      setTopicAction(null);
+      setTopicReason("");
+      notify("Đã cập nhật trạng thái chủ đề.");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Không điều phối được chủ đề.", "error");
+    }
   };
-  /** Ẩn bài vi phạm và lưu lý do phục vụ nhật ký kiểm duyệt. */
+
+  /** Ẩn bài vi phạm kèm lý do kiểm duyệt. */
   const hidePost = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!hideTarget || !selected) return;
+    if (!hideTarget) return;
     try {
       await apiRequest(`/instructor/forum/posts/${hideTarget.id}/hide`, { method: "POST", roleCode: session.roleCode, body: JSON.stringify({ reason: hideReason }) });
-      setHideTarget(null); setHideReason(""); notify("Đã ẩn phản hồi và ghi lý do kiểm duyệt."); await choose(selected);
-    } catch (error) { notify(error instanceof Error ? error.message : "Không ẩn được phản hồi.", "error"); }
+      setHideTarget(null);
+      setHideReason("");
+      notify("Đã ẩn bài viết.");
+      await refreshThread();
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Không ẩn được bài viết.", "error");
+    }
   };
-  /** Gửi báo cáo nội dung vào hàng đợi xử lý của quản trị viên. */
+
+  /** Gửi báo cáo chủ đề hoặc bài viết vào hàng đợi kiểm duyệt. */
   const report = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!reportTarget) return;
@@ -230,24 +308,18 @@ export default function ForumPage() {
       await apiRequest("/learner/content-reports", {
         method: "POST",
         roleCode: session.roleCode,
-        body: JSON.stringify({
-          targetType: "TOPIC",
-          targetId: reportTarget.id,
-          reason: reportForm.reason,
-          details: reportForm.details,
-        }),
+        body: JSON.stringify({ targetType: reportTarget.type, targetId: reportTarget.id, reason: reportForm.reason, details: reportForm.details }),
       });
       notify("Đã gửi báo cáo tới quản lý.");
       setReportTarget(null);
       setReportForm({ reason: "Nội dung không phù hợp", details: "" });
+      await load();
     } catch (error) {
-      notify(
-        error instanceof Error ? error.message : "Không gửi được báo cáo.",
-        "error",
-      );
+      notify(error instanceof Error ? error.message : "Không gửi được báo cáo.", "error");
     }
   };
-  /** Mở hồ sơ kiểm duyệt và nạp ngữ cảnh nội dung bị báo cáo. */
+
+  /** Nhận xử lý báo cáo và nạp ngữ cảnh nội dung bị báo cáo. */
   const openModeration = async (item: ContentReport) => {
     try {
       setSubmitting(true);
@@ -265,7 +337,8 @@ export default function ForumPage() {
       setSubmitting(false);
     }
   };
-  /** Kết luận báo cáo bằng quyết định và biện pháp xử lý được chọn. */
+
+  /** Kết luận báo cáo bằng biện pháp xử lý được chọn. */
   const resolve = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!moderationTarget) return;
@@ -282,7 +355,8 @@ export default function ForumPage() {
       setSubmitting(false);
     }
   };
-  /** Gửi khiếu nại đối với quyết định kiểm duyệt để chuyển sang vòng xem xét tiếp theo. */
+
+  /** Gửi kháng nghị đối với kết quả xử lý báo cáo. */
   const appeal = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!appealTarget) return;
@@ -299,43 +373,79 @@ export default function ForumPage() {
       setSubmitting(false);
     }
   };
+
+  /** Vẽ một bài cùng các trả lời của nó, thụt vào theo cấp. */
+  const renderPost = (item: ForumPost, depth: number): React.ReactNode => {
+    const removed = Boolean(item.deletedAt) || item.status === "HIDDEN";
+    const mine = item.authorId === session.user.id;
+    const canAct = !removed && !selected?.isLocked && selected?.status === "VISIBLE";
+    return (
+      <div className={depth ? "ml-4 border-l-2 border-[var(--rule)] pl-4 sm:ml-6" : "border-b border-[var(--rule)] last:border-b-0"} key={item.id}>
+        <article className="py-3">
+          <AuthorLine edited={Boolean(item.editedAt)} isInstructor={item.authorIsInstructor} name={item.authorName ?? item.authorId} time={item.createdAt} />
+          {removed ? (
+            <p className="mt-1 text-sm italic text-[var(--ink-muted)]">{item.deletedAt ? "Bài viết đã bị xóa." : "Bài viết đã bị ẩn."}</p>
+          ) : (
+            <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6">{item.body}</p>
+          )}
+          {!removed && item.mentionedUsers?.length ? (
+            <p className="mt-1 text-xs font-bold text-violet-700">{item.mentionedUsers.map((user) => `@${user.displayName}`).join(" ")}</p>
+          ) : null}
+          {!removed && item.attachments?.length ? (
+            <div className="mt-2 flex flex-wrap gap-2">
+              {item.attachments.map((file) => (
+                <Link className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-muted)] px-2.5 py-1 text-xs font-bold text-sky-700" href={`/materials?materialId=${encodeURIComponent(file.id)}`} key={file.id}>
+                  <Paperclip size={12} />{file.name}
+                </Link>
+              ))}
+            </div>
+          ) : null}
+          {!removed ? (
+            <div className="mt-1 flex flex-wrap gap-1">
+              {canParticipate && canAct && depth < MAX_REPLY_DEPTH ? <button className="action-link" onClick={() => setReplyTo(item)} type="button"><Reply size={12} />Trả lời</button> : null}
+              {mine && canParticipate && canAct ? (
+                <>
+                  <button className="action-link" onClick={() => setEditing({ kind: "POST", id: item.id, title: "", body: item.body })} type="button"><Pencil size={12} />Sửa</button>
+                  <button className="action-link text-rose-700" onClick={() => void deletePost(item)} type="button"><Trash2 size={12} />Xóa</button>
+                </>
+              ) : null}
+              {canModerate ? <button className="action-link text-rose-700" onClick={() => setHideTarget(item)} type="button"><EyeOff size={12} />Ẩn</button> : null}
+              {learner && !mine ? <button className="action-link" onClick={() => setReportTarget({ type: "POST", id: item.id, label: item.body.slice(0, 80) })} type="button"><Flag size={12} />Báo cáo</button> : null}
+            </div>
+          ) : null}
+        </article>
+        {(repliesByParent.get(item.id) ?? []).map((child) => renderPost(child, depth + 1))}
+      </div>
+    );
+  };
+
   if (!allowed) return <AccessDenied />;
+  const selectedMine = selected?.authorId === session.user.id;
+  const composerOpen = Boolean(selected && canParticipate && !selected.isLocked && selected.status === "VISIBLE");
   return (
     <div className="mx-auto max-w-7xl px-5 py-8 md:px-8 md:py-10">
       <PageHeader
         eyebrow="Community Learning"
         title="Diễn đàn trao đổi"
-        description="Thảo luận theo lớp, phản hồi theo luồng và kiểm duyệt nội dung có truy vết."
-        actions={
-          instructor || learner ? (
-            <Button onClick={() => setOpen(true)}>
-              <Plus size={17} />
-              Mở chủ đề
-            </Button>
-          ) : undefined
-        }
+        description="Thảo luận theo lớp, trả lời theo luồng và điều phối nội dung."
+        actions={canParticipate ? (
+          <Button onClick={() => { setForm((current) => ({ ...current, classId: current.classId || classFilter })); setOpen(true); }} type="button">
+            <Plus size={17} />Mở chủ đề
+          </Button>
+        ) : undefined}
       />
       {manager && reports.length ? (
         <section className="mb-7">
-          <h2 className="mb-3 text-lg font-extrabold tracking-tight text-rose-700">
-            Báo cáo cần xử lý
-          </h2>
+          <h2 className="mb-3 text-lg font-extrabold tracking-tight text-rose-700">Báo cáo cần xử lý</h2>
           <div className="divide-y divide-rose-200 border-y border-rose-200 bg-rose-50">
             {reports.map((item) => (
-              <div
-                className="flex items-center justify-between gap-4 p-4"
-                key={item.id}
-              >
+              <div className="flex items-center justify-between gap-4 p-4" key={item.id}>
                 <div>
-                  <p className="text-sm font-bold">{item.reason}</p>
+                  <p className="text-sm font-bold">{item.targetType === "TOPIC" ? "Chủ đề" : "Bài viết"} · {item.reason}</p>
                   <p className="text-xs text-slate-500">{item.details}</p>
                 </div>
                 {["OPEN", "IN_REVIEW"].includes(item.status) ? (
-                  <Button
-                    disabled={submitting}
-                    onClick={() => void openModeration(item)}
-                    variant="secondary"
-                  >
+                  <Button disabled={submitting} onClick={() => void openModeration(item)} type="button" variant="secondary">
                     <Eye size={15} /> {item.status === "OPEN" ? "Nhận xử lý" : "Mở hồ sơ"}
                   </Button>
                 ) : (
@@ -346,186 +456,189 @@ export default function ForumPage() {
           </div>
         </section>
       ) : null}
-      {learner && reports.length ? <div className="mb-6 space-y-2 border-y border-slate-200 py-3">{reports.map((item) => <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-600" key={item.id}><span className="inline-flex items-center gap-2"><Flag size={13} className="text-rose-600" />{item.reason}<StatusBadge status={item.status} /></span>{(["RESOLVED", "REJECTED"].includes(item.status) && !item.appealedAt) ? <Button className="px-3 text-xs" onClick={() => setAppealTarget(item)} variant="ghost">Kháng nghị</Button> : null}</div>)}</div> : null}
+      {learner && reports.length ? (
+        <div className="mb-6 space-y-2 border-y border-slate-200 py-3">
+          {reports.map((item) => (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-600" key={item.id}>
+              <span className="inline-flex items-center gap-2"><Flag size={13} className="text-rose-600" />{item.reason}<StatusBadge status={item.status} /></span>
+              {["RESOLVED", "REJECTED"].includes(item.status) && !item.appealedAt ? <Button className="px-3 text-xs" onClick={() => setAppealTarget(item)} type="button" variant="ghost">Kháng nghị</Button> : null}
+            </div>
+          ))}
+        </div>
+      ) : null}
       <SectionState loading={loading} empty={topics.length === 0}>
         <div className="grid gap-6 lg:grid-cols-[.85fr_1.15fr]">
-          <div className="overflow-hidden border-y border-[var(--rule-strong)] bg-[var(--surface)]/65">
-            {topicPagination.pageItems.map((topic) => (
-              <article className={`data-row border-b border-[var(--rule)] last:border-b-0 ${selected?.id === topic.id ? "bg-[var(--accent-soft)]" : "bg-transparent"}`} key={topic.id}>
-              <button
-                aria-pressed={selected?.id === topic.id}
-                className="w-full p-5 pb-3 text-left"
-                onClick={() => void choose(topic)}
-                type="button"
-              >
-                <div className="flex items-center gap-2 text-xs font-bold text-sky-700">
-                  {topic.isPinned ? (
-                    <Pin size={13} />
-                  ) : (
-                    <MessageCircle size={13} />
-                  )}{" "}
-                  {classes.find((c) => c.id === topic.classId)?.code ??
-                    "Lớp học"}
-                </div>
-                <h2 className="mt-2 text-lg font-extrabold">{topic.title}</h2>
-                <p className="mt-2 line-clamp-2 text-sm leading-6 text-slate-500">
-                  {topic.body}
-                </p>
-              </button>
-              {learner ? <button className="action-link mb-3 ml-3" onClick={() => setReportTarget(topic)} type="button"><Flag size={13} />Báo cáo</button> : null}
-              </article>
-            ))}
-            <Pagination className="mx-4 mb-4" itemLabel="chủ đề" onPageChange={topicPagination.setPage} onPageSizeChange={topicPagination.setPageSize} page={topicPagination.page} pageSize={topicPagination.pageSize} totalItems={topicPagination.totalItems} />
+          <div className="min-w-0">
+            <div className="mb-3 grid gap-2 sm:grid-cols-2">
+              <select aria-label="Lọc theo lớp" className={inputClass} value={classFilter} onChange={(event) => { setClassFilter(event.target.value); topicPagination.setPage(1); }}>
+                <option value="">Tất cả lớp</option>
+                {classes.map((item) => <option key={item.id} value={item.id}>{item.code} — {item.name}</option>)}
+              </select>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ink-muted)]" size={16} />
+                <input aria-label="Tìm chủ đề" className={`${inputClass} pl-9`} placeholder="Tìm chủ đề…" value={topicQuery} onChange={(event) => { setTopicQuery(event.target.value); topicPagination.setPage(1); }} />
+              </div>
+            </div>
+            <div className="overflow-hidden border-y border-[var(--rule-strong)] bg-[var(--surface)]/65">
+              {topicPagination.pageItems.length ? topicPagination.pageItems.map((topic) => (
+                <button
+                  aria-pressed={selected?.id === topic.id}
+                  className={`block w-full border-b border-[var(--rule)] p-4 text-left last:border-b-0 ${selected?.id === topic.id ? "bg-[var(--accent-soft)]" : "hover:bg-[var(--surface-muted)]"}`}
+                  key={topic.id}
+                  onClick={() => void choose(topic)}
+                  type="button"
+                >
+                  <span className="flex flex-wrap items-center gap-2 text-xs font-bold text-sky-700">
+                    {topic.isPinned ? <Pin size={13} /> : <MessageCircle size={13} />}
+                    {classes.find((item) => item.id === topic.classId)?.code ?? "Lớp học"}
+                    {topic.isLocked ? <Lock className="text-[var(--ink-muted)]" size={13} /> : null}
+                    {topic.status === "HIDDEN" ? <StatusBadge status="HIDDEN" /> : null}
+                  </span>
+                  <span className="mt-1.5 block font-heading text-base font-extrabold leading-snug">{topic.title}</span>
+                  <span className="mt-1 block text-xs text-[var(--ink-muted)]">
+                    {topic.authorName ?? topic.authorId} · {topic.replyCount ?? 0} trả lời · {formatTime(topic.lastActivityAt ?? topic.createdAt)}
+                  </span>
+                </button>
+              )) : <p className="p-6 text-center text-sm text-[var(--ink-muted)]">Không có chủ đề phù hợp.</p>}
+              <Pagination className="mx-4 mb-4" itemLabel="chủ đề" onPageChange={topicPagination.setPage} onPageSizeChange={topicPagination.setPageSize} page={topicPagination.page} pageSize={topicPagination.pageSize} totalItems={topicPagination.totalItems} />
+            </div>
           </div>
-          <section className="min-h-80 border-y border-[var(--rule-strong)] bg-[var(--surface)]/65 p-5">
+          <section className="min-h-80 min-w-0 border-y border-[var(--rule-strong)] bg-[var(--surface)]/65 p-5">
             {selected ? (
               <>
-                <h2 className="font-heading text-xl font-extrabold">
-                  {selected.title}
-                </h2>
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <StatusBadge status={selected.isLocked ? "LOCKED" : "ACTIVE"} />
-                  {selected.isPinned ? <span className="inline-flex items-center gap-1 text-xs font-bold text-sky-700"><Pin size={13} />Đã ghim</span> : null}
-                  {instructor ? <><Button className="px-3 text-xs" onClick={() => setTopicAction({ isLocked: !selected.isLocked, label: selected.isLocked ? "Mở khóa chủ đề" : "Khóa chủ đề" })} variant="secondary">{selected.isLocked ? <Unlock size={14} /> : <Lock size={14} />}{selected.isLocked ? "Mở khóa" : "Khóa"}</Button><Button className="px-3 text-xs" onClick={() => setTopicAction({ isPinned: !selected.isPinned, label: selected.isPinned ? "Bỏ ghim chủ đề" : "Ghim chủ đề" })} variant="ghost"><Pin size={14} />{selected.isPinned ? "Bỏ ghim" : "Ghim"}</Button></> : null}
+                <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-sky-700">
+                  {selectedClass ? <span>{selectedClass.code} — {selectedClass.name}</span> : null}
+                  {selected.isPinned ? <span className="inline-flex items-center gap-1"><Pin size={13} />Đã ghim</span> : null}
+                  {selected.isLocked ? <StatusBadge status="LOCKED" /> : null}
+                  {selected.status === "HIDDEN" ? <StatusBadge status="HIDDEN" /> : null}
                 </div>
-                <p className="mt-2 text-sm leading-6 text-slate-600">
-                  {selected.body}
-                </p>
-                <div className="my-5 border-t border-slate-100" />
-                <div className="space-y-3">
-                  {posts.length ? (
-                    postPagination.pageItems.map((item) => (
-                      <article className={`border-b border-[var(--rule)] py-4 last:border-b-0 ${item.parentId ? "ml-6 border-t border-sky-200 pl-4" : ""}`} key={item.id}>
-                        <p className="text-sm leading-6">{item.body}</p>
-                        {item.mentionedUserIds.length ? (
-                          <p className="mt-2 text-xs font-bold text-violet-700">
-                            Nhắc: {item.mentionedUserIds.map((userId) => `@${userId}`).join(", ")}
-                          </p>
-                        ) : null}
-                        {item.attachmentIds.length ? (
-                          <div className="mt-2 flex flex-wrap gap-2">
-                            {item.attachmentIds.map((materialId) => (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface)] px-2.5 py-1 text-xs font-bold text-sky-700" key={materialId}>
-                                <Paperclip size={12} />
-                                {materials.find((material) => material.id === materialId)?.name ?? materialId}
-                              </span>
-                            ))}
-                          </div>
-                        ) : null}
-                        <p className="mt-2 text-[10px] font-bold text-slate-400">
-                          {new Date(item.createdAt).toLocaleString(activeLocale())}{item.editedAt ? ` · đã sửa ${item.editCount ?? 1} lần` : ""}{item.deletedAt ? " · đã xóa mềm" : ""}
-                        </p>
-                        {!item.deletedAt && item.status === "VISIBLE" ? <div className="mt-2 flex flex-wrap gap-1">{learner && !selected.isLocked ? <><button className="action-link" onClick={() => setReplyTo(item)} type="button">Trả lời</button>{item.authorId === session.user.id ? <><button className="action-link text-amber-700" onClick={() => { setEditingPost(item); setEditBody(item.body); }} type="button"><Pencil size={12} />Sửa</button><button className="action-link text-rose-700" onClick={() => void deletePost(item)} type="button"><Trash2 size={12} />Xóa</button></> : null}</> : null}{instructor ? <button className="action-link text-rose-700" onClick={() => setHideTarget(item)} type="button"><EyeOff size={12} />Ẩn có lý do</button> : null}</div> : null}
-                      </article>
-                    ))
-                  ) : (
-                    <p className="text-sm text-slate-400">Chưa có phản hồi.</p>
-                  )}
+                <h2 className="mt-2 font-heading text-xl font-extrabold">{selected.title}</h2>
+                <div className="mt-2">
+                  <AuthorLine edited={Boolean(selected.editedAt)} isInstructor={selected.authorIsInstructor} name={selected.authorName ?? selected.authorId} time={selected.createdAt} />
                 </div>
-                <Pagination itemLabel="phản hồi" onPageChange={postPagination.setPage} onPageSizeChange={postPagination.setPageSize} page={postPagination.page} pageSize={postPagination.pageSize} totalItems={postPagination.totalItems} />
-                {learner ? (
-                  <form className="mt-5" onSubmit={(e) => void createPost(e)}>
-                    {replyTo ? <div className="mb-2 flex items-center justify-between rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-800"><span>Đang trả lời: {replyTo.body.slice(0, 60)}</span><button className="action-link" onClick={() => setReplyTo(null)} type="button">Hủy</button></div> : null}
-                    <div className="flex gap-2">
-                    <input
-                      className={inputClass}
-                      minLength={2}
-                      required
-                      placeholder={replyTo ? "Viết câu trả lời…" : "Viết phản hồi…"}
-                      value={post}
-                      onChange={(e) => setPost(e.target.value)}
-                    />
-                    <Button aria-label="Gửi phản hồi" type="submit">
-                      <Send size={16} />
-                    </Button>
-                    </div>
-                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                      <Field label="Đính kèm học liệu đã phát hành">
-                        <MaterialSearchControls search={materialSearch} />
-                        <select
-                          className={inputClass}
-                          multiple
-                          size={Math.min(4, Math.max(2, materials.filter((item) => item.classId === selected.classId).length))}
-                          value={attachmentIds}
-                          onChange={(event) => setAttachmentIds([...attachmentIds.filter((id) => !materials.some((item) => item.id === id)), ...Array.from(event.target.selectedOptions, (option) => option.value)])}
-                        >
-                          {materials.filter((item) => item.classId === selected.classId).map((item) => (
-                            <option key={item.id} value={item.id}>{item.name}</option>
+                <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-[var(--ink)]">{selected.body}</p>
+                <div className="mt-3 flex flex-wrap gap-1">
+                  {selectedMine && canParticipate && !selected.isLocked ? (
+                    <>
+                      <Button className="px-3 text-xs" onClick={() => setEditing({ kind: "TOPIC", id: selected.id, title: selected.title, body: selected.body })} type="button" variant="ghost"><Pencil size={14} />Sửa</Button>
+                      <Button className="px-3 text-xs" onClick={() => void deleteTopic(selected)} type="button" variant="ghost"><Trash2 size={14} />Xóa</Button>
+                    </>
+                  ) : null}
+                  {canModerate ? (
+                    <>
+                      <Button className="px-3 text-xs" onClick={() => setTopicAction({ isPinned: !selected.isPinned, label: selected.isPinned ? "Bỏ ghim chủ đề" : "Ghim chủ đề" })} type="button" variant="ghost"><Pin size={14} />{selected.isPinned ? "Bỏ ghim" : "Ghim"}</Button>
+                      <Button className="px-3 text-xs" onClick={() => setTopicAction({ isLocked: !selected.isLocked, label: selected.isLocked ? "Mở khóa chủ đề" : "Khóa chủ đề" })} type="button" variant="ghost">{selected.isLocked ? <Unlock size={14} /> : <Lock size={14} />}{selected.isLocked ? "Mở khóa" : "Khóa"}</Button>
+                      <Button className="px-3 text-xs" onClick={() => setTopicAction({ isHidden: selected.status === "VISIBLE", label: selected.status === "VISIBLE" ? "Ẩn chủ đề" : "Hiện lại chủ đề" })} type="button" variant="ghost">{selected.status === "VISIBLE" ? <EyeOff size={14} /> : <Eye size={14} />}{selected.status === "VISIBLE" ? "Ẩn" : "Hiện lại"}</Button>
+                    </>
+                  ) : null}
+                  {learner && !selectedMine ? <Button className="px-3 text-xs" onClick={() => setReportTarget({ type: "TOPIC", id: selected.id, label: selected.title })} type="button" variant="ghost"><Flag size={14} />Báo cáo</Button> : null}
+                </div>
+                <h3 className="mt-6 border-b border-[var(--rule-strong)] pb-2 text-sm font-extrabold">{posts.filter((item) => !item.deletedAt && item.status === "VISIBLE").length} trả lời</h3>
+                {rootPosts.length ? (
+                  <div>{postPagination.pageItems.map((item) => renderPost(item, 0))}</div>
+                ) : (
+                  <p className="py-6 text-sm text-[var(--ink-muted)]">Chưa có bài viết nào. Hãy mở đầu cuộc thảo luận.</p>
+                )}
+                <Pagination itemLabel="bài viết" onPageChange={postPagination.setPage} onPageSizeChange={postPagination.setPageSize} page={postPagination.page} pageSize={postPagination.pageSize} totalItems={postPagination.totalItems} />
+                {composerOpen ? (
+                  <form className="mt-5 border-t border-[var(--rule)] pt-4" onSubmit={(event) => void createPost(event)}>
+                    {replyTo ? (
+                      <div className="mb-2 flex items-center justify-between gap-3 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-800">
+                        <span className="truncate">Đang trả lời {replyTo.authorName ?? replyTo.authorId}: {replyTo.body.slice(0, 60)}</span>
+                        <button className="action-link" onClick={() => setReplyTo(null)} type="button">Hủy</button>
+                      </div>
+                    ) : null}
+                    <textarea aria-label="Nội dung bài viết" className={inputClass} maxLength={5000} minLength={2} placeholder={replyTo ? "Viết câu trả lời…" : "Viết bài trong chủ đề…"} required rows={3} value={post} onChange={(event) => setPost(event.target.value)} />
+                    {mentions.length || attachments.length ? (
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {mentions.map((member) => (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2.5 py-1 text-xs font-bold text-violet-700" key={member.id}>
+                            @{member.displayName}
+                            <button aria-label={`Bỏ nhắc ${member.displayName}`} onClick={() => setMentions((current) => current.filter((item) => item.id !== member.id))} type="button"><X size={12} /></button>
+                          </span>
+                        ))}
+                        {attachments.map((file) => (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-700" key={file.id}>
+                            <Paperclip size={12} />{file.name}
+                            <button aria-label={`Bỏ đính kèm ${file.name}`} onClick={() => setAttachments((current) => current.filter((item) => item.id !== file.id))} type="button"><X size={12} /></button>
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+                    {composerTool === "mention" ? (
+                      <div className="mt-2">
+                        <SearchableSelect
+                          aria-label="Chọn người để nhắc tên"
+                          onChange={(value) => {
+                            const member = members.find((item) => item.id === value);
+                            if (member) setMentions((current) => [...current, member].slice(0, 10));
+                          }}
+                          options={members.filter((member) => member.id !== session.user.id && !mentions.some((item) => item.id === member.id)).map((member) => ({ value: member.id, label: member.displayName, description: member.isInstructor ? "Giảng viên" : "Học viên" }))}
+                          placeholder="Gõ tên thành viên lớp…"
+                          value=""
+                        />
+                      </div>
+                    ) : null}
+                    {composerTool === "attach" ? (
+                      <div className="mt-2">
+                        <input aria-label="Tìm học liệu để đính kèm" className={inputClass} placeholder="Gõ tên học liệu…" value={materialSearch.query} onChange={(event) => materialSearch.setQuery(event.target.value)} />
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {attachableMaterials.slice(0, 8).map((material) => (
+                            <button className="inline-flex items-center gap-1 rounded-full border border-[var(--rule)] px-2.5 py-1 text-xs font-bold hover:bg-[var(--surface-muted)]" key={material.id} onClick={() => setAttachments((current) => [...current, { id: material.id, name: material.name }].slice(0, 5))} type="button">
+                              <Plus size={12} />{material.name}
+                            </button>
                           ))}
-                        </select>
-                      </Field>
-                      <Field label="Nhắc thành viên trong lớp">
-                        <select
-                          className={inputClass}
-                          multiple
-                          size={Math.min(4, Math.max(2, (classes.find((item) => item.id === selected.classId)?.learnerIds.length ?? 0) + (classes.find((item) => item.id === selected.classId)?.instructorIds.length ?? 0)))}
-                          value={mentionedUserIds}
-                          onChange={(event) => setMentionedUserIds(Array.from(event.target.selectedOptions, (option) => option.value))}
-                        >
-                          {[...(classes.find((item) => item.id === selected.classId)?.learnerIds ?? []), ...(classes.find((item) => item.id === selected.classId)?.instructorIds ?? [])]
-                            .filter((userId) => userId !== session.user.id)
-                            .map((userId) => <option key={userId} value={userId}>{userId}</option>)}
-                        </select>
-                      </Field>
+                          {!attachableMaterials.length ? <p className="text-xs text-[var(--ink-muted)]">Không tìm thấy học liệu phù hợp.</p> : null}
+                        </div>
+                      </div>
+                    ) : null}
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap gap-1">
+                        <Button onClick={() => setComposerTool((current) => (current === "mention" ? "" : "mention"))} type="button" variant="ghost"><AtSign size={14} />Nhắc tên</Button>
+                        <Button onClick={() => setComposerTool((current) => (current === "attach" ? "" : "attach"))} type="button" variant="ghost"><Paperclip size={14} />Đính kèm học liệu</Button>
+                      </div>
+                      <Button disabled={submitting || post.trim().length < 2} loading={submitting} type="submit"><Send size={15} />{replyTo ? "Gửi trả lời" : "Đăng bài"}</Button>
                     </div>
                   </form>
+                ) : canParticipate ? (
+                  <p className="mt-5 border-t border-[var(--rule)] pt-4 text-sm text-[var(--ink-muted)]">
+                    {selected.isLocked ? "Chủ đề đã khóa, không thể đăng bài mới." : "Chủ đề đang bị ẩn nên không thể đăng bài."}
+                  </p>
                 ) : null}
               </>
             ) : (
-              <div className="grid h-full min-h-64 place-items-center text-center text-sm text-slate-400">
-                Chọn một chủ đề để đọc thảo luận.
-              </div>
+              <div className="grid h-full min-h-64 place-items-center text-center text-sm text-slate-400">Chọn một chủ đề để đọc thảo luận.</div>
             )}
           </section>
         </div>
       </SectionState>
       <Modal open={open} onClose={() => setOpen(false)} title="Mở chủ đề">
-        <form className="space-y-4" onSubmit={(e) => void createTopic(e)}>
+        <form className="space-y-4" onSubmit={(event) => void createTopic(event)}>
           <Field label="Lớp học">
             <SearchableSelect aria-label="Tìm và chọn lớp mở chủ đề" onChange={(value) => setForm({ ...form, classId: value })} options={classes.map((item) => ({ value: item.id, label: `${item.code} — ${item.name}`, description: item.term, keywords: item.id }))} placeholder="Gõ mã hoặc tên lớp để lọc…" value={form.classId} />
           </Field>
-          <Field label="Tiêu đề">
-            <input
-              className={inputClass}
-              required
-              value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
-            />
-          </Field>
-          <Field label="Nội dung">
-            <textarea
-              className={inputClass}
-              minLength={5}
-              required
-              rows={4}
-              value={form.body}
-              onChange={(e) => setForm({ ...form, body: e.target.value })}
-            />
-          </Field>
-          <Field label="Thẻ">
-            <input
-              className={inputClass}
-              value={form.tags}
-              onChange={(e) => setForm({ ...form, tags: e.target.value })}
-            />
-          </Field>
+          <Field label="Tiêu đề"><input className={inputClass} maxLength={255} minLength={3} required value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></Field>
+          <Field label="Nội dung"><textarea className={inputClass} minLength={5} required rows={5} value={form.body} onChange={(event) => setForm({ ...form, body: event.target.value })} /></Field>
+          <Field label="Thẻ — ngăn cách bằng dấu phẩy"><input className={inputClass} value={form.tags} onChange={(event) => setForm({ ...form, tags: event.target.value })} /></Field>
           {instructor ? (
             <label className="flex min-h-11 items-center gap-3 text-sm font-bold">
-              <input
-                className="size-5 accent-sky-600"
-                type="checkbox"
-                checked={form.isPinned}
-                onChange={(e) =>
-                  setForm({ ...form, isPinned: e.target.checked })
-                }
-              />
+              <input checked={form.isPinned} className="size-5 accent-sky-600" onChange={(event) => setForm({ ...form, isPinned: event.target.checked })} type="checkbox" />
               Ghim chủ đề
             </label>
           ) : null}
-          <Button disabled={!form.classId} type="submit">Tạo chủ đề</Button>
+          <Button disabled={!form.classId || submitting} loading={submitting} type="submit">Tạo chủ đề</Button>
         </form>
       </Modal>
-      <Modal open={Boolean(reportTarget)} onClose={() => setReportTarget(null)} title="Báo cáo nội dung" description="Quản lý sẽ nhận đúng chủ đề, lý do và mô tả; báo cáo trùng đang mở sẽ bị chặn.">
+      <Modal open={Boolean(editing)} onClose={() => setEditing(null)} title={editing?.kind === "TOPIC" ? "Sửa chủ đề" : "Sửa bài viết"}>
+        {editing ? (
+          <form className="space-y-4" onSubmit={(event) => void saveEdit(event)}>
+            {editing.kind === "TOPIC" ? <Field label="Tiêu đề"><input className={inputClass} maxLength={255} minLength={3} required value={editing.title} onChange={(event) => setEditing({ ...editing, title: event.target.value })} /></Field> : null}
+            <Field label="Nội dung"><textarea className={inputClass} minLength={editing.kind === "TOPIC" ? 5 : 2} required rows={5} value={editing.body} onChange={(event) => setEditing({ ...editing, body: event.target.value })} /></Field>
+            <Button loading={submitting} type="submit"><Pencil size={14} />Lưu chỉnh sửa</Button>
+          </form>
+        ) : null}
+      </Modal>
+      <Modal open={Boolean(reportTarget)} onClose={() => setReportTarget(null)} title={reportTarget?.type === "POST" ? "Báo cáo bài viết" : "Báo cáo chủ đề"} description={reportTarget?.label}>
         <form className="space-y-4" onSubmit={(event) => void report(event)}>
           <Field label="Lý do"><select className={inputClass} value={reportForm.reason} onChange={(event) => setReportForm({ ...reportForm, reason: event.target.value })}><option>Nội dung không phù hợp</option><option>Spam</option><option>Quấy rối</option><option>Thông tin sai lệch</option></select></Field>
           <Field label="Mô tả / bằng chứng"><textarea className={inputClass} minLength={3} required rows={4} value={reportForm.details} onChange={(event) => setReportForm({ ...reportForm, details: event.target.value })} /></Field>
@@ -533,30 +646,36 @@ export default function ForumPage() {
         </form>
       </Modal>
       <Modal open={Boolean(moderationTarget)} onClose={() => { setModerationTarget(null); setModerationContext(null); }} title="Hồ sơ kiểm duyệt" description="Đọc nội dung trong ngữ cảnh trước khi quyết định; mọi hành động đều được lưu lịch sử.">
-        {moderationContext ? <form className="space-y-5" onSubmit={(event) => void resolve(event)}>
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-6">
-            <div className="flex flex-wrap items-center justify-between gap-2"><strong>{moderationContext.topicTitle}</strong><StatusBadge status={moderationTarget?.status ?? "IN_REVIEW"} /></div>
-            <p className="mt-2 text-slate-700">{moderationContext.targetBody}</p>
-            <p className="mt-3 text-xs text-slate-500">Người đăng: {moderationContext.targetAuthorId} · Lớp: {moderationContext.classId} · {moderationContext.surroundingPosts.length} phản hồi trong ngữ cảnh</p>
-          </div>
-          {moderationTarget?.appealReason ? <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm"><strong>Kháng nghị:</strong> {moderationTarget.appealReason}</div> : null}
-          <Field label="Hành động"><select className={inputClass} value={moderationForm.action} onChange={(event) => setModerationForm({ ...moderationForm, action: event.target.value })}><option value="HIDE_CONTENT">Ẩn nội dung vi phạm</option><option value="KEEP_CONTENT">Giữ nội dung / bác báo cáo</option><option value="ESCALATE_ADMIN">Chuyển cấp quản trị hệ thống</option></select></Field>
-          <Field label="Kết luận và căn cứ"><textarea className={inputClass} minLength={3} required rows={4} value={moderationForm.resolution} onChange={(event) => setModerationForm({ ...moderationForm, resolution: event.target.value })} /></Field>
-          <Button loading={submitting} type="submit"><ShieldCheck size={16} />Lưu kết quả</Button>
-          {moderationTarget?.actions.length ? <div><p className="text-xs font-extrabold uppercase tracking-widest text-slate-500">Lịch sử hồ sơ</p><div className="mt-2 space-y-2">{moderationTarget.actions.map((action) => <p className="text-xs text-slate-600" key={action.id}>{action.action} · {action.previousStatus} → {action.nextStatus} · {action.reason}</p>)}</div></div> : null}
-        </form> : <p className="text-sm text-slate-500">Đang tải ngữ cảnh báo cáo…</p>}
+        {moderationContext ? (
+          <form className="space-y-5" onSubmit={(event) => void resolve(event)}>
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-6">
+              <div className="flex flex-wrap items-center justify-between gap-2"><strong>{moderationContext.topicTitle}</strong><StatusBadge status={moderationTarget?.status ?? "IN_REVIEW"} /></div>
+              <p className="mt-2 whitespace-pre-wrap text-slate-700">{moderationContext.targetBody}</p>
+              <p className="mt-3 text-xs text-slate-500">Người đăng: {moderationContext.targetAuthorName ?? moderationContext.targetAuthorId} · Lớp: {moderationContext.className ?? moderationContext.classId} · {moderationContext.surroundingPosts.length} bài trong chủ đề</p>
+            </div>
+            {moderationTarget?.appealReason ? <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm"><strong>Kháng nghị:</strong> {moderationTarget.appealReason}</div> : null}
+            <Field label="Hành động"><select className={inputClass} value={moderationForm.action} onChange={(event) => setModerationForm({ ...moderationForm, action: event.target.value })}><option value="HIDE_CONTENT">Ẩn nội dung vi phạm</option><option value="KEEP_CONTENT">Giữ nội dung / bác báo cáo</option><option value="ESCALATE_ADMIN">Chuyển cấp quản trị hệ thống</option></select></Field>
+            <Field label="Kết luận và căn cứ"><textarea className={inputClass} minLength={3} required rows={4} value={moderationForm.resolution} onChange={(event) => setModerationForm({ ...moderationForm, resolution: event.target.value })} /></Field>
+            <Button loading={submitting} type="submit"><ShieldCheck size={16} />Lưu kết quả</Button>
+            {moderationTarget?.actions.length ? (
+              <div>
+                <p className="text-xs font-extrabold uppercase tracking-widest text-slate-500">Lịch sử hồ sơ</p>
+                <div className="mt-2 space-y-2">
+                  {moderationTarget.actions.map((action) => <p className="text-xs text-slate-600" key={action.id}>{MODERATION_ACTION_LABELS[action.action] ?? action.action} · {action.reason}</p>)}
+                </div>
+              </div>
+            ) : null}
+          </form>
+        ) : <p className="text-sm text-slate-500">Đang tải ngữ cảnh báo cáo…</p>}
       </Modal>
       <Modal open={Boolean(appealTarget)} onClose={() => setAppealTarget(null)} title="Kháng nghị kết quả" description="Mỗi báo cáo chỉ được kháng nghị một lần; quản lý sẽ xem lại toàn bộ ngữ cảnh và lịch sử.">
         <form className="space-y-4" onSubmit={(event) => void appeal(event)}><Field label="Lý do kháng nghị"><textarea className={inputClass} minLength={10} required rows={4} value={appealReason} onChange={(event) => setAppealReason(event.target.value)} /></Field><Button loading={submitting} type="submit">Gửi kháng nghị</Button></form>
       </Modal>
-      <Modal open={Boolean(editingPost)} onClose={() => setEditingPost(null)} title="Sửa phản hồi" description="Bản nội dung trước được giữ trong lịch sử chỉnh sửa.">
-        <form className="space-y-4" onSubmit={(event) => void updatePost(event)}><Field label="Nội dung mới"><textarea className={inputClass} minLength={2} required rows={4} value={editBody} onChange={(event) => setEditBody(event.target.value)} /></Field><Button type="submit"><Pencil size={14} />Lưu chỉnh sửa</Button></form>
-      </Modal>
-      <Modal open={Boolean(topicAction)} onClose={() => setTopicAction(null)} title={topicAction?.label ?? "Điều phối chủ đề"} description="Khóa chỉ ngăn thao tác mới, không xóa các phản hồi hiện có.">
+      <Modal open={Boolean(topicAction)} onClose={() => setTopicAction(null)} title={topicAction?.label ?? "Điều phối chủ đề"} description="Khóa chỉ ngăn đăng bài mới; ẩn làm chủ đề biến khỏi danh sách của học viên.">
         <form className="space-y-4" onSubmit={(event) => void moderateTopic(event)}><Field label="Lý do điều phối"><textarea className={inputClass} minLength={5} required rows={3} value={topicReason} onChange={(event) => setTopicReason(event.target.value)} /></Field><Button type="submit"><ShieldCheck size={14} />Xác nhận</Button></form>
       </Modal>
-      <Modal open={Boolean(hideTarget)} onClose={() => setHideTarget(null)} title="Ẩn phản hồi" description="Nội dung được ẩn nhưng vị trí trong luồng thảo luận vẫn được giữ.">
-        <form className="space-y-4" onSubmit={(event) => void hidePost(event)}><Field label="Lý do kiểm duyệt"><textarea className={inputClass} minLength={5} required rows={3} value={hideReason} onChange={(event) => setHideReason(event.target.value)} /></Field><Button variant="danger" type="submit"><EyeOff size={14} />Ẩn phản hồi</Button></form>
+      <Modal open={Boolean(hideTarget)} onClose={() => setHideTarget(null)} title="Ẩn bài viết" description="Nội dung được ẩn nhưng vị trí trong luồng thảo luận vẫn được giữ.">
+        <form className="space-y-4" onSubmit={(event) => void hidePost(event)}><Field label="Lý do kiểm duyệt"><textarea className={inputClass} minLength={5} required rows={3} value={hideReason} onChange={(event) => setHideReason(event.target.value)} /></Field><Button variant="danger" type="submit"><EyeOff size={14} />Ẩn bài viết</Button></form>
       </Modal>
     </div>
   );

@@ -396,9 +396,14 @@ export class CreatePostDto {
 export class UpdatePostDto {
   @IsString() @MinLength(2) body!: string;
 }
+export class UpdateTopicDto {
+  @IsString() @MinLength(3) title!: string;
+  @IsString() @MinLength(5) body!: string;
+}
 export class ModerateTopicDto {
   @IsOptional() @IsBoolean() isLocked?: boolean;
   @IsOptional() @IsBoolean() isPinned?: boolean;
+  @IsOptional() @IsBoolean() isHidden?: boolean;
   @IsString() @MinLength(5) @MaxLength(500) reason!: string;
 }
 export class HideForumPostDto {

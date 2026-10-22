@@ -1955,13 +1955,53 @@ export class LearningService {
   /** Ghim hoặc khóa chủ đề với lý do bắt buộc và ghi audit người điều phối. */
   async moderateTopic(
     topicId: string,
-    input: { isLocked?: boolean; isPinned?: boolean; reason: string },
+    input: {
+      isLocked?: boolean;
+      isPinned?: boolean;
+      isHidden?: boolean;
+      reason: string;
+    },
     actorId = "usr-instructor",
+    actorRole = "INSTRUCTOR",
   ): Promise<ForumTopic> {
     return await forum_ops.moderateTopic(
       this.operationContext,
       topicId,
       input,
+      actorId,
+      actorRole,
+    );
+  }
+
+  /** Tác giả sửa tiêu đề và nội dung chủ đề của mình. */
+  async updateTopic(
+    topicId: string,
+    input: { title: string; body: string },
+    authorId: string,
+  ): Promise<ForumTopic> {
+    return await forum_ops.updateTopic(
+      this.operationContext,
+      topicId,
+      input,
+      authorId,
+    );
+  }
+
+  /** Tác giả xóa mềm chủ đề của mình. */
+  async deleteTopic(topicId: string, authorId: string): Promise<void> {
+    return await forum_ops.deleteTopic(this.operationContext, topicId, authorId);
+  }
+
+  /** Thành viên lớp để chọn người nhắc tên trong diễn đàn. */
+  async listForumMembers(
+    classId: string,
+    role: string,
+    actorId: string,
+  ): ReturnType<typeof forum_ops.listForumMembers> {
+    return await forum_ops.listForumMembers(
+      this.operationContext,
+      classId,
+      role,
       actorId,
     );
   }
@@ -2027,12 +2067,14 @@ export class LearningService {
     postId: string,
     rawReason: string,
     actorId = "usr-instructor",
+    actorRole = "INSTRUCTOR",
   ): Promise<ForumPost> {
     return await forum_ops.hidePost(
       this.operationContext,
       postId,
       rawReason,
       actorId,
+      actorRole,
     );
   }
 

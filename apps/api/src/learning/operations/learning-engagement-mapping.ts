@@ -30,6 +30,7 @@ export function mapTopic(
     isLocked: row.isLocked,
     status: row.status === "PUBLISHED" ? "VISIBLE" : "HIDDEN",
     createdAt: row.createdAt.toISOString(),
+    editedAt: row.editedAt?.toISOString(),
   };
 }
 

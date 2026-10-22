@@ -536,8 +536,14 @@ export interface LearningServiceContext {
   ): Promise<ForumTopic>;
   moderateTopic(
     topicId: string,
-    input: { isLocked?: boolean; isPinned?: boolean; reason: string },
+    input: {
+      isLocked?: boolean;
+      isPinned?: boolean;
+      isHidden?: boolean;
+      reason: string;
+    },
     actorId?: string,
+    actorRole?: string,
   ): Promise<ForumTopic>;
   listPosts(
     topicId: string,
@@ -562,6 +568,7 @@ export interface LearningServiceContext {
     postId: string,
     rawReason: string,
     actorId?: string,
+    actorRole?: string,
   ): Promise<ForumPost>;
   listNotifications(recipientId?: string): Promise<LearningNotification[]>;
   markNotificationRead(

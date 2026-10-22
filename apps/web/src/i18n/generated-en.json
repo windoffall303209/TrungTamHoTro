@@ -2923,5 +2923,8 @@
   "Cần nhập nội dung tin nhắn.": "Enter the message content.",
   "Chỉ người gửi mới sửa hoặc thu hồi được tin nhắn này.": "Only the sender can edit or recall this message.",
   "Không tìm thấy báo cáo tin nhắn.": "Message report not found.",
-  "Tin nhắn đã được thu hồi.": "The message has been recalled."
+  "Tin nhắn đã được thu hồi.": "The message has been recalled.",
+  "Bạn không thuộc lớp của chủ đề.": "You are not a member of this topic's class.",
+  "Cần chọn trạng thái khóa, ghim hoặc ẩn cần thay đổi.": "Choose the lock, pin or hide state to change.",
+  "Tệp đính kèm phải là học liệu đã phát hành của lớp hoặc dùng chung của môn.": "Attachments must be published materials of the class or shared materials of the course."
 }

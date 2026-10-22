@@ -327,6 +327,13 @@ export interface ForumTopic {
   isLocked: boolean;
   status: "VISIBLE" | "HIDDEN";
   createdAt: string;
+  editedAt?: string;
+  /** Chỉ dùng nội bộ: chủ đề tác giả đã xóa không còn hiện trong danh sách. */
+  deletedAt?: string;
+  authorName?: string;
+  authorIsInstructor?: boolean;
+  replyCount?: number;
+  lastActivityAt?: string;
 }
 
 export interface ForumPost {
@@ -342,6 +349,10 @@ export interface ForumPost {
   editedAt?: string;
   deletedAt?: string;
   editCount?: number;
+  authorName?: string;
+  authorIsInstructor?: boolean;
+  mentionedUsers?: Array<{ id: string; displayName: string }>;
+  attachments?: Array<{ id: string; name: string }>;
 }
 export interface ExamAnalytics {
   generatedAt: string;
@@ -414,8 +425,10 @@ export interface ModerationActionRecord {
 export interface ModerationContext {
   report: ContentReport;
   classId: string;
+  className?: string;
   topicTitle: string;
   targetAuthorId: string;
+  targetAuthorName?: string;
   targetBody: string;
   surroundingPosts: Array<
     Pick<ForumPost, "id" | "authorId" | "body" | "createdAt">

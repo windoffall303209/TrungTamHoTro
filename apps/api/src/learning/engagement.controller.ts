@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Param, Patch, Post, Query, StreamableFile, UploadedFile, UseInterceptors } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Get, HttpCode, Param, Patch, Post, Query, StreamableFile, UploadedFile, UseInterceptors } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { FileInterceptor } from "@nestjs/platform-express";
 import type { AuthenticatedSession } from "../auth/auth.service.js";
@@ -7,7 +7,7 @@ import { RequireAuthentication, RequirePermissions } from "../auth/require-permi
 import { fileContentDisposition, normalizeMultipartFileName } from "../infrastructure/file-transfer.js";
 import {
   AppealReportDto, AttachRecordingDto, CancelSessionDto, CompleteRecordingDto, CreateAttendanceAppealDto, CreatePostDto, CreateReportDto, CreateSessionDto, CreateTicketCommentDto, CreateTicketDto,
-  CreateProgressInterventionDto, CreateReportExportDto, CreateTopicDto, HideForumPostDto, ModerateTopicDto, ProgressQueryDto, ResolveAttendanceAppealDto, ResolveReportDto, RunOperationalReportDto, SyncAttendanceDto, TransferProgressInterventionDto, TransitionSessionDto, UpdateAttendanceDto, UpdatePostDto, UpdateProgressInterventionDto, UpdateSessionDto, UpdateTicketDto,
+  CreateProgressInterventionDto, CreateReportExportDto, CreateTopicDto, HideForumPostDto, ModerateTopicDto, UpdateTopicDto, ProgressQueryDto, ResolveAttendanceAppealDto, ResolveReportDto, RunOperationalReportDto, SyncAttendanceDto, TransferProgressInterventionDto, TransitionSessionDto, UpdateAttendanceDto, UpdatePostDto, UpdateProgressInterventionDto, UpdateSessionDto, UpdateTicketDto,
 } from "./learning.dto.js";
 import { LearningService } from "./learning.service.js";
 import type { ClassProgressReport, ContentReport, ExamAnalytics, ForumPost, ForumTopic, LearningNotification, LiveSession, ModerationContext, OperationalReport, ProgressIntervention, ReportExport, ReportRun, SupportAttachment, SupportTicket, TicketComment } from "./learning.types.js";
@@ -32,11 +32,23 @@ export class EngagementController {
 
   @Patch("instructor/forum/topics/:topicId") @RequirePermissions("forum:moderate")
   /** Cập nhật trạng thái ghim/khóa của chủ đề và lưu người điều phối. */
-  moderateTopic(@Param("topicId") topicId: string, @Body() input: ModerateTopicDto, @CurrentSession() session: AuthenticatedSession): Promise<ForumTopic> { return this.learning.moderateTopic(topicId, input, session.user.id); }
+  moderateTopic(@Param("topicId") topicId: string, @Body() input: ModerateTopicDto, @CurrentSession() session: AuthenticatedSession): Promise<ForumTopic> { return this.learning.moderateTopic(topicId, input, session.user.id, session.roleCode); }
+
+  @Patch("forum/topics/:topicId") @RequirePermissions("forum:post")
+  /** Tác giả sửa tiêu đề và nội dung chủ đề của mình. */
+  updateTopic(@Param("topicId") topicId: string, @Body() input: UpdateTopicDto, @CurrentSession() session: AuthenticatedSession): Promise<ForumTopic> { return this.learning.updateTopic(topicId, input, session.user.id); }
+
+  @Post("forum/topics/:topicId/delete") @RequirePermissions("forum:post") @HttpCode(204)
+  /** Tác giả xóa chủ đề của mình. */
+  deleteTopic(@Param("topicId") topicId: string, @CurrentSession() session: AuthenticatedSession): Promise<void> { return this.learning.deleteTopic(topicId, session.user.id); }
 
   @Get("forum/topics/:topicId/posts") @RequirePermissions("forum:view")
   /** Liệt kê bài viết trong chủ đề sau khi kiểm tra quyền lớp. */
   listPosts(@Param("topicId") topicId: string, @CurrentSession() session: AuthenticatedSession): Promise<ForumPost[]> { return this.learning.listPosts(topicId, session.roleCode, session.user.id); }
+
+  @Get("forum/classes/:classId/members") @RequirePermissions("forum:view")
+  /** Thành viên lớp để chọn người nhắc tên khi viết bài. */
+  listForumMembers(@Param("classId") classId: string, @CurrentSession() session: AuthenticatedSession): ReturnType<LearningService["listForumMembers"]> { return this.learning.listForumMembers(classId, session.roleCode, session.user.id); }
 
   @Post("learner/forum/topics/:topicId/posts") @RequirePermissions("forum:post")
   /** Tạo bài viết/trả lời và chuyển danh sách tệp, người được nhắc tới cho service. */
@@ -54,7 +66,7 @@ export class EngagementController {
 
   @Post("instructor/forum/posts/:postId/hide") @RequirePermissions("forum:moderate")
   /** Ẩn bài vi phạm và ghi lý do cùng người kiểm duyệt. */
-  hidePost(@Param("postId") postId: string, @Body() input: HideForumPostDto, @CurrentSession() session: AuthenticatedSession): Promise<ForumPost> { return this.learning.hidePost(postId, input.reason, session.user.id); }
+  hidePost(@Param("postId") postId: string, @Body() input: HideForumPostDto, @CurrentSession() session: AuthenticatedSession): Promise<ForumPost> { return this.learning.hidePost(postId, input.reason, session.user.id, session.roleCode); }
 
   @Get("learner/notifications") @RequirePermissions("forum:view")
   /** Liệt kê thông báo của học viên hiện tại. */

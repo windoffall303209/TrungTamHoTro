@@ -7,6 +7,34 @@ import { id, now } from "../learning.shared.js";
 import type { ForumPost, ForumTopic } from "../learning.types.js";
 import type { LearningServiceContext } from "../learning.context.js";
 
+const MANAGER_ROLES = ["SYSTEM_ADMIN", "CENTER_MANAGER"];
+
+/** Thành viên lớp gồm học viên đang học và giảng viên được phân công. */
+async function isForumClassMember(
+  serviceContext: LearningServiceContext,
+  classId: string,
+  userId: string,
+): Promise<boolean> {
+  const prisma = serviceContext.database();
+  if (prisma)
+    return Boolean(
+      await prisma.learningClass.count({
+        where: {
+          id: classId,
+          OR: [
+            { enrollments: { some: { learnerId: userId, status: "ACTIVE" } } },
+            { instructors: { some: { instructorId: userId } } },
+          ],
+        },
+      }),
+    );
+  const classItem = serviceContext.findClass(classId);
+  return (
+    classItem.learnerIds.includes(userId) ||
+    classItem.instructorIds.includes(userId)
+  );
+}
+
 /** Liệt kê chủ đề theo lớp truy cập được, ưu tiên chủ đề ghim rồi mới theo cập nhật. */
 export async function listTopics(
   serviceContext: LearningServiceContext,
@@ -16,8 +44,9 @@ export async function listTopics(
   const prisma = serviceContext.database();
   if (prisma) {
     const rows = await prisma.forumTopic.findMany({
-      where:
-        role === "LEARNER"
+      where: {
+        deletedAt: null,
+        ...(role === "LEARNER"
           ? {
               status: "PUBLISHED",
               class: {
@@ -28,12 +57,40 @@ export async function listTopics(
             }
           : role === "INSTRUCTOR"
             ? { class: { instructors: { some: { instructorId: actorId } } } }
-            : undefined,
-      orderBy: [{ isPinned: "desc" }, { createdAt: "desc" }],
+            : {}),
+      },
+      include: {
+        author: { select: { displayName: true } },
+        class: { select: { instructors: { select: { instructorId: true } } } },
+        posts: {
+          where: { status: "PUBLISHED", deletedAt: null },
+          select: { createdAt: true },
+        },
+      },
     });
-    return rows.map((row) => serviceContext.mapTopic(row));
+    const topics = rows.map((row) => ({
+      ...serviceContext.mapTopic(row),
+      authorName: row.author.displayName,
+      authorIsInstructor: row.class.instructors.some(
+        (item) => item.instructorId === row.authorId,
+      ),
+      replyCount: row.posts.length,
+      lastActivityAt: row.posts
+        .reduce(
+          (latest, post) => (post.createdAt > latest ? post.createdAt : latest),
+          row.createdAt,
+        )
+        .toISOString(),
+    }));
+    // Chủ đề ghim lên đầu, còn lại theo hoạt động gần nhất.
+    return topics.sort(
+      (left, right) =>
+        Number(right.isPinned) - Number(left.isPinned) ||
+        right.lastActivityAt.localeCompare(left.lastActivityAt),
+    );
   }
   return serviceContext.topics
+    .filter((item) => !item.deletedAt)
     .filter((item) => {
       const classItem = serviceContext.classes.find(
         (candidate) => candidate.id === item.classId,
@@ -183,27 +240,41 @@ export async function createTopic(
   return { ...item, tags: [...item.tags] };
 }
 
-/** Ghim hoặc khóa chủ đề với lý do bắt buộc và ghi audit người điều phối. */
+/** Ghim, khóa hoặc ẩn chủ đề với lý do bắt buộc; giảng viên của lớp hoặc quản lý mới được làm. */
 export async function moderateTopic(
   serviceContext: LearningServiceContext,
   topicId: string,
-  input: { isLocked?: boolean; isPinned?: boolean; reason: string },
+  input: {
+    isLocked?: boolean;
+    isPinned?: boolean;
+    isHidden?: boolean;
+    reason: string;
+  },
   actorId = "usr-instructor",
+  actorRole = "INSTRUCTOR",
 ): Promise<ForumTopic> {
   const reason = input.reason.trim();
   if (reason.length < 5)
     throw new BadRequestException("Lý do điều phối cần ít nhất 5 ký tự.");
-  if (input.isLocked === undefined && input.isPinned === undefined)
+  if (
+    input.isLocked === undefined &&
+    input.isPinned === undefined &&
+    input.isHidden === undefined
+  )
     throw new BadRequestException(
-      "Cần chọn trạng thái khóa hoặc ghim cần thay đổi.",
+      "Cần chọn trạng thái khóa, ghim hoặc ẩn cần thay đổi.",
     );
+  const manager = MANAGER_ROLES.includes(actorRole);
   const prisma = serviceContext.database();
   if (prisma) {
     return prisma.$transaction(async (transaction) => {
       const current = await transaction.forumTopic.findFirst({
         where: {
           id: topicId,
-          class: { instructors: { some: { instructorId: actorId } } },
+          deletedAt: null,
+          ...(manager
+            ? {}
+            : { class: { instructors: { some: { instructorId: actorId } } } }),
         },
         include: { class: true },
       });
@@ -215,7 +286,16 @@ export async function moderateTopic(
         throw new ConflictException("Lớp đã lưu trữ và chỉ cho phép đọc.");
       const updated = await transaction.forumTopic.update({
         where: { id: topicId },
-        data: { isLocked: input.isLocked, isPinned: input.isPinned },
+        data: {
+          isLocked: input.isLocked,
+          isPinned: input.isPinned,
+          status:
+            input.isHidden === undefined
+              ? undefined
+              : input.isHidden
+                ? "ARCHIVED"
+                : "PUBLISHED",
+        },
       });
       await transaction.auditLog.create({
         data: {
@@ -228,8 +308,13 @@ export async function moderateTopic(
             before: {
               isLocked: current.isLocked,
               isPinned: current.isPinned,
+              status: current.status,
             },
-            after: { isLocked: updated.isLocked, isPinned: updated.isPinned },
+            after: {
+              isLocked: updated.isLocked,
+              isPinned: updated.isPinned,
+              status: updated.status,
+            },
           },
         },
       });
@@ -238,12 +323,14 @@ export async function moderateTopic(
   }
   const current = serviceContext.findTopic(topicId);
   const classItem = serviceContext.findClass(current.classId);
-  if (!classItem.instructorIds.includes(actorId))
+  if (current.deletedAt || (!manager && !classItem.instructorIds.includes(actorId)))
     throw new NotFoundException("Không tìm thấy chủ đề được phép điều phối.");
   if (classItem.status === "CLOSED")
     throw new ConflictException("Lớp đã lưu trữ và chỉ cho phép đọc.");
   if (input.isLocked !== undefined) current.isLocked = input.isLocked;
   if (input.isPinned !== undefined) current.isPinned = input.isPinned;
+  if (input.isHidden !== undefined)
+    current.status = input.isHidden ? "HIDDEN" : "VISIBLE";
   return { ...current, tags: [...current.tags] };
 }
 
@@ -267,15 +354,60 @@ export async function listPosts(
       throw new NotFoundException(
         "Không tìm thấy chủ đề trong lớp đã ghi danh.",
       );
+    if (topic.deletedAt) throw new NotFoundException("Không tìm thấy chủ đề.");
     serviceContext.assertForumClassAccess(topic.class, role, actorId);
     const rows = await prisma.forumPost.findMany({
       where: { topicId },
-      include: { attachments: true, mentions: true },
+      include: {
+        attachments: { include: { material: { select: { name: true } } } },
+        mentions: true,
+        author: { select: { displayName: true } },
+      },
       orderBy: { createdAt: "asc" },
     });
-    return rows.map((row) => serviceContext.mapPost(row));
+    const instructorIds = new Set(
+      topic.class.instructors.map((item) => item.instructorId),
+    );
+    const mentionNames = new Map(
+      (
+        await prisma.user.findMany({
+          where: {
+            id: {
+              in: [
+                ...new Set(
+                  rows.flatMap((row) =>
+                    row.mentions.map((item) => item.mentionedUserId),
+                  ),
+                ),
+              ],
+            },
+          },
+          select: { id: true, displayName: true },
+        })
+      ).map((user) => [user.id, user.displayName]),
+    );
+    return rows.map((row) => {
+      const post = serviceContext.mapPost(row);
+      return {
+        ...post,
+        authorName: row.author.displayName,
+        authorIsInstructor: instructorIds.has(row.authorId),
+        mentionedUsers: post.mentionedUserIds.map((userId) => ({
+          id: userId,
+          displayName: mentionNames.get(userId) ?? userId,
+        })),
+        attachments:
+          post.status === "VISIBLE"
+            ? row.attachments.map((item) => ({
+                id: item.materialId,
+                name: item.material.name,
+              }))
+            : [],
+      };
+    });
   }
   const topic = serviceContext.findTopic(topicId);
+  if (topic.deletedAt) throw new NotFoundException("Không tìm thấy chủ đề.");
   if (role === "LEARNER" && topic.status !== "VISIBLE")
     throw new NotFoundException("Không tìm thấy chủ đề trong lớp đã ghi danh.");
   serviceContext.assertMemoryForumClassAccess(topic.classId, role, actorId);
@@ -324,16 +456,18 @@ export async function createPost(
         class: { include: { enrollments: true, instructors: true } },
       },
     });
-    if (!topic) throw new NotFoundException("Không tìm thấy chủ đề.");
+    if (!topic || topic.deletedAt)
+      throw new NotFoundException("Không tìm thấy chủ đề.");
     if (topic.isLocked) throw new BadRequestException("Chủ đề đã khóa.");
     if (topic.class.status === "CLOSED")
       throw new ConflictException("Lớp đã lưu trữ và chỉ cho phép đọc.");
     if (
       !topic.class.enrollments.some(
         (item) => item.learnerId === authorId && item.status === "ACTIVE",
-      )
+      ) &&
+      !topic.class.instructors.some((item) => item.instructorId === authorId)
     )
-      throw new NotFoundException("Học viên không thuộc lớp của chủ đề.");
+      throw new NotFoundException("Bạn không thuộc lớp của chủ đề.");
     const moderationStatus = await serviceContext.enforceForumPolicy(
       prisma,
       authorId,
@@ -352,15 +486,19 @@ export async function createPost(
       ? await prisma.material.findMany({
           where: {
             id: { in: attachmentIds },
-            classId: topic.classId,
             visibility: "PUBLISHED",
+            quarantinedAt: null,
+            OR: [
+              { classId: topic.classId },
+              { scope: "SHARED", courseId: topic.class.courseId },
+            ],
           },
           select: { id: true },
         })
       : [];
     if (validAttachments.length !== attachmentIds.length)
       throw new BadRequestException(
-        "Tệp đính kèm phải thuộc lớp và đã được phát hành.",
+        "Tệp đính kèm phải là học liệu đã phát hành của lớp hoặc dùng chung của môn.",
       );
     const validMentions = mentionedUserIds.length
       ? await prisma.user.findMany({
@@ -433,12 +571,16 @@ export async function createPost(
     });
   }
   const topic = serviceContext.findTopic(topicId);
+  if (topic.deletedAt) throw new NotFoundException("Không tìm thấy chủ đề.");
   if (topic.isLocked) throw new BadRequestException("Chủ đề đã khóa.");
   if (serviceContext.findClass(topic.classId).status === "CLOSED")
     throw new ConflictException("Lớp đã lưu trữ và chỉ cho phép đọc.");
   const classItem = serviceContext.findClass(topic.classId);
-  if (!classItem.learnerIds.includes(authorId))
-    throw new NotFoundException("Học viên không thuộc lớp của chủ đề.");
+  if (
+    !classItem.learnerIds.includes(authorId) &&
+    !classItem.instructorIds.includes(authorId)
+  )
+    throw new NotFoundException("Bạn không thuộc lớp của chủ đề.");
   const moderationStatus = await serviceContext.enforceMemoryForumPolicy(
     authorId,
     safeBody,
@@ -461,13 +603,14 @@ export async function createPost(
         !serviceContext.materials.some(
           (item) =>
             item.id === materialId &&
-            item.classId === topic.classId &&
-            item.visibility === "PUBLISHED",
+            item.visibility === "PUBLISHED" &&
+            (item.classId === topic.classId ||
+              (item.scope === "SHARED" && item.courseId === classItem.courseId)),
         ),
     )
   ) {
     throw new BadRequestException(
-      "Tệp đính kèm phải thuộc lớp và đã được phát hành.",
+      "Tệp đính kèm phải là học liệu đã phát hành của lớp hoặc dùng chung của môn.",
     );
   }
   const classMembers = new Set([
@@ -553,15 +696,13 @@ export async function updatePost(
       throw new NotFoundException("Không tìm thấy phản hồi được phép sửa.");
     if (current.topic.class.status === "CLOSED")
       throw new ConflictException("Lớp đã lưu trữ và chỉ cho phép đọc.");
-    const activeMembership = await prisma.classEnrollment.findFirst({
-      where: {
-        classId: current.topic.classId,
-        learnerId: authorId,
-        status: "ACTIVE",
-      },
-      select: { id: true },
-    });
-    if (!activeMembership)
+    if (
+      !(await isForumClassMember(
+        serviceContext,
+        current.topic.classId,
+        authorId,
+      ))
+    )
       throw new ConflictException(
         "Bạn đã rời lớp và không còn quyền sửa bài viết cũ.",
       );
@@ -596,7 +737,7 @@ export async function updatePost(
   const topic = serviceContext.findTopic(current.topicId);
   if (serviceContext.findClass(topic.classId).status === "CLOSED")
     throw new ConflictException("Lớp đã lưu trữ và chỉ cho phép đọc.");
-  if (!serviceContext.findClass(topic.classId).learnerIds.includes(authorId))
+  if (!(await isForumClassMember(serviceContext, topic.classId, authorId)))
     throw new ConflictException(
       "Bạn đã rời lớp và không còn quyền sửa bài viết cũ.",
     );
@@ -631,15 +772,13 @@ export async function deletePost(
       throw new NotFoundException("Không tìm thấy phản hồi được phép xóa.");
     if (current.topic.class.status === "CLOSED")
       throw new ConflictException("Lớp đã lưu trữ và chỉ cho phép đọc.");
-    const activeMembership = await prisma.classEnrollment.findFirst({
-      where: {
-        classId: current.topic.classId,
-        learnerId: authorId,
-        status: "ACTIVE",
-      },
-      select: { id: true },
-    });
-    if (!activeMembership)
+    if (
+      !(await isForumClassMember(
+        serviceContext,
+        current.topic.classId,
+        authorId,
+      ))
+    )
       throw new ConflictException(
         "Bạn đã rời lớp và không còn quyền xóa bài viết cũ.",
       );
@@ -661,7 +800,7 @@ export async function deletePost(
   const topic = serviceContext.findTopic(current.topicId);
   if (serviceContext.findClass(topic.classId).status === "CLOSED")
     throw new ConflictException("Lớp đã lưu trữ và chỉ cho phép đọc.");
-  if (!serviceContext.findClass(topic.classId).learnerIds.includes(authorId))
+  if (!(await isForumClassMember(serviceContext, topic.classId, authorId)))
     throw new ConflictException(
       "Bạn đã rời lớp và không còn quyền xóa bài viết cũ.",
     );
@@ -676,13 +815,15 @@ export async function deletePost(
   };
 }
 
-/** Ẩn bài vi phạm, lưu lý do kiểm duyệt và thông báo tác giả. */
+/** Ẩn bài vi phạm, lưu lý do kiểm duyệt; giảng viên của lớp hoặc quản lý mới được làm. */
 export async function hidePost(
   serviceContext: LearningServiceContext,
   postId: string,
   rawReason: string,
   actorId = "usr-instructor",
+  actorRole = "INSTRUCTOR",
 ): Promise<ForumPost> {
+  const manager = MANAGER_ROLES.includes(actorRole);
   const reason = rawReason.trim();
   if (reason.length < 5)
     throw new BadRequestException("Lý do ẩn cần ít nhất 5 ký tự.");
@@ -692,9 +833,13 @@ export async function hidePost(
       const current = await transaction.forumPost.findFirst({
         where: {
           id: postId,
-          topic: {
-            class: { instructors: { some: { instructorId: actorId } } },
-          },
+          ...(manager
+            ? {}
+            : {
+                topic: {
+                  class: { instructors: { some: { instructorId: actorId } } },
+                },
+              }),
         },
         include: {
           topic: { include: { class: true } },
@@ -729,7 +874,7 @@ export async function hidePost(
   const classItem = serviceContext.findClass(
     serviceContext.findTopic(current.topicId).classId,
   );
-  if (!classItem.instructorIds.includes(actorId))
+  if (!manager && !classItem.instructorIds.includes(actorId))
     throw new NotFoundException(
       "Không tìm thấy phản hồi được phép kiểm duyệt.",
     );
@@ -742,4 +887,123 @@ export async function hidePost(
     attachmentIds: [],
     mentionedUserIds: [],
   };
+}
+
+/** Lấy chủ đề của chính tác giả để sửa/xóa: chưa xóa, lớp chưa đóng, chủ đề chưa khóa và tác giả còn thuộc lớp. */
+async function ownTopicForChange(
+  serviceContext: LearningServiceContext,
+  topicId: string,
+  authorId: string,
+  verb: "sửa" | "xóa",
+): Promise<void> {
+  const prisma = serviceContext.database();
+  const topic = prisma
+    ? await prisma.forumTopic.findFirst({
+        where: { id: topicId, authorId, deletedAt: null },
+        include: { class: true },
+      })
+    : serviceContext.topics.find(
+        (item) =>
+          item.id === topicId && item.authorId === authorId && !item.deletedAt,
+      );
+  if (!topic)
+    throw new NotFoundException(`Không tìm thấy chủ đề được phép ${verb}.`);
+  const classStatus =
+    "class" in topic
+      ? topic.class.status
+      : serviceContext.findClass(topic.classId).status;
+  if (classStatus === "CLOSED")
+    throw new ConflictException("Lớp đã lưu trữ và chỉ cho phép đọc.");
+  if (topic.isLocked) throw new ConflictException("Chủ đề đã khóa.");
+  if (!(await isForumClassMember(serviceContext, topic.classId, authorId)))
+    throw new ConflictException(
+      `Bạn đã rời lớp và không còn quyền ${verb} chủ đề cũ.`,
+    );
+}
+
+/** Tác giả sửa tiêu đề và nội dung chủ đề của mình. */
+export async function updateTopic(
+  serviceContext: LearningServiceContext,
+  topicId: string,
+  input: { title: string; body: string },
+  authorId: string,
+): Promise<ForumTopic> {
+  const safeTitle = serviceContext.validateForumContent(input.title, "Tiêu đề");
+  const safeBody = serviceContext.validateForumContent(input.body, "Nội dung");
+  await ownTopicForChange(serviceContext, topicId, authorId, "sửa");
+  const prisma = serviceContext.database();
+  if (prisma)
+    return serviceContext.mapTopic(
+      await prisma.forumTopic.update({
+        where: { id: topicId },
+        data: { title: safeTitle, body: safeBody, editedAt: new Date() },
+      }),
+    );
+  const current = serviceContext.findTopic(topicId);
+  Object.assign(current, { title: safeTitle, body: safeBody, editedAt: now() });
+  return { ...current, tags: [...current.tags] };
+}
+
+/** Tác giả xóa mềm chủ đề của mình; chủ đề biến khỏi danh sách nhưng báo cáo cũ vẫn tra được. */
+export async function deleteTopic(
+  serviceContext: LearningServiceContext,
+  topicId: string,
+  authorId: string,
+): Promise<void> {
+  await ownTopicForChange(serviceContext, topicId, authorId, "xóa");
+  const prisma = serviceContext.database();
+  if (prisma) {
+    await prisma.forumTopic.update({
+      where: { id: topicId },
+      data: { status: "ARCHIVED", deletedAt: new Date() },
+    });
+    return;
+  }
+  const current = serviceContext.findTopic(topicId);
+  current.status = "HIDDEN";
+  current.deletedAt = now();
+}
+
+/** Thành viên lớp (tên thật, có phải giảng viên) để chọn người nhắc tên trong diễn đàn. */
+export async function listForumMembers(
+  serviceContext: LearningServiceContext,
+  classId: string,
+  role: string,
+  actorId: string,
+): Promise<Array<{ id: string; displayName: string; isInstructor: boolean }>> {
+  const prisma = serviceContext.database();
+  if (prisma) {
+    const classItem = await prisma.learningClass.findUnique({
+      where: { id: classId },
+      include: {
+        enrollments: {
+          where: { status: "ACTIVE" },
+          include: { learner: { select: { displayName: true } } },
+        },
+        instructors: {
+          include: { instructor: { select: { displayName: true } } },
+        },
+      },
+    });
+    if (!classItem) throw new NotFoundException("Không tìm thấy lớp học.");
+    serviceContext.assertForumClassAccess(classItem, role, actorId);
+    return [
+      ...classItem.instructors.map((item) => ({
+        id: item.instructorId,
+        displayName: item.instructor.displayName,
+        isInstructor: true,
+      })),
+      ...classItem.enrollments.map((item) => ({
+        id: item.learnerId,
+        displayName: item.learner.displayName,
+        isInstructor: false,
+      })),
+    ];
+  }
+  serviceContext.assertMemoryForumClassAccess(classId, role, actorId);
+  const classItem = serviceContext.findClass(classId);
+  return [
+    ...classItem.instructorIds.map((id) => ({ id, displayName: id, isInstructor: true })),
+    ...classItem.learnerIds.map((id) => ({ id, displayName: id, isInstructor: false })),
+  ];
 }

@@ -213,6 +213,28 @@ export async function listLearnerReports(
     .map((item) => ({ ...item }));
 }
 
+/** Tên lớp và tên người đăng để người kiểm duyệt đọc được hồ sơ thay vì mã. */
+async function reportContextNames(
+  prisma: NonNullable<ReturnType<LearningServiceContext["database"]>>,
+  classId: string,
+  authorId: string,
+): Promise<{ className?: string; authorName?: string }> {
+  const [classItem, author] = await Promise.all([
+    prisma.learningClass.findUnique({
+      where: { id: classId },
+      select: { code: true, name: true },
+    }),
+    prisma.user.findUnique({
+      where: { id: authorId },
+      select: { displayName: true },
+    }),
+  ]);
+  return {
+    className: classItem ? `${classItem.code} — ${classItem.name}` : undefined,
+    authorName: author?.displayName,
+  };
+}
+
 /** Ghép báo cáo với nội dung đích và ngữ cảnh lân cận để ra quyết định. */
 export async function getReportContext(
   serviceContext: LearningServiceContext,
@@ -232,11 +254,14 @@ export async function getReportContext(
       });
       if (!topic)
         throw new NotFoundException("Nội dung báo cáo không còn tồn tại.");
+      const names = await reportContextNames(prisma, topic.classId, topic.authorId);
       return {
         report: serviceContext.mapReport(report),
         classId: topic.classId,
+        className: names.className,
         topicTitle: topic.title,
         targetAuthorId: topic.authorId,
+        targetAuthorName: names.authorName,
         targetBody: topic.body,
         surroundingPosts: topic.posts.map((post) => ({
           id: post.id,
@@ -256,11 +281,14 @@ export async function getReportContext(
     });
     if (!post)
       throw new NotFoundException("Nội dung báo cáo không còn tồn tại.");
+    const names = await reportContextNames(prisma, post.topic.classId, post.authorId);
     return {
       report: serviceContext.mapReport(report),
       classId: post.topic.classId,
+      className: names.className,
       topicTitle: post.topic.title,
       targetAuthorId: post.authorId,
+      targetAuthorName: names.authorName,
       targetBody: post.body,
       surroundingPosts: post.topic.posts.map((item) => ({
         id: item.id,
