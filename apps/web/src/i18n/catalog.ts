@@ -461,6 +461,12 @@ const curatedEnglishCatalog: Record<string, string> = {
   "Đã bỏ chặn liên hệ riêng.": "Direct contact unblocked.",
   "Không bỏ chặn được người dùng.": "Could not unblock the user.",
   "Bỏ chặn {{0}}?": "Unblock {{0}}?",
+  "Chưa cấu hình riêng: bộ ôn tập đang dùng model của Hỏi đáp tài liệu.": "Not configured separately: study guides use the Document Q&A model.",
+  "Đã tải {{0}} model từ tài khoản.": "Loaded {{0}} models from the account.",
+  "model từ tài khoản.": "models from the account.",
+  "Nhập đúng tên model của nhà cung cấp": "Enter the provider's exact model name",
+  "Nhập tay": "Enter manually",
+  "Tải lại model từ tài khoản": "Reload models from the account",
 };
 
 const englishCatalog: Record<string, string> = {

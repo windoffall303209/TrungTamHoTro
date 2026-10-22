@@ -58,7 +58,7 @@ export class AiMaterialContextService {
     }
     if (previous.state !== "NOT_REQUESTED") throw new ConflictException("Câu hỏi AI đang xử lý hoặc chưa rõ kết quả. Không gửi lại để tránh phí trùng; liên hệ quản trị viên đối soát.");
     // Hoàn tất bước OCR có quyền xử lý độc lập trước khi giữ quyền sinh câu trả lời.
-    const context = await this.prepare(materialId, actorId, role, text, true, material.version);
+    const context = await this.prepare(materialId, actorId, role, text, "DOCUMENT_QA", material.version);
     const result = await this.answers.generate(identity, async () => {
       const answer = await this.ai.answerDocument(text, context.chunks, language);
       return { ...answer, warning: context.warning, version: context.version };
@@ -80,7 +80,7 @@ export class AiMaterialContextService {
       return { ...previous.result, draftId: previous.id };
     }
     // Hoàn tất OCR và kiểm tra phạm vi trang đã chọn trước khi giữ quyền sinh bộ ôn tập có phí.
-    const context = await this.prepare(materialId, actorId, role, undefined, true, sourceVersion);
+    const context = await this.prepare(materialId, actorId, role, undefined, "STUDY_GUIDE", sourceVersion);
     const selected = selectStudyContext(context.chunks, options);
     const result = await this.drafts.generate(identity, async () => {
       const guide = await this.ai.createStudyGuide(selected.chunks, options);
@@ -147,11 +147,11 @@ export class AiMaterialContextService {
   }
 
   /** Kiểm tra quyền mỗi lần, kể cả cache hit; không nhận object key hoặc nguồn ngoài từ client. */
-  async prepare(materialId: string, actorId: string, role: string, query?: string, requireAnswerModel = false, expectedVersion?: number): Promise<{ materialId: string; version: number; checksum: string; chunks: ContextChunk[]; cached: boolean; warning: string }> {
+  async prepare(materialId: string, actorId: string, role: string, query?: string, answerTask?: "DOCUMENT_QA" | "STUDY_GUIDE", expectedVersion?: number): Promise<{ materialId: string; version: number; checksum: string; chunks: ContextChunk[]; cached: boolean; warning: string }> {
     const material = await this.requireMaterial(materialId, actorId, role);
     if (expectedVersion !== undefined && material.version !== expectedVersion) throw new ConflictException("Phiên bản tài liệu đã thay đổi. Hãy tải lại tài liệu trước khi tạo bộ ôn tập.");
     // Xác nhận đủ model trước khi trích xuất có phí, nhưng không tiết lộ cấu hình trước kiểm tra quyền.
-    if (requireAnswerModel) await this.ai.resolveTask("DOCUMENT_QA");
+    if (answerTask) await this.ai.resolveTask(answerTask);
     const access = await this.learning.createMaterialVersionAccess(material.id, material.version, role, "PREVIEW", actorId);
     const url = new URL(access.url, "http://internal.invalid");
     const file = await this.learning.readMaterialVersionDownload(material.id, material.version, Number(url.searchParams.get("expires")), url.searchParams.get("signature") ?? "", role, "PREVIEW", actorId);

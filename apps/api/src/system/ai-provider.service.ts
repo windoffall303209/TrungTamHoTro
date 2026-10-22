@@ -1,4 +1,4 @@
-import { BadRequestException, HttpException, Injectable, NotFoundException, Optional, ServiceUnavailableException } from "@nestjs/common";
+import { BadRequestException, ConflictException, HttpException, Injectable, NotFoundException, Optional, ServiceUnavailableException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { randomUUID } from "node:crypto";
 import type { Environment } from "../config/environment.js";
@@ -11,7 +11,17 @@ import { parseGradingSuggestion, validateGradingInput, type GradingSuggestion } 
 export type AiProviderType = "GEMINI" | "NVIDIA_NIM" | "OPENAI" | "CUSTOM";
 export type AiProviderHealth = "UNKNOWN" | "HEALTHY" | "ERROR";
 export type ExamLanguage = "VI" | "EN" | "BILINGUAL";
-export type AiTask = "SCAN_IMAGE" | "GENERATE_EXAM" | "DOCUMENT_CONTEXT" | "DOCUMENT_QA" | "GRADING_ASSIST";
+export type AiTask = "SCAN_IMAGE" | "GENERATE_EXAM" | "DOCUMENT_CONTEXT" | "DOCUMENT_QA" | "STUDY_GUIDE" | "GRADING_ASSIST";
+
+// Tên tác vụ hiển thị trong thông báo lỗi cho quản trị viên.
+const AI_TASK_LABELS: Record<AiTask, string> = {
+  SCAN_IMAGE: "Quét ảnh câu hỏi",
+  GENERATE_EXAM: "Sinh đề thi",
+  DOCUMENT_CONTEXT: "Trích xuất tài liệu",
+  DOCUMENT_QA: "Hỏi đáp tài liệu",
+  STUDY_GUIDE: "Bộ ôn tập",
+  GRADING_ASSIST: "Gợi ý chấm bài",
+};
 export type AiTaskConfig = { providerId: string; model: string; contextProviderId?: string };
 export type AiModelOption = { value: string; label: string; description: string };
 
@@ -161,7 +171,9 @@ export class AiProviderService {
 
   /** Bắt buộc dùng cấu hình tác vụ do admin đặt, không tự chuyển provider. */
   async resolveTask(task: AiTask): Promise<AiTaskConfig> {
-    const selected = (await this.getTaskConfigs())[task];
+    const configs = await this.getTaskConfigs();
+    // Bộ ôn tập chưa được gán riêng thì dùng tạm cấu hình hỏi đáp, để hệ thống đang chạy không bị hỏng.
+    const selected = configs[task] ?? (task === "STUDY_GUIDE" ? configs.DOCUMENT_QA : undefined);
     if (!selected) throw new BadRequestException("Quản trị viên chưa cấu hình AI cho tác vụ này trong Cấu hình hệ thống.");
     const provider = await this.requireReady(selected.providerId, true);
     if (!provider.encryptedApiKey) throw new BadRequestException("Provider AI của tác vụ chưa có API key.");
@@ -205,7 +217,7 @@ export class AiProviderService {
       summary: { type: "array", maxItems: 8, items: { type: "object", required: ["text", "citationIds"], properties: { text: { type: "string" }, citationIds: ids } } },
       flashcards: { type: "array", maxItems: 20, items: { type: "object", required: ["front", "back", "citationIds"], properties: { front: { type: "string" }, back: { type: "string" }, citationIds: ids } } },
     } };
-    const { output, model } = await this.requestDocumentJson(instruction, JSON.stringify({ excerpts: chunks.map((chunk) => ({ id: chunk.id, text: chunk.text })) }), schema);
+    const { output, model } = await this.requestDocumentJson(instruction, JSON.stringify({ excerpts: chunks.map((chunk) => ({ id: chunk.id, text: chunk.text })) }), schema, "STUDY_GUIDE");
     return { ...parseStudyGuide(this.parseJson(output), chunks, options.cardCount), model };
   }
 
@@ -220,7 +232,7 @@ export class AiProviderService {
   }
 
   /** Dùng cùng model văn bản do admin chọn, giữ Custom/NIM tương thích và không bật công cụ ngoài. */
-  private async requestDocumentJson(instruction: string, content: string, schema: Record<string, unknown>, task: "DOCUMENT_QA" | "GRADING_ASSIST" = "DOCUMENT_QA"): Promise<{ output: string; model: string }> {
+  private async requestDocumentJson(instruction: string, content: string, schema: Record<string, unknown>, task: "DOCUMENT_QA" | "STUDY_GUIDE" | "GRADING_ASSIST" = "DOCUMENT_QA"): Promise<{ output: string; model: string }> {
     const selected = await this.resolveTask(task);
     const provider = await this.requireReady(selected.providerId, true);
     const apiKey = await decryptSecret(provider.encryptedApiKey, this.encryptionSecret());
@@ -316,10 +328,15 @@ export class AiProviderService {
     return this.publicView(stored);
   }
 
-  /** Xóa cấu hình provider tùy chỉnh và secret; provider built-in được đặt lại rỗng. */
+  /** Xóa cấu hình provider tùy chỉnh và secret; provider built-in được đặt lại rỗng. Chặn xóa khi còn tác vụ dùng provider. */
   async remove(id: string): Promise<void> {
     const current = await this.findStored(id);
     if (!current) throw new NotFoundException("Không tìm thấy cấu hình AI.");
+    const usedBy = (Object.entries(await this.getTaskConfigs()) as Array<[AiTask, AiTaskConfig | undefined]>)
+      .filter(([, config]) => config?.providerId === id || config?.contextProviderId === id)
+      .map(([task]) => AI_TASK_LABELS[task]);
+    if (usedBy.length)
+      throw new ConflictException(`Nhà cung cấp đang được dùng cho: ${usedBy.join(", ")}. Hãy chuyển các tác vụ này sang nhà cung cấp khác trước khi xóa.`);
     const prisma = this.database();
     if (prisma) await prisma.systemSetting.delete({ where: { key: this.key(id) } });
     else this.memory.delete(id);
