@@ -319,6 +319,14 @@ const curatedEnglishCatalog: Record<string, string> = {
   "Trùng nội dung với câu {{0}}.": "Duplicates the content of question {{0}}.",
   "Lịch sử phê duyệt": "Approval history",
   "Lý do trả đề phải có ít nhất 5 ký tự.": "The reason for returning the exam must be at least 5 characters.",
+  "Chưa lưu": "Not saved",
+  "chưa lưu được": "could not save",
+  "câu — sẽ tự lưu lại khi có mạng": "questions — will save again when back online",
+  "câu chưa lưu được. Kiểm tra kết nối rồi bấm nộp lại.": "questions could not be saved. Check your connection and submit again.",
+  "chưa lưu được {{0}} câu — sẽ tự lưu lại khi có mạng": "could not save {{0}} questions — will save again when back online",
+  "Còn {{0}} câu chưa lưu được. Kiểm tra kết nối rồi bấm nộp lại.": "{{0}} questions could not be saved. Check your connection and submit again.",
+  "Không lưu được câu trả lời.": "Could not save the answer.",
+  "lỗi — xem thông báo vừa hiện": "error — see the latest notification",
 };
 
 const englishCatalog: Record<string, string> = {

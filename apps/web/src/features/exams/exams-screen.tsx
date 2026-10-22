@@ -51,7 +51,6 @@ export default function ExamsScreen() {
     attemptQuestions,
     attempt,
     answerDrafts,
-    setAnswerDrafts,
     results,
     learnerView,
     setLearnerView,
@@ -62,6 +61,7 @@ export default function ExamsScreen() {
     setRegradeReason,
     remainingSeconds,
     autosaveStatus,
+    unsavedQuestionIds,
     loading,
     saving,
     reviewingId,
@@ -80,6 +80,7 @@ export default function ExamsScreen() {
     start,
     answer,
     saveTextAnswer,
+    editTextAnswer,
     submit,
     requestRegrade,
   } = model;
@@ -138,9 +139,11 @@ export default function ExamsScreen() {
                       ? attempt.lastSavedAt || attempt.serverTime
                         ? `đã lưu lúc ${new Date(attempt.lastSavedAt ?? attempt.serverTime!).toLocaleTimeString(activeLocale())}`
                         : "đã lưu"
-                      : autosaveStatus === "ERROR"
-                        ? "lỗi — câu trả lời vẫn hiển thị để thử lại"
-                        : "sẵn sàng"}
+                      : autosaveStatus === "OFFLINE"
+                        ? `chưa lưu được ${unsavedQuestionIds.length} câu — sẽ tự lưu lại khi có mạng`
+                        : autosaveStatus === "ERROR"
+                          ? "lỗi — xem thông báo vừa hiện"
+                          : "sẵn sàng"}
                 </p>
               ) : null}
               {attempt.submissionReceipt ? (
@@ -170,6 +173,11 @@ export default function ExamsScreen() {
                 >
                   <legend className="px-1 text-sm font-extrabold">
                     Câu {index + 1}
+                    {unsavedQuestionIds.includes(question.id) ? (
+                      <span className="ml-2 text-xs font-bold text-rose-700">
+                        Chưa lưu
+                      </span>
+                    ) : null}
                   </legend>
                   <RichText className="mt-2 font-semibold">
                     {question.content}
@@ -229,10 +237,7 @@ export default function ExamsScreen() {
                       className={`${inputClass} mt-4`}
                       onBlur={() => saveTextAnswer(question.id)}
                       onChange={(event) =>
-                        setAnswerDrafts({
-                          ...answerDrafts,
-                          [question.id]: event.target.value,
-                        })
+                        editTextAnswer(question.id, event.target.value)
                       }
                       placeholder="Nhập câu trả lời ngắn…"
                       value={answerDrafts[question.id] ?? ""}
@@ -243,10 +248,7 @@ export default function ExamsScreen() {
                       className={`${inputClass} mt-4`}
                       onBlur={() => saveTextAnswer(question.id)}
                       onChange={(event) =>
-                        setAnswerDrafts({
-                          ...answerDrafts,
-                          [question.id]: event.target.value,
-                        })
+                        editTextAnswer(question.id, event.target.value)
                       }
                       placeholder="Nhập bài làm tự luận…"
                       rows={6}
