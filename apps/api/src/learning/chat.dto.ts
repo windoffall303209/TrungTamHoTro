@@ -51,6 +51,11 @@ export class ToggleChatReactionDto {
 }
 
 export class ResolveChatReportDto {
-  @IsIn(["RECALL", "DISMISS"]) action!: "RECALL" | "DISMISS";
+  // RECALL/DISMISS cho báo cáo mới; RESTORE/UPHOLD cho kháng nghị của người gửi.
+  @IsIn(["RECALL", "DISMISS", "RESTORE", "UPHOLD"]) action!: "RECALL" | "DISMISS" | "RESTORE" | "UPHOLD";
   @IsOptional() @IsString() @MaxLength(1000) note?: string;
+}
+
+export class AppealChatRecallDto {
+  @IsString() @MinLength(10) @MaxLength(1000) reason!: string;
 }

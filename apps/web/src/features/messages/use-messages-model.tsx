@@ -90,6 +90,8 @@ export function useMessagesModel() {
   const [reportTarget, setReportTarget] = useState<ChatMessage | null>(null);
 
   const [reportReason, setReportReason] = useState("");
+  const [appealTarget, setAppealTarget] = useState<ChatMessage | null>(null);
+  const [appealReason, setAppealReason] = useState("");
 
   const [blockOpen, setBlockOpen] = useState(false);
 
@@ -784,6 +786,30 @@ export function useMessagesModel() {
     }
   };
 
+  /** Người gửi kháng nghị tin bị quản lý thu hồi; quản lý sẽ xem lại và báo kết quả. */
+  const appealRecall = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!appealTarget) return;
+    try {
+      const updated = normalizeChatMessage(
+        await apiRequest<ChatMessage>(`/chat/messages/${appealTarget.id}/appeal`, {
+          method: "POST",
+          roleCode: session.roleCode,
+          body: JSON.stringify({ reason: appealReason }),
+        }),
+      );
+      if (updated) upsertMessage(updated);
+      setAppealTarget(null);
+      setAppealReason("");
+      notify("Đã gửi kháng nghị tới quản lý.");
+    } catch (error) {
+      notify(
+        error instanceof Error ? error.message : "Không gửi được kháng nghị.",
+        "error",
+      );
+    }
+  };
+
   /** Chặn người còn lại trong hội thoại riêng để dừng gửi tin hai chiều. */
   const blockDirectUser = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -804,6 +830,27 @@ export function useMessagesModel() {
     } catch (error) {
       notify(
         error instanceof Error ? error.message : "Không chặn được người dùng.",
+        "error",
+      );
+    }
+  };
+
+  /** Bỏ chặn người còn lại trong hội thoại riêng để nhắn tin lại bình thường. */
+  const unblockDirectUser = async () => {
+    const target = selected?.members.find(
+      (item) => item.userId !== session.user.id,
+    );
+    if (!target || !window.confirm(`Bỏ chặn ${target.displayName}?`)) return;
+    try {
+      await apiRequest(`/chat/blocks/${encodeURIComponent(target.userId)}`, {
+        method: "DELETE",
+        roleCode: session.roleCode,
+      });
+      await loadConversations();
+      notify("Đã bỏ chặn liên hệ riêng.");
+    } catch (error) {
+      notify(
+        error instanceof Error ? error.message : "Không bỏ chặn được người dùng.",
         "error",
       );
     }
@@ -871,6 +918,11 @@ export function useMessagesModel() {
     reportTarget,
     setReportTarget,
     reportReason,
+    appealTarget,
+    setAppealTarget,
+    appealReason,
+    setAppealReason,
+    appealRecall,
     setReportReason,
     blockOpen,
     setBlockOpen,
@@ -893,6 +945,7 @@ export function useMessagesModel() {
     toggleMute,
     reportMessage,
     blockDirectUser,
+    unblockDirectUser,
     openAttachment,
     classChoices,
   };

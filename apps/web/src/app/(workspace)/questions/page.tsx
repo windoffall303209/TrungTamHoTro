@@ -3,6 +3,7 @@
 import { Check, CheckCircle2, CirclePlus, FileQuestion, ImagePlus, Pencil, Plus, Search, Trash2, Undo2, Upload } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { AccessDenied } from "@/components/access-denied";
 import { PageHeader } from "@/components/page-header";
 import { QuestionImage } from "@/components/question-image";
@@ -76,12 +77,18 @@ export default function QuestionsPage() {
   const canManage = ["SYSTEM_ADMIN", "INSTRUCTOR"].includes(session.roleCode) && hasPermission(session, "question:manage");
   const canReview = session.roleCode === "SYSTEM_ADMIN" && hasPermission(session, "system:configure");
   const canViewCourses = hasPermission(session, "course:view");
+  const searchParams = useSearchParams();
   const [items, setItems] = useState<Question[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState({ courseId: "", type: "", difficulty: "", tag: "" });
   const [loading, setLoading] = useState(true);
-  const pagination = usePagination(items);
+  // Mở từ thông báo duyệt câu hỏi: chỉ hiện câu đó cho tới khi người dùng bỏ lọc.
+  const linkedQuestionId = searchParams.get("questionId") ?? "";
+  const [dismissedLink, setDismissedLink] = useState("");
+  const focusQuestionId = linkedQuestionId !== dismissedLink ? linkedQuestionId : "";
+  const shownItems = focusQuestionId ? items.filter((item) => item.id === focusQuestionId) : items;
+  const pagination = usePagination(shownItems);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -221,7 +228,8 @@ export default function QuestionsPage() {
           <input aria-label="Lọc chính xác theo thẻ" className={inputClass} placeholder="Lọc chính xác theo thẻ…" value={filters.tag} onChange={(event) => { setFilters({ ...filters, tag: event.target.value }); pagination.resetPage(); }} />
         </div>
       </section>
-      <SectionState loading={loading} empty={items.length === 0}><div><div className="flex items-center justify-between border-t border-[var(--rule-strong)] px-1 py-3 text-xs font-bold text-[var(--ink-soft)]"><span>{items.length} câu hỏi phù hợp</span><span>Trang {pagination.page}/{pagination.totalPages}</span></div><div className="border-y border-[var(--rule-strong)] bg-[var(--surface)]/65">{pagination.pageItems.map((item, index) => <article className="grid gap-4 border-b border-[var(--rule)] p-5 last:border-b-0 md:grid-cols-[auto_minmax(0,1fr)_auto]" key={item.id}>
+      {focusQuestionId ? <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[var(--accent-soft)] px-4 py-3 text-sm"><span>Đang xem câu hỏi được mở từ thông báo.{!loading && !shownItems.length ? " Câu hỏi không còn khả dụng hoặc đã có phiên bản mới." : ""}</span><button className="action-link" onClick={() => setDismissedLink(linkedQuestionId)} type="button">Xem toàn bộ câu hỏi</button></div> : null}
+      <SectionState loading={loading} empty={shownItems.length === 0}><div><div className="flex items-center justify-between border-t border-[var(--rule-strong)] px-1 py-3 text-xs font-bold text-[var(--ink-soft)]"><span>{shownItems.length} câu hỏi phù hợp</span><span>Trang {pagination.page}/{pagination.totalPages}</span></div><div className="border-y border-[var(--rule-strong)] bg-[var(--surface)]/65">{pagination.pageItems.map((item, index) => <article className="grid gap-4 border-b border-[var(--rule)] p-5 last:border-b-0 md:grid-cols-[auto_minmax(0,1fr)_auto]" key={item.id}>
         <div className="grid size-10 place-items-center rounded-xl border border-[var(--rule)] bg-[var(--canvas)] text-sm font-bold text-[var(--ink-soft)]">{index + 1}</div>
         <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><StatusBadge status={item.status} /><span className="text-xs font-bold text-[var(--ink-soft)]">{typeMeta[item.type].label} · {item.difficulty === 1 ? "Dễ" : item.difficulty === 2 ? "Trung bình" : "Khó"} · Phiên bản {item.version}</span></div><RichText className="mt-2 font-semibold">{item.content}</RichText><QuestionImage className="mt-4 max-h-64" imageUrl={item.imageUrl} />
           {item.correctAnswers.length ? <div className="mt-3 flex items-start gap-2 text-xs text-[var(--ink-soft)]"><Check aria-hidden="true" className="mt-0.5 shrink-0 text-[var(--success)]" size={14} /><div><span className="font-bold">{item.type === "ESSAY" ? "Hướng dẫn chấm:" : item.type === "SHORT_ANSWER" ? "Ý trả lời tham khảo:" : "Đáp án:"}</span>{item.correctAnswers.map((answer, answerIndex) => <RichText className="ml-1 inline-block" key={`${answerIndex}-${answer}`}>{answer}</RichText>)}</div></div> : <p className="mt-3 text-xs text-[var(--ink-soft)]">Chấm thủ công</p>}

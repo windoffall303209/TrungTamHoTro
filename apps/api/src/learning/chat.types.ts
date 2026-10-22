@@ -31,6 +31,8 @@ export interface ChatMessageView {
   editedAt?: string;
   /** Có giá trị khi tin đã bị người gửi hoặc quản lý thu hồi. */
   recalled?: "SENDER" | "MODERATOR";
+  /** Chỉ người gửi thấy: tin bị quản lý thu hồi còn kháng nghị được, đang chờ hay đã có kết luận. */
+  appeal?: "AVAILABLE" | "PENDING" | "DONE";
   createdAt: string;
 }
 
@@ -46,17 +48,20 @@ export interface ChatConversationView {
   mutedUntil?: string;
   /** Chỉ có ở chat riêng: lúc người còn lại đọc gần nhất, dùng để hiện "Đã xem". */
   peerLastReadAt?: string;
+  /** Chỉ có ở chat riêng: người dùng hiện tại đang chặn người còn lại. */
+  blockedByMe?: boolean;
   updatedAt: string;
 }
 
 export interface ChatReportView {
   id: string;
-  status: "OPEN" | "RESOLVED" | "DISMISSED";
+  status: "OPEN" | "RESOLVED" | "DISMISSED" | "APPEALED" | "RESTORED";
   reason: string;
   reporterName: string;
   createdAt: string;
   resolution?: string;
   resolvedAt?: string;
+  appeal?: { reason: string; appealedAt: string; resolution?: string; resolvedAt?: string };
   conversationType: "DIRECT" | "CLASS";
   conversationTitle: string;
   message: {

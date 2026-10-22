@@ -113,5 +113,6 @@
   "Thả {{0}}": "React {{0}}",
   "Bỏ đính kèm {{0}}": "Remove attachment {{0}}",
   "Bỏ nhắc {{0}}": "Remove mention of {{0}}",
-  "Xóa chủ đề \"{{0}}\"? Mọi bài viết trong chủ đề sẽ không còn hiển thị.": "Delete topic \"{{0}}\"? All posts in the topic will no longer be shown."
+  "Xóa chủ đề \"{{0}}\"? Mọi bài viết trong chủ đề sẽ không còn hiển thị.": "Delete topic \"{{0}}\"? All posts in the topic will no longer be shown.",
+  "Bỏ chặn {{0}}?": "Unblock {{0}}?"
 }

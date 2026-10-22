@@ -3,11 +3,13 @@
 import { activeLocale } from "@/i18n/runtime";
 
 import { Clock3, ExternalLink, History, Video } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { AccessDenied } from "@/components/access-denied";
 import { PageHeader } from "@/components/page-header";
 import { Button, Field, inputClass, Modal, Pagination, StatusBadge, usePagination } from "@/components/ui";
 import { apiRequest } from "@/lib/api-client";
+import { useScrollToLinked } from "@/lib/deep-link";
 import type { LiveSession } from "@/lib/learning-types";
 import { useApp } from "@/providers/app-provider";
 
@@ -24,6 +26,9 @@ interface Summary {
 /** Hiển thị lịch sử tham dự, bản ghi buổi học và luồng khiếu nại của học viên. */
 export default function LearningHistoryPage() {
   const { session, notify } = useApp();
+  const searchParams = useSearchParams();
+  const linkedSessionId = searchParams.get("sessionId") ?? "";
+  const handledLink = useRef("");
   const [items, setItems] = useState<LiveSession[]>([]);
   const [summaries, setSummaries] = useState<Record<string, Summary>>({});
   const [appealSession, setAppealSession] = useState<LiveSession | null>(null);
@@ -52,7 +57,7 @@ export default function LearningHistoryPage() {
     return () => window.clearTimeout(timer);
   }, [load]);
   /** Mở chi tiết tham dự của một buổi học và dữ liệu đối soát liên quan. */
-  const view = async (item: LiveSession) => {
+  const view = useCallback(async (item: LiveSession) => {
     try {
       const data = await apiRequest<Summary>(
         `/learner/sessions/${item.id}/summary`,
@@ -67,7 +72,22 @@ export default function LearningHistoryPage() {
         "error",
       );
     }
-  };
+  }, [notify, session.roleCode]);
+  const { pageSize, setPage } = pagination;
+  // Mở từ thông báo kết quả yêu cầu điểm danh: tới đúng trang, mở sẵn chi tiết buổi học.
+  useEffect(() => {
+    if (!linkedSessionId || handledLink.current === linkedSessionId) return;
+    const index = items.findIndex((item) => item.id === linkedSessionId);
+    const target = items[index];
+    if (!target) return;
+    const timer = window.setTimeout(() => {
+      handledLink.current = linkedSessionId;
+      setPage(Math.floor(index / pageSize) + 1);
+      void view(target);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [items, linkedSessionId, pageSize, setPage, view]);
+  useScrollToLinked(linkedSessionId ? `history-${linkedSessionId}` : undefined, Boolean(summaries[linkedSessionId]));
   /** Xin URL bản ghi có thời hạn rồi mở bằng trình xem an toàn của ứng dụng. */
   const openRecording = async (item: LiveSession) => {
     try {
@@ -125,7 +145,8 @@ export default function LearningHistoryPage() {
           const summary = summaries[item.id];
           return (
             <article
-              className="bg-[var(--surface)]/65 p-5"
+              className="rounded-lg bg-[var(--surface)]/65 p-5"
+              id={`history-${item.id}`}
               key={item.id}
             >
               <div className="flex flex-wrap items-start justify-between gap-4">

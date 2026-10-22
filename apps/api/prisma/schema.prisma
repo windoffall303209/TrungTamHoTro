@@ -1012,6 +1012,7 @@ model ContentReport {
   targetType String       @map("target_type") @db.VarChar(30)
   targetId   String       @map("target_id") @db.VarChar(191)
   reporterId String       @map("reporter_id")
+  targetAuthorId String?  @map("target_author_id") @db.VarChar(191)
   reason     String       @db.VarChar(150)
   details    String       @db.Text
     status     ReportStatus @default(OPEN)
@@ -1028,6 +1029,7 @@ model ContentReport {
 
   @@unique([targetType, targetId, reporterId, status])
   @@index([status, createdAt])
+  @@index([targetAuthorId, createdAt])
   @@map("content_reports")
 }
 
@@ -1583,6 +1585,11 @@ model ChatMessageReport {
   resolvedById String?   @map("resolved_by_id") @db.VarChar(191)
   resolvedAt DateTime?   @map("resolved_at")
   resolution String?     @db.VarChar(1000)
+  appealReason String?   @map("appeal_reason") @db.VarChar(1000)
+  appealedAt DateTime?   @map("appealed_at")
+  appealResolution String? @map("appeal_resolution") @db.VarChar(1000)
+  appealResolvedById String? @map("appeal_resolved_by_id") @db.VarChar(191)
+  appealResolvedAt DateTime? @map("appeal_resolved_at")
   message    ChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
   createdAt  DateTime    @default(now()) @map("created_at")
 

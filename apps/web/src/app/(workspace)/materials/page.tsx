@@ -68,6 +68,10 @@ export default function MaterialsPage() {
   const [editorFilter, setEditorFilter] = useState("");
   const [form, setForm] = useState<{ classId: string; folder: string; tags: string; scope: Material["scope"] }>({ classId: "", folder: "Tài liệu chung", tags: "", scope: "SHARED" });
   const sharedLibrary = selectedCourseId === SHARED_LIBRARY;
+  // Mở từ thông báo hoặc tệp đính kèm diễn đàn: chỉ hiện đúng học liệu đó cho tới khi người dùng bỏ lọc.
+  const linkedMaterialId = searchParams.get("materialId") ?? "";
+  const [dismissedLink, setDismissedLink] = useState("");
+  const focusMaterialId = linkedMaterialId !== dismissedLink ? linkedMaterialId : "";
 
   /** Tổng hợp môn học từ danh mục chính, có fallback từ lớp khi vai trò không được đọc toàn bộ catalog. */
   const courseOptions = useMemo(() => {
@@ -89,12 +93,14 @@ export default function MaterialsPage() {
 
   /** Chỉ tải trang đang hiển thị; hủy tìm kiếm cũ để phản hồi chậm không ghi đè bộ lọc mới. */
   useEffect(() => {
-    if (!allowed || !selectedCourseId) return;
+    if (!allowed || (!selectedCourseId && !focusMaterialId)) return;
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       setMaterialsLoading(true);
       try {
-        const params = new URLSearchParams(selectedCourseId === SHARED_LIBRARY
+        const params = new URLSearchParams(focusMaterialId
+          ? { materialId: focusMaterialId, page: "1", pageSize: "10" }
+          : selectedCourseId === SHARED_LIBRARY
           ? { scope: "SHARED", query, mimeType: mimeFilter, tag: tagFilter, page: String(page), pageSize: String(pageSize) }
           : { courseId: selectedCourseId, classId: classFilter, query, mimeType: mimeFilter, tag: tagFilter, page: String(page), pageSize: String(pageSize) });
         const result = await apiRequest<{ items: Material[]; total: number; totalPages: number }>(`/materials/search?${params}`, { roleCode: session.roleCode, signal: controller.signal });
@@ -111,7 +117,7 @@ export default function MaterialsPage() {
       } finally { if (!controller.signal.aborted) setMaterialsLoading(false); }
     }, 250);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [allowed, classFilter, mimeFilter, notify, page, pageSize, query, revision, selectedCourseId, session.roleCode, tagFilter]);
+  }, [allowed, classFilter, focusMaterialId, mimeFilter, notify, page, pageSize, query, revision, selectedCourseId, session.roleCode, tagFilter]);
 
   /** Nạp danh mục lớp/môn; học liệu được tải riêng theo trang và bộ lọc. */
   const load = useCallback(async () => {
@@ -353,6 +359,12 @@ export default function MaterialsPage() {
               {sharedLibrary ? <div className="max-w-2xl"><h2 className="font-heading text-2xl font-extrabold tracking-tight" id="selected-course-title">Thư viện chung</h2><p className="mt-2 text-sm leading-6 text-[var(--ink-soft)]">Học liệu dùng chung cho mọi học viên, thuộc mọi môn học.</p></div> : <div className="max-w-2xl"><div className="flex items-center gap-2 text-xs font-extrabold text-[var(--accent-ink)]"><Layers3 size={15} />{selectedClasses.length} lớp triển khai</div><h2 className="mt-2 font-heading text-2xl font-extrabold tracking-tight" id="selected-course-title">{selectedCourse?.name ?? "Chọn môn học"}</h2><p className="mt-2 text-sm leading-6 text-[var(--ink-soft)]">{selectedCourse?.description}</p></div>}
               <p className="text-sm font-bold tabular-nums text-[var(--ink-muted)]">{totalItems} tài liệu</p>
             </div>
+            {focusMaterialId ? (
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[var(--accent-soft)] px-4 py-3 text-sm">
+                <span>Đang xem học liệu được mở từ liên kết.{!materialsLoading && !items.length ? " Học liệu không còn khả dụng hoặc bạn không có quyền xem." : ""}</span>
+                <button className="action-link" onClick={() => setDismissedLink(linkedMaterialId)} type="button">Xem toàn bộ học liệu</button>
+              </div>
+            ) : null}
             <div className="my-5 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
               <div className="relative md:col-span-2 xl:col-span-1"><Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ink-muted)]" size={17} /><input aria-label="Tìm học liệu" maxLength={255} className={`${inputClass} pl-10`} placeholder="Tìm trong môn này…" value={query} onChange={(event) => { setQuery(event.target.value); pagination.setPage(1); }} /></div>
               {sharedLibrary ? null : <select aria-label="Lọc theo lớp" className={inputClass} value={classFilter} onChange={(event) => { setClassFilter(event.target.value); pagination.setPage(1); }}><option value="">Tất cả lớp của môn</option>{selectedClasses.map((item) => <option key={item.id} value={item.id}>{item.code} — {item.name}</option>)}</select>}

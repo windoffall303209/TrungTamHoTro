@@ -4,7 +4,7 @@ import { activeLocale } from "@/i18n/runtime";
 
 import { AtSign, Eye, EyeOff, Flag, Lock, MessageCircle, Paperclip, Pencil, Pin, Plus, Reply, Search, Send, ShieldCheck, Trash2, Unlock, X } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AccessDenied } from "@/components/access-denied";
 import { PageHeader } from "@/components/page-header";
@@ -23,6 +23,7 @@ import type {
 } from "@/lib/learning-types";
 import { useApp } from "@/providers/app-provider";
 import { hasPermission } from "@/lib/access-control";
+import { useScrollToLinked } from "@/lib/deep-link";
 
 // Nhãn dễ đọc cho lịch sử hồ sơ kiểm duyệt.
 const MODERATION_ACTION_LABELS: Record<string, string> = {
@@ -39,6 +40,16 @@ const MAX_REPLY_DEPTH = 2;
 /** Định dạng ngày giờ ngắn gọn theo ngôn ngữ đang dùng. */
 function formatTime(value: string): string {
   return new Date(value).toLocaleString(activeLocale(), { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
+/** Bài gốc chứa một bài trả lời, để mở đúng trang của luồng khi đi từ thông báo. */
+function rootPostId(posts: ForumPost[], postId: string): string | undefined {
+  let current = posts.find((item) => item.id === postId);
+  while (current?.parentId) {
+    const parentId = current.parentId;
+    current = posts.find((item) => item.id === parentId);
+  }
+  return current?.id;
 }
 
 /** Dòng tác giả: tên, nhãn giảng viên, thời gian và dấu đã sửa. */
@@ -61,6 +72,10 @@ export default function ForumPage() {
   const instructor = session.roleCode === "INSTRUCTOR";
   const learner = session.roleCode === "LEARNER";
   const manager = ["SYSTEM_ADMIN", "CENTER_MANAGER"].includes(session.roleCode) && hasPermission(session, "forum:moderate");
+  const admin = session.roleCode === "SYSTEM_ADMIN";
+  const linkedTopicId = searchParams.get("topicId") ?? "";
+  const linkedPostId = searchParams.get("postId") ?? "";
+  const linkedReportId = searchParams.get("reportId") ?? "";
   // Thành viên lớp (giảng viên, học viên) được đăng bài; giảng viên của lớp và quản lý được điều phối.
   const canParticipate = instructor || learner;
   const canModerate = manager || (instructor && hasPermission(session, "forum:moderate"));
@@ -82,8 +97,10 @@ export default function ForumPage() {
   const [editing, setEditing] = useState<{ kind: "TOPIC" | "POST"; id: string; title: string; body: string } | null>(null);
   const [topicAction, setTopicAction] = useState<{ isLocked?: boolean; isPinned?: boolean; isHidden?: boolean; label: string } | null>(null);
   const [topicReason, setTopicReason] = useState("");
-  const [hideTarget, setHideTarget] = useState<ForumPost | null>(null);
-  const [hideReason, setHideReason] = useState("");
+  const [visibilityTarget, setVisibilityTarget] = useState<{ post: ForumPost; hidden: boolean } | null>(null);
+  const [visibilityReason, setVisibilityReason] = useState("");
+  const handledLink = useRef("");
+  const pagedLink = useRef("");
   const [reportTarget, setReportTarget] = useState<{ type: "TOPIC" | "POST"; id: string; label: string } | null>(null);
   const [reportForm, setReportForm] = useState({ reason: "Nội dung không phù hợp", details: "" });
   const [moderationTarget, setModerationTarget] = useState<ContentReport | null>(null);
@@ -115,6 +132,8 @@ export default function ForumPage() {
     return map;
   }, [posts]);
   const postPagination = usePagination(rootPosts);
+  const { pageItems: postPageItems, pageSize: postPageSize, setPage: setPostPage } = postPagination;
+  const linkedRootId = useMemo(() => (linkedPostId ? rootPostId(posts, linkedPostId) : undefined), [linkedPostId, posts]);
 
   /** Nạp lớp, chủ đề và báo cáo phù hợp vai trò; giữ chủ đề đang mở nếu vẫn còn. */
   const load = useCallback(async () => {
@@ -126,7 +145,7 @@ export default function ForumPage() {
         apiRequest<LearningClass[]>("/classes", { roleCode: session.roleCode }),
         manager
           ? apiRequest<ContentReport[]>("/manager/forum/reports", { roleCode: session.roleCode })
-          : learner
+          : canParticipate
             ? apiRequest<ContentReport[]>("/learner/content-reports", { roleCode: session.roleCode })
             : Promise.resolve([]),
       ]);
@@ -139,7 +158,7 @@ export default function ForumPage() {
     } finally {
       setLoading(false);
     }
-  }, [allowed, learner, manager, notify, session.roleCode]);
+  }, [allowed, canParticipate, manager, notify, session.roleCode]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 0);
@@ -165,13 +184,57 @@ export default function ForumPage() {
     }
   }, [notify, session.roleCode]);
 
-  // Tự mở chủ đề đầu tiên của bộ lọc khi chưa chọn chủ đề nào.
+  // Tự mở chủ đề đầu tiên của bộ lọc khi chưa chọn chủ đề nào (trừ khi đang mở từ liên kết).
   useEffect(() => {
     const first = filteredTopics[0];
-    if (selected || !first) return;
+    if (selected || !first || linkedTopicId || linkedPostId) return;
     const timer = window.setTimeout(() => void choose(first), 0);
     return () => window.clearTimeout(timer);
-  }, [choose, filteredTopics, selected]);
+  }, [choose, filteredTopics, linkedPostId, linkedTopicId, selected]);
+
+  /** Mở chủ đề theo mã nếu người dùng còn xem được. */
+  const openTopicById = useCallback(async (topicId: string) => {
+    const topic = topics.find((item) => item.id === topicId);
+    if (!topic) {
+      notify("Chủ đề không còn khả dụng hoặc bạn không có quyền xem.", "error");
+      return;
+    }
+    setClassFilter("");
+    await choose(topic);
+  }, [choose, notify, topics]);
+
+  // Thông báo trỏ tới chủ đề hoặc bài viết: mở đúng chủ đề chứa nó.
+  useEffect(() => {
+    const key = linkedTopicId || linkedPostId;
+    if (loading || !key || handledLink.current === key) return;
+    const timer = window.setTimeout(() => {
+      handledLink.current = key;
+      void (async () => {
+        try {
+          const topicId = linkedTopicId || (await apiRequest<{ topicId: string }>(`/forum/posts/${encodeURIComponent(linkedPostId)}/location`, { roleCode: session.roleCode })).topicId;
+          await openTopicById(topicId);
+        } catch (error) {
+          notify(error instanceof Error ? error.message : "Không mở được bài viết.", "error");
+        }
+      })();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [linkedPostId, linkedTopicId, loading, notify, openTopicById, session.roleCode]);
+
+  // Bài được liên kết có thể nằm ở trang sau của luồng: chuyển tới trang chứa bài gốc của nó.
+  useEffect(() => {
+    if (!linkedRootId || pagedLink.current === linkedPostId) return;
+    const index = rootPosts.findIndex((item) => item.id === linkedRootId);
+    if (index < 0) return;
+    const timer = window.setTimeout(() => {
+      pagedLink.current = linkedPostId;
+      setPostPage(Math.floor(index / postPageSize) + 1);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [linkedPostId, linkedRootId, postPageSize, rootPosts, setPostPage]);
+
+  useScrollToLinked(linkedPostId ? `post-${linkedPostId}` : undefined, Boolean(linkedRootId && postPageItems.some((item) => item.id === linkedRootId)));
+  useScrollToLinked(linkedReportId ? `report-${linkedReportId}` : undefined, reports.some((item) => item.id === linkedReportId));
 
   /** Nạp lại bài viết của chủ đề đang mở và số trả lời ở danh sách. */
   const refreshThread = async () => {
@@ -285,19 +348,27 @@ export default function ForumPage() {
     }
   };
 
-  /** Ẩn bài vi phạm kèm lý do kiểm duyệt. */
-  const hidePost = async (event: React.FormEvent) => {
+  /** Ẩn bài vi phạm hoặc khôi phục bài đã ẩn, kèm lý do gửi cho tác giả. */
+  const changePostVisibility = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!hideTarget) return;
+    if (!visibilityTarget) return;
+    const { post: target, hidden } = visibilityTarget;
     try {
-      await apiRequest(`/instructor/forum/posts/${hideTarget.id}/hide`, { method: "POST", roleCode: session.roleCode, body: JSON.stringify({ reason: hideReason }) });
-      setHideTarget(null);
-      setHideReason("");
-      notify("Đã ẩn bài viết.");
+      await apiRequest(`/instructor/forum/posts/${target.id}/${hidden ? "hide" : "restore"}`, { method: "POST", roleCode: session.roleCode, body: JSON.stringify({ reason: visibilityReason }) });
+      setVisibilityTarget(null);
+      setVisibilityReason("");
+      notify(hidden ? "Đã ẩn bài viết." : "Đã khôi phục bài viết.");
       await refreshThread();
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Không ẩn được bài viết.", "error");
+      notify(error instanceof Error ? error.message : hidden ? "Không ẩn được bài viết." : "Không khôi phục được bài viết.", "error");
     }
+  };
+
+  /** Hồ sơ người dùng hiện tại có thể nhận ("claim"), đang giữ ("open") hay không được xử lý. */
+  const reportAction = (item: ContentReport): "claim" | "open" | null => {
+    if (item.escalationLevel > 0 && !admin) return null;
+    if (item.status === "IN_REVIEW") return !item.assignedToId ? "claim" : item.assignedToId === session.user.id ? "open" : null;
+    return ["OPEN", "ESCALATED"].includes(item.status) ? "claim" : null;
   };
 
   /** Gửi báo cáo chủ đề hoặc bài viết vào hàng đợi kiểm duyệt. */
@@ -323,14 +394,15 @@ export default function ForumPage() {
   const openModeration = async (item: ContentReport) => {
     try {
       setSubmitting(true);
-      const claimed = item.status === "OPEN"
+      const needsClaim = reportAction(item) === "claim";
+      const claimed = needsClaim
         ? await apiRequest<ContentReport>(`/manager/forum/reports/${item.id}/claim`, { method: "POST", roleCode: session.roleCode })
         : item;
       const context = await apiRequest<ModerationContext>(`/manager/forum/reports/${item.id}/context`, { roleCode: session.roleCode });
       setModerationTarget(claimed);
       setModerationContext(context);
       setModerationForm({ action: "HIDE_CONTENT", resolution: "" });
-      if (item.status === "OPEN") await load();
+      if (needsClaim) await load();
     } catch (error) {
       notify(error instanceof Error ? error.message : "Không mở được hồ sơ kiểm duyệt.", "error");
     } finally {
@@ -381,10 +453,18 @@ export default function ForumPage() {
     const canAct = !removed && !selected?.isLocked && selected?.status === "VISIBLE";
     return (
       <div className={depth ? "ml-4 border-l-2 border-[var(--rule)] pl-4 sm:ml-6" : "border-b border-[var(--rule)] last:border-b-0"} key={item.id}>
-        <article className="py-3">
+        <article className="rounded-lg py-3" id={`post-${item.id}`}>
           <AuthorLine edited={Boolean(item.editedAt)} isInstructor={item.authorIsInstructor} name={item.authorName ?? item.authorId} time={item.createdAt} />
           {removed ? (
-            <p className="mt-1 text-sm italic text-[var(--ink-muted)]">{item.deletedAt ? "Bài viết đã bị xóa." : "Bài viết đã bị ẩn."}</p>
+            <>
+              <p className="mt-1 text-sm italic text-[var(--ink-muted)]">{item.deletedAt ? "Bài viết đã bị xóa." : "Bài viết đã bị ẩn."}</p>
+              {item.hiddenBody !== undefined ? (
+                <>
+                  <p className="mt-1 whitespace-pre-wrap break-words rounded-lg bg-[var(--surface-muted)] p-2 text-sm text-[var(--ink-soft)]">{item.hiddenBody}</p>
+                  <button className="action-link mt-1" onClick={() => setVisibilityTarget({ post: item, hidden: false })} type="button"><Eye size={12} />Khôi phục</button>
+                </>
+              ) : null}
+            </>
           ) : (
             <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6">{item.body}</p>
           )}
@@ -409,7 +489,7 @@ export default function ForumPage() {
                   <button className="action-link text-rose-700" onClick={() => void deletePost(item)} type="button"><Trash2 size={12} />Xóa</button>
                 </>
               ) : null}
-              {canModerate ? <button className="action-link text-rose-700" onClick={() => setHideTarget(item)} type="button"><EyeOff size={12} />Ẩn</button> : null}
+              {canModerate ? <button className="action-link text-rose-700" onClick={() => setVisibilityTarget({ post: item, hidden: true })} type="button"><EyeOff size={12} />Ẩn</button> : null}
               {learner && !mine ? <button className="action-link" onClick={() => setReportTarget({ type: "POST", id: item.id, label: item.body.slice(0, 80) })} type="button"><Flag size={12} />Báo cáo</button> : null}
             </div>
           ) : null}
@@ -438,33 +518,56 @@ export default function ForumPage() {
         <section className="mb-7">
           <h2 className="mb-3 text-lg font-extrabold tracking-tight text-rose-700">Báo cáo cần xử lý</h2>
           <div className="divide-y divide-rose-200 border-y border-rose-200 bg-rose-50">
-            {reports.map((item) => (
-              <div className="flex items-center justify-between gap-4 p-4" key={item.id}>
-                <div>
-                  <p className="text-sm font-bold">{item.targetType === "TOPIC" ? "Chủ đề" : "Bài viết"} · {item.reason}</p>
-                  <p className="text-xs text-slate-500">{item.details}</p>
+            {reports.map((item) => {
+              const action = reportAction(item);
+              return (
+                <div className="flex items-center justify-between gap-4 p-4" id={`report-${item.id}`} key={item.id}>
+                  <div>
+                    <p className="text-sm font-bold">{item.targetType === "TOPIC" ? "Chủ đề" : "Bài viết"} · {item.reason}{item.appealedAt && item.status === "IN_REVIEW" ? " · có kháng nghị" : ""}</p>
+                    <p className="text-xs text-slate-500">{item.details}</p>
+                  </div>
+                  {action ? (
+                    <Button disabled={submitting} onClick={() => void openModeration(item)} type="button" variant="secondary">
+                      <Eye size={15} /> {action === "claim" ? "Nhận xử lý" : "Mở hồ sơ"}
+                    </Button>
+                  ) : (
+                    <StatusBadge status={item.status} />
+                  )}
                 </div>
-                {["OPEN", "IN_REVIEW"].includes(item.status) ? (
-                  <Button disabled={submitting} onClick={() => void openModeration(item)} type="button" variant="secondary">
-                    <Eye size={15} /> {item.status === "OPEN" ? "Nhận xử lý" : "Mở hồ sơ"}
-                  </Button>
-                ) : (
-                  <StatusBadge status={item.status} />
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       ) : null}
-      {learner && reports.length ? (
-        <div className="mb-6 space-y-2 border-y border-slate-200 py-3">
-          {reports.map((item) => (
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-600" key={item.id}>
-              <span className="inline-flex items-center gap-2"><Flag size={13} className="text-rose-600" />{item.reason}<StatusBadge status={item.status} /></span>
-              {["RESOLVED", "REJECTED"].includes(item.status) && !item.appealedAt ? <Button className="px-3 text-xs" onClick={() => setAppealTarget(item)} type="button" variant="ghost">Kháng nghị</Button> : null}
-            </div>
-          ))}
-        </div>
+      {canParticipate && reports.length ? (
+        <section className="mb-6">
+          <h2 className="mb-2 text-sm font-extrabold">Báo cáo và kiểm duyệt liên quan tới bạn</h2>
+          <div className="divide-y divide-[var(--rule)] border-y border-[var(--rule)]">
+            {reports.map((item) => {
+              const asAuthor = item.viewerRole === "AUTHOR";
+              // Nội dung bị ẩn: tác giả kháng nghị; báo cáo bị bác: người báo cáo kháng nghị.
+              const canAppeal = !item.appealedAt && (asAuthor ? item.status === "RESOLVED" : item.status === "REJECTED");
+              return (
+                <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg py-3 text-sm" id={`report-${item.id}`} key={item.id}>
+                  <div className="min-w-0">
+                    <p className="flex flex-wrap items-center gap-2 font-bold">
+                      <Flag size={13} className="text-rose-600" />
+                      {asAuthor ? "Nội dung của bạn bị báo cáo" : "Báo cáo của bạn"}
+                      <StatusBadge status={item.status} />
+                    </p>
+                    <p className="mt-1 text-xs text-[var(--ink-muted)]">{item.targetType === "TOPIC" ? "Chủ đề" : "Bài viết trong chủ đề"}: {item.targetTitle ?? "—"} · Lý do báo cáo: {item.reason}</p>
+                    {item.resolution && ["RESOLVED", "REJECTED"].includes(item.status) ? <p className="mt-1 text-xs text-[var(--ink-soft)]">Kết luận: {item.resolution}</p> : null}
+                    {item.appealedAt ? <p className="mt-1 text-xs text-amber-700">Đã kháng nghị: {item.appealReason}</p> : null}
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {item.topicId ? <Button className="px-3 text-xs" onClick={() => void openTopicById(item.topicId ?? "")} type="button" variant="ghost">Xem</Button> : null}
+                    {canAppeal ? <Button className="px-3 text-xs" onClick={() => setAppealTarget(item)} type="button" variant="ghost">Kháng nghị</Button> : null}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
       ) : null}
       <SectionState loading={loading} empty={topics.length === 0}>
         <div className="grid gap-6 lg:grid-cols-[.85fr_1.15fr]">
@@ -674,8 +777,8 @@ export default function ForumPage() {
       <Modal open={Boolean(topicAction)} onClose={() => setTopicAction(null)} title={topicAction?.label ?? "Điều phối chủ đề"} description="Khóa chỉ ngăn đăng bài mới; ẩn làm chủ đề biến khỏi danh sách của học viên.">
         <form className="space-y-4" onSubmit={(event) => void moderateTopic(event)}><Field label="Lý do điều phối"><textarea className={inputClass} minLength={5} required rows={3} value={topicReason} onChange={(event) => setTopicReason(event.target.value)} /></Field><Button type="submit"><ShieldCheck size={14} />Xác nhận</Button></form>
       </Modal>
-      <Modal open={Boolean(hideTarget)} onClose={() => setHideTarget(null)} title="Ẩn bài viết" description="Nội dung được ẩn nhưng vị trí trong luồng thảo luận vẫn được giữ.">
-        <form className="space-y-4" onSubmit={(event) => void hidePost(event)}><Field label="Lý do kiểm duyệt"><textarea className={inputClass} minLength={5} required rows={3} value={hideReason} onChange={(event) => setHideReason(event.target.value)} /></Field><Button variant="danger" type="submit"><EyeOff size={14} />Ẩn bài viết</Button></form>
+      <Modal open={Boolean(visibilityTarget)} onClose={() => setVisibilityTarget(null)} title={visibilityTarget?.hidden === false ? "Khôi phục bài viết" : "Ẩn bài viết"} description={visibilityTarget?.hidden === false ? "Bài viết hiển thị lại cho cả lớp; tác giả được báo kèm lý do." : "Nội dung được ẩn nhưng vị trí trong luồng thảo luận vẫn được giữ; tác giả được báo kèm lý do."}>
+        <form className="space-y-4" onSubmit={(event) => void changePostVisibility(event)}><Field label={visibilityTarget?.hidden === false ? "Lý do khôi phục" : "Lý do kiểm duyệt"}><textarea className={inputClass} minLength={5} required rows={3} value={visibilityReason} onChange={(event) => setVisibilityReason(event.target.value)} /></Field>{visibilityTarget?.hidden === false ? <Button type="submit"><Eye size={14} />Khôi phục bài viết</Button> : <Button variant="danger" type="submit"><EyeOff size={14} />Ẩn bài viết</Button>}</form>
       </Modal>
     </div>
   );

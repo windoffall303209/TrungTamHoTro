@@ -62,7 +62,7 @@ describe("WorkspaceShell", () => {
     fireEvent.click(trigger);
     expect(screen.getByText("Điểm đã được công bố")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Đọc tất cả/i }));
-    await waitFor(() => expect(apiRequest).toHaveBeenCalledWith("/notifications/notice-1/read", { method: "PATCH", roleCode: "LEARNER" }));
+    await waitFor(() => expect(apiRequest).toHaveBeenCalledWith("/notifications/read-all", { method: "PATCH", roleCode: "LEARNER" }));
     await waitFor(() => expect(screen.getByText("Đã đọc tất cả")).toBeInTheDocument());
   });
 

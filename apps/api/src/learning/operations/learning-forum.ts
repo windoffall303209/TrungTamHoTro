@@ -3,7 +3,7 @@ import {
   ConflictException,
   NotFoundException,
 } from "@nestjs/common";
-import { id, now } from "../learning.shared.js";
+import { id, now, withReason } from "../learning.shared.js";
 import type { ForumPost, ForumTopic } from "../learning.types.js";
 import type { LearningServiceContext } from "../learning.context.js";
 
@@ -318,6 +318,24 @@ export async function moderateTopic(
           },
         },
       });
+      // Tác giả được báo khi chủ đề của mình bị ẩn hoặc được hiện lại.
+      if (updated.status !== current.status && current.authorId !== actorId)
+        await transaction.notification.create({
+          data: {
+            id: id("notification"),
+            recipientId: current.authorId,
+            type: "FORUM_TOPIC_MODERATED",
+            title: withReason(
+              updated.status === "PUBLISHED"
+                ? "Chủ đề của bạn trên diễn đàn đã được hiện lại."
+                : "Chủ đề của bạn trên diễn đàn đã bị ẩn.",
+              reason,
+            ),
+            entityType: "FORUM_TOPIC",
+            entityId: topicId,
+            dedupKey: id("forum-topic-moderated"),
+          },
+        });
       return serviceContext.mapTopic(updated);
     });
   }
@@ -329,8 +347,24 @@ export async function moderateTopic(
     throw new ConflictException("Lớp đã lưu trữ và chỉ cho phép đọc.");
   if (input.isLocked !== undefined) current.isLocked = input.isLocked;
   if (input.isPinned !== undefined) current.isPinned = input.isPinned;
+  const previousStatus = current.status;
   if (input.isHidden !== undefined)
     current.status = input.isHidden ? "HIDDEN" : "VISIBLE";
+  if (current.status !== previousStatus && current.authorId !== actorId)
+    serviceContext.notifications.unshift({
+      id: id("notification"),
+      recipientId: current.authorId,
+      type: "FORUM_TOPIC_MODERATED",
+      title: withReason(
+        current.status === "VISIBLE"
+          ? "Chủ đề của bạn trên diễn đàn đã được hiện lại."
+          : "Chủ đề của bạn trên diễn đàn đã bị ẩn.",
+        reason,
+      ),
+      entityType: "FORUM_TOPIC",
+      entityId: topicId,
+      createdAt: now(),
+    });
   return { ...current, tags: [...current.tags] };
 }
 
@@ -368,6 +402,9 @@ export async function listPosts(
     const instructorIds = new Set(
       topic.class.instructors.map((item) => item.instructorId),
     );
+    const canModerate =
+      MANAGER_ROLES.includes(role) ||
+      (role === "INSTRUCTOR" && instructorIds.has(actorId));
     const mentionNames = new Map(
       (
         await prisma.user.findMany({
@@ -403,6 +440,10 @@ export async function listPosts(
                 name: item.material.name,
               }))
             : [],
+        hiddenBody:
+          canModerate && post.status === "HIDDEN" && !row.deletedAt
+            ? row.body
+            : undefined,
       };
     });
   }
@@ -459,6 +500,8 @@ export async function createPost(
     if (!topic || topic.deletedAt)
       throw new NotFoundException("Không tìm thấy chủ đề.");
     if (topic.isLocked) throw new BadRequestException("Chủ đề đã khóa.");
+    if (topic.status !== "PUBLISHED")
+      throw new ConflictException("Chủ đề đang bị ẩn nên không thể đăng bài.");
     if (topic.class.status === "CLOSED")
       throw new ConflictException("Lớp đã lưu trữ và chỉ cho phép đọc.");
     if (
@@ -573,6 +616,8 @@ export async function createPost(
   const topic = serviceContext.findTopic(topicId);
   if (topic.deletedAt) throw new NotFoundException("Không tìm thấy chủ đề.");
   if (topic.isLocked) throw new BadRequestException("Chủ đề đã khóa.");
+  if (topic.status !== "VISIBLE")
+    throw new ConflictException("Chủ đề đang bị ẩn nên không thể đăng bài.");
   if (serviceContext.findClass(topic.classId).status === "CLOSED")
     throw new ConflictException("Lớp đã lưu trữ và chỉ cho phép đọc.");
   const classItem = serviceContext.findClass(topic.classId);
@@ -823,10 +868,43 @@ export async function hidePost(
   actorId = "usr-instructor",
   actorRole = "INSTRUCTOR",
 ): Promise<ForumPost> {
+  return setPostVisibility(serviceContext, postId, rawReason, actorId, actorRole, true);
+}
+
+/** Khôi phục bài đã bị ẩn khi xét thấy phù hợp; tác giả được báo kèm lý do. */
+export async function restorePost(
+  serviceContext: LearningServiceContext,
+  postId: string,
+  rawReason: string,
+  actorId: string,
+  actorRole: string,
+): Promise<ForumPost> {
+  return setPostVisibility(serviceContext, postId, rawReason, actorId, actorRole, false);
+}
+
+/** Ẩn hoặc hiện lại bài viết chưa bị tác giả xóa, ghi audit và báo tác giả. */
+async function setPostVisibility(
+  serviceContext: LearningServiceContext,
+  postId: string,
+  rawReason: string,
+  actorId: string,
+  actorRole: string,
+  hidden: boolean,
+): Promise<ForumPost> {
   const manager = MANAGER_ROLES.includes(actorRole);
   const reason = rawReason.trim();
   if (reason.length < 5)
-    throw new BadRequestException("Lý do ẩn cần ít nhất 5 ký tự.");
+    throw new BadRequestException(
+      hidden
+        ? "Lý do ẩn cần ít nhất 5 ký tự."
+        : "Lý do khôi phục cần ít nhất 5 ký tự.",
+    );
+  const title = withReason(
+    hidden
+      ? "Bài viết của bạn trên diễn đàn đã bị ẩn."
+      : "Bài viết của bạn trên diễn đàn đã được khôi phục.",
+    reason,
+  );
   const prisma = serviceContext.database();
   if (prisma) {
     return prisma.$transaction(async (transaction) => {
@@ -853,20 +931,38 @@ export async function hidePost(
         );
       if (current.topic.class.status === "CLOSED")
         throw new ConflictException("Lớp đã lưu trữ và chỉ cho phép đọc.");
+      if (current.deletedAt)
+        throw new ConflictException("Bài viết đã bị tác giả xóa.");
+      if ((current.status === "PUBLISHED") !== hidden)
+        throw new ConflictException(
+          hidden ? "Bài viết đã bị ẩn trước đó." : "Bài viết đang hiển thị.",
+        );
       const updated = await transaction.forumPost.update({
         where: { id: postId },
-        data: { status: "ARCHIVED" },
+        data: { status: hidden ? "ARCHIVED" : "PUBLISHED" },
         include: { attachments: true, mentions: true },
       });
       await transaction.auditLog.create({
         data: {
           actorId,
-          action: "FORUM_POST_HIDDEN",
+          action: hidden ? "FORUM_POST_HIDDEN" : "FORUM_POST_RESTORED",
           entityType: "forum_post",
           entityId: postId,
           context: { reason, authorId: current.authorId },
         },
       });
+      if (current.authorId !== actorId)
+        await transaction.notification.create({
+          data: {
+            id: id("notification"),
+            recipientId: current.authorId,
+            type: "FORUM_POST_MODERATED",
+            title,
+            entityType: "FORUM_POST",
+            entityId: postId,
+            dedupKey: id("forum-post-moderated"),
+          },
+        });
       return serviceContext.mapPost(updated);
     });
   }
@@ -880,13 +976,66 @@ export async function hidePost(
     );
   if (classItem.status === "CLOSED")
     throw new ConflictException("Lớp đã lưu trữ và chỉ cho phép đọc.");
-  current.status = "HIDDEN";
-  return {
-    ...current,
-    body: "[Nội dung đã bị ẩn]",
-    attachmentIds: [],
-    mentionedUserIds: [],
-  };
+  if (current.deletedAt)
+    throw new ConflictException("Bài viết đã bị tác giả xóa.");
+  if ((current.status === "VISIBLE") !== hidden)
+    throw new ConflictException(
+      hidden ? "Bài viết đã bị ẩn trước đó." : "Bài viết đang hiển thị.",
+    );
+  current.status = hidden ? "HIDDEN" : "VISIBLE";
+  if (current.authorId !== actorId)
+    serviceContext.notifications.unshift({
+      id: id("notification"),
+      recipientId: current.authorId,
+      type: "FORUM_POST_MODERATED",
+      title,
+      entityType: "FORUM_POST",
+      entityId: postId,
+      createdAt: now(),
+    });
+  return hidden
+    ? { ...current, body: "[Nội dung đã bị ẩn]", attachmentIds: [], mentionedUserIds: [] }
+    : { ...current, attachmentIds: [...current.attachmentIds], mentionedUserIds: [...current.mentionedUserIds] };
+}
+
+/** Tìm chủ đề chứa một bài viết để liên kết trong thông báo mở đúng luồng thảo luận. */
+export async function locatePost(
+  serviceContext: LearningServiceContext,
+  postId: string,
+  role: string,
+  actorId: string,
+): Promise<{ topicId: string; classId: string }> {
+  const prisma = serviceContext.database();
+  if (prisma) {
+    const post = await prisma.forumPost.findUnique({
+      where: { id: postId },
+      select: {
+        topicId: true,
+        topic: {
+          select: {
+            classId: true,
+            deletedAt: true,
+            status: true,
+            class: { include: { enrollments: true, instructors: true } },
+          },
+        },
+      },
+    });
+    if (
+      !post ||
+      post.topic.deletedAt ||
+      (role === "LEARNER" && post.topic.status !== "PUBLISHED")
+    )
+      throw new NotFoundException("Không tìm thấy bài viết.");
+    serviceContext.assertForumClassAccess(post.topic.class, role, actorId);
+    return { topicId: post.topicId, classId: post.topic.classId };
+  }
+  const post = serviceContext.findPost(postId);
+  const topic = serviceContext.findTopic(post.topicId);
+  if (topic.deletedAt || (role === "LEARNER" && topic.status !== "VISIBLE"))
+    throw new NotFoundException("Không tìm thấy bài viết.");
+  serviceContext.assertMemoryForumClassAccess(topic.classId, role, actorId);
+  return { topicId: topic.id, classId: topic.classId };
 }
 
 /** Lấy chủ đề của chính tác giả để sửa/xóa: chưa xóa, lớp chưa đóng, chủ đề chưa khóa và tác giả còn thuộc lớp. */

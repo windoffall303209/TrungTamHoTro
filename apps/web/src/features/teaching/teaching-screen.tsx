@@ -22,6 +22,8 @@ import {
   UserCheck,
 } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useScrollToLinked } from "@/lib/deep-link";
 
 import { ExamGradingDialog } from "./exam-grading-dialog";
 import { useTeachingModel } from "./use-teaching-model";
@@ -58,6 +60,16 @@ export default function TeachingScreen() {
     attachRecording,
     markRecordingReady,
   } = model;
+  // Thông báo yêu cầu phúc khảo mới: cuộn tới đúng yêu cầu đang chờ.
+  const searchParams = useSearchParams();
+  const linkedAttemptId = searchParams.get("attemptId") ?? "";
+  const linkedRegrade = linkedAttemptId
+    ? visibleRegrades.find((request) => request.attemptId === linkedAttemptId)
+    : undefined;
+  useScrollToLinked(
+    linkedRegrade ? `regrade-${linkedRegrade.id}` : undefined,
+    Boolean(linkedRegrade),
+  );
 
   if (!canManageTeaching) return <AccessDenied />;
   return (
@@ -313,7 +325,8 @@ export default function TeachingScreen() {
                   );
                   return (
                     <article
-                      className="flex flex-wrap items-center justify-between gap-4 py-4"
+                      className="flex flex-wrap items-center justify-between gap-4 rounded-lg py-4"
+                      id={`regrade-${request.id}`}
                       key={request.id}
                     >
                       <div className="min-w-0">

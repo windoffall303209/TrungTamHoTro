@@ -2078,6 +2078,46 @@ export class LearningService {
     );
   }
 
+  /** Khôi phục bài đã bị ẩn và báo tác giả kèm lý do. */
+  async restorePost(
+    postId: string,
+    rawReason: string,
+    actorId: string,
+    actorRole: string,
+  ): Promise<ForumPost> {
+    return await forum_ops.restorePost(
+      this.operationContext,
+      postId,
+      rawReason,
+      actorId,
+      actorRole,
+    );
+  }
+
+  /** Tìm chủ đề chứa bài viết để liên kết sâu mở đúng luồng thảo luận. */
+  async locatePost(
+    postId: string,
+    role: string,
+    actorId: string,
+  ): Promise<{ topicId: string; classId: string }> {
+    return await forum_ops.locatePost(
+      this.operationContext,
+      postId,
+      role,
+      actorId,
+    );
+  }
+
+  /** Đánh dấu toàn bộ thông báo chưa đọc của người nhận trong một lần. */
+  async markAllNotificationsRead(
+    recipientId: string,
+  ): Promise<{ readAt: string; count: number }> {
+    return await moderation_ops.markAllNotificationsRead(
+      this.operationContext,
+      recipientId,
+    );
+  }
+
   /** Liệt kê thông báo của đúng người nhận theo thời gian mới nhất. */
   async listNotifications(
     recipientId = "usr-learner",

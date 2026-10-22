@@ -741,5 +741,15 @@ export const apiEnglishErrors: Readonly<Record<string, string>> = Object.freeze(
   "Tin nhắn đã được thu hồi.": "The message has been recalled.",
   "Bạn không thuộc lớp của chủ đề.": "You are not a member of this topic's class.",
   "Cần chọn trạng thái khóa, ghim hoặc ẩn cần thay đổi.": "Choose the lock, pin or hide state to change.",
-  "Tệp đính kèm phải là học liệu đã phát hành của lớp hoặc dùng chung của môn.": "Attachments must be published materials of the class or shared materials of the course."
+  "Tệp đính kèm phải là học liệu đã phát hành của lớp hoặc dùng chung của môn.": "Attachments must be published materials of the class or shared materials of the course.",
+  "Bài viết đã bị tác giả xóa.": "The post was deleted by its author.",
+  "Bạn đã kháng nghị tin nhắn này.": "You have already appealed this message.",
+  "Báo cáo vừa được người khác nhận xử lý.": "The report was just claimed by someone else.",
+  "Báo cáo vừa được người khác xử lý.": "The report was just handled by someone else.",
+  "Cần ghi kết luận kháng nghị (ít nhất 3 ký tự).": "Enter the appeal decision (at least 3 characters).",
+  "Cần ghi lý do thu hồi (ít nhất 3 ký tự) để báo cho người gửi.": "Enter a recall reason (at least 3 characters) to notify the sender.",
+  "Chỉ người chịu ảnh hưởng của quyết định mới được kháng nghị.": "Only the person affected by the decision can appeal it.",
+  "Chỉ quản lý trung tâm được xử lý báo cáo vi phạm.": "Only center managers can handle violation reports.",
+  "Chỉ tin nhắn bị quản lý thu hồi mới có thể kháng nghị.": "Only messages recalled by a manager can be appealed.",
+  "Kháng nghị này đã được xử lý.": "This appeal has already been handled."
 });

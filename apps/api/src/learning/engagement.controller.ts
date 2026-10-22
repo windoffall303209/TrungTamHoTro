@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, Param, Patch, Post, Query, StreamableFile, UploadedFile, UseInterceptors } from "@nestjs/common";
+import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, Param, Patch, Post, Query, StreamableFile, UploadedFile, UseInterceptors } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { FileInterceptor } from "@nestjs/platform-express";
 import type { AuthenticatedSession } from "../auth/auth.service.js";
@@ -11,6 +11,12 @@ import {
 } from "./learning.dto.js";
 import { LearningService } from "./learning.service.js";
 import type { ClassProgressReport, ContentReport, ExamAnalytics, ForumPost, ForumTopic, LearningNotification, LiveSession, ModerationContext, OperationalReport, ProgressIntervention, ReportExport, ReportRun, SupportAttachment, SupportTicket, TicketComment } from "./learning.types.js";
+
+/** Hàng đợi báo cáo vi phạm toàn trung tâm chỉ dành cho quản lý và quản trị, không cho giảng viên. */
+function assertReportModerator(session: AuthenticatedSession): void {
+  if (!["CENTER_MANAGER", "SYSTEM_ADMIN"].includes(session.roleCode))
+    throw new ForbiddenException("Chỉ quản lý trung tâm được xử lý báo cáo vi phạm.");
+}
 
 @ApiTags("Forum, Live Class & Support")
 @Controller()
@@ -68,6 +74,14 @@ export class EngagementController {
   /** Ẩn bài vi phạm và ghi lý do cùng người kiểm duyệt. */
   hidePost(@Param("postId") postId: string, @Body() input: HideForumPostDto, @CurrentSession() session: AuthenticatedSession): Promise<ForumPost> { return this.learning.hidePost(postId, input.reason, session.user.id, session.roleCode); }
 
+  @Post("instructor/forum/posts/:postId/restore") @RequirePermissions("forum:moderate")
+  /** Khôi phục bài đã bị ẩn kèm lý do; tác giả được thông báo. */
+  restorePost(@Param("postId") postId: string, @Body() input: HideForumPostDto, @CurrentSession() session: AuthenticatedSession): Promise<ForumPost> { return this.learning.restorePost(postId, input.reason, session.user.id, session.roleCode); }
+
+  @Get("forum/posts/:postId/location") @RequirePermissions("forum:view")
+  /** Cho biết bài viết nằm trong chủ đề nào để thông báo mở đúng luồng. */
+  locatePost(@Param("postId") postId: string, @CurrentSession() session: AuthenticatedSession): Promise<{ topicId: string; classId: string }> { return this.learning.locatePost(postId, session.roleCode, session.user.id); }
+
   @Get("learner/notifications") @RequirePermissions("forum:view")
   /** Liệt kê thông báo của học viên hiện tại. */
   listNotifications(@CurrentSession() session: AuthenticatedSession): Promise<LearningNotification[]> { return this.learning.listNotifications(session.user.id); }
@@ -82,6 +96,12 @@ export class EngagementController {
   /** Dùng cùng kho thông báo cho mọi vai trò đã xác thực. */
   listRoleNotifications(@CurrentSession() session: AuthenticatedSession): Promise<LearningNotification[]> {
     return this.learning.listNotifications(session.user.id);
+  }
+
+  @Patch("notifications/read-all") @RequireAuthentication()
+  /** Đánh dấu toàn bộ thông báo của người dùng là đã đọc trong một lần gọi. */
+  markAllNotificationsRead(@CurrentSession() session: AuthenticatedSession): Promise<{ readAt: string; count: number }> {
+    return this.learning.markAllNotificationsRead(session.user.id);
   }
 
   @Patch("notifications/:notificationId/read") @RequireAuthentication()
@@ -100,19 +120,19 @@ export class EngagementController {
 
   @Get("manager/forum/reports") @RequirePermissions("forum:moderate")
   /** Liệt kê hàng đợi báo cáo cho người kiểm duyệt. */
-  listReports(): Promise<ContentReport[]> { return this.learning.listReports(); }
+  listReports(@CurrentSession() session: AuthenticatedSession): Promise<ContentReport[]> { assertReportModerator(session); return this.learning.listReports(); }
 
   @Get("manager/forum/reports/:reportId/context") @RequirePermissions("forum:moderate")
   /** Tải nội dung và ngữ cảnh liên quan để người quản lý ra quyết định. */
-  getReportContext(@Param("reportId") reportId: string): Promise<ModerationContext> { return this.learning.getReportContext(reportId); }
+  getReportContext(@Param("reportId") reportId: string, @CurrentSession() session: AuthenticatedSession): Promise<ModerationContext> { assertReportModerator(session); return this.learning.getReportContext(reportId); }
 
   @Post("manager/forum/reports/:reportId/claim") @RequirePermissions("forum:moderate")
   /** Nhận xử lý một báo cáo để tránh nhiều người xử lý đồng thời. */
-  claimReport(@Param("reportId") reportId: string, @CurrentSession() session: AuthenticatedSession): Promise<ContentReport> { return this.learning.claimReport(reportId, session.user.id, session.roleCode); }
+  claimReport(@Param("reportId") reportId: string, @CurrentSession() session: AuthenticatedSession): Promise<ContentReport> { assertReportModerator(session); return this.learning.claimReport(reportId, session.user.id, session.roleCode); }
 
   @Post("manager/forum/reports/:reportId/resolve") @RequirePermissions("forum:moderate")
   /** Chốt hành động kiểm duyệt và nội dung giải quyết báo cáo. */
-  resolveReport(@Param("reportId") reportId: string, @Body() input: ResolveReportDto, @CurrentSession() session: AuthenticatedSession): Promise<ContentReport> { return this.learning.resolveReport(reportId, input.action, input.resolution, session.user.id, session.roleCode); }
+  resolveReport(@Param("reportId") reportId: string, @Body() input: ResolveReportDto, @CurrentSession() session: AuthenticatedSession): Promise<ContentReport> { assertReportModerator(session); return this.learning.resolveReport(reportId, input.action, input.resolution, session.user.id, session.roleCode); }
 
   @Post("learner/content-reports/:reportId/appeal") @RequirePermissions("forum:view")
   /** Gửi khiếu nại đối với kết quả báo cáo thuộc người dùng. */

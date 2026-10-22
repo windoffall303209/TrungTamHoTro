@@ -353,6 +353,8 @@ export interface ForumPost {
   authorIsInstructor?: boolean;
   mentionedUsers?: Array<{ id: string; displayName: string }>;
   attachments?: Array<{ id: string; name: string }>;
+  // Nội dung gốc của bài bị ẩn, chỉ trả cho người điều phối để cân nhắc khôi phục.
+  hiddenBody?: string;
 }
 export interface ExamAnalytics {
   generatedAt: string;
@@ -392,6 +394,7 @@ export interface ContentReport {
   targetType: "TOPIC" | "POST";
   targetId: string;
   reporterId: string;
+  targetAuthorId?: string;
   reason: string;
   details: string;
   status: "OPEN" | "IN_REVIEW" | "ESCALATED" | "RESOLVED" | "REJECTED";
@@ -404,6 +407,10 @@ export interface ContentReport {
   createdAt: string;
   updatedAt: string;
   actions: ModerationActionRecord[];
+  // Chỉ có trong danh sách của người dùng: họ là người báo cáo hay tác giả bị xử lý.
+  viewerRole?: "REPORTER" | "AUTHOR";
+  topicId?: string;
+  targetTitle?: string;
 }
 
 export interface ModerationActionRecord {

@@ -86,6 +86,7 @@ export class ContentController {
   searchMaterials(
     @CurrentSession() session: AuthenticatedSession,
     @Query("query") query?: string,
+    @Query("materialId") materialId?: string,
     @Query("classId") classId?: string,
     @Query("courseId") courseId?: string,
     @Query("scope") scope?: string,
@@ -97,7 +98,7 @@ export class ContentController {
     @Query("page") rawPage?: string,
     @Query("pageSize") rawPageSize?: string,
   ): Promise<MaterialSearchResult> {
-    return this.learning.searchAccessibleMaterials({ query, classId, courseId, scope, visibility, aiOnly: aiOnly === "true", folder, mimeType, tag, page: Number(rawPage), pageSize: Number(rawPageSize) }, session.user.id, session.roleCode);
+    return this.learning.searchAccessibleMaterials({ query, materialId, classId, courseId, scope, visibility, aiOnly: aiOnly === "true", folder, mimeType, tag, page: Number(rawPage), pageSize: Number(rawPageSize) }, session.user.id, session.roleCode);
   }
 
   @Post("instructor/classes/:classId/materials") @RequirePermissions("material:manage")

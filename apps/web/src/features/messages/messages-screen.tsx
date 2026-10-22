@@ -25,6 +25,7 @@ import {
   Square,
   Undo2,
   Users,
+  UserCheck,
   UserX,
   X,
 } from "lucide-react";
@@ -74,6 +75,11 @@ export default function MessagesScreen() {
     setReportTarget,
     reportReason,
     setReportReason,
+    appealTarget,
+    setAppealTarget,
+    appealReason,
+    setAppealReason,
+    appealRecall,
     blockOpen,
     setBlockOpen,
     blockReason,
@@ -95,6 +101,7 @@ export default function MessagesScreen() {
     toggleMute,
     reportMessage,
     blockDirectUser,
+    unblockDirectUser,
     openAttachment,
     classChoices,
   } = model;
@@ -263,14 +270,26 @@ export default function MessagesScreen() {
                   )}
                 </button>
                 {selected.type === "DIRECT" ? (
-                  <button
-                    aria-label="Chặn người dùng"
-                    className="grid size-10 place-items-center rounded-lg text-[var(--danger)] hover:bg-rose-50"
-                    onClick={() => setBlockOpen(true)}
-                    type="button"
-                  >
-                    <UserX size={18} />
-                  </button>
+                  selected.blockedByMe ? (
+                    <button
+                      aria-label="Bỏ chặn người dùng"
+                      className="grid size-10 place-items-center rounded-lg text-[var(--accent)] hover:bg-[var(--surface-muted)]"
+                      onClick={() => void unblockDirectUser()}
+                      title="Bỏ chặn"
+                      type="button"
+                    >
+                      <UserCheck size={18} />
+                    </button>
+                  ) : (
+                    <button
+                      aria-label="Chặn người dùng"
+                      className="grid size-10 place-items-center rounded-lg text-[var(--danger)] hover:bg-rose-50"
+                      onClick={() => setBlockOpen(true)}
+                      type="button"
+                    >
+                      <UserX size={18} />
+                    </button>
+                  )
                 ) : null}
               </header>
               {searchResults.length ? (
@@ -423,6 +442,19 @@ export default function MessagesScreen() {
                               {message.recalled === "MODERATOR"
                                 ? "Tin nhắn đã bị quản lý thu hồi"
                                 : "Tin nhắn đã được thu hồi"}
+                              {mine && message.appeal === "AVAILABLE" ? (
+                                <button
+                                  className="ml-2 font-bold not-italic underline underline-offset-2"
+                                  onClick={() => setAppealTarget(message)}
+                                  type="button"
+                                >
+                                  Kháng nghị
+                                </button>
+                              ) : mine && message.appeal === "PENDING" ? (
+                                <span className="ml-1">· đang chờ xem lại kháng nghị</span>
+                              ) : mine && message.appeal === "DONE" ? (
+                                <span className="ml-1">· kháng nghị đã có kết luận</span>
+                              ) : null}
                             </span>
                           ) : (
                             <span className="whitespace-pre-wrap break-words">
@@ -602,6 +634,17 @@ export default function MessagesScreen() {
               {selected.readOnly ? (
                 <p className="border-t border-[var(--rule-strong)] px-4 py-4 text-center text-sm font-semibold text-[var(--ink-muted)]">
                   Hội thoại này chỉ còn quyền đọc.
+                </p>
+              ) : selected.blockedByMe ? (
+                <p className="border-t border-[var(--rule-strong)] px-4 py-4 text-center text-sm font-semibold text-[var(--ink-muted)]">
+                  Bạn đã chặn người này nên không thể nhắn tin.{" "}
+                  <button
+                    className="action-link"
+                    onClick={() => void unblockDirectUser()}
+                    type="button"
+                  >
+                    Bỏ chặn
+                  </button>
                 </p>
               ) : (
                 <form
@@ -842,6 +885,32 @@ export default function MessagesScreen() {
           <Button disabled={reportReason.trim().length < 5} type="submit">
             <ShieldAlert size={15} />
             Gửi báo cáo
+          </Button>
+        </form>
+      </Modal>
+      <Modal
+        open={Boolean(appealTarget)}
+        onClose={() => setAppealTarget(null)}
+        title="Kháng nghị thu hồi tin nhắn"
+        description="Mỗi tin chỉ được kháng nghị một lần; quản lý sẽ xem lại nội dung gốc và báo kết quả cho bạn."
+      >
+        <form
+          className="space-y-4"
+          onSubmit={(event) => void appealRecall(event)}
+        >
+          <Field label="Lý do kháng nghị">
+            <textarea
+              className={inputClass}
+              maxLength={1000}
+              minLength={10}
+              onChange={(event) => setAppealReason(event.target.value)}
+              required
+              rows={4}
+              value={appealReason}
+            />
+          </Field>
+          <Button disabled={appealReason.trim().length < 10} type="submit">
+            Gửi kháng nghị
           </Button>
         </form>
       </Modal>

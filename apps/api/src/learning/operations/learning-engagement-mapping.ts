@@ -75,6 +75,7 @@ export function mapReport(
     targetType: row.targetType,
     targetId: row.targetId,
     reporterId: row.reporterId,
+    targetAuthorId: row.targetAuthorId ?? undefined,
     reason: row.reason,
     details: row.details,
     status: row.status,

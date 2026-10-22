@@ -271,31 +271,53 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   const { formatDateTime } = useI18n();
   const unreadCount = notifications.filter((item) => !item.readAt).length;
 
-  /** Tải lại thông báo theo vai trò hiện tại và quản lý trạng thái lỗi/loading. */
-  const loadNotifications = useCallback(async () => {
-    setNotificationLoading(true);
-    setNotificationError("");
-    try {
-      setNotifications(
-        await apiRequest<LearningNotification[]>("/notifications", {
-          roleCode: session.roleCode,
-        }),
-      );
-    } catch (error) {
-      setNotifications([]);
-      setNotificationError(
-        error instanceof Error ? error.message : "Không thể tải thông báo.",
-      );
-    } finally {
-      setNotificationLoading(false);
-    }
-  }, [session.roleCode]);
+  /** Tải lại thông báo theo vai trò hiện tại; lần làm mới nền không hiện loading hay xóa danh sách khi lỗi. */
+  const loadNotifications = useCallback(
+    async (silent = false) => {
+      if (!silent) {
+        setNotificationLoading(true);
+        setNotificationError("");
+      }
+      try {
+        setNotifications(
+          await apiRequest<LearningNotification[]>("/notifications", {
+            roleCode: session.roleCode,
+          }),
+        );
+        setNotificationError("");
+      } catch (error) {
+        if (silent) return;
+        setNotifications([]);
+        setNotificationError(
+          error instanceof Error ? error.message : "Không thể tải thông báo.",
+        );
+      } finally {
+        if (!silent) setNotificationLoading(false);
+      }
+    },
+    [session.roleCode],
+  );
 
-  // Đóng mọi overlay bằng Escape và khóa cuộn nền khi menu mobile mở.
   useEffect(() => {
     window.queueMicrotask(() => {
       void loadNotifications();
     });
+  }, [loadNotifications]);
+
+  // Đồng bộ thông báo mới và trạng thái đã đọc từ thiết bị khác: 30 giây một lần khi tab đang mở và ngay khi quay lại tab.
+  useEffect(() => {
+    /** Làm mới nền khi trang đang hiển thị. */
+    const refresh = () => {
+      if (document.visibilityState === "visible") void loadNotifications(true);
+    };
+    const timer = window.setInterval(refresh, 30_000);
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+    };
   }, [loadNotifications]);
 
   useEffect(() => {
@@ -348,22 +370,16 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
     }
   }
 
-  /** Đánh dấu song song toàn bộ thông báo chưa đọc và hợp nhất kết quả theo id. */
+  /** Đánh dấu toàn bộ thông báo chưa đọc bằng một lần gọi máy chủ. */
   async function markAllRead(): Promise<void> {
-    const unread = notifications.filter((item) => !item.readAt);
-    if (!unread.length) return;
+    if (!notifications.some((item) => !item.readAt)) return;
     try {
-      const updated = await Promise.all(
-        unread.map((item) =>
-          apiRequest<LearningNotification>(`/notifications/${item.id}/read`, {
-            method: "PATCH",
-            roleCode: session.roleCode,
-          }),
-        ),
+      const { readAt } = await apiRequest<{ readAt: string }>(
+        "/notifications/read-all",
+        { method: "PATCH", roleCode: session.roleCode },
       );
-      const byId = new Map(updated.map((item) => [item.id, item]));
       setNotifications((current) =>
-        current.map((item) => byId.get(item.id) ?? item),
+        current.map((item) => (item.readAt ? item : { ...item, readAt })),
       );
     } catch (error) {
       notify(
@@ -379,6 +395,9 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   function notificationHref(item: LearningNotification): string {
     const entityType = item.entityType.trim().toUpperCase();
     const entityId = encodeURIComponent(item.entityId);
+    // Yêu cầu phúc khảo mới gửi giảng viên được xử lý ở màn hình điều hành giảng dạy.
+    if (item.type === "REGRADE_REQUESTED")
+      return `/teaching-operations?attemptId=${entityId}`;
     const destinations: Record<string, string> = {
       CLASS: `/courses/classes/${entityId}`,
       MATERIAL: `/materials?materialId=${entityId}`,
@@ -388,20 +407,20 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
       ASSIGNMENT: `/academic?assignmentId=${entityId}`,
       CLASS_ANNOUNCEMENT: `/academic?announcementId=${entityId}`,
       LIVE_SESSION: `/live-classes?sessionId=${entityId}`,
-      ATTENDANCE_APPEAL: `/live-classes?appealId=${entityId}`,
+      ATTENDANCE_SESSION: `/learning-history?sessionId=${entityId}`,
+      // Thông báo cũ trỏ theo mã kháng nghị: mở lịch sử học tập.
+      ATTENDANCE_APPEAL: "/learning-history",
       CONTENT_REPORT: `/forum?reportId=${entityId}`,
+      FORUM_TOPIC: `/forum?topicId=${entityId}`,
+      FORUM_POST: `/forum?postId=${entityId}`,
       SUPPORT_TICKET: `/support?ticketId=${entityId}`,
       CHAT_CONVERSATION: `/messages?conversationId=${entityId}`,
+      CHAT_REPORT: `/class-operations?tab=chat-reports&reportId=${entityId}`,
       PROGRESS_INTERVENTION: `/reports?interventionId=${entityId}`,
     };
     if (destinations[entityType]) return destinations[entityType];
     if (item.type.includes("SUPPORT")) return `/support?ticketId=${entityId}`;
-    if (
-      item.type.includes("FORUM") ||
-      item.type.includes("MENTION") ||
-      item.type.includes("REPORT")
-    )
-      return `/forum?reportId=${entityId}`;
+    if (item.type.includes("FORUM")) return "/forum";
     if (
       item.type.includes("SESSION") ||
       item.type.includes("ATTENDANCE") ||

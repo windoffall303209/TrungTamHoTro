@@ -12,6 +12,8 @@ import { PrismaService } from "../database/prisma.service.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { AntivirusService } from "../infrastructure/antivirus.service.js";
 import { ObjectStorageService } from "../infrastructure/object-storage.service.js";
+import { withReason } from "./learning.shared.js";
+import { userIdsForRole } from "./operations/learning-providers.js";
 import {
   CHAT_REACTIONS,
   type ChatConversationView,
@@ -651,7 +653,10 @@ export class ChatService {
   ): Promise<ChatReportView[]> {
     const rows = await this.prisma.chatMessageReport.findMany({
       where: {
-        status: view === "OPEN" ? "OPEN" : { in: ["RESOLVED", "DISMISSED"] },
+        status:
+          view === "OPEN"
+            ? { in: ["OPEN", "APPEALED"] }
+            : { in: ["RESOLVED", "DISMISSED", "RESTORED"] },
       },
       orderBy: { createdAt: view === "OPEN" ? "asc" : "desc" },
       take: 100,
@@ -675,7 +680,15 @@ export class ChatService {
         })
       ).map((user) => [user.id, user.displayName]),
     );
-    return rows.map((row) => {
+    // Một kháng nghị áp cho mọi báo cáo của cùng tin, nên chỉ hiện một dòng mỗi tin.
+    const appealedMessages = new Set<string>();
+    const visibleRows = rows.filter((row) => {
+      if (row.status !== "APPEALED") return true;
+      if (appealedMessages.has(row.messageId)) return false;
+      appealedMessages.add(row.messageId);
+      return true;
+    });
+    return visibleRows.map((row) => {
       const conversation = row.message.conversation;
       return {
         id: row.id,
@@ -685,6 +698,14 @@ export class ChatService {
         createdAt: row.createdAt.toISOString(),
         resolution: row.resolution ?? undefined,
         resolvedAt: row.resolvedAt?.toISOString(),
+        appeal: row.appealedAt
+          ? {
+              reason: row.appealReason ?? "",
+              appealedAt: row.appealedAt.toISOString(),
+              resolution: row.appealResolution ?? undefined,
+              resolvedAt: row.appealResolvedAt?.toISOString(),
+            }
+          : undefined,
         conversationType: conversation.type,
         conversationTitle:
           conversation.type === "CLASS"
@@ -718,6 +739,11 @@ export class ChatService {
     if (report.status !== "OPEN")
       throw new ConflictException("Báo cáo này đã được xử lý.");
     const resolution = rawNote?.trim() || undefined;
+    // Người gửi được báo lý do khi tin của họ bị thu hồi, nên lý do là bắt buộc.
+    if (action === "RECALL" && (resolution?.length ?? 0) < 3)
+      throw new BadRequestException(
+        "Cần ghi lý do thu hồi (ít nhất 3 ký tự) để báo cho người gửi.",
+      );
     const resolvedAt = new Date();
     const status = action === "RECALL" ? "RESOLVED" : "DISMISSED";
     await this.prisma.$transaction(async (transaction) => {
@@ -730,11 +756,26 @@ export class ChatService {
       });
       if (!affected.length)
         throw new ConflictException("Báo cáo này đã được xử lý.");
-      if (action === "RECALL" && !report.message.deletedAt)
+      if (action === "RECALL" && !report.message.deletedAt) {
         await transaction.chatMessage.update({
           where: { id: report.messageId },
           data: { deletedAt: resolvedAt, deletedById: session.user.id },
         });
+        await transaction.notification.create({
+          data: {
+            id: `notification-${randomUUID()}`,
+            recipientId: report.message.senderId,
+            type: "CHAT_MESSAGE_RECALLED",
+            title: withReason(
+              "Tin nhắn của bạn đã bị quản lý thu hồi, bạn có thể kháng nghị ngay trong cuộc trò chuyện.",
+              resolution ?? "",
+            ),
+            entityType: "CHAT_CONVERSATION",
+            entityId: report.message.conversationId,
+            dedupKey: `chat-recall:${report.messageId}`,
+          },
+        });
+      }
       await transaction.chatMessageReport.updateMany({
         where: { id: { in: affected.map((item) => item.id) } },
         data: { status, resolvedById: session.user.id, resolvedAt, resolution },
@@ -765,6 +806,156 @@ export class ChatService {
       });
     });
     return { id: reportId, status };
+  }
+
+  /** Người gửi kháng nghị một lần cho tin bị quản lý thu hồi; hồ sơ quay lại hàng chờ của quản lý. */
+  async appealRecall(
+    messageId: string,
+    rawReason: string,
+    session: AuthenticatedSession,
+  ): Promise<ChatMessageView> {
+    const reason = rawReason.trim();
+    if (reason.length < 10)
+      throw new BadRequestException("Lý do kháng nghị phải có ít nhất 10 ký tự.");
+    const message = await this.prisma.chatMessage.findFirst({
+      where: { id: messageId, senderId: session.user.id },
+      include: messageInclude,
+    });
+    if (!message) throw new NotFoundException("Không tìm thấy tin nhắn.");
+    if (
+      !message.deletedAt ||
+      !message.deletedById ||
+      message.deletedById === message.senderId
+    )
+      throw new ConflictException(
+        "Chỉ tin nhắn bị quản lý thu hồi mới có thể kháng nghị.",
+      );
+    await this.prisma.$transaction(async (transaction) => {
+      if (
+        await transaction.chatMessageReport.count({
+          where: { messageId, appealedAt: { not: null } },
+        })
+      )
+        throw new ConflictException("Bạn đã kháng nghị tin nhắn này.");
+      const { count } = await transaction.chatMessageReport.updateMany({
+        where: { messageId, status: "RESOLVED", appealedAt: null },
+        data: { status: "APPEALED", appealReason: reason, appealedAt: new Date() },
+      });
+      if (!count)
+        throw new ConflictException(
+          "Chỉ tin nhắn bị quản lý thu hồi mới có thể kháng nghị.",
+        );
+      // Cùng thứ tự với hàng chờ để liên kết trong thông báo trỏ đúng dòng đang hiển thị.
+      const report = await transaction.chatMessageReport.findFirstOrThrow({
+        where: { messageId, status: "APPEALED" },
+        orderBy: { createdAt: "asc" },
+        select: { id: true },
+      });
+      const managerIds = await userIdsForRole(transaction, "CENTER_MANAGER");
+      await transaction.notification.createMany({
+        data: managerIds.map((recipientId) => ({
+          id: `notification-${randomUUID()}`,
+          recipientId,
+          type: "CHAT_RECALL_APPEALED",
+          title: "Có kháng nghị tin nhắn bị thu hồi cần xem lại",
+          entityType: "CHAT_REPORT",
+          entityId: report.id,
+          dedupKey: `chat-appeal:${messageId}:${recipientId}`,
+        })),
+        skipDuplicates: true,
+      });
+      await transaction.auditLog.create({
+        data: {
+          actorId: session.user.id,
+          action: "CHAT_RECALL_APPEALED",
+          entityType: "CHAT_MESSAGE",
+          entityId: messageId,
+          context: { reason },
+        },
+      });
+    });
+    return this.mapMessageForActor(message, session.user.id);
+  }
+
+  /** Quản lý kết luận kháng nghị: khôi phục tin nhắn hoặc giữ nguyên thu hồi, báo lại cho người gửi. */
+  async resolveAppeal(
+    reportId: string,
+    action: "RESTORE" | "UPHOLD",
+    rawNote: string | undefined,
+    session: AuthenticatedSession,
+  ): Promise<{ id: string; status: string }> {
+    const note = rawNote?.trim() ?? "";
+    if (note.length < 3)
+      throw new BadRequestException(
+        "Cần ghi kết luận kháng nghị (ít nhất 3 ký tự).",
+      );
+    const report = await this.prisma.chatMessageReport.findUnique({
+      where: { id: reportId },
+      include: { message: true },
+    });
+    if (!report) throw new NotFoundException("Không tìm thấy báo cáo tin nhắn.");
+    if (report.status !== "APPEALED")
+      throw new ConflictException("Kháng nghị này đã được xử lý.");
+    const status = action === "RESTORE" ? "RESTORED" : "RESOLVED";
+    await this.prisma.$transaction(async (transaction) => {
+      const { count } = await transaction.chatMessageReport.updateMany({
+        where: { messageId: report.messageId, status: "APPEALED" },
+        data: {
+          status,
+          appealResolution: note,
+          appealResolvedById: session.user.id,
+          appealResolvedAt: new Date(),
+        },
+      });
+      if (!count) throw new ConflictException("Kháng nghị này đã được xử lý.");
+      // Bỏ dấu thu hồi; updatedAt đổi nên luồng tin nhắn đang mở sẽ hiện lại tin.
+      if (action === "RESTORE")
+        await transaction.chatMessage.update({
+          where: { id: report.messageId },
+          data: { deletedAt: null, deletedById: null },
+        });
+      await transaction.notification.create({
+        data: {
+          id: `notification-${randomUUID()}`,
+          recipientId: report.message.senderId,
+          type: "CHAT_RECALL_APPEAL_RESOLVED",
+          title: withReason(
+            action === "RESTORE"
+              ? "Kháng nghị được chấp nhận: tin nhắn của bạn đã được khôi phục."
+              : "Kháng nghị không được chấp nhận: tin nhắn vẫn bị thu hồi.",
+            note,
+          ),
+          entityType: "CHAT_CONVERSATION",
+          entityId: report.message.conversationId,
+          dedupKey: `chat-appeal-resolved:${report.messageId}`,
+        },
+      });
+      await transaction.auditLog.create({
+        data: {
+          actorId: session.user.id,
+          action:
+            action === "RESTORE"
+              ? "CHAT_MESSAGE_RESTORED_BY_MODERATOR"
+              : "CHAT_RECALL_UPHELD",
+          entityType: "CHAT_MESSAGE",
+          entityId: report.messageId,
+          context: { reportId, note },
+        },
+      });
+    });
+    return { id: reportId, status };
+  }
+
+  /** Trạng thái kháng nghị của tin bị quản lý thu hồi, chỉ người gửi mới thấy. */
+  private async recallAppealState(
+    messageId: string,
+  ): Promise<NonNullable<ChatMessageView["appeal"]>> {
+    const report = await this.prisma.chatMessageReport.findFirst({
+      where: { messageId, appealedAt: { not: null } },
+      select: { appealResolvedAt: true },
+    });
+    if (!report) return "AVAILABLE";
+    return report.appealResolvedAt ? "DONE" : "PENDING";
   }
 
   /** Tìm tối đa 100 tin trong phạm vi lịch sử người dùng còn được phép đọc. */
@@ -842,7 +1033,15 @@ export class ChatService {
       throw new BadRequestException(
         "Không thể báo cáo tin nhắn của chính mình.",
       );
+    if (message.deletedAt)
+      throw new ConflictException("Tin nhắn đã được thu hồi.");
     const reason = rawReason.trim();
+    const previous = await this.prisma.chatMessageReport.findUnique({
+      where: {
+        messageId_reporterId: { messageId, reporterId: session.user.id },
+      },
+      select: { status: true },
+    });
     const row = await this.prisma.chatMessageReport.upsert({
       where: {
         messageId_reporterId: { messageId, reporterId: session.user.id },
@@ -864,6 +1063,22 @@ export class ChatService {
         context: { reportId: row.id },
       },
     });
+    // Báo quản lý khi báo cáo mới mở; gửi lại báo cáo đang chờ thì không báo lặp.
+    if (previous?.status !== "OPEN") {
+      const managerIds = await userIdsForRole(this.prisma, "CENTER_MANAGER");
+      await this.prisma.notification.createMany({
+        data: managerIds.map((recipientId) => ({
+          id: `notification-${randomUUID()}`,
+          recipientId,
+          type: "CHAT_REPORT_CREATED",
+          title: "Có báo cáo tin nhắn mới cần xử lý",
+          entityType: "CHAT_REPORT",
+          entityId: row.id,
+          dedupKey: `chat-report:${row.id}:${randomUUID()}:${recipientId}`,
+        })),
+        skipDuplicates: true,
+      });
+    }
     return { id: row.id, status: row.status };
   }
 
@@ -1236,6 +1451,14 @@ export class ChatService {
       mutedUntil: actor?.mutedUntil?.toISOString(),
       peerLastReadAt:
         row.type === "DIRECT" ? other?.lastReadAt?.toISOString() : undefined,
+      blockedByMe:
+        row.type === "DIRECT" && other
+          ? Boolean(
+              await this.prisma.userBlock.count({
+                where: { blockerId: actorId, blockedId: other.userId },
+              }),
+            )
+          : undefined,
       updatedAt: row.updatedAt.toISOString(),
     };
   }
@@ -1245,7 +1468,10 @@ export class ChatService {
     row: MessageRow,
     actorId: string,
   ): Promise<ChatMessageView> {
-    if (row.deletedAt)
+    if (row.deletedAt) {
+      const byModerator = Boolean(
+        row.deletedById && row.deletedById !== row.senderId,
+      );
       return {
         id: row.id,
         conversationId: row.conversationId,
@@ -1256,9 +1482,14 @@ export class ChatService {
         attachments: [],
         mentionedUserIds: [],
         reactions: [],
-        recalled: row.deletedById && row.deletedById !== row.senderId ? "MODERATOR" : "SENDER",
+        recalled: byModerator ? "MODERATOR" : "SENDER",
+        appeal:
+          byModerator && row.senderId === actorId
+            ? await this.recallAppealState(row.id)
+            : undefined,
         createdAt: row.createdAt.toISOString(),
       };
+    }
     const reactions = new Map<string, { count: number; mine: boolean }>();
     for (const item of row.reactions) {
       const current = reactions.get(item.emoji) ?? { count: 0, mine: false };

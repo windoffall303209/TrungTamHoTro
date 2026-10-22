@@ -563,8 +563,9 @@ export async function resolveAttendanceAppeal(
             decision === "APPROVE"
               ? "Yêu cầu điểm danh đã được chấp thuận"
               : "Yêu cầu điểm danh không được chấp thuận",
-          entityType: "ATTENDANCE_APPEAL",
-          entityId: appealId,
+          // Học viên xem kết quả trong lịch sử học tập theo buổi học.
+          entityType: "ATTENDANCE_SESSION",
+          entityId: appeal.sessionId,
           dedupKey: `attendance-appeal:${appealId}:${decision}`,
         },
       });
@@ -612,8 +613,8 @@ export async function resolveAttendanceAppeal(
       decision === "APPROVE"
         ? "Yêu cầu điểm danh đã được chấp thuận"
         : "Yêu cầu điểm danh không được chấp thuận",
-    entityType: "ATTENDANCE_APPEAL",
-    entityId: appealId,
+    entityType: "ATTENDANCE_SESSION",
+    entityId: appeal.sessionId,
     createdAt: now(),
   });
   return { ...appeal };

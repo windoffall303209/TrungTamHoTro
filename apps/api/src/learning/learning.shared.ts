@@ -12,6 +12,12 @@ export const now = (): string => new Date().toISOString();
 /** Tạo mã định danh có tiền tố nghiệp vụ và UUID để tránh trùng lặp. */
 export const id = (prefix: string): string => `${prefix}-${randomUUID()}`;
 
+/** Ghép lý do vào tiêu đề thông báo và cắt bớt để vừa cột 255 ký tự. */
+export const withReason = (prefix: string, reason: string): string => {
+  const full = `${prefix} Lý do: ${reason}`;
+  return full.length <= 255 ? full : `${full.slice(0, 254)}…`;
+};
+
 /** Nhận diện lỗi ràng buộc duy nhất của Prisma để chuyển thành thông báo nghiệp vụ. */
 export const isUniqueConstraintError = (error: unknown): boolean =>
   typeof error === "object" &&

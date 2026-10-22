@@ -20,6 +20,7 @@ import type { AuthenticatedSession } from "../auth/auth.service.js";
 import { CurrentSession } from "../auth/current-session.decorator.js";
 import { RequireAuthentication, RequirePermissions } from "../auth/require-permissions.decorator.js";
 import {
+  AppealChatRecallDto,
   BlockUserDto,
   EditChatMessageDto,
   MuteConversationDto,
@@ -212,7 +213,18 @@ export class ChatController {
     @Body() input: ResolveChatReportDto,
     @CurrentSession() session: AuthenticatedSession,
   ): Promise<{ id: string; status: string }> {
-    return this.chat.resolveReport(reportId, input.action, input.note, session);
+    return input.action === "RESTORE" || input.action === "UPHOLD"
+      ? this.chat.resolveAppeal(reportId, input.action, input.note, session)
+      : this.chat.resolveReport(reportId, input.action, input.note, session);
+  }
+
+  /** Người gửi kháng nghị tin nhắn bị quản lý thu hồi. */
+  @Post("messages/:messageId/appeal") appealRecall(
+    @Param("messageId") messageId: string,
+    @Body() input: AppealChatRecallDto,
+    @CurrentSession() session: AuthenticatedSession,
+  ): Promise<ChatMessageView> {
+    return this.chat.appealRecall(messageId, input.reason, session);
   }
 
   /** Báo cáo một tin nhắn trong hội thoại đang xem. */

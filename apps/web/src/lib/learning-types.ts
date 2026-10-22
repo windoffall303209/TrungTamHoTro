@@ -492,6 +492,7 @@ export interface ForumPost {
   authorIsInstructor?: boolean;
   mentionedUsers?: Array<{ id: string; displayName: string }>;
   attachments?: Array<{ id: string; name: string }>;
+  hiddenBody?: string;
 }
 export interface ForumMember {
   id: string;
@@ -540,6 +541,9 @@ export interface ContentReport {
   createdAt: string;
   updatedAt: string;
   actions: ModerationActionRecord[];
+  viewerRole?: "REPORTER" | "AUTHOR";
+  topicId?: string;
+  targetTitle?: string;
 }
 export interface ModerationContext {
   report: ContentReport;
@@ -752,16 +756,19 @@ export interface ChatMessage {
   reactions?: Array<{ emoji: string; count: number; mine: boolean }>;
   editedAt?: string;
   recalled?: "SENDER" | "MODERATOR";
+  // Chỉ người gửi thấy với tin bị quản lý thu hồi.
+  appeal?: "AVAILABLE" | "PENDING" | "DONE";
   createdAt: string;
 }
 export interface ChatReport {
   id: string;
-  status: "OPEN" | "RESOLVED" | "DISMISSED";
+  status: "OPEN" | "RESOLVED" | "DISMISSED" | "APPEALED" | "RESTORED";
   reason: string;
   reporterName: string;
   createdAt: string;
   resolution?: string;
   resolvedAt?: string;
+  appeal?: { reason: string; appealedAt: string; resolution?: string; resolvedAt?: string };
   conversationType: "DIRECT" | "CLASS";
   conversationTitle: string;
   message: {
@@ -789,6 +796,7 @@ export interface ChatConversation {
   readOnly: boolean;
   mutedUntil?: string;
   peerLastReadAt?: string;
+  blockedByMe?: boolean;
   updatedAt: string;
 }
 export interface ChatMessagePage {

@@ -3,7 +3,12 @@ import {
   ConflictException,
   NotFoundException,
 } from "@nestjs/common";
-import { id, isUniqueConstraintError, now } from "../learning.shared.js";
+import {
+  id,
+  isUniqueConstraintError,
+  now,
+  withReason,
+} from "../learning.shared.js";
 import type {
   ContentReport,
   LearningNotification,
@@ -76,6 +81,68 @@ export async function markNotificationRead(
   return { ...item };
 }
 
+/** Đánh dấu mọi thông báo chưa đọc của người nhận trong một lần cập nhật. */
+export async function markAllNotificationsRead(
+  serviceContext: LearningServiceContext,
+  recipientId: string,
+): Promise<{ readAt: string; count: number }> {
+  const readAt = new Date();
+  const prisma = serviceContext.database();
+  if (prisma) {
+    const { count } = await prisma.notification.updateMany({
+      where: { recipientId, readAt: null },
+      data: { readAt },
+    });
+    return { readAt: readAt.toISOString(), count };
+  }
+  let count = 0;
+  for (const item of serviceContext.notifications)
+    if (item.recipientId === recipientId && !item.readAt) {
+      item.readAt = readAt.toISOString();
+      count += 1;
+    }
+  return { readAt: readAt.toISOString(), count };
+}
+
+/** Thông báo kết quả kiểm duyệt cho người báo cáo, tác giả nội dung và quản trị khi chuyển cấp. */
+function moderationNotices(
+  action: "HIDE_CONTENT" | "KEEP_CONTENT" | "ESCALATE_ADMIN",
+  reason: string,
+  reporterId: string,
+  targetAuthorId: string,
+  restored: boolean,
+  adminIds: string[],
+): Array<{ recipientId: string; title: string }> {
+  const notices = [
+    {
+      recipientId: reporterId,
+      title:
+        action === "HIDE_CONTENT"
+          ? withReason("Báo cáo diễn đàn của bạn đã được xử lý: nội dung đã bị ẩn.", reason)
+          : action === "KEEP_CONTENT"
+            ? withReason("Báo cáo diễn đàn của bạn đã được xem xét: nội dung được giữ lại.", reason)
+            : "Báo cáo diễn đàn của bạn đã được chuyển lên quản trị hệ thống.",
+    },
+  ];
+  // Tác giả chỉ được báo khi nội dung của họ thực sự bị ẩn hoặc được khôi phục.
+  if (action === "HIDE_CONTENT")
+    notices.push({
+      recipientId: targetAuthorId,
+      title: withReason("Nội dung của bạn trên diễn đàn đã bị ẩn.", reason),
+    });
+  if (action === "KEEP_CONTENT" && restored)
+    notices.push({
+      recipientId: targetAuthorId,
+      title: withReason("Nội dung của bạn trên diễn đàn đã được khôi phục.", reason),
+    });
+  for (const adminId of adminIds)
+    notices.push({
+      recipientId: adminId,
+      title: "Có báo cáo diễn đàn được chuyển cấp cần xử lý",
+    });
+  return notices;
+}
+
 /** Kiểm tra đối tượng tồn tại và tạo báo cáo tránh trùng đang mở từ cùng người gửi. */
 export async function reportContent(
   serviceContext: LearningServiceContext,
@@ -86,10 +153,10 @@ export async function reportContent(
 ): Promise<ContentReport> {
   const prisma = serviceContext.database();
   if (prisma) {
-    const targetClass =
+    const target =
       input.targetType === "POST"
-        ? (
-            await prisma.forumPost.findFirst({
+        ? await prisma.forumPost
+            .findFirst({
               where: {
                 id: input.targetId,
                 topic: {
@@ -101,12 +168,17 @@ export async function reportContent(
                 },
               },
               select: {
+                authorId: true,
                 topic: { select: { class: { select: { status: true } } } },
               },
             })
-          )?.topic.class
-        : (
-            await prisma.forumTopic.findFirst({
+            .then((row) =>
+              row
+                ? { authorId: row.authorId, classStatus: row.topic.class.status }
+                : null,
+            )
+        : await prisma.forumTopic
+            .findFirst({
               where: {
                 id: input.targetId,
                 class: {
@@ -115,17 +187,19 @@ export async function reportContent(
                   },
                 },
               },
-              select: { class: { select: { status: true } } },
+              select: { authorId: true, class: { select: { status: true } } },
             })
-          )?.class;
-    if (!targetClass)
+            .then((row) =>
+              row ? { authorId: row.authorId, classStatus: row.class.status } : null,
+            );
+    if (!target)
       throw new NotFoundException("Không tìm thấy nội dung cần báo cáo.");
-    if (targetClass.status === "CLOSED")
+    if (target.classStatus === "CLOSED")
       throw new ConflictException("Lớp đã lưu trữ và chỉ cho phép đọc.");
     try {
       return serviceContext.mapReport(
         await prisma.contentReport.create({
-          data: { id: id("report"), ...input },
+          data: { id: id("report"), ...input, targetAuthorId: target.authorId },
           include: { actions: true },
         }),
       );
@@ -135,16 +209,16 @@ export async function reportContent(
       throw error;
     }
   }
-  const targetClassId =
+  const targetPost = serviceContext.posts.find(
+    (post) => post.id === input.targetId,
+  );
+  const targetTopic =
     input.targetType === "TOPIC"
       ? serviceContext.topics.find((item) => item.id === input.targetId)
-          ?.classId
-      : serviceContext.topics.find(
-          (topic) =>
-            topic.id ===
-            serviceContext.posts.find((post) => post.id === input.targetId)
-              ?.topicId,
-        )?.classId;
+      : serviceContext.topics.find((topic) => topic.id === targetPost?.topicId);
+  const targetClassId = targetTopic?.classId;
+  const targetAuthorId =
+    input.targetType === "TOPIC" ? targetTopic?.authorId : targetPost?.authorId;
   if (
     !targetClassId ||
     !serviceContext
@@ -168,6 +242,7 @@ export async function reportContent(
   const timestamp = now();
   const item: ContentReport = {
     ...input,
+    targetAuthorId,
     id: id("report"),
     status: "OPEN",
     escalationLevel: 0,
@@ -194,7 +269,23 @@ export async function listReports(
   return serviceContext.reports.map((item) => ({ ...item }));
 }
 
-/** Liệt kê báo cáo và kết quả xử lý thuộc người học. */
+/** Góc nhìn của người dùng: tác giả bị xử lý không thấy ai đã báo cáo và mô tả chi tiết. */
+function viewerReport(
+  report: ContentReport,
+  userId: string,
+  location: { topicId?: string; title?: string },
+): ContentReport {
+  const asAuthor = report.reporterId !== userId;
+  return {
+    ...report,
+    ...(asAuthor ? { reporterId: "", details: "" } : {}),
+    viewerRole: asAuthor ? "AUTHOR" : "REPORTER",
+    topicId: location.topicId,
+    targetTitle: location.title,
+  };
+}
+
+/** Liệt kê báo cáo mình đã gửi và hồ sơ đã ẩn nội dung của mình để có thể kháng nghị. */
 export async function listLearnerReports(
   serviceContext: LearningServiceContext,
   learnerId = "usr-learner",
@@ -202,15 +293,80 @@ export async function listLearnerReports(
   const prisma = serviceContext.database();
   if (prisma) {
     const rows = await prisma.contentReport.findMany({
-      where: { reporterId: learnerId },
+      where: {
+        OR: [
+          { reporterId: learnerId },
+          {
+            targetAuthorId: learnerId,
+            actions: { some: { action: "HIDE_CONTENT" } },
+          },
+        ],
+      },
       include: { actions: { orderBy: { createdAt: "asc" } } },
       orderBy: { createdAt: "desc" },
+      take: 100,
     });
-    return rows.map((row) => serviceContext.mapReport(row));
+    const [posts, topics] = await Promise.all([
+      prisma.forumPost.findMany({
+        where: {
+          id: {
+            in: rows
+              .filter((row) => row.targetType === "POST")
+              .map((row) => row.targetId),
+          },
+        },
+        select: { id: true, topicId: true, topic: { select: { title: true } } },
+      }),
+      prisma.forumTopic.findMany({
+        where: {
+          id: {
+            in: rows
+              .filter((row) => row.targetType === "TOPIC")
+              .map((row) => row.targetId),
+          },
+        },
+        select: { id: true, title: true },
+      }),
+    ]);
+    const locations = new Map<string, { topicId: string; title: string }>([
+      ...posts.map(
+        (post) =>
+          [post.id, { topicId: post.topicId, title: post.topic.title }] as const,
+      ),
+      ...topics.map(
+        (topic) => [topic.id, { topicId: topic.id, title: topic.title }] as const,
+      ),
+    ]);
+    return rows.map((row) =>
+      viewerReport(
+        serviceContext.mapReport(row),
+        learnerId,
+        locations.get(row.targetId) ?? {},
+      ),
+    );
   }
   return serviceContext.reports
-    .filter((item) => item.reporterId === learnerId)
-    .map((item) => ({ ...item }));
+    .filter(
+      (item) =>
+        item.reporterId === learnerId ||
+        (item.targetAuthorId === learnerId &&
+          item.actions.some((action) => action.action === "HIDE_CONTENT")),
+    )
+    .map((item) => {
+      const topic = serviceContext.topics.find(
+        (candidate) =>
+          candidate.id ===
+          (item.targetType === "TOPIC"
+            ? item.targetId
+            : serviceContext.posts.find((post) => post.id === item.targetId)
+                ?.topicId),
+      );
+      return viewerReport(
+        { ...item, actions: item.actions.map((action) => ({ ...action })) },
+        learnerId,
+        { topicId: topic?.id, title: topic?.title },
+      );
+    });
 }
 
 /** Tên lớp và tên người đăng để người kiểm duyệt đọc được hồ sơ thay vì mã. */
@@ -329,6 +485,28 @@ export async function getReportContext(
   };
 }
 
+/** Chặn nhận xử lý khi báo cáo đã chuyển cấp (trừ quản trị), đang có người khác giữ hoặc đã kết luận. */
+function assertClaimable(
+  report: {
+    status: string;
+    assignedToId?: string | null;
+    escalationLevel: number;
+  },
+  moderatorRole: string,
+): void {
+  if (report.escalationLevel > 0 && moderatorRole !== "SYSTEM_ADMIN")
+    throw new ConflictException(
+      "Báo cáo đã chuyển cấp và chỉ quản trị hệ thống được nhận xử lý.",
+    );
+  if (report.status === "IN_REVIEW" && report.assignedToId)
+    throw new ConflictException("Báo cáo đang do quản lý khác xử lý.");
+  // IN_REVIEW chưa có người giữ là hồ sơ vừa được kháng nghị.
+  if (!["OPEN", "ESCALATED", "IN_REVIEW"].includes(report.status))
+    throw new ConflictException(
+      "Chỉ báo cáo đang mở hoặc đã chuyển cấp mới có thể nhận xử lý.",
+    );
+}
+
 /** Nhận quyền xử lý báo cáo bằng cập nhật có điều kiện để tránh claim đồng thời. */
 export async function claimReport(
   serviceContext: LearningServiceContext,
@@ -353,14 +531,18 @@ export async function claimReport(
             include: { actions: { orderBy: { createdAt: "asc" } } },
           }),
         );
-      if (current.status === "ESCALATED" && moderatorRole !== "SYSTEM_ADMIN")
-        throw new ConflictException(
-          "Báo cáo đã chuyển cấp và chỉ quản trị hệ thống được nhận xử lý.",
-        );
-      if (!["OPEN", "ESCALATED"].includes(current.status))
-        throw new ConflictException(
-          "Chỉ báo cáo đang mở hoặc đã chuyển cấp mới có thể nhận xử lý.",
-        );
+      assertClaimable(current, moderatorRole);
+      // Chỉ một người thắng khi hai quản lý cùng bấm nhận: dòng đã đổi thì điều kiện không còn khớp.
+      const { count } = await transaction.contentReport.updateMany({
+        where: {
+          id: reportId,
+          status: current.status,
+          assignedToId: current.assignedToId,
+        },
+        data: { status: "IN_REVIEW", assignedToId: moderatorId },
+      });
+      if (!count)
+        throw new ConflictException("Báo cáo vừa được người khác nhận xử lý.");
       await transaction.moderationAction.create({
         data: {
           id: id("mod-action"),
@@ -385,9 +567,8 @@ export async function claimReport(
         },
       });
       return serviceContext.mapReport(
-        await transaction.contentReport.update({
+        await transaction.contentReport.findUniqueOrThrow({
           where: { id: reportId },
-          data: { status: "IN_REVIEW", assignedToId: moderatorId },
           include: { actions: { orderBy: { createdAt: "asc" } } },
         }),
       );
@@ -399,14 +580,7 @@ export async function claimReport(
       ...current,
       actions: current.actions.map((action) => ({ ...action })),
     };
-  if (current.status === "ESCALATED" && moderatorRole !== "SYSTEM_ADMIN")
-    throw new ConflictException(
-      "Báo cáo đã chuyển cấp và chỉ quản trị hệ thống được nhận xử lý.",
-    );
-  if (!["OPEN", "ESCALATED"].includes(current.status))
-    throw new ConflictException(
-      "Chỉ báo cáo đang mở hoặc đã chuyển cấp mới có thể nhận xử lý.",
-    );
+  assertClaimable(current, moderatorRole);
   serviceContext.recordMemoryModeration(
     current,
     moderatorId,
@@ -444,6 +618,7 @@ export async function resolveReport(
     return prisma.$transaction(async (transaction) => {
       const item = await transaction.contentReport.findUnique({
         where: { id: reportId },
+        include: { actions: { select: { action: true } } },
       });
       if (!item) throw new NotFoundException("Không tìm thấy báo cáo.");
       if (item.escalationLevel > 0 && moderatorRole !== "SYSTEM_ADMIN")
@@ -476,28 +651,44 @@ export async function resolveReport(
       }
       if (!targetAuthorId)
         throw new NotFoundException("Nội dung báo cáo không còn tồn tại.");
-      if (action === "HIDE_CONTENT" && item.targetType === "POST") {
-        await transaction.forumPost.updateMany({
-          where: { id: item.targetId },
-          data: { status: "ARCHIVED" },
-        });
+      // Kết luận có điều kiện: hai người cùng gửi thì chỉ một người được ghi nhận.
+      const { count } = await transaction.contentReport.updateMany({
+        where: {
+          id: reportId,
+          status: item.status,
+          assignedToId: item.assignedToId,
+        },
+        data: {
+          status: nextStatus,
+          assignedToId: moderatorId,
+          targetAuthorId: item.targetAuthorId ?? targetAuthorId,
+          escalationLevel:
+            action === "ESCALATE_ADMIN" ? { increment: 1 } : undefined,
+          resolution: normalizedResolution,
+          resolvedAt: action === "ESCALATE_ADMIN" ? null : new Date(),
+        },
+      });
+      if (!count)
+        throw new ConflictException("Báo cáo vừa được người khác xử lý.");
+      // "Giữ nội dung" chỉ khôi phục khi chính hồ sơ này từng ẩn nội dung (kháng nghị thành công),
+      // không đụng tới nội dung bị ẩn hay khóa vì lý do khác.
+      const restored =
+        action === "KEEP_CONTENT" &&
+        item.actions.some((record) => record.action === "HIDE_CONTENT");
+      if (action === "HIDE_CONTENT" || restored) {
+        const status = action === "HIDE_CONTENT" ? "ARCHIVED" : "PUBLISHED";
+        if (item.targetType === "POST")
+          await transaction.forumPost.updateMany({
+            where: { id: item.targetId, deletedAt: null },
+            data: { status },
+          });
+        else
+          await transaction.forumTopic.updateMany({
+            where: { id: item.targetId, deletedAt: null },
+            data: { status },
+          });
       }
-      if (action === "HIDE_CONTENT" && item.targetType === "TOPIC")
-        await transaction.forumTopic.updateMany({
-          where: { id: item.targetId },
-          data: { status: "ARCHIVED", isLocked: true },
-        });
-      if (action === "KEEP_CONTENT" && item.targetType === "POST")
-        await transaction.forumPost.updateMany({
-          where: { id: item.targetId },
-          data: { status: "PUBLISHED" },
-        });
-      if (action === "KEEP_CONTENT" && item.targetType === "TOPIC")
-        await transaction.forumTopic.updateMany({
-          where: { id: item.targetId },
-          data: { status: "PUBLISHED", isLocked: false },
-        });
-      await transaction.moderationAction.create({
+      const actionRow = await transaction.moderationAction.create({
         data: {
           id: id("mod-action"),
           reportId,
@@ -527,37 +718,29 @@ export async function resolveReport(
         action === "ESCALATE_ADMIN"
           ? await serviceContext.userIdsForRole(transaction, "SYSTEM_ADMIN")
           : [];
-      const recipients = [
-        ...new Set([item.reporterId, targetAuthorId, ...adminIds]),
-      ];
+      // Khóa chống trùng theo hành động để quyết định sau kháng nghị vẫn được báo.
       await transaction.notification.createMany({
-        data: recipients.map((recipientId) => ({
+        data: moderationNotices(
+          action,
+          normalizedResolution,
+          item.reporterId,
+          targetAuthorId,
+          restored,
+          adminIds,
+        ).map((notice) => ({
           id: id("notification"),
-          recipientId,
+          recipientId: notice.recipientId,
           type: "FORUM_MODERATION",
-          title:
-            action === "ESCALATE_ADMIN"
-              ? "Báo cáo diễn đàn đã được chuyển cấp"
-              : "Báo cáo diễn đàn đã có kết quả",
+          title: notice.title,
           entityType: "CONTENT_REPORT",
           entityId: reportId,
-          dedupKey: `forum-report:${reportId}:${action}:${recipientId}`,
+          dedupKey: `forum-report:${actionRow.id}:${notice.recipientId}`,
         })),
         skipDuplicates: true,
       });
       return serviceContext.mapReport(
-        await transaction.contentReport.update({
+        await transaction.contentReport.findUniqueOrThrow({
           where: { id: reportId },
-          data: {
-            status: nextStatus,
-            assignedToId: moderatorId,
-            escalationLevel:
-              action === "ESCALATE_ADMIN"
-                ? { increment: 1 }
-                : item.escalationLevel,
-            resolution: normalizedResolution,
-            resolvedAt: action === "ESCALATE_ADMIN" ? null : new Date(),
-          },
           include: { actions: { orderBy: { createdAt: "asc" } } },
         }),
       );
@@ -586,17 +769,14 @@ export async function resolveReport(
     item.targetType === "TOPIC"
       ? topic.authorId
       : serviceContext.findPost(item.targetId).authorId;
-  if (action === "HIDE_CONTENT" && item.targetType === "POST")
-    serviceContext.findPost(item.targetId).status = "HIDDEN";
-  if (action === "HIDE_CONTENT" && item.targetType === "TOPIC") {
-    topic.status = "HIDDEN";
-    topic.isLocked = true;
-  }
-  if (action === "KEEP_CONTENT" && item.targetType === "POST")
-    serviceContext.findPost(item.targetId).status = "VISIBLE";
-  if (action === "KEEP_CONTENT" && item.targetType === "TOPIC") {
-    topic.status = "VISIBLE";
-    topic.isLocked = false;
+  const restored =
+    action === "KEEP_CONTENT" &&
+    item.actions.some((record) => record.action === "HIDE_CONTENT");
+  if (action === "HIDE_CONTENT" || restored) {
+    const target =
+      item.targetType === "TOPIC" ? topic : serviceContext.findPost(item.targetId);
+    if (!target.deletedAt)
+      target.status = action === "HIDE_CONTENT" ? "HIDDEN" : "VISIBLE";
   }
   serviceContext.recordMemoryModeration(
     item,
@@ -606,24 +786,25 @@ export async function resolveReport(
     nextStatus,
   );
   item.assignedToId = moderatorId;
+  item.targetAuthorId ??= targetAuthorId;
   item.resolution = normalizedResolution;
   item.escalationLevel += action === "ESCALATE_ADMIN" ? 1 : 0;
   if (action !== "ESCALATE_ADMIN") item.resolvedAt = now();
-  for (const recipientId of new Set([
+  for (const notice of moderationNotices(
+    action,
+    normalizedResolution,
     item.reporterId,
     targetAuthorId,
-    ...(action === "ESCALATE_ADMIN"
+    restored,
+    action === "ESCALATE_ADMIN"
       ? [serviceContext.userIdForRole("SYSTEM_ADMIN")]
-      : []),
-  ]))
+      : [],
+  ))
     serviceContext.notifications.unshift({
       id: id("notification"),
-      recipientId,
+      recipientId: notice.recipientId,
       type: "FORUM_MODERATION",
-      title:
-        action === "ESCALATE_ADMIN"
-          ? "Báo cáo diễn đàn đã được chuyển cấp"
-          : "Báo cáo diễn đàn đã có kết quả",
+      title: notice.title,
       entityType: "CONTENT_REPORT",
       entityId: reportId,
       createdAt: now(),
@@ -631,7 +812,31 @@ export async function resolveReport(
   return { ...item, actions: item.actions.map((record) => ({ ...record })) };
 }
 
-/** Mở khiếu nại một lần cho báo cáo đã xử lý thuộc người gửi và đưa lại vào hàng đợi. */
+/** Nội dung bị ẩn thì tác giả kháng nghị; báo cáo bị bác thì người báo cáo kháng nghị; mỗi hồ sơ một lần. */
+function assertAppealable(
+  report: {
+    status: string;
+    reporterId: string;
+    targetAuthorId?: string | null;
+    appealedAt?: Date | string | null;
+  },
+  userId: string,
+): void {
+  if (!["RESOLVED", "REJECTED"].includes(report.status))
+    throw new ConflictException("Chỉ kết quả đã xử lý mới có thể kháng nghị.");
+  if (report.appealedAt)
+    throw new ConflictException("Báo cáo này đã được kháng nghị trước đó.");
+  const affected =
+    report.status === "RESOLVED"
+      ? report.targetAuthorId === userId
+      : report.reporterId === userId;
+  if (!affected)
+    throw new ConflictException(
+      "Chỉ người chịu ảnh hưởng của quyết định mới được kháng nghị.",
+    );
+}
+
+/** Mở kháng nghị một lần cho người chịu ảnh hưởng của quyết định và đưa hồ sơ lại vào hàng đợi. */
 export async function appealReport(
   serviceContext: LearningServiceContext,
   reportId: string,
@@ -645,18 +850,16 @@ export async function appealReport(
   if (prisma) {
     return prisma.$transaction(async (transaction) => {
       const item = await transaction.contentReport.findFirst({
-        where: { id: reportId, reporterId: learnerId },
+        where: {
+          id: reportId,
+          OR: [{ reporterId: learnerId }, { targetAuthorId: learnerId }],
+        },
       });
       if (!item)
         throw new NotFoundException(
           "Không tìm thấy báo cáo được phép kháng nghị.",
         );
-      if (!["RESOLVED", "REJECTED"].includes(item.status))
-        throw new ConflictException(
-          "Chỉ kết quả đã xử lý mới có thể kháng nghị.",
-        );
-      if (item.appealedAt)
-        throw new ConflictException("Báo cáo này đã được kháng nghị trước đó.");
+      assertAppealable(item, learnerId);
       await transaction.moderationAction.create({
         data: {
           id: id("mod-action"),
@@ -677,9 +880,10 @@ export async function appealReport(
           context: { reason: normalizedReason, previousStatus: item.status },
         },
       });
+      // Hồ sơ đã chuyển cấp thì chỉ quản trị hệ thống xem lại được.
       const managerIds = await serviceContext.userIdsForRole(
         transaction,
-        "CENTER_MANAGER",
+        item.escalationLevel > 0 ? "SYSTEM_ADMIN" : "CENTER_MANAGER",
       );
       await transaction.notification.createMany({
         data: managerIds.map((recipientId) => ({
@@ -709,14 +913,13 @@ export async function appealReport(
     });
   }
   const item = serviceContext.reports.find(
-    (report) => report.id === reportId && report.reporterId === learnerId,
+    (report) =>
+      report.id === reportId &&
+      (report.reporterId === learnerId || report.targetAuthorId === learnerId),
   );
   if (!item)
     throw new NotFoundException("Không tìm thấy báo cáo được phép kháng nghị.");
-  if (!["RESOLVED", "REJECTED"].includes(item.status))
-    throw new ConflictException("Chỉ kết quả đã xử lý mới có thể kháng nghị.");
-  if (item.appealedAt)
-    throw new ConflictException("Báo cáo này đã được kháng nghị trước đó.");
+  assertAppealable(item, learnerId);
   serviceContext.recordMemoryModeration(
     item,
     learnerId,
@@ -730,7 +933,9 @@ export async function appealReport(
   item.resolvedAt = undefined;
   serviceContext.notifications.unshift({
     id: id("notification"),
-    recipientId: serviceContext.userIdForRole("CENTER_MANAGER"),
+    recipientId: serviceContext.userIdForRole(
+      item.escalationLevel > 0 ? "SYSTEM_ADMIN" : "CENTER_MANAGER",
+    ),
     type: "FORUM_MODERATION_APPEAL",
     title: "Có kháng nghị kiểm duyệt mới",
     entityType: "CONTENT_REPORT",

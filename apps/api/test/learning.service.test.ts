@@ -2604,14 +2604,29 @@ describe("LearningService", () => {
       report.id,
     );
 
+    // Nội dung bị ẩn: chỉ tác giả (người bị xử lý) được kháng nghị, người báo cáo thì không.
+    await expect(
+      service.appealReport(
+        report.id,
+        "Em đề nghị xem lại vì nội dung có ngữ cảnh học tập.",
+      ),
+    ).rejects.toThrow("chịu ảnh hưởng");
+    expect(
+      (await service.listLearnerReports("usr-instructor"))[0],
+    ).toMatchObject({ id: report.id, viewerRole: "AUTHOR", reporterId: "" });
     const appealed = await service.appealReport(
       report.id,
-      "Em đề nghị xem lại vì nội dung có ngữ cảnh học tập.",
+      "Chủ đề phục vụ thảo luận học tập, đề nghị xem lại.",
+      "usr-instructor",
     );
     expect(appealed.status).toBe("IN_REVIEW");
     expect(appealed.appealReason).toContain("xem lại");
     await expect(
-      service.appealReport(report.id, "Em muốn gửi kháng nghị lần thứ hai."),
+      service.appealReport(
+        report.id,
+        "Gửi kháng nghị lần thứ hai cho cùng hồ sơ.",
+        "usr-instructor",
+      ),
     ).rejects.toThrow(ConflictException);
     const rejected = await service.resolveReport(
       report.id,

@@ -2,6 +2,7 @@
 
 import { CheckCheck, Eye, History, RotateCcw, Trash2, Undo2, Upload, UserPlus, UsersRound } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { AccessDenied } from "@/components/access-denied";
 import { PageHeader } from "@/components/page-header";
 import { SearchableSelect } from "@/components/searchable-select";
@@ -10,15 +11,26 @@ import { UserPicker } from "@/components/user-picker";
 import { apiRequest, previewApiFile } from "@/lib/api-client";
 import { MaterialSearchControls, useMaterialSearch } from "@/components/material-search";
 import { hasPermission } from "@/lib/access-control";
+import { useScrollToLinked } from "@/lib/deep-link";
 import type { ChatReport, ClassRoster, EnrollmentImportResult, Exam, InstructorRole, LearningClass, Material } from "@/lib/learning-types";
 import { activeLocale } from "@/i18n/runtime";
 import { useApp } from "@/providers/app-provider";
 
 type ReviewDecision = "APPROVE" | "RETURN";
+type ChatReportAction = "RECALL" | "DISMISS" | "RESTORE" | "UPHOLD";
+
+// Tiêu đề hộp thoại và yêu cầu lý do cho từng quyết định với báo cáo tin nhắn.
+const CHAT_DECISIONS: Record<ChatReportAction, { title: string; label: string; required: boolean; done: string }> = {
+  RECALL: { title: "Thu hồi tin nhắn", label: "Lý do thu hồi — người gửi sẽ nhận được", required: true, done: "Đã thu hồi tin nhắn và báo cho người gửi, người báo cáo." },
+  DISMISS: { title: "Bỏ qua báo cáo", label: "Ghi chú — không bắt buộc", required: false, done: "Đã bỏ qua báo cáo và thông báo người báo cáo." },
+  RESTORE: { title: "Khôi phục tin nhắn", label: "Kết luận kháng nghị — người gửi sẽ nhận được", required: true, done: "Đã khôi phục tin nhắn và báo cho người gửi." },
+  UPHOLD: { title: "Giữ nguyên thu hồi", label: "Kết luận kháng nghị — người gửi sẽ nhận được", required: true, done: "Đã giữ nguyên thu hồi và báo cho người gửi." },
+};
 
 /** Tập trung thao tác nhân sự lớp, ghi danh và duyệt nội dung/đề thi. */
 export default function ClassOperationsPage() {
   const { session, notify } = useApp();
+  const searchParams = useSearchParams();
   const canManage = ["SYSTEM_ADMIN", "CENTER_MANAGER"].includes(session.roleCode) && hasPermission(session, "class:manage");
   const [classes, setClasses] = useState<LearningClass[]>([]);
   const [exams, setExams] = useState<Exam[]>([]);
@@ -30,9 +42,13 @@ export default function ClassOperationsPage() {
   const [decision, setDecision] = useState<ReviewDecision>("APPROVE");
   const [reviewNote, setReviewNote] = useState("");
   const [reviewing, setReviewing] = useState(false);
-  const [activeTab, setActiveTab] = useState<"members" | "materials" | "exams" | "chat-reports">("members");
+  const [activeTab, setActiveTab] = useState<"members" | "materials" | "exams" | "chat-reports">(searchParams.get("tab") === "chat-reports" ? "chat-reports" : "members");
   const [chatReportView, setChatReportView] = useState<"OPEN" | "DONE">("OPEN");
   const [chatReports, setChatReports] = useState<ChatReport[]>([]);
+  const [chatDecision, setChatDecision] = useState<{ report: ChatReport; action: ChatReportAction } | null>(null);
+  const [chatNote, setChatNote] = useState("");
+  const [chatSaving, setChatSaving] = useState(false);
+  const linkedChatReportId = searchParams.get("reportId") ?? undefined;
 
   const materialSearch = useMaterialSearch(session.roleCode, { visibility: "DRAFT" }, canManage, session.user.id);
   const materials = materialSearch.items;
@@ -78,16 +94,29 @@ export default function ClassOperationsPage() {
 
   useEffect(() => { const timer = window.setTimeout(() => void loadChatReports(), 0); return () => window.clearTimeout(timer); }, [loadChatReports]);
 
-  /** Thu hồi tin vi phạm hoặc bỏ qua báo cáo, kèm ghi chú không bắt buộc. */
-  const resolveChatReport = async (report: ChatReport, action: "RECALL" | "DISMISS") => {
-    const note = window.prompt(action === "RECALL" ? "Ghi chú khi thu hồi tin nhắn (không bắt buộc)" : "Ghi chú khi bỏ qua báo cáo (không bắt buộc)");
-    if (note === null) return;
+  // Mở từ thông báo khi đang ở trang này: chuyển sang tab báo cáo tin nhắn đang chờ.
+  useEffect(() => {
+    if (searchParams.get("tab") !== "chat-reports") return;
+    const timer = window.setTimeout(() => { setActiveTab("chat-reports"); setChatReportView("OPEN"); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [searchParams]);
+  useScrollToLinked(linkedChatReportId ? `chat-report-${linkedChatReportId}` : undefined, activeTab === "chat-reports" && chatReports.length > 0);
+
+  /** Lưu quyết định với báo cáo tin nhắn hoặc kháng nghị của người gửi. */
+  const resolveChatReport = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!chatDecision) return;
+    setChatSaving(true);
     try {
-      await apiRequest(`/chat/reports/${report.id}`, { method: "PATCH", roleCode: session.roleCode, body: JSON.stringify({ action, note: note.trim() || undefined }) });
-      notify(action === "RECALL" ? "Đã thu hồi tin nhắn và thông báo người báo cáo." : "Đã bỏ qua báo cáo và thông báo người báo cáo.");
+      await apiRequest(`/chat/reports/${chatDecision.report.id}`, { method: "PATCH", roleCode: session.roleCode, body: JSON.stringify({ action: chatDecision.action, note: chatNote.trim() || undefined }) });
+      notify(CHAT_DECISIONS[chatDecision.action].done);
+      setChatDecision(null);
+      setChatNote("");
       await loadChatReports();
     } catch (error) {
       notify(error instanceof Error ? error.message : "Không xử lý được báo cáo.", "error");
+    } finally {
+      setChatSaving(false);
     }
   };
 
@@ -246,7 +275,7 @@ export default function ClassOperationsPage() {
           </div>
           <div className="mt-4 space-y-3">
             {chatReports.length ? chatReports.map((report) => (
-              <article className="rounded-xl bg-slate-50 p-4" key={report.id}>
+              <article className="rounded-xl bg-slate-50 p-4" id={`chat-report-${report.id}`} key={report.id}>
                 <p className="text-xs text-slate-500">{report.conversationType === "CLASS" ? "Chat lớp" : "Chat riêng"}: {report.conversationTitle} · {new Date(report.createdAt).toLocaleString(activeLocale())}</p>
                 <div className="mt-2 rounded-lg border border-[var(--rule)] bg-[var(--surface)] p-3 text-sm">
                   <p className="text-xs font-bold text-[var(--accent)]">{report.message.senderName}{report.message.recalled ? " · đã thu hồi" : ""}</p>
@@ -254,16 +283,39 @@ export default function ClassOperationsPage() {
                   {report.message.attachmentNames.length ? <p className="mt-1 text-xs text-slate-500">Tệp: {report.message.attachmentNames.join(", ")}</p> : null}
                 </div>
                 <p className="mt-2 text-sm"><span className="font-bold">{report.reporterName}</span> báo cáo: {report.reason}</p>
+                {report.status !== "OPEN" ? <p className="mt-2 text-xs text-slate-500">{report.status === "DISMISSED" ? "Đã bỏ qua" : "Đã thu hồi tin nhắn"}{report.resolvedAt ? ` · ${new Date(report.resolvedAt).toLocaleString(activeLocale())}` : ""}{report.resolution ? ` · ${report.resolution}` : ""}</p> : null}
+                {report.appeal ? (
+                  <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
+                    <p><span className="font-bold">Người gửi kháng nghị:</span> {report.appeal.reason}</p>
+                    {report.appeal.resolvedAt ? <p className="mt-1 text-xs text-slate-600">{report.status === "RESTORED" ? "Đã khôi phục tin nhắn" : "Giữ nguyên thu hồi"} · {new Date(report.appeal.resolvedAt).toLocaleString(activeLocale())}{report.appeal.resolution ? ` · ${report.appeal.resolution}` : ""}</p> : null}
+                  </div>
+                ) : null}
                 {report.status === "OPEN" ? (
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <Button onClick={() => void resolveChatReport(report, "RECALL")} type="button" variant="danger"><Undo2 size={15} />Thu hồi tin nhắn</Button>
-                    <Button onClick={() => void resolveChatReport(report, "DISMISS")} type="button" variant="secondary">Bỏ qua</Button>
+                    <Button onClick={() => setChatDecision({ report, action: "RECALL" })} type="button" variant="danger"><Undo2 size={15} />Thu hồi tin nhắn</Button>
+                    <Button onClick={() => setChatDecision({ report, action: "DISMISS" })} type="button" variant="secondary">Bỏ qua</Button>
                   </div>
-                ) : <p className="mt-2 text-xs text-slate-500">{report.status === "RESOLVED" ? "Đã thu hồi tin nhắn" : "Đã bỏ qua"}{report.resolvedAt ? ` · ${new Date(report.resolvedAt).toLocaleString(activeLocale())}` : ""}{report.resolution ? ` · ${report.resolution}` : ""}</p>}
+                ) : report.status === "APPEALED" ? (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button onClick={() => setChatDecision({ report, action: "RESTORE" })} type="button"><RotateCcw size={15} />Khôi phục tin nhắn</Button>
+                    <Button onClick={() => setChatDecision({ report, action: "UPHOLD" })} type="button" variant="secondary">Giữ nguyên thu hồi</Button>
+                  </div>
+                ) : null}
               </article>
             )) : <p className="py-8 text-center text-sm text-slate-400">{chatReportView === "OPEN" ? "Không có báo cáo tin nhắn cần xử lý." : "Chưa có báo cáo tin nhắn đã xử lý."}</p>}
           </div>
         </section> : null}
+
+      <Modal open={Boolean(chatDecision)} onClose={() => { if (!chatSaving) { setChatDecision(null); setChatNote(""); } }} title={chatDecision ? CHAT_DECISIONS[chatDecision.action].title : ""} description={chatDecision ? `${chatDecision.report.message.senderName}: ${chatDecision.report.message.content.slice(0, 120)}` : undefined}>
+        {chatDecision ? (
+          <form className="space-y-4" onSubmit={(event) => void resolveChatReport(event)}>
+            <Field label={CHAT_DECISIONS[chatDecision.action].label}>
+              <textarea autoFocus className={inputClass} maxLength={1000} minLength={CHAT_DECISIONS[chatDecision.action].required ? 3 : undefined} required={CHAT_DECISIONS[chatDecision.action].required} rows={4} value={chatNote} onChange={(event) => setChatNote(event.target.value)} />
+            </Field>
+            <Button loading={chatSaving} type="submit" variant={chatDecision.action === "RECALL" ? "danger" : "primary"}>Xác nhận</Button>
+          </form>
+        ) : null}
+      </Modal>
 
       <Modal open={Boolean(reviewingExam)} onClose={() => setReviewingExam(null)} title="Phê duyệt đề thi" description={reviewingExam ? `${reviewingExam.title} · phiên bản ${reviewingExam.version}` : undefined}>
         <form className="space-y-4" onSubmit={(event) => void submitExamReview(event)}>
