@@ -348,6 +348,9 @@ export function useTeachingModel() {
           roleCode: session.roleCode,
           body: JSON.stringify({
             ...grade,
+            // Lần chấm đầu không có ô lý do; chuỗi rỗng sẽ bị máy chủ từ chối như lý do quá ngắn.
+            correctionReason:
+              grading.status === "GRADED" ? grade.correctionReason : undefined,
             score: totalScore,
             questionScores: manualScores,
           }),
