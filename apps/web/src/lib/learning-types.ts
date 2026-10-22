@@ -302,6 +302,16 @@ export interface QuestionImportResult {
   message: string;
 }
 
+export interface ExamApprovalRecord {
+  id: string;
+  examId: string;
+  reviewerId: string;
+  examVersion: number;
+  decision: "APPROVE" | "RETURN";
+  reviewNote?: string;
+  createdAt: string;
+}
+
 export interface Exam {
   id: string;
   classId: string;

@@ -2059,6 +2059,7 @@ describe("LearningService", () => {
 
   it("tự động phê duyệt đề khi cấu hình hệ thống ở chế độ AUTO", async () => {
     const system = new SystemService();
+    await system.updateSettings({ examApprovalMode: "AUTO" });
     const service = new LearningService(
       undefined,
       undefined,

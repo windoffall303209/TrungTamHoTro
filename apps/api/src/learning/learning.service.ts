@@ -1669,11 +1669,15 @@ export class LearningService {
     );
   }
 
-  /** Liệt kê lịch sử phê duyệt của một đề thi. */
-  async listExamApprovals(examId: string): Promise<ExamApprovalRecord[]> {
+  /** Liệt kê lịch sử phê duyệt của đề; instructorId giới hạn cho giảng viên phụ trách lớp. */
+  async listExamApprovals(
+    examId: string,
+    instructorId?: string,
+  ): Promise<ExamApprovalRecord[]> {
     return await exam_approval_ops.listExamApprovals(
       this.operationContext,
       examId,
+      instructorId,
     );
   }
 

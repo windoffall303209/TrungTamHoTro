@@ -139,8 +139,8 @@ export default function ClassOperationsPage() {
   const submitExamReview = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!reviewingExam) return;
-    if (decision === "RETURN" && reviewNote.trim().length < 3) {
-      notify("Lý do trả đề phải có ít nhất 3 ký tự.", "error");
+    if (decision === "RETURN" && reviewNote.trim().length < 5) {
+      notify("Lý do trả đề phải có ít nhất 5 ký tự.", "error");
       return;
     }
     setReviewing(true);
@@ -222,7 +222,7 @@ export default function ClassOperationsPage() {
             </select>
           </Field>
           <Field label={decision === "RETURN" ? "Lý do trả đề — bắt buộc" : "Ghi chú duyệt — không bắt buộc"}>
-            <textarea className={inputClass} minLength={decision === "RETURN" ? 3 : undefined} required={decision === "RETURN"} rows={4} value={reviewNote} onChange={(event) => setReviewNote(event.target.value)} />
+            <textarea className={inputClass} minLength={decision === "RETURN" ? 5 : undefined} required={decision === "RETURN"} rows={4} value={reviewNote} onChange={(event) => setReviewNote(event.target.value)} />
           </Field>
           <Button loading={reviewing} type="submit" variant={decision === "RETURN" ? "danger" : "primary"}>
             {decision === "RETURN" ? <RotateCcw size={16} /> : <CheckCheck size={16} />}{decision === "RETURN" ? "Trả đề" : "Phê duyệt"}

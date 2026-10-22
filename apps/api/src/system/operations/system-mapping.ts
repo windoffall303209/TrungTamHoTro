@@ -67,7 +67,7 @@ export function mapSettings(
       record.moderationEnabled,
       fallback.moderationEnabled,
     ),
-    examApprovalMode: record.examApprovalMode === "MANUAL" ? "MANUAL" : "AUTO",
+    examApprovalMode: record.examApprovalMode === "AUTO" ? "AUTO" : "MANUAL",
     questionApprovalMode:
       record.questionApprovalMode === "MANUAL" ? "MANUAL" : "AUTO",
     notificationSender: serviceContext.stringValue(

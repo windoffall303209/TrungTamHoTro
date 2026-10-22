@@ -440,6 +440,10 @@ export class ContentController {
   /** Trả lịch sử quyết định phê duyệt đề thi. */
   listExamApprovals(@Param("examId") examId: string): Promise<ExamApprovalRecord[]> { return this.learning.listExamApprovals(examId); }
 
+  @Get("instructor/exams/:examId/approvals") @RequirePermissions("exam:manage")
+  /** Giảng viên phụ trách xem quyết định phê duyệt và lý do trả lại của đề. */
+  listOwnExamApprovals(@Param("examId") examId: string, @CurrentSession() session: AuthenticatedSession): Promise<ExamApprovalRecord[]> { return this.learning.listExamApprovals(examId, session.user.id); }
+
   @Post("learner/exams/:examId/attempts") @RequirePermissions("exam:view")
   /** Mở hoặc tiếp tục lượt thi hợp lệ cho học viên. */
   startAttempt(@Param("examId") examId: string, @CurrentSession() session: AuthenticatedSession): Promise<ExamAttempt> { return this.learning.startAttempt(examId, session.user.id); }

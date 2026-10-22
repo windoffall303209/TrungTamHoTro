@@ -443,7 +443,10 @@ export interface LearningServiceContext {
     rawNote?: string,
     reviewerId?: string,
   ): Promise<LearningExam>;
-  listExamApprovals(examId: string): Promise<ExamApprovalRecord[]>;
+  listExamApprovals(
+    examId: string,
+    instructorId?: string,
+  ): Promise<ExamApprovalRecord[]>;
   startAttempt(examId: string, learnerId?: string): Promise<ExamAttempt>;
   saveAnswer(
     attemptId: string,

@@ -30,6 +30,13 @@ import { ExamEditorDialog } from "./exam-editor-dialog";
 import { ExamPreviewDialog } from "./exam-preview-dialog";
 import { useExamsModel } from "./use-exams-model";
 
+/** Đề đã phát hành nhưng qua giờ đóng thì hiển thị là đã đóng. */
+function staffExamStatus(item: { status: string; closeAt: string }): string {
+  return item.status === "PUBLISHED" && new Date(item.closeAt).getTime() <= Date.now()
+    ? "CLOSED"
+    : item.status;
+}
+
 /** Lắp ghép màn hình đề thi từ trạng thái, hành động và các thành phần nghiệp vụ. */
 export default function ExamsScreen() {
   const model = useExamsModel();
@@ -304,7 +311,7 @@ export default function ExamsScreen() {
                         status={
                           learner
                             ? (item.availabilityStatus ?? item.status)
-                            : item.status
+                            : staffExamStatus(item)
                         }
                       />
                     </div>

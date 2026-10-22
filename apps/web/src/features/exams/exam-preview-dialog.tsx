@@ -1,5 +1,6 @@
 "use client";
 import { QuestionImage } from "@/components/question-image";
+import { activeLocale } from "@/i18n/runtime";
 import {
   Button,
   Field,
@@ -24,6 +25,7 @@ export function ExamPreviewDialog({
     | "setPreviewExam"
     | "previewQuestions"
     | "setPreviewQuestions"
+    | "previewApprovals"
     | "setConfirmExam"
     | "editingQuestion"
     | "setEditingQuestion"
@@ -41,6 +43,7 @@ export function ExamPreviewDialog({
     setPreviewExam,
     previewQuestions,
     setPreviewQuestions,
+    previewApprovals,
     setConfirmExam,
     editingQuestion,
     setEditingQuestion,
@@ -308,6 +311,27 @@ export function ExamPreviewDialog({
             </ol>
             </>
           )}
+          {previewApprovals.length ? (
+            <div className="mt-5 border-y border-[var(--rule-strong)] py-4">
+              <p className="text-sm font-extrabold">Lịch sử phê duyệt</p>
+              <ul className="mt-2 space-y-3">
+                {previewApprovals.map((approval) => (
+                  <li className="text-sm" key={approval.id}>
+                    <span className="font-bold">
+                      {approval.decision === "APPROVE" ? "Phê duyệt" : "Trả lại"}
+                    </span>{" "}
+                    · phiên bản {approval.examVersion} ·{" "}
+                    {new Date(approval.createdAt).toLocaleString(activeLocale())}
+                    {approval.reviewNote ? (
+                      <p className="mt-1 text-[var(--ink-soft)]">
+                        {approval.reviewNote}
+                      </p>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           {previewExam.aiContext ? (
             <div className="mt-5 border-y border-[var(--rule-strong)] py-4">
               <p className="text-sm font-extrabold">Nguồn tạo đề AI</p>

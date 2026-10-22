@@ -74,7 +74,7 @@ describe("SystemService", () => {
 
   it("lập phiên bản cấu hình theo thời điểm hiệu lực và giữ lịch sử", async () => {
     const service = new SystemService();
-    expect((await service.getSettings()).examApprovalMode).toBe("AUTO");
+    expect((await service.getSettings()).examApprovalMode).toBe("MANUAL");
     expect((await service.getSettings()).questionApprovalMode).toBe("AUTO");
     await expect(service.updateSettings({ timezone: "Mars/Olympus" })).rejects.toThrow("Múi giờ");
     const scheduled = await service.updateSettings({ timezone: "Asia/Ho_Chi_Minh", effectiveAt: "2030-01-01T00:00:00.000Z" });

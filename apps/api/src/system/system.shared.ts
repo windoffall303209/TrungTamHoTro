@@ -254,7 +254,8 @@ export const defaultSettings = (): SystemSettings => ({
   storageQuotaMb: 10_240,
   allowedMimeTypes: [...DEFAULT_MATERIAL_MIME_TYPES],
   moderationEnabled: true,
-  examApprovalMode: "AUTO",
+  // Đề phải được quản lý duyệt trước khi phát hành; tự duyệt chỉ bật khi quản trị viên chọn.
+  examApprovalMode: "MANUAL",
   questionApprovalMode: "AUTO",
   notificationSender: "Wind EDU",
   maintenanceMode: false,

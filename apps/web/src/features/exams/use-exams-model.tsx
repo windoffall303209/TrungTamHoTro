@@ -8,6 +8,7 @@ import type {
   AiGeneratedExamResult,
   AiProviderSummary,
   Exam,
+  ExamApprovalRecord,
   ExamAttempt,
   LearnerResult,
   LearningClass,
@@ -128,6 +129,8 @@ export function useExamsModel() {
   const [previewExam, setPreviewExam] = useState<LearnerExam | null>(null);
 
   const [previewQuestions, setPreviewQuestions] = useState<Question[]>([]);
+
+  const [previewApprovals, setPreviewApprovals] = useState<ExamApprovalRecord[]>([]);
 
   const [confirmExam, setConfirmExam] = useState<Exam | null>(null);
 
@@ -692,18 +695,24 @@ export function useExamsModel() {
     }
   };
 
-  /** Nạp bản xem đề theo thứ tự tác giả để giảng viên không bị ảnh hưởng bởi xáo trộn. */
+  /** Nạp bản xem đề theo thứ tự tác giả cùng lịch sử phê duyệt để giảng viên thấy lý do trả lại. */
   const preview = async (item: LearnerExam) => {
     setPreviewExam(item);
     setPreviewQuestions([]);
+    setPreviewApprovals([]);
     setPreviewLoading(true);
+    const prefix = instructor ? "/instructor" : "/manager";
     try {
-      setPreviewQuestions(
-        await apiRequest<Question[]>(
-          `${instructor ? "/instructor" : "/manager"}/exams/${item.id}/preview`,
-          { roleCode: session.roleCode },
-        ),
-      );
+      const [questions, approvals] = await Promise.all([
+        apiRequest<Question[]>(`${prefix}/exams/${item.id}/preview`, {
+          roleCode: session.roleCode,
+        }),
+        apiRequest<ExamApprovalRecord[]>(`${prefix}/exams/${item.id}/approvals`, {
+          roleCode: session.roleCode,
+        }),
+      ]);
+      setPreviewQuestions(questions);
+      setPreviewApprovals(approvals);
     } catch (error) {
       setPreviewExam(null);
       notify(
@@ -953,6 +962,7 @@ export function useExamsModel() {
     setPreviewExam,
     previewQuestions,
     setPreviewQuestions,
+    previewApprovals,
     confirmExam,
     setConfirmExam,
     publishing,

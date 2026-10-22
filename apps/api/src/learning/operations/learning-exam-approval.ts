@@ -204,6 +204,19 @@ export async function submitExamForReview(
   return { ...item, questionIds: [...item.questionIds] };
 }
 
+/** Ghi rõ quyết định và lý do trả lại để giảng viên biết cần sửa gì. */
+function examReviewNotificationTitle(
+  title: string,
+  decision: ExamApprovalRecord["decision"],
+  reviewNote?: string,
+): string {
+  const text =
+    decision === "APPROVE"
+      ? `Đề "${title}" đã được phê duyệt và phát hành.`
+      : `Đề "${title}" bị trả lại: ${reviewNote}`;
+  return text.slice(0, 255);
+}
+
 /** Chốt duyệt/từ chối đề, lưu approval record và thông báo cho người tạo. */
 export async function reviewExam(
   serviceContext: LearningServiceContext,
@@ -267,7 +280,7 @@ export async function reviewExam(
             id: id("notification"),
             recipientId: instructorId,
             type: "EXAM_REVIEWED",
-            title: `Đề ${current.title}: ${decision}`,
+            title: examReviewNotificationTitle(current.title, decision, reviewNote),
             entityType: "EXAM",
             entityId: examId,
             dedupKey: `exam-review:${approvalId}:${instructorId}`,
@@ -312,7 +325,7 @@ export async function reviewExam(
       id: id("notification"),
       recipientId,
       type: "EXAM_REVIEWED",
-      title: `Đề ${item.title}: ${decision}`,
+      title: examReviewNotificationTitle(item.title, decision, reviewNote),
       entityType: "EXAM",
       entityId: examId,
       createdAt: now(),
@@ -320,13 +333,24 @@ export async function reviewExam(
   return { ...item, questionIds: [...item.questionIds] };
 }
 
-/** Liệt kê lịch sử phê duyệt của một đề thi. */
+/** Liệt kê lịch sử phê duyệt của đề; instructorId giới hạn cho giảng viên phụ trách lớp. */
 export async function listExamApprovals(
   serviceContext: LearningServiceContext,
   examId: string,
+  instructorId?: string,
 ): Promise<ExamApprovalRecord[]> {
   const prisma = serviceContext.database();
   if (prisma) {
+    if (
+      instructorId &&
+      !(await prisma.exam.count({
+        where: {
+          id: examId,
+          class: { instructors: { some: { instructorId } } },
+        },
+      }))
+    )
+      throw new NotFoundException("Không tìm thấy đề thi được phép xem.");
     const rows = await prisma.examApproval.findMany({
       where: { examId },
       orderBy: { createdAt: "desc" },
@@ -341,6 +365,13 @@ export async function listExamApprovals(
       createdAt: row.createdAt.toISOString(),
     }));
   }
+  if (
+    instructorId &&
+    !serviceContext
+      .findClass(serviceContext.findExam(examId).classId)
+      .instructorIds.includes(instructorId)
+  )
+    throw new NotFoundException("Không tìm thấy đề thi được phép xem.");
   return serviceContext.examApprovals
     .filter((item) => item.examId === examId)
     .map((item) => ({ ...item }));

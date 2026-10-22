@@ -317,6 +317,8 @@ const curatedEnglishCatalog: Record<string, string> = {
   "Xóa hẳn học liệu \"{{0}}\" cùng mọi phiên bản? Không thể hoàn tác.": "Permanently delete material \"{{0}}\" and all its versions? This cannot be undone.",
   "câu cần sửa trước khi gửi duyệt.": "questions need fixing before submitting for review.",
   "Trùng nội dung với câu {{0}}.": "Duplicates the content of question {{0}}.",
+  "Lịch sử phê duyệt": "Approval history",
+  "Lý do trả đề phải có ít nhất 5 ký tự.": "The reason for returning the exam must be at least 5 characters.",
 };
 
 const englishCatalog: Record<string, string> = {

@@ -25,8 +25,7 @@ export function database(
 export async function getExamApprovalMode(
   serviceContext: LearningServiceContext,
 ): Promise<ExamApprovalMode> {
-  // Các unit test khởi tạo service độc lập vẫn giữ quy trình thủ công cũ;
-  // trong ứng dụng thực tế SystemService luôn được inject và mặc định là AUTO.
+  // Không có SystemService (unit test độc lập) thì dùng duyệt tay như mặc định hệ thống.
   if (!serviceContext.system) return "MANUAL";
   return (await serviceContext.system.getSettings()).examApprovalMode;
 }
