@@ -1,15 +1,20 @@
-import { BadRequestException, Body, Controller, Get, Header, Param, Patch, Post, Query, Sse, StreamableFile, UploadedFile, UseInterceptors } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Get, Header, Headers, Optional, Param, Patch, Post, Query, Req, Res, Sse, StreamableFile, UploadedFile, UseInterceptors } from "@nestjs/common";
+import type { Request, Response } from "express";
+import { rethrowWithRangeHeaders, sendRangedStreamableFile } from "../../../infrastructure/http-range-stream.js";
 import { ApiTags } from "@nestjs/swagger";
 import { parseOptionalQueryString, parsePageQuery, type PaginatedResult } from "../../../common/pagination.js";
 import { FileInterceptor } from "@nestjs/platform-express";
-import { timer, type Observable } from "rxjs";
-import { concatMap, distinctUntilChanged, map } from "rxjs/operators";
+import type { Observable } from "rxjs";
+import { defer, finalize } from "rxjs";
+import { DatabaseEventsService, type SnapshotStreamEvent } from "../../../database/database-events.service.js";
+import { MetricsService } from "../../../observability/metrics.service.js";
 import type { AuthenticatedSession } from "../../../auth/auth.service.js";
 import { CurrentSession } from "../../../auth/current-session.decorator.js";
 import { RequireAuthentication, RequirePermissions } from "../../../auth/require-permissions.decorator.js";
 import { fileContentDisposition, normalizeMultipartFileName } from "../../../infrastructure/file-transfer.js";
 import { AttachRecordingDto, CancelSessionDto, CompleteRecordingDto, CreatePostDto, CreateSessionDto, CreateTicketCommentDto, CreateTicketDto, CreateProgressInterventionDto, CreateTopicDto, ModerateTopicDto, ProgressQueryDto, TransferProgressInterventionDto, TransitionSessionDto, UpdatePostDto, UpdateProgressInterventionDto, UpdateSessionDto, UpdateTicketDto } from "../core/learning.dto.js";
-import { LearningService, type ForumPostPageResult } from "../core/learning.service.js";
+import type { ForumPostPageResult } from "../operations/forum/learning-forum.js";
+import { EngagementSupportService } from "./engagement-support.service.js";
 import type { ClassProgressReport, ForumPost, ForumTopic, LearningNotification, LiveSession, ProgressIntervention, SupportAttachment, SupportTicket, TicketComment } from "../core/learning.types.js";
 import { isInlineSafeMime, USER_FILE_CSP } from "../../../infrastructure/file-signature.js";
 
@@ -17,7 +22,11 @@ import { isInlineSafeMime, USER_FILE_CSP } from "../../../infrastructure/file-si
 @Controller()
 /** API tương tác học tập: diễn đàn, thông báo, kiểm duyệt, lớp trực tuyến, hỗ trợ và báo cáo. */
 export class EngagementController {
-  constructor(private readonly learning: LearningService) {}
+  constructor(
+    private readonly learning: EngagementSupportService,
+    @Optional() private readonly databaseEvents?: DatabaseEventsService,
+    @Optional() private readonly metrics?: MetricsService,
+  ) {}
 
   @Get("forum/topics") @RequirePermissions("forum:view")
   /** Liệt kê chủ đề diễn đàn trong các lớp phiên hiện tại truy cập được. */
@@ -89,12 +98,15 @@ export class EngagementController {
 
   /** Đồng bộ thay đổi thông báo qua SSE theo đúng tài khoản đăng nhập, kể cả giữa nhiều thiết bị. */
   @Sse("notifications/events") @RequireAuthentication()
-  watchRoleNotifications(@CurrentSession() session: AuthenticatedSession): Observable<{ data: LearningNotification[] }> {
-    return timer(0, 2500).pipe(
-      concatMap(() => this.learning.listNotifications(session.user.id)),
-      distinctUntilChanged((previous, current) => JSON.stringify(previous) === JSON.stringify(current)),
-      map((notifications) => ({ data: notifications })),
-    );
+  watchRoleNotifications(@CurrentSession() session: AuthenticatedSession): Observable<SnapshotStreamEvent<LearningNotification[]>> {
+    if (!this.databaseEvents) throw new Error("Database event listener is unavailable.");
+    const events = this.databaseEvents;
+    return defer(() => {
+      const release = this.metrics?.trackSseConnection("notifications");
+      return events
+        .watchSnapshot("notification", session.user.id, () => this.learning.listNotifications(session.user.id))
+        .pipe(finalize(() => release?.()));
+    });
   }
 
   @Patch("notifications/read-all") @RequireAuthentication()
@@ -168,7 +180,7 @@ export class EngagementController {
   joinRoleSession(@Param("sessionId") sessionId: string, @CurrentSession() session: AuthenticatedSession): Promise<object> { return this.learning.joinSession(sessionId, session.user.id, session.roleCode); }
 
   @Post("learner/sessions/:sessionId/join") @RequirePermissions("session:view")
-  /** Ghi nhận học viên vào phòng và bắt đầu dữ liệu điểm danh. */
+  /** Kiểm tra quyền thành viên lớp và trạng thái buổi học để cấp liên kết vào phòng học trực tuyến cho học viên. */
   joinSession(@Param("sessionId") sessionId: string, @CurrentSession() session: AuthenticatedSession): Promise<object> { return this.learning.joinSession(sessionId, session.user.id, session.roleCode); }
 
   @Post("instructor/sessions/:sessionId/recordings") @RequirePermissions("session:manage")
@@ -182,7 +194,7 @@ export class EngagementController {
   }
 
   @Get("learner/sessions/:sessionId/summary") @RequirePermissions("session:view")
-  /** Trả tóm tắt buổi học và điểm danh của học viên. */
+  /** Trả tóm tắt buổi học và trạng thái bản ghi của học viên. */
   getSessionSummary(@Param("sessionId") sessionId: string, @CurrentSession() session: AuthenticatedSession): Promise<object> { return this.learning.getSessionSummary(sessionId, session.user.id); }
 
   @Get("learner/sessions/:sessionId/recording-access") @RequirePermissions("session:view")
@@ -234,14 +246,38 @@ export class EngagementController {
     @UploadedFile() file?: { originalname: string; mimetype: string; size: number; buffer: Buffer },
   ): Promise<SupportAttachment> {
     if (!file) throw new BadRequestException("Cần chọn một tệp bằng chứng.");
-    return this.learning.addSupportAttachment(ticketId, { originalName: file.originalname, mimeType: file.mimetype, size: file.size, buffer: file.buffer }, session.roleCode, session.user.id);
+    return this.learning.addSupportAttachment(ticketId, { originalName: normalizeMultipartFileName(file.originalname), mimeType: file.mimetype, size: file.size, buffer: file.buffer }, session.roleCode, session.user.id);
   }
 
   @Get("support/tickets/:ticketId/attachments/:attachmentId") @RequireAuthentication() @Header("Content-Security-Policy", USER_FILE_CSP)
-  /** Đọc bằng chứng sau khi service kiểm tra người gửi hoặc quyền quản lý hỗ trợ. */
-  async readSupportAttachment(@Param("ticketId") ticketId: string, @Param("attachmentId") attachmentId: string, @CurrentSession() session: AuthenticatedSession): Promise<StreamableFile> {
-    const file = await this.learning.readSupportAttachment(ticketId, attachmentId, session.roleCode, session.user.id);
-    return new StreamableFile(file.buffer, { type: file.mimeType, disposition: fileContentDisposition(isInlineSafeMime(file.mimeType) ? "inline" : "attachment", normalizeMultipartFileName(file.fileName)), length: file.buffer.length });
+  /** Stream bằng chứng hỗ trợ có hỗ trợ HTTP Range sau khi kiểm tra người gửi hoặc quyền quản lý hỗ trợ. */
+  async readSupportAttachment(
+    @Param("ticketId") ticketId: string,
+    @Param("attachmentId") attachmentId: string,
+    @Headers("range") rangeHeader: string | undefined,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+    @CurrentSession() session: AuthenticatedSession,
+  ): Promise<StreamableFile> {
+    try {
+      const file = await this.learning.readSupportAttachmentStream(
+        ticketId,
+        attachmentId,
+        session.roleCode,
+        session.user.id,
+        rangeHeader,
+      );
+      return sendRangedStreamableFile(req, res, {
+        stream: file.stream,
+        totalSize: file.totalSize,
+        range: file.range,
+        fileName: file.fileName,
+        mimeType: file.mimeType,
+        disposition: fileContentDisposition(isInlineSafeMime(file.mimeType) ? "inline" : "attachment", normalizeMultipartFileName(file.fileName)),
+      });
+    } catch (error) {
+      rethrowWithRangeHeaders(res, error);
+    }
   }
 
   @Patch("admin/support/tickets/:ticketId") @RequirePermissions("support:manage")

@@ -6,7 +6,10 @@ import {
   Logger,
 } from "@nestjs/common";
 import { createHash, randomUUID } from "node:crypto";
+import type { Readable } from "node:stream";
 import type { AuthenticatedSession } from "../../../../auth/auth.service.js";
+import type { ByteRange } from "../../../../infrastructure/http-range-stream.js";
+import { openVerifiedObjectStream } from "../../../../infrastructure/verified-download.js";
 import { validateGradingDefinition } from "../../../system/ai/ai-grading-suggestion.js";
 import {
   AssignmentSubmissionView,
@@ -20,6 +23,7 @@ import {
   decodeGradingText,
   GRADING_TEXT_BYTE_LIMIT,
   isGradingDocument,
+  type GradingAiContextMetadata,
   type GradingAnswerSource,
   type GradingDocumentReader,
 } from "../../ai/ai-grading-source.js";
@@ -27,6 +31,7 @@ import type { AcademicServiceContext } from "../../academic/academic.context.js"
 
 import type { Prisma } from "../../../../generated/prisma/client.js";
 import { assertSafeUpload } from "../../../../infrastructure/file-signature.js";
+import { normalizeMultipartFileName } from "../../../../infrastructure/file-transfer.js";
 import { isAcademicSupervisor } from "./academic-access.js";
 
 // Khóa các bản ghi bài tập, lớp học và ghi danh hợp lệ trước khi cập nhật bài nộp.
@@ -156,15 +161,17 @@ export async function submitAssignment(
   let row;
   try {
     for (const file of files) {
-      const scan = await serviceContext.antivirus.scan(file.buffer);
+      const scan = file.path
+        ? await serviceContext.antivirus.scanFile(file.path)
+        : await serviceContext.antivirus.scan(file.buffer);
       if (!scan.clean)
         throw new BadRequestException(
           `Tệp ${file.originalName} không an toàn và đã bị từ chối.`,
         );
-      const saved = await serviceContext.objectStorage.put(
-        `assignment-submissions/${session.user.id}/${randomUUID()}`,
-        file.buffer,
-      );
+      const objectKey = `assignment-submissions/${session.user.id}/${randomUUID()}`;
+      const saved = file.path
+        ? await serviceContext.objectStorage.putFile(objectKey, file.path)
+        : await serviceContext.objectStorage.put(objectKey, file.buffer);
       stored.push({ ...file, ...saved });
     }
     row = await serviceContext.prisma.$transaction(
@@ -227,7 +234,7 @@ export async function submitAssignment(
               id: `submission-file-${randomUUID()}`,
               submissionId: submission.id,
               objectKey: file.objectKey,
-              originalName: file.originalName,
+              originalName: normalizeMultipartFileName(file.originalName),
               mimeType: file.mimeType,
               sizeBytes: file.size,
               checksum: file.checksum,
@@ -421,11 +428,12 @@ export async function readSubmissionAttachment(
   if (session.roleCode === "LEARNER") {
     if (current.submission.assignment.hidden || current.submission.learnerId !== session.user.id)
       throw new NotFoundException("Không tìm thấy tệp đính kèm.");
-  } else
+  } else if (!isAcademicSupervisor(session)) {
     await serviceContext.requireTeachingAccess(
       current.submission.assignment.classId,
       session,
     );
+  }
   if (
     current.objectKey !== attachment.objectKey ||
     current.checksum !== checksum ||
@@ -449,6 +457,110 @@ export async function readSubmissionAttachment(
     checksum,
     submissionRevision: attachment.submission.revision,
   };
+}
+
+/** Mở luồng tải tệp bài nộp có hỗ trợ HTTP Range, kiểm chứng checksum theo stream và tái kiểm tra metadata/quyền trước khi phát byte. */
+export async function readSubmissionAttachmentStream(
+  serviceContext: AcademicServiceContext,
+  submissionId: string,
+  attachmentId: string,
+  session: AuthenticatedSession,
+  rangeHeader?: string,
+  expectedRevision?: number,
+): Promise<{
+  stream: Readable;
+  totalSize: number;
+  range?: ByteRange;
+  fileName: string;
+  mimeType: string;
+  checksum: string;
+  submissionRevision: number;
+}> {
+  if (
+    expectedRevision !== undefined &&
+    (!Number.isInteger(expectedRevision) || expectedRevision < 1)
+  )
+    throw new BadRequestException("Phiên bản bài nộp không hợp lệ.");
+  const attachment =
+    await serviceContext.prisma.assignmentSubmissionAttachment.findFirst({
+      where: { id: attachmentId, submissionId, removedAt: null },
+      include: { submission: { include: { assignment: true } } },
+    });
+  if (!attachment) throw new NotFoundException("Không tìm thấy tệp đính kèm.");
+  if (session.roleCode === "LEARNER") {
+    if (attachment.submission.assignment.hidden || attachment.submission.learnerId !== session.user.id)
+      throw new NotFoundException("Không tìm thấy tệp đính kèm.");
+  } else if (!isAcademicSupervisor(session)) {
+    await serviceContext.requireTeachingAccess(
+      attachment.submission.assignment.classId,
+      session,
+    );
+  }
+  if (
+    expectedRevision !== undefined &&
+    attachment.submission.revision !== expectedRevision
+  )
+    throw new ConflictException(
+      "Học viên đã nộp phiên bản mới. Hãy tải lại bài trước khi chấm.",
+    );
+
+  const opened = await openVerifiedObjectStream({
+    objectStorage: serviceContext.objectStorage,
+    objectKey: attachment.objectKey,
+    checksum: attachment.checksum,
+    expectedSize: Number(attachment.sizeBytes),
+    rangeHeader,
+    mismatchError: () =>
+      new ConflictException(
+        "Tệp bài nộp không khớp bản đã lưu. Không thể sử dụng nội dung; hãy liên hệ quản trị viên.",
+      ),
+  });
+
+  try {
+    const current =
+      await serviceContext.prisma.assignmentSubmissionAttachment.findFirst({
+        where: { id: attachmentId, submissionId, removedAt: null },
+        include: { submission: { include: { assignment: true } } },
+      });
+    if (!current) throw new NotFoundException("Không tìm thấy tệp đính kèm.");
+    if (session.roleCode === "LEARNER") {
+      if (current.submission.assignment.hidden || current.submission.learnerId !== session.user.id)
+        throw new NotFoundException("Không tìm thấy tệp đính kèm.");
+    } else if (!isAcademicSupervisor(session)) {
+      await serviceContext.requireTeachingAccess(
+        current.submission.assignment.classId,
+        session,
+      );
+    }
+    if (
+      current.objectKey !== attachment.objectKey ||
+      current.checksum !== attachment.checksum ||
+      current.sizeBytes !== attachment.sizeBytes ||
+      current.originalName !== attachment.originalName ||
+      current.mimeType !== attachment.mimeType ||
+      current.submission.revision !== attachment.submission.revision ||
+      current.submission.learnerId !== attachment.submission.learnerId ||
+      current.submission.assignment.classId !==
+        attachment.submission.assignment.classId ||
+      current.submission.assignment.version !==
+        attachment.submission.assignment.version
+    )
+      throw new ConflictException(
+        "Bài nộp hoặc tệp đã thay đổi trong lúc tải. Hãy mở lại bài nộp.",
+      );
+    return {
+      stream: opened.stream,
+      totalSize: opened.totalSize,
+      range: opened.range,
+      fileName: attachment.originalName,
+      mimeType: attachment.mimeType,
+      checksum: attachment.checksum,
+      submissionRevision: attachment.submission.revision,
+    };
+  } catch (error) {
+    opened.stream.destroy();
+    throw error;
+  }
 }
 
 /** Liệt kê mọi bài nộp sau khi kiểm tra quyền giảng dạy. */
@@ -477,22 +589,14 @@ export async function listSubmissions(
   return rows.map((row) => serviceContext.mapSubmission(row));
 }
 
-/** Lấy đúng bài nộp và rubric cho AI, không đưa tên/email hoặc điểm cũ vào ngữ cảnh chấm. */
-export async function gradingAiContext(
+/** Tải và xác thực metadata bài nộp, rubric và tệp đính kèm trực tiếp từ DB (không đọc object storage). */
+export async function gradingAiMetadata(
   serviceContext: AcademicServiceContext,
   submissionId: string,
   expectedSubmissionRevision: number,
   session: AuthenticatedSession,
-  readDocument?: GradingDocumentReader,
-): Promise<{
-  submissionId: string;
-  submissionRevision: number;
-  assignmentVersion: number;
-  instructions: string;
-  answer: string;
-  rubric: RubricCriterion[];
-  sources?: GradingAnswerSource[];
-}> {
+  allowDocuments = true,
+): Promise<GradingAiContextMetadata> {
   if (
     !Number.isInteger(expectedSubmissionRevision) ||
     expectedSubmissionRevision < 1
@@ -526,20 +630,17 @@ export async function gradingAiContext(
     throw new ConflictException(
       "Học viên đã nộp phiên bản mới. Hãy tải lại bài trước khi chấm.",
     );
-  const base = {
-    submissionId: submission.id,
-    submissionRevision: submission.revision,
-    assignmentVersion: submission.assignment.version,
-    instructions: [
-      submission.assignment.title,
-      submission.assignment.description,
-      submission.assignment.instructions,
-    ].join("\n\n"),
-    answer: submission.content,
-    rubric: serviceContext.rubric(submission.assignment.rubric, Number(submission.assignment.maxScore)),
-  };
+  const instructions = [
+    submission.assignment.title,
+    submission.assignment.description,
+    submission.assignment.instructions,
+  ].join("\n\n");
+  const rubric = serviceContext.rubric(
+    submission.assignment.rubric,
+    Number(submission.assignment.maxScore),
+  );
   validateGradingDefinition({
-    instructions: base.instructions,
+    instructions,
     rubric: submission.assignment.rubric,
   });
   if (!submission.attachments.length) {
@@ -547,53 +648,96 @@ export async function gradingAiContext(
       throw new BadRequestException(
         "Bài nộp chưa có nội dung văn bản để gợi ý chấm.",
       );
-    return base;
+  } else {
+    if (
+      submission.attachments.length > 5 ||
+      submission.attachments.some(
+        (file) =>
+          !(
+            file.mimeType === "text/plain" && /\.txt$/i.test(file.originalName)
+          ) &&
+          !(allowDocuments && isGradingDocument(file.mimeType, file.originalName)),
+      )
+    )
+      throw new BadRequestException(
+        "Chấm AI hỗ trợ văn bản, TXT, DOCX, PDF và ảnh PNG/JPEG/WebP. Hãy chấm thủ công Word DOC cũ hoặc định dạng khác để không bỏ sót nội dung tệp.",
+      );
+    if (
+      submission.attachments.some(
+        (file) =>
+          file.mimeType === "text/plain" &&
+          (file.sizeBytes <= 0n ||
+            file.sizeBytes > BigInt(GRADING_TEXT_BYTE_LIMIT)),
+      )
+    )
+      throw new BadRequestException(
+        "Tệp TXT cho chấm AI phải có nội dung và không vượt quá 80.000 byte.",
+      );
+    if (
+      submission.attachments.some(
+        (file) => file.sizeBytes <= 0n || file.sizeBytes > 12n * 1024n * 1024n,
+      ) ||
+      submission.attachments.reduce((sum, file) => sum + file.sizeBytes, 0n) >
+        24n * 1024n * 1024n
+    )
+      throw new BadRequestException(
+        "Tệp trích xuất cho chấm AI phải từ 1 byte đến 12 MB, tổng không quá 24 MB.",
+      );
   }
-  if (
-    submission.attachments.length > 5 ||
-    submission.attachments.some(
-      (file) =>
-        !(
-          file.mimeType === "text/plain" && /\.txt$/i.test(file.originalName)
-        ) &&
-        !(readDocument && isGradingDocument(file.mimeType, file.originalName)),
-    )
-  )
-    throw new BadRequestException(
-      "Chấm AI hỗ trợ văn bản, TXT, DOCX, PDF và ảnh PNG/JPEG/WebP. Hãy chấm thủ công Word DOC cũ hoặc định dạng khác để không bỏ sót nội dung tệp.",
-    );
-  if (
-    submission.attachments.some(
-      (file) =>
-        file.mimeType === "text/plain" &&
-        (file.sizeBytes <= 0n ||
-          file.sizeBytes > BigInt(GRADING_TEXT_BYTE_LIMIT)),
-    )
-  )
-    throw new BadRequestException(
-      "Tệp TXT cho chấm AI phải có nội dung và không vượt quá 80.000 byte.",
-    );
-  if (
-    submission.attachments.some(
-      (file) => file.sizeBytes <= 0n || file.sizeBytes > 12n * 1024n * 1024n,
-    ) ||
-    submission.attachments.reduce((sum, file) => sum + file.sizeBytes, 0n) >
-      24n * 1024n * 1024n
-  )
-    throw new BadRequestException(
-      "Tệp trích xuất cho chấm AI phải từ 1 byte đến 12 MB, tổng không quá 24 MB.",
-    );
-  const sources: GradingAnswerSource[] = submission.content.trim()
+  return {
+    submissionId: submission.id,
+    submissionRevision: submission.revision,
+    assignmentVersion: submission.assignment.version,
+    instructions,
+    inlineContent: submission.content,
+    rubric,
+    attachments: submission.attachments,
+  };
+}
+
+/** Lấy đúng bài nộp và rubric cho AI, không đưa tên/email hoặc điểm cũ vào ngữ cảnh chấm. */
+export async function gradingAiContext(
+  serviceContext: AcademicServiceContext,
+  submissionId: string,
+  expectedSubmissionRevision: number,
+  session: AuthenticatedSession,
+  readDocument?: GradingDocumentReader,
+): Promise<{
+  submissionId: string;
+  submissionRevision: number;
+  assignmentVersion: number;
+  instructions: string;
+  answer: string;
+  rubric: RubricCriterion[];
+  sources?: GradingAnswerSource[];
+}> {
+  const metadata = await gradingAiMetadata(
+    serviceContext,
+    submissionId,
+    expectedSubmissionRevision,
+    session,
+    Boolean(readDocument),
+  );
+  const base = {
+    submissionId: metadata.submissionId,
+    submissionRevision: metadata.submissionRevision,
+    assignmentVersion: metadata.assignmentVersion,
+    instructions: metadata.instructions,
+    answer: metadata.inlineContent,
+    rubric: metadata.rubric,
+  };
+  if (!metadata.attachments.length) return base;
+  const sources: GradingAnswerSource[] = metadata.inlineContent.trim()
     ? [
         {
           attachmentId: null,
           name: "Nội dung bài làm",
           checksum: null,
-          text: submission.content,
+          text: metadata.inlineContent,
         },
       ]
     : [];
-  for (const file of submission.attachments) {
+  for (const file of metadata.attachments) {
     const verified = await serviceContext.readSubmissionAttachment(
       submissionId,
       file.id,
@@ -625,28 +769,12 @@ export async function gradingAiContext(
     });
   }
   const answer = combineGradingSources(sources);
-  const current = await serviceContext.prisma.assignmentSubmission.findUnique({
-    where: { id: submissionId },
-    include: {
-      assignment: true,
-      attachments: {
-        where: { removedAt: null },
-        orderBy: { id: "asc" },
-        select: {
-          id: true,
-          originalName: true,
-          mimeType: true,
-          checksum: true,
-          sizeBytes: true,
-        },
-      },
-    },
-  });
-  if (!current) throw new NotFoundException("Không tìm thấy bài nộp.");
-  await serviceContext.requireTeachingAccess(
-    current.assignment.classId,
+  const current = await gradingAiMetadata(
+    serviceContext,
+    submissionId,
+    expectedSubmissionRevision,
     session,
-    true,
+    Boolean(readDocument),
   );
   const sameFiles =
     JSON.stringify(
@@ -659,7 +787,7 @@ export async function gradingAiContext(
       ]),
     ) ===
     JSON.stringify(
-      submission.attachments.map((file) => [
+      metadata.attachments.map((file) => [
         file.id,
         file.originalName,
         file.mimeType,
@@ -668,18 +796,12 @@ export async function gradingAiContext(
       ]),
     );
   const sameAssignment =
-    current.assignment.version === submission.assignment.version &&
-    current.assignment.classId === submission.assignment.classId &&
-    [
-      current.assignment.title,
-      current.assignment.description,
-      current.assignment.instructions,
-    ].join("\n\n") === base.instructions &&
-    JSON.stringify(serviceContext.rubric(current.assignment.rubric, Number(current.assignment.maxScore))) ===
-      JSON.stringify(base.rubric);
+    current.assignmentVersion === metadata.assignmentVersion &&
+    current.instructions === metadata.instructions &&
+    JSON.stringify(current.rubric) === JSON.stringify(metadata.rubric);
   if (
-    current.revision !== submission.revision ||
-    current.content !== submission.content ||
+    current.submissionRevision !== metadata.submissionRevision ||
+    current.inlineContent !== metadata.inlineContent ||
     !sameAssignment ||
     !sameFiles
   )

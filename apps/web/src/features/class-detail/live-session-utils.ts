@@ -196,10 +196,6 @@ export function validateSessionFormInput(
     errors.meetingUrl = GOOGLE_MEET_URL_ERROR;
   }
 
-  if (input.requireReason && (input.reason ?? "").trim().length < 5) {
-    errors.reason = "Lý do đổi lịch cần ít nhất 5 ký tự.";
-  }
-
   const firstError =
     errors.title ?? errors.time ?? errors.meetingUrl ?? errors.reason ?? "";
   return {
@@ -225,16 +221,11 @@ export function formatSessionStatusLabel(
   return startsAt < now ? "Đã diễn ra" : "Sắp diễn ra";
 }
 
-// Kiểm tra học viên có được vào phòng học ở thời điểm hiện tại hay không.
+// Học viên, quản lý và quản trị viên chỉ được vào phòng khi giáo viên đã bắt đầu buổi học (LIVE).
 export function canLearnerJoinSession(
-  session: Pick<LiveSession, "status" | "startsAt" | "endsAt">,
-  nowMs: number,
+  session: Pick<LiveSession, "status">,
+  _nowMs?: number,
 ): boolean {
-  if (session.status === "CANCELLED" || session.status === "COMPLETED") {
-    return false;
-  }
-  if (session.status === "LIVE") return true;
-  const startsMs = new Date(session.startsAt).getTime();
-  const endsMs = new Date(session.endsAt).getTime();
-  return nowMs >= startsMs - 15 * 60_000 && nowMs <= endsMs + 30 * 60_000;
+  void _nowMs;
+  return session.status === "LIVE";
 }

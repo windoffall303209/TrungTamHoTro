@@ -2,6 +2,7 @@
 import { useMaterialSearch } from "@/features/materials/material-search";
 import { persistentAiRequestId } from "@/lib/ai-request-key";
 import { apiRequest } from "@/lib/api-client";
+import { localDateTimeToIso } from "@/lib/date-time";
 import { eligibleExamQuestions } from "@/lib/exam-question-selection";
 import type {
   AiGeneratedExamResult,
@@ -447,8 +448,8 @@ export function useExamsModel() {
               score: form.scoreAllocations[questionId] ?? 0,
             })),
             expectedVersion: editingExam?.version,
-            openAt: new Date(form.openAt).toISOString(),
-            closeAt: new Date(form.closeAt).toISOString(),
+            openAt: localDateTimeToIso(form.openAt),
+            closeAt: localDateTimeToIso(form.closeAt),
           }),
         },
       );
@@ -509,8 +510,8 @@ export function useExamsModel() {
               ? [{ type: item.type, count: aiConfig.distribution[item.type] }]
               : [],
           ),
-          openAt: new Date(form.openAt).toISOString(),
-          closeAt: new Date(form.closeAt).toISOString(),
+          openAt: localDateTimeToIso(form.openAt),
+          closeAt: localDateTimeToIso(form.closeAt),
         }),
       );
       const requestId = await persistentAiRequestId(session.user.id, payload);
@@ -566,7 +567,7 @@ export function useExamsModel() {
     const draft =
       restoreEditorDraft(key);
     setEditingExam(null);
-    setForm(draft?.form ?? blank);
+    setForm(draft?.form ? { ...blank, ...draft.form } : blank);
     setAiConfig(
       draft?.aiConfig ?? {
         ...blankAiConfig,
@@ -596,21 +597,25 @@ export function useExamsModel() {
     setCreateMode("MANUAL");
     setQuestionQuery("");
     setForm(
-      draft?.form ?? {
-        classId: item.classId,
-        title: item.title,
-        questionIds: [...item.questionIds],
-        durationMinutes: item.durationMinutes,
-        totalScore: item.totalScore,
-        openAt: toLocalDateTimeInput(item.openAt),
-        closeAt: toLocalDateTimeInput(item.closeAt),
-        attemptLimit: item.attemptLimit,
-        shuffleQuestions: item.shuffleQuestions ?? false,
-        randomSeed: item.randomSeed ?? "wind-exam-2026",
-        scoreAllocations:
-          item.questionScores ??
-          distributeScores(item.questionIds, item.totalScore),
-      },
+      draft?.form
+        ? { ...blank, ...draft.form }
+        : {
+            classId: item.classId,
+            title: item.title,
+            questionIds: [...item.questionIds],
+            durationMinutes: item.durationMinutes,
+            totalScore: item.totalScore,
+            openAt: toLocalDateTimeInput(item.openAt),
+            closeAt: toLocalDateTimeInput(item.closeAt),
+            attemptLimit: item.attemptLimit,
+            shuffleQuestions: item.shuffleQuestions ?? false,
+            aiTutorEnabled: item.aiTutorEnabled ?? false,
+            showAnswersAfterSubmit: item.showAnswersAfterSubmit ?? false,
+            randomSeed: item.randomSeed ?? "wind-exam-2026",
+            scoreAllocations:
+              item.questionScores ??
+              distributeScores(item.questionIds, item.totalScore),
+          },
     );
     setOpen(true);
   }, [restoreEditorDraft, session.user.id, session.roleCode]);
@@ -988,6 +993,7 @@ export function useExamsModel() {
     classes,
     attemptQuestions,
     attempt,
+    activeExam,
     answerDrafts,
     setAnswerDrafts,
     results,

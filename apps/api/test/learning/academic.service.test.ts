@@ -200,12 +200,13 @@ describe("AcademicService", () => {
         criterionId: criterion.id,
         score: index === 0 ? 5 : 3.5,
       })),
-      "Đúng hướng, cần bổ sung ngoại lệ.",
+      "",
       submission.revision,
       undefined,
       instructor,
     );
     expect(graded.score).toBe(8.5);
+    expect(graded.feedback).toBe("");
     expect(
       (await service.gradingQueue(instructor)).some(
         (group) =>
@@ -215,7 +216,7 @@ describe("AcademicService", () => {
       ),
     ).toBe(true);
     expect(
-      (await service.gradebook("class-web-01", instructor)).find(
+      (await service.gradebook("class-web-01", instructor)).rows.find(
         (row) => row.learnerId === learner.user.id,
       )?.assignmentEarned,
     ).toBeGreaterThanOrEqual(8.5);
@@ -317,6 +318,46 @@ describe("AcademicService", () => {
       instructor,
     );
     expect(downloaded.fileName).toBe("minh-chung.pdf");
+    const managerSession: AuthenticatedSession = {
+      sessionId: "test-manager",
+      user: {
+        id: "usr-manager",
+        username: "manager",
+        name: "Quản lý trung tâm",
+        email: "manager@wind.edu.vn",
+        roleName: "Quản lý trung tâm",
+      },
+      roleCode: "CENTER_MANAGER",
+      permissions: ["class:view", "report:view"],
+      availableRoles: [{ code: "CENTER_MANAGER", name: "Quản lý trung tâm" }],
+    };
+    const managerPreview = await service.previewSubmissionAttachment(
+      second.id,
+      second.attachments[0]!.id,
+      managerSession,
+    );
+    expect(managerPreview).toMatchObject({
+      kind: "text",
+      fileName: "bao-cao.txt",
+      text: "bao cao",
+    });
+    const adminPreview = await service.previewSubmissionAttachment(
+      second.id,
+      second.attachments[0]!.id,
+      { ...administrator, permissions: ["class:view", ...administrator.permissions] },
+    );
+    expect(adminPreview).toMatchObject({
+      kind: "text",
+      fileName: "bao-cao.txt",
+      text: "bao cao",
+    });
+    await expect(
+      service.previewSubmissionAttachment(
+        second.id,
+        second.attachments[0]!.id,
+        { ...managerSession, permissions: [] },
+      ),
+    ).rejects.toThrow("Nghiệp vụ học thuật chỉ dành cho giảng viên được phân công.");
     const remaining = await service.removeSubmissionAttachment(
       second.id,
       second.attachments[0]!.id,
@@ -426,7 +467,7 @@ describe("AcademicService", () => {
     expect(closed.status).toBe("CLOSED");
   });
 
-  it("yêu cầu lý do khi sửa điểm đã công bố và trả điểm mới nhất", async () => {
+  it("cho phép sửa điểm đã công bố không cần nhập lý do và trả điểm mới nhất", async () => {
     const submission = await prisma.assignmentSubmission.findUniqueOrThrow({
       where: {
         assignmentId_learnerId: { assignmentId, learnerId: learner.user.id },
@@ -439,22 +480,12 @@ describe("AcademicService", () => {
       criterionId: criterion.id,
       score: criterion.maxPoints,
     }));
-    await expect(
-      service.gradeSubmission(
-        submission.id,
-        rubricScores,
-        "Điều chỉnh điểm theo đối soát.",
-        submission.revision,
-        undefined,
-        instructor,
-      ),
-    ).rejects.toThrow("ghi rõ lý do");
     const corrected = await service.gradeSubmission(
       submission.id,
       rubricScores,
       "Điều chỉnh điểm theo đối soát.",
       submission.revision,
-      "Chấm lại sau khi đối chiếu rubric.",
+      undefined,
       instructor,
     );
     expect(corrected.score).toBe(rubricScores.reduce((sum, entry) => sum + entry.score, 0));

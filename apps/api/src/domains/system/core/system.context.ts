@@ -32,13 +32,14 @@ export interface SystemServiceContext {
     input: {
       backupId: string;
       mode: "DRILL" | "OPERATIONAL";
-      reason: string;
+      reason?: string;
       targetDatabase?: string;
     },
     actorId: string,
   ): Promise<RestoreRun>;
   processQueuedBackup(prisma: PrismaService): Promise<boolean>;
   processQueuedExport(prisma: PrismaService): Promise<boolean>;
+  processQueuedStorageAudit?(prisma: PrismaService): Promise<boolean>;
   retryBackupJob(
     prisma: PrismaService,
     idValue: string,
@@ -46,6 +47,12 @@ export interface SystemServiceContext {
     error: unknown,
   ): Promise<void>;
   retryExportJob(
+    prisma: PrismaService,
+    idValue: string,
+    attempts: number,
+    error: unknown,
+  ): Promise<void>;
+  retryStorageAuditJob?(
     prisma: PrismaService,
     idValue: string,
     attempts: number,
@@ -82,6 +89,13 @@ export interface SystemServiceContext {
     rows: Array<Record<string, unknown>>,
     format: DataExport["format"],
   ): Buffer;
+  streamExportToFile?(
+    prisma: PrismaService,
+    category: string,
+    format: DataExport["format"],
+    targetPath: string,
+    onBatchWritten?: (rowCount: number) => Promise<void> | void,
+  ): Promise<{ rowCount: number; sizeBytes: number; checksum: string }>;
   logDatabase(
     database: PrismaService | Prisma.TransactionClient,
     actorId: string,

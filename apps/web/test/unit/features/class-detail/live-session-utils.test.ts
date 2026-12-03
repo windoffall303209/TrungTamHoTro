@@ -67,51 +67,47 @@ describe("live-session-utils", () => {
     expect(outOfClass.valid).toBe(false);
     expect(outOfClass.errors.time).toBe("Buổi học phải nằm trong thời gian của lớp.");
 
-    const editMissingReason = validateSessionFormInput({
+    const editWithoutMandatoryReason = validateSessionFormInput({
       title: "Buổi đổi lịch",
       date: "2026-11-20",
       startTime: "19:30",
       endTime: "21:00",
       meetingUrl: "https://meet.google.com/abc-defg-hij",
-      reason: "abc",
-      requireReason: true,
       classItem: sampleClass,
       now,
     });
-    expect(editMissingReason.valid).toBe(false);
-    expect(editMissingReason.errors.reason).toBe(
-      "Lý do đổi lịch cần ít nhất 5 ký tự.",
-    );
+    expect(editWithoutMandatoryReason.valid).toBe(true);
+    expect(editWithoutMandatoryReason.errors.reason).toBeUndefined();
 
     const draft = buildDefaultSessionDraft(sampleClass, now);
     expect(draft.date).toBe("2026-11-17");
   });
 
-  it("xác định chính xác cửa sổ vào phòng của học viên", () => {
+  it("chỉ cho phép học viên vào phòng khi giáo viên đã ấn bắt đầu (LIVE)", () => {
     const startsAt = "2026-11-20T12:30:00.000Z";
     const endsAt = "2026-11-20T14:00:00.000Z";
     expect(
       canLearnerJoinSession(
-        { status: "LIVE", startsAt, endsAt },
+        { status: "LIVE" },
         new Date("2026-11-16T00:00:00.000Z").getTime(),
       ),
     ).toBe(true);
     expect(
       canLearnerJoinSession(
-        { status: "SCHEDULED", startsAt, endsAt },
-        new Date("2026-11-20T12:10:00.000Z").getTime(),
+        { status: "SCHEDULED" },
+        new Date("2026-11-20T12:35:00.000Z").getTime(),
       ),
     ).toBe(false);
     expect(
       canLearnerJoinSession(
-        { status: "SCHEDULED", startsAt, endsAt },
-        new Date("2026-11-20T12:20:00.000Z").getTime(),
+        { status: "COMPLETED" },
+        new Date(startsAt).getTime(),
       ),
-    ).toBe(true);
+    ).toBe(false);
     expect(
       canLearnerJoinSession(
-        { status: "CANCELLED", startsAt, endsAt },
-        new Date("2026-11-20T12:35:00.000Z").getTime(),
+        { status: "CANCELLED" },
+        new Date(endsAt).getTime(),
       ),
     ).toBe(false);
   });

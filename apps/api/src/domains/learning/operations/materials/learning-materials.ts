@@ -8,7 +8,7 @@ import {
 } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { Prisma } from "../../../../generated/prisma/client.js";
-import { DEFAULT_MATERIAL_MIME_TYPES } from "../../../../infrastructure/file-transfer.js";
+import { DEFAULT_MATERIAL_MIME_TYPES, normalizeMultipartFileName } from "../../../../infrastructure/file-transfer.js";
 import {
   id,
   MaterialSearchResult,
@@ -235,10 +235,13 @@ export async function searchAccessibleMaterials(
       conditions.push(
         Prisma.sql`EXISTS (SELECT 1 FROM ${tags} AS t(value) WHERE lower(t.value) = lower(${input.tag.trim()}))`,
       );
-    if (query)
+    if (query) {
+      // Index trigram lọc ứng viên; điều kiện gốc bên dưới loại match qua ranh giới trường/tag.
+      conditions.push(Prisma.sql`public.wind_material_search_text(m.name, m.folder, m.tags) ILIKE ${contains(query)}`);
       conditions.push(
         Prisma.sql`(m.name ILIKE ${contains(query)} OR m.folder ILIKE ${contains(query)} OR EXISTS (SELECT 1 FROM ${tags} AS t(value) WHERE t.value ILIKE ${contains(query)}))`,
       );
+    }
     const where = conditions.length
       ? Prisma.join(conditions, " AND ")
       : Prisma.sql`TRUE`;
@@ -676,7 +679,7 @@ export async function replaceMaterialFile(
       const updated = await prisma.material.update({
         where: { id: materialId },
         data: {
-          name: upload.originalName.trim(),
+          name: normalizeMultipartFileName(upload.originalName),
           objectKey: stored.objectKey,
           checksum: stored.checksum,
           mimeType: upload.mimeType,
@@ -742,7 +745,7 @@ export async function replaceMaterialFile(
     Boolean(quarantineReason),
   );
   Object.assign(current, {
-    name: upload.originalName.trim(),
+    name: normalizeMultipartFileName(upload.originalName),
     mimeType: upload.mimeType,
     sizeBytes: upload.size,
     folder: input.folder.trim(),

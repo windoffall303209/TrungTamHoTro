@@ -5,15 +5,20 @@ import {
   Get,
   Header,
   Headers,
+  Optional,
   Param,
   Patch,
   Post,
   Query,
+  Req,
+  Res,
   Sse,
   StreamableFile,
   UploadedFiles,
   UseInterceptors,
 } from "@nestjs/common";
+import type { Request, Response } from "express";
+import { rethrowWithRangeHeaders, sendRangedStreamableFile } from "../../../infrastructure/http-range-stream.js";
 import { FilesInterceptor } from "@nestjs/platform-express";
 import { ApiTags } from "@nestjs/swagger";
 import type { AuthenticatedSession } from "../../../auth/auth.service.js";
@@ -26,16 +31,22 @@ import type {
   ChatDirectoryEntry,
   ChatMessagePage,
   ChatMessageView,
+  ChatStreamEvent,
 } from "./chat.types.js";
-import type { Observable } from "rxjs";
+import { defer, finalize, type Observable } from "rxjs";
 import { isInlineSafeMime, USER_FILE_CSP } from "../../../infrastructure/file-signature.js";
+import { fileContentDisposition, normalizeMultipartFileName } from "../../../infrastructure/file-transfer.js";
+import { MetricsService } from "../../../observability/metrics.service.js";
 
 @ApiTags("Chat")
 @Controller("chat")
 @RequireAuthentication()
 /** API danh bạ, hội thoại riêng/lớp và trạng thái đã đọc. */
 export class ChatController {
-  constructor(private readonly chat: ChatService) {}
+  constructor(
+    private readonly chat: ChatService,
+    @Optional() private readonly metrics?: MetricsService,
+  ) {}
 
   /** Tìm người dùng trong phạm vi quan hệ lớp hiện tại. */
   @Get("directory") directory(
@@ -89,8 +100,13 @@ export class ChatController {
     @Param("conversationId") conversationId: string,
     @CurrentSession() session: AuthenticatedSession,
     @Headers("last-event-id") lastEventId?: string,
-  ): Observable<{ data: ChatMessageView; id: string }> {
-    return this.chat.watchMessages(conversationId, session, lastEventId);
+  ): Observable<ChatStreamEvent> {
+    return defer(() => {
+      const release = this.metrics?.trackSseConnection("chat");
+      return this.chat
+        .watchMessages(conversationId, session, lastEventId)
+        .pipe(finalize(() => release?.()));
+    });
   }
 
   /** Tìm nội dung trong một hội thoại thuộc phạm vi truy cập. */
@@ -127,7 +143,7 @@ export class ChatController {
       conversationId,
       input,
       files.map((file) => ({
-        originalName: file.originalname,
+        originalName: normalizeMultipartFileName(file.originalname),
         mimeType: file.mimetype,
         size: file.size,
         buffer: file.buffer,
@@ -157,23 +173,34 @@ export class ChatController {
     );
   }
 
-  /** Mở hoặc tải một tệp chat sau khi kiểm tra membership và thời điểm rời nhóm. */
+  /** Mở hoặc tải một tệp chat theo stream có hỗ trợ HTTP Range (206/416) sau khi kiểm tra membership và thời điểm rời nhóm. */
   @Get("messages/:messageId/attachments/:attachmentId") @Header("Content-Security-Policy", USER_FILE_CSP) async attachment(
     @Param("messageId") messageId: string,
     @Param("attachmentId") attachmentId: string,
     @Query("action") action: string,
+    @Headers("range") rangeHeader: string | undefined,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
     @CurrentSession() session: AuthenticatedSession,
   ): Promise<StreamableFile> {
-    const file = await this.chat.readAttachment(
-      messageId,
-      attachmentId,
-      session,
-    );
-    const inline = action === "preview" && isInlineSafeMime(file.mimeType);
-    return new StreamableFile(file.buffer, {
-      type: file.mimeType,
-      disposition: `${inline ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(file.fileName)}`,
-      length: file.buffer.length,
-    });
+    try {
+      const file = await this.chat.readAttachmentStream(
+        messageId,
+        attachmentId,
+        session,
+        rangeHeader,
+      );
+      const inline = action === "preview" && isInlineSafeMime(file.mimeType);
+      return sendRangedStreamableFile(req, res, {
+        stream: file.stream,
+        totalSize: file.totalSize,
+        range: file.range,
+        fileName: file.fileName,
+        mimeType: file.mimeType,
+        disposition: fileContentDisposition(inline ? "inline" : "attachment", file.fileName),
+      });
+    } catch (error) {
+      rethrowWithRangeHeaders(res, error);
+    }
   }
 }

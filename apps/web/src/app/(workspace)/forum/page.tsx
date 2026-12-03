@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { AccessDenied } from "@/shared/auth/access-denied";
 import { PageHeader } from "@/shared/ui/page-header";
 import { SectionState } from "@/shared/ui/section-state";
-import { Button, Field, inputClass, Modal, Pagination } from "@/shared/ui/ui";
+import { Button, inputClass, Modal, Pagination } from "@/shared/ui/ui";
 import { useServerPagination, type PaginatedResponse } from "@/shared/hooks/use-server-pagination";
 import { apiRequest } from "@/lib/api-client";
 import { copyTextToClipboard } from "@/lib/clipboard";
@@ -94,7 +94,6 @@ export default function ForumPage() {
   const [editingPost, setEditingPost] = useState<ForumPost | null>(null);
   const [editBody, setEditBody] = useState("");
   const [topicAction, setTopicAction] = useState<{ isLocked?: boolean; isPinned?: boolean; label: string } | null>(null);
-  const [topicReason, setTopicReason] = useState("");
 
   // Form tạo bài viết / chủ đề mới
   const [form, setForm] = useState({
@@ -210,10 +209,15 @@ export default function ForumPage() {
     }
   }, [allowed, searchParams, session.roleCode]);
 
-  // Nạp chủ đề thảo luận phân trang trực tiếp từ DB theo bộ lọc hiện tại.
+  const forumControllerRef = useRef<AbortController | null>(null);
+
+  // Nạp chủ đề thảo luận phân trang trực tiếp từ DB theo bộ lọc hiện tại và hủy request cũ đang bay.
   const load = useCallback(async () => {
     if (!allowed) return;
     const requestId = ++forumRequestId.current;
+    forumControllerRef.current?.abort();
+    const controller = new AbortController();
+    forumControllerRef.current = controller;
     setLoading(true);
     try {
       const params = new URLSearchParams({
@@ -228,9 +232,9 @@ export default function ForumPage() {
 
       const topicResult = await apiRequest<PaginatedResponse<ForumTopic> | ForumTopic[]>(
         `/forum/topics/page?${params.toString()}`,
-        { roleCode: session.roleCode },
+        { roleCode: session.roleCode, signal: controller.signal },
       );
-      if (requestId !== forumRequestId.current) return;
+      if (controller.signal.aborted || requestId !== forumRequestId.current) return;
       const topicItems = Array.isArray(topicResult)
         ? topicResult
         : Array.isArray(topicResult.items)
@@ -252,11 +256,11 @@ export default function ForumPage() {
         }
       }
     } catch (error) {
-      if (requestId === forumRequestId.current) {
+      if (!controller.signal.aborted && requestId === forumRequestId.current) {
         notify(error instanceof Error ? error.message : "Không tải được diễn đàn.", "error");
       }
     } finally {
-      if (requestId === forumRequestId.current) setLoading(false);
+      if (!controller.signal.aborted && requestId === forumRequestId.current) setLoading(false);
     }
   }, [
     allowed,
@@ -278,13 +282,19 @@ export default function ForumPage() {
   }, [loadClasses]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => void load(), 0);
-    return () => window.clearTimeout(timer);
-  }, [load]);
+    const delay = topicSearch.trim() ? 220 : 0;
+    const timer = window.setTimeout(() => void load(), delay);
+    return () => {
+      window.clearTimeout(timer);
+      forumRequestId.current += 1;
+      forumControllerRef.current?.abort();
+    };
+  }, [load, topicSearch]);
 
   useEffect(() => () => {
     postsRequestId.current += 1;
     forumRequestId.current += 1;
+    forumControllerRef.current?.abort();
     classesRequestId.current += 1;
   }, []);
 
@@ -401,12 +411,14 @@ export default function ForumPage() {
       const updated = await apiRequest<ForumTopic>(`/instructor/forum/topics/${selected.id}`, {
         method: "PATCH",
         roleCode: session.roleCode,
-        body: JSON.stringify({ ...topicAction, label: undefined, reason: topicReason }),
+        body: JSON.stringify({
+          isLocked: topicAction.isLocked,
+          isPinned: topicAction.isPinned,
+        }),
       });
       setSelected(updated);
       setTopics((current) => current.map((item) => (item.id === updated.id ? updated : item)));
       setTopicAction(null);
-      setTopicReason("");
       notify("Đã cập nhật trạng thái bài viết.");
     } catch (error) {
       notify(error instanceof Error ? error.message : "Không điều phối được bài viết.", "error");
@@ -1306,15 +1318,6 @@ export default function ForumPage() {
           description="Hành động này sẽ được ghi nhận vào nhật ký hoạt động."
         >
           <form onSubmit={moderateTopic} className="space-y-4">
-            <Field label="Lý do giải trình *">
-              <input
-                className={inputClass}
-                placeholder="Nhập lý do cập nhật chủ đề..."
-                value={topicReason}
-                onChange={(e) => setTopicReason(e.target.value)}
-                required
-              />
-            </Field>
             <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
               <Button variant="ghost" onClick={() => setTopicAction(null)}>
                 Hủy

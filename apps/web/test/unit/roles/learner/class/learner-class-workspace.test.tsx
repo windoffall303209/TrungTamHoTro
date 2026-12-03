@@ -56,7 +56,6 @@ const dummyClass: LearningClass = {
   endAt: "2026-12-31T00:00:00Z",
   capacity: 40,
   timezone: "Asia/Bangkok",
-  allowLateEnrollment: true,
   status: "ACTIVE",
   instructorIds: ["ins-1"],
   learnerIds: ["lrn-1", "lrn-2"],
@@ -246,7 +245,7 @@ describe("LearnerClassWorkspace", () => {
     renderWorkspace();
     fireEvent.click(screen.getByText("Lịch học"));
     fireEvent.click(screen.getByText("Dạng tháng (Danh sách)"));
-    fireEvent.click(await screen.findByText("Vào phòng học"));
+    fireEvent.click(await screen.findByText("Vào phòng"));
 
     expect(openSpy).toHaveBeenCalledWith("", "_blank");
     expect(openedWindow.opener).toBeNull();
@@ -256,6 +255,42 @@ describe("LearnerClassWorkspace", () => {
     approveJoin?.({ attendeeUrl: "https://meet.example.test/attend" });
     await waitFor(() => expect(openedWindow.location.replace).toHaveBeenCalledWith("https://meet.example.test/attend"));
     expect(openedWindow.close).not.toHaveBeenCalled();
+  });
+
+  it("hiển thị Đã kết thúc thay vì COMPLETED, hiện Chưa tới giờ khi giáo viên chưa bắt đầu và hiện Vào phòng khi LIVE", async () => {
+    const defaultRequest = mockApiRequest.getMockImplementation();
+    mockApiRequest.mockImplementation((path: string, options?: unknown) => {
+      if (path === "/sessions") {
+        return Promise.resolve([
+          { ...classSession, id: "session-done", title: "Buổi đã xong", status: "COMPLETED" },
+          {
+            ...classSession,
+            id: "session-future",
+            title: "Buổi chưa mở",
+            status: "SCHEDULED",
+            startsAt: "2099-12-20T12:00:00Z",
+            endsAt: "2099-12-20T13:30:00Z",
+          },
+          {
+            ...classSession,
+            id: "session-live",
+            title: "Buổi đang học",
+            status: "LIVE",
+          },
+        ]);
+      }
+      if (!defaultRequest) throw new Error(`Unexpected API request: ${path}`);
+      return defaultRequest(path, options);
+    });
+
+    renderWorkspace();
+    fireEvent.click(screen.getByText("Lịch học"));
+    fireEvent.click(screen.getByText("Dạng tháng (Danh sách)"));
+
+    expect(await screen.findByText("Đã kết thúc")).toBeInTheDocument();
+    expect(screen.queryByText("COMPLETED")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Chưa tới giờ" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Vào phòng" })).not.toBeDisabled();
   });
 
   it("đóng tab phòng học nếu API từ chối cho tham gia", async () => {
@@ -268,7 +303,7 @@ describe("LearnerClassWorkspace", () => {
     renderWorkspace();
     fireEvent.click(screen.getByText("Lịch học"));
     fireEvent.click(screen.getByText("Dạng tháng (Danh sách)"));
-    fireEvent.click(await screen.findByText("Vào phòng học"));
+    fireEvent.click(await screen.findByText("Vào phòng"));
 
     rejectJoin?.(new Error("Chưa được phép tham gia."));
     await waitFor(() => expect(openedWindow.close).toHaveBeenCalledOnce());
@@ -495,10 +530,19 @@ describe("LearnerClassWorkspace", () => {
 
   it("hủy toàn bộ request đang tải khi rời trang lớp", () => {
     const view = renderWorkspace();
+    const feedSignals = mockApiRequest.mock.calls
+      .map((call: unknown[]) => (call[1] as RequestInit | undefined)?.signal)
+      .filter((signal: AbortSignal | null | undefined): signal is AbortSignal => signal != null);
+    mockApiRequest.mockClear();
+
+    // Chuyển sang tab Bài tập sẽ hủy request bảng tin cũ và mở 3 request mới của tab Bài tập.
+    fireEvent.click(screen.getAllByText("Bài tập")[0]!);
+    expect(feedSignals.every((signal: AbortSignal) => signal.aborted)).toBe(true);
+
     const signals = mockApiRequest.mock.calls
       .map((call: unknown[]) => (call[1] as RequestInit | undefined)?.signal)
       .filter((signal: AbortSignal | null | undefined): signal is AbortSignal => signal != null);
-    expect(signals).toHaveLength(5);
+    expect(signals).toHaveLength(3);
     expect(signals.every((signal: AbortSignal) => !signal.aborted)).toBe(true);
 
     view.unmount();
@@ -508,6 +552,7 @@ describe("LearnerClassWorkspace", () => {
   it("báo lỗi nếu API trả về sai cấu trúc và cho phép tải lại", async () => {
     let returnInvalidMaterials = true;
     mockApiRequest.mockImplementation(async (path: string) => {
+      if (path.startsWith("/classes/") && path.endsWith("/feed")) return [];
       if (path === "/learner/classes/cls-1/exams") return [gradedExam];
       if (path === "/academic/assignments?classId=cls-1" || path === "/learner/results" || path === "/sessions") return [];
       if (path.startsWith("/materials/search")) return returnInvalidMaterials ? { data: classMaterials } : toMaterialPage(classMaterials);
@@ -515,10 +560,10 @@ describe("LearnerClassWorkspace", () => {
     });
 
     renderWorkspace();
+    fireEvent.click(screen.getByText("Tài liệu"));
     expect(await screen.findByText(/Không tải được 1 nguồn dữ liệu lớp học/)).toBeInTheDocument();
     returnInvalidMaterials = false;
     fireEvent.click(screen.getByText("Tải lại"));
-    fireEvent.click(screen.getByText("Tài liệu"));
     expect((await screen.findAllByText("Tài liệu đại số.pdf")).length).toBeGreaterThan(0);
     expect(screen.queryByText(/Không tải được 1 nguồn dữ liệu lớp học/)).not.toBeInTheDocument();
   });

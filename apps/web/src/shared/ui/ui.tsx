@@ -2,11 +2,8 @@
 
 import { Bold, Braces, ChevronLeft, ChevronRight, Italic, LoaderCircle, Sigma, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import ReactMarkdown from "react-markdown";
-import rehypeKatex from "rehype-katex";
-import remarkGfm from "remark-gfm";
-import remarkMath from "remark-math";
 import { useI18n } from "@/providers/i18n-provider";
+export { RichText } from "./rich-text";
 
 /** Nút tương tác chính với các biến thể màu tinh gọn Sky Blue, trạng thái loading và disabled. */
 export function Button({
@@ -470,31 +467,6 @@ export function Modal({
   );
 }
 
-/** Chuyển delimiter LaTeX chuẩn \(...\) và \[...\] sang cú pháp $...$ / $$...$$ cho remark-math. */
-function normalizeLatexDelimiters(content: string): string {
-  return content
-    .split(/(```[\s\S]*?```|`[^`\n]+`)/g)
-    .map((segment, index) => {
-      if (index % 2 === 1) return segment;
-      return segment
-        .replace(/\\\[([\s\S]+?)\\\]/g, (_match, expr: string) => `\n$$\n${expr.trim()}\n$$\n`)
-        .replace(/\\\(([\s\S]+?)\\\)/g, (_match, expr: string) => `$${expr.trim()}$`);
-    })
-    .join("");
-}
-
-/** Render Markdown/GFM và công thức LaTeX qua KaTeX cho nội dung học tập. */
-export function RichText({ children, className = "" }: { children: string; className?: string }) {
-  const normalized = normalizeLatexDelimiters(children);
-  return (
-    <div className={`rich-content min-w-0 text-slate-800 dark:text-slate-200 ${className}`}>
-      <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
-        {normalized}
-      </ReactMarkdown>
-    </div>
-  );
-}
-
 type FormatAction = "bold" | "italic" | "inline-math" | "block-math";
 
 /** Textarea có toolbar chèn Markdown in đậm/nghiêng và LaTeX vào vùng đang chọn. */
@@ -608,8 +580,8 @@ export function FormattedTextarea({
 // Ánh xạ mã trạng thái nghiệp vụ sang nhãn tiếng Việt/tiếng Anh và màu sắc trực quan.
 export function StatusBadge({ status }: { status: string }) {
   const { t } = useI18n();
-  const isPositive = ["ACTIVE", "PUBLISHED", "COMPLETED", "PRESENT", "STABLE", "RESOLVED", "GRADED"].includes(status);
-  const isNegative = ["LOCKED", "REJECTED", "FAILED", "CANCELLED", "ABSENT", "HIGH"].includes(status);
+  const isPositive = ["ACTIVE", "PUBLISHED", "COMPLETED", "STABLE", "RESOLVED", "GRADED"].includes(status);
+  const isNegative = ["LOCKED", "REJECTED", "FAILED", "CANCELLED", "HIGH"].includes(status);
   const isPending = [
     "PENDING",
     "PENDING_VERIFICATION",
@@ -618,7 +590,6 @@ export function StatusBadge({ status }: { status: string }) {
     "IN_PROGRESS",
     "SUBMITTED",
     "PROCESSING",
-    "LATE",
     "MEDIUM",
     "SMALL_SAMPLE",
   ].includes(status);
@@ -658,10 +629,6 @@ export function StatusBadge({ status }: { status: string }) {
     GRADED: "Đã chấm",
     RESOLVED: "Đã xử lý",
     CLOSED: "Đã đóng",
-    PRESENT: "Có mặt",
-    LATE: "Đi muộn",
-    ABSENT: "Vắng",
-    EXCUSED: "Có phép",
     PROCESSING: "Đang xử lý",
     FAILED: "Thất bại",
     EXPIRED: "Đã hết hạn",

@@ -57,7 +57,6 @@ const dummyClass: LearningClass = {
   endAt: "2026-12-31T00:00:00Z",
   capacity: 40,
   timezone: "Asia/Bangkok",
-  allowLateEnrollment: true,
   status: "ACTIVE",
   instructorIds: ["ins-1"],
   learnerIds: ["lrn-1"],
@@ -154,12 +153,8 @@ function ManagerWorkspaceHarness() {
       importResults={[]}
       removeTarget={null}
       setRemoveTarget={vi.fn()}
-      removeReason=""
-      setRemoveReason={vi.fn()}
       transferTarget={null}
       setTransferTarget={vi.fn()}
-      transferReason=""
-      setTransferReason={vi.fn()}
       activeEnrollments={[]}
       instructors={[]}
       primaryInstructor={{ instructorId: "ins-1", displayName: "Cô Lan" }}

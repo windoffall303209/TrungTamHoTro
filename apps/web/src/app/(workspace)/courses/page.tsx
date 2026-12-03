@@ -2,22 +2,57 @@
 
 import { activeLocale } from "@/i18n/runtime";
 
-import { Archive, ArrowRight, BookOpen, GraduationCap, History, Pencil, Plus, Rocket, Search, UserCheck, Users, X } from "lucide-react";
+import { Archive, ArrowRight, BookOpen, GraduationCap, History, ImagePlus, Pencil, Plus, Rocket, Search, Trash2, UserCheck, Users, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AccessDenied } from "@/shared/auth/access-denied";
+import { ClassAvatar } from "@/shared/ui/class-avatar";
 import { PageHeader } from "@/shared/ui/page-header";
 import { SectionState } from "@/shared/ui/section-state";
-import { SearchableSelect } from "@/shared/ui/searchable-select";
 import { useServerPagination, type PaginatedResponse } from "@/shared/hooks/use-server-pagination";
 import { Button, Field, inputClass, Modal, Pagination, StatusBadge } from "@/shared/ui/ui";
 import { apiRequest } from "@/lib/api-client";
-import { K12_GRADES, K12_SUBJECTS, type Course, type CourseVersionSnapshot, type LearningClass } from "@/lib/learning-types";
+import { localDateTimeToIso, toLocalDateTimeInput } from "@/lib/date-time";
+import {
+  CUSTOM_OPTION_VALUE,
+  formatGradeLabel,
+  K12_GRADES,
+  K12_SUBJECTS,
+  type Course,
+  type CourseVersionSnapshot,
+  type LearningClass,
+} from "@/lib/learning-types";
 import { useApp } from "@/providers/app-provider";
 import { hasPermission } from "@/lib/access-control";
 
-const blankCourse = { code: "", name: "", description: "", outcomes: "", grade: "", subject: "" };
-const blankClass = { courseId: "", code: "", name: "", term: "2026-2027", grade: "", subject: "", startAt: "", endAt: "", capacity: 40, timezone: "Asia/Bangkok", allowLateEnrollment: false, description: "" };
+const blankCourse = {
+  code: "",
+  name: "",
+  description: "",
+  outcomes: "",
+  grade: "",
+  customGrade: "",
+  subject: "",
+  customSubject: "",
+};
+
+const blankClass = {
+  code: "",
+  name: "",
+  term: "2026-2027",
+  grade: "",
+  customGrade: "",
+  subject: "",
+  customSubject: "",
+  startAt: "",
+  endAt: "",
+  capacity: 40,
+  timezone: "Asia/Bangkok",
+  allowPeerGradeViewing: false,
+  allowLearnerFeedPosting: true,
+  description: "",
+};
+const MAX_CLASS_AVATAR_BYTES = 3 * 1024 * 1024;
 
 /** Màu sắc banner card lớp học ngẫu nhiên theo chỉ số */
 const GRADIENTS = [
@@ -28,6 +63,18 @@ const GRADIENTS = [
   "from-amber-600 to-orange-600",
   "from-rose-600 to-pink-600",
 ];
+
+/** Kiểm tra một giá trị khối có nằm trong 12 khối chuẩn K-12 hay không. */
+function isStandardGrade(value?: string | null): boolean {
+  if (!value) return false;
+  return K12_GRADES.some((item) => item.value === value);
+}
+
+/** Kiểm tra một giá trị môn học có nằm trong danh sách môn chuẩn K-12 hay không. */
+function isStandardSubject(value?: string | null): boolean {
+  if (!value) return false;
+  return K12_SUBJECTS.includes(value);
+}
 
 /** Hiển thị môn học và lớp theo tab độc lập, kèm luồng tạo, phiên bản hóa và kích hoạt. */
 export default function CoursesPage() {
@@ -42,15 +89,17 @@ export default function CoursesPage() {
   const [mode, setMode] = useState<"course" | "class" | null>(null);
   const [courseForm, setCourseForm] = useState(blankCourse);
   const [classForm, setClassForm] = useState(blankClass);
+  const [newClassAvatarFile, setNewClassAvatarFile] = useState<File | null>(null);
+  const [newClassAvatarPreview, setNewClassAvatarPreview] = useState<string | null>(null);
+  const newClassAvatarInputRef = useRef<HTMLInputElement>(null);
   const [editingCourseId, setEditingCourseId] = useState<string | null>(null);
   const [versionTarget, setVersionTarget] = useState<Course | null>(null);
   const [versions, setVersions] = useState<CourseVersionSnapshot[]>([]);
   const [archiveTarget, setArchiveTarget] = useState<Course | null>(null);
-  const [archiveReason, setArchiveReason] = useState("");
   const loadRequestId = useRef(0);
   const versionRequestId = useRef(0);
   
-  // Bộ lọc chuẩn K-12: Khối -> Môn -> Lớp/Môn học
+  // Bộ lọc chuẩn: Khối -> Môn -> Lớp/Môn học
   const [gradeFilter, setGradeFilter] = useState<string>("");
   const [subjectFilter, setSubjectFilter] = useState<string>("");
   const [courseFilter, setCourseFilter] = useState<string>("");
@@ -58,6 +107,24 @@ export default function CoursesPage() {
 
   const allowed = ["SYSTEM_ADMIN", "CENTER_MANAGER", "INSTRUCTOR", "LEARNER"].includes(session.roleCode);
   const manager = ["SYSTEM_ADMIN", "CENTER_MANAGER"].includes(session.roleCode) && hasPermission(session, "course:manage");
+
+  const effectiveCourseGrade =
+    courseForm.grade === CUSTOM_OPTION_VALUE
+      ? courseForm.customGrade.trim()
+      : courseForm.grade.trim();
+  const effectiveCourseSubject =
+    courseForm.subject === CUSTOM_OPTION_VALUE
+      ? courseForm.customSubject.trim()
+      : courseForm.subject.trim();
+
+  const effectiveClassGrade =
+    classForm.grade === CUSTOM_OPTION_VALUE
+      ? classForm.customGrade.trim()
+      : classForm.grade.trim();
+  const effectiveClassSubject =
+    classForm.subject === CUSTOM_OPTION_VALUE
+      ? classForm.customSubject.trim()
+      : classForm.subject.trim();
 
   /** Mở modal tạo môn học mới với mã tự sinh */
   const openCreateCourseModal = () => {
@@ -67,36 +134,75 @@ export default function CoursesPage() {
     setMode("course");
   };
 
+  /** Dọn ảnh đại diện lớp đang chờ tải lên để tránh rò rỉ object URL. */
+  const clearNewClassAvatar = useCallback(() => {
+    setNewClassAvatarFile(null);
+    setNewClassAvatarPreview((previous) => {
+      if (previous) URL.revokeObjectURL(previous);
+      return null;
+    });
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (newClassAvatarPreview) URL.revokeObjectURL(newClassAvatarPreview);
+    };
+  }, [newClassAvatarPreview]);
+
+  /** Chọn ảnh đại diện tùy chọn khi mở lớp mới (PNG/JPEG/WebP tối đa 3 MB). */
+  const handleSelectNewClassAvatar = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (file.size <= 0 || file.size > MAX_CLASS_AVATAR_BYTES) {
+      notify("Ảnh đại diện lớp học phải có kích thước từ 1 byte đến 3 MB.", "error");
+      return;
+    }
+    setNewClassAvatarFile(file);
+    setNewClassAvatarPreview((previous) => {
+      if (previous) URL.revokeObjectURL(previous);
+      return URL.createObjectURL(file);
+    });
+  };
+
   /** Mở modal tạo lớp học mới với mã và các thông số mặc định */
   const openCreateClassModal = () => {
     const autoCode = `LOP-${Math.floor(1000 + Math.random() * 9000)}`;
     const now = new Date();
     const future = new Date(Date.now() + 180 * 86400000);
+    clearNewClassAvatar();
     setClassForm({
       ...blankClass,
       code: autoCode,
-      startAt: now.toISOString().slice(0, 16),
-      endAt: future.toISOString().slice(0, 16),
+      startAt: toLocalDateTimeInput(now),
+      endAt: toLocalDateTimeInput(future),
     });
     setMode("class");
   };
 
   // Danh sách các môn học có thể chọn lọc (theo khối đang chọn hoặc toàn bộ)
   const availableSubjects = useMemo(() => {
-    const list = new Set<string>();
+    const list = new Set<string>(K12_SUBJECTS);
     courses.forEach((c) => {
-      if (!gradeFilter || String(c.grade) === gradeFilter) {
+      if (
+        !gradeFilter ||
+        (gradeFilter === CUSTOM_OPTION_VALUE
+          ? Boolean(c.grade && !isStandardGrade(String(c.grade)))
+          : String(c.grade) === gradeFilter)
+      ) {
         if (c.subject) list.add(c.subject);
       }
     });
     classes.forEach((cl) => {
-      if (!gradeFilter || String(cl.grade) === gradeFilter) {
+      if (
+        !gradeFilter ||
+        (gradeFilter === CUSTOM_OPTION_VALUE
+          ? Boolean(cl.grade && !isStandardGrade(String(cl.grade)))
+          : String(cl.grade) === gradeFilter)
+      ) {
         if (cl.subject) list.add(cl.subject);
       }
     });
-    if (list.size === 0) {
-      K12_SUBJECTS.forEach((s) => list.add(s));
-    }
     return Array.from(list);
   }, [courses, classes, gradeFilter]);
 
@@ -104,8 +210,9 @@ export default function CoursesPage() {
   const classPagination = useServerPagination(10);
   const { page: coursePage, pageSize: coursePageSize, syncResponse: syncCoursePage } = coursePagination;
   const { page: classPage, pageSize: classPageSize, syncResponse: syncClassPage } = classPagination;
+  const loadControllerRef = useRef<AbortController | null>(null);
 
-  /** Nạp danh sách môn học làm tùy chọn cho bộ lọc và biểu mẫu mở lớp của quản lý. */
+  /** Nạp danh sách môn học làm tùy chọn cho bộ lọc của quản lý. */
   const loadCourseOptions = useCallback(async () => {
     if (!allowed || !manager) return;
     try {
@@ -122,10 +229,13 @@ export default function CoursesPage() {
     void loadCourseOptions();
   }, [loadCourseOptions]);
 
-  /** Nạp trang dữ liệu đang xem (môn học hoặc lớp học) trực tiếp từ DB theo bộ lọc. */
+  /** Nạp trang dữ liệu đang xem (môn học hoặc lớp học) trực tiếp từ DB theo bộ lọc và hủy request cũ. */
   const load = useCallback(async () => {
     const requestId = ++loadRequestId.current;
     if (!allowed) return;
+    loadControllerRef.current?.abort();
+    const controller = new AbortController();
+    loadControllerRef.current = controller;
     setLoading(true);
     try {
       const isCourseTab = manager && activeTab === "courses";
@@ -141,9 +251,9 @@ export default function CoursesPage() {
         params.set("pageSize", String(coursePageSize));
         const result = await apiRequest<PaginatedResponse<Course>>(
           `/manager/courses/page?${params.toString()}`,
-          { roleCode: session.roleCode },
+          { roleCode: session.roleCode, signal: controller.signal },
         );
-        if (requestId !== loadRequestId.current) return;
+        if (controller.signal.aborted || requestId !== loadRequestId.current) return;
         setPagedCourses(result.items);
         syncCoursePage(result);
       } else {
@@ -151,18 +261,18 @@ export default function CoursesPage() {
         params.set("pageSize", String(classPageSize));
         const result = await apiRequest<PaginatedResponse<LearningClass>>(
           `/classes/page?${params.toString()}`,
-          { roleCode: session.roleCode },
+          { roleCode: session.roleCode, signal: controller.signal },
         );
-        if (requestId !== loadRequestId.current) return;
+        if (controller.signal.aborted || requestId !== loadRequestId.current) return;
         setClasses(result.items);
         syncClassPage(result);
       }
     } catch (error) {
-      if (requestId === loadRequestId.current) {
+      if (!controller.signal.aborted && requestId === loadRequestId.current) {
         notify(error instanceof Error ? error.message : "Không tải được dữ liệu.", "error");
       }
     } finally {
-      if (requestId === loadRequestId.current) setLoading(false);
+      if (!controller.signal.aborted && requestId === loadRequestId.current) setLoading(false);
     }
   }, [
     activeTab,
@@ -188,6 +298,7 @@ export default function CoursesPage() {
     return () => {
       window.clearTimeout(timer);
       loadRequestId.current += 1;
+      loadControllerRef.current?.abort();
       versionRequestId.current += 1;
     };
   }, [load, searchQuery]);
@@ -206,10 +317,14 @@ export default function CoursesPage() {
         : fallbackOutcomes;
 
       const payload = {
-        ...courseForm,
         code,
-        grade: courseForm.grade ? Number(courseForm.grade) : undefined,
-        subject: courseForm.subject?.trim() || undefined,
+        name: courseForm.name.trim(),
+        description:
+          courseForm.description.trim().length >= 10
+            ? courseForm.description.trim()
+            : `Chương trình đào tạo môn ${courseForm.name.trim()}`,
+        grade: effectiveCourseGrade || undefined,
+        subject: effectiveCourseSubject || undefined,
         outcomes: outcomes.length ? outcomes : ["Hoàn thành môn học"],
       };
       await apiRequest(
@@ -236,35 +351,61 @@ export default function CoursesPage() {
     }
   };
 
-  /** Mở lớp mới từ môn học đã chọn và chuẩn hóa thời gian sang ISO trước khi gửi. */
+  /** Mở lớp mới trực tiếp theo Khối & Môn học (kèm tùy chọn Khác) và chuẩn hóa thời gian sang ISO trước khi gửi. */
   const createClass = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (!effectiveClassGrade || !effectiveClassSubject) {
+      notify("Vui lòng chọn hoặc nhập đầy đủ Khối và Môn học để mở lớp.", "error");
+      return;
+    }
     setSaving(true);
     try {
       const autoCode = classForm.code?.trim() || `LOP-${Math.floor(1000 + Math.random() * 9000)}`;
       const now = new Date();
       const future = new Date(Date.now() + 180 * 86400000);
-      const startAt = classForm.startAt ? new Date(classForm.startAt).toISOString() : now.toISOString();
-      const endAt = classForm.endAt ? new Date(classForm.endAt).toISOString() : future.toISOString();
+      const startAt = classForm.startAt ? localDateTimeToIso(classForm.startAt) : now.toISOString();
+      const endAt = classForm.endAt ? localDateTimeToIso(classForm.endAt) : future.toISOString();
 
-      await apiRequest("/manager/classes", {
+      const created = await apiRequest<LearningClass>("/manager/classes", {
         method: "POST",
         roleCode: session.roleCode,
         body: JSON.stringify({
-          ...classForm,
           code: autoCode,
+          name: classForm.name.trim(),
           term: classForm.term || "2026-2027",
           timezone: classForm.timezone || "Asia/Bangkok",
-          grade: classForm.grade ? Number(classForm.grade) : undefined,
-          subject: classForm.subject?.trim() || undefined,
+          grade: effectiveClassGrade,
+          subject: effectiveClassSubject,
+          capacity: Number(classForm.capacity),
+          allowPeerGradeViewing: classForm.allowPeerGradeViewing,
+          allowLearnerFeedPosting: classForm.allowLearnerFeedPosting,
           startAt,
           endAt,
         }),
       });
+      if (newClassAvatarFile && created?.id) {
+        try {
+          const avatarForm = new FormData();
+          avatarForm.append("file", newClassAvatarFile, newClassAvatarFile.name);
+          await apiRequest(`/classes/${encodeURIComponent(created.id)}/avatar`, {
+            method: "POST",
+            roleCode: session.roleCode,
+            body: avatarForm,
+          });
+        } catch (avatarError) {
+          notify(
+            avatarError instanceof Error
+              ? `Đã mở lớp nhưng chưa tải được ảnh đại diện: ${avatarError.message}`
+              : "Đã mở lớp nhưng chưa tải được ảnh đại diện.",
+            "error",
+          );
+        }
+      }
       notify("Đã mở lớp học mới.");
       setMode(null);
+      clearNewClassAvatar();
       setClassForm(blankClass);
-      await load();
+      await Promise.all([load(), loadCourseOptions()]);
     } catch (error) {
       notify(error instanceof Error ? error.message : "Không tạo được lớp.", "error");
     } finally {
@@ -285,13 +426,17 @@ export default function CoursesPage() {
 
   /** Đưa dữ liệu môn học vào biểu mẫu để tạo bản nháp chỉnh sửa mới. */
   const editCourse = (course: Course) => {
+    const rawGrade = course.grade ? String(course.grade) : "";
+    const rawSubject = course.subject || "";
     setEditingCourseId(course.id);
     setCourseForm({
       code: course.code,
       name: course.name,
       description: course.description,
-      grade: course.grade ? String(course.grade) : "",
-      subject: course.subject || "",
+      grade: !rawGrade ? "" : isStandardGrade(rawGrade) ? rawGrade : CUSTOM_OPTION_VALUE,
+      customGrade: rawGrade && !isStandardGrade(rawGrade) ? rawGrade : "",
+      subject: !rawSubject ? "" : isStandardSubject(rawSubject) ? rawSubject : CUSTOM_OPTION_VALUE,
+      customSubject: rawSubject && !isStandardSubject(rawSubject) ? rawSubject : "",
       outcomes: course.outcomes.join("\n"),
     });
     setMode("course");
@@ -321,11 +466,10 @@ export default function CoursesPage() {
       await apiRequest(`/manager/courses/${archiveTarget.id}/archive`, {
         method: "POST",
         roleCode: session.roleCode,
-        body: JSON.stringify({ reason: archiveReason }),
+        body: JSON.stringify({}),
       });
       notify("Đã ngừng sử dụng khóa học; các lớp cũ vẫn giữ phiên bản đã chọn.");
       setArchiveTarget(null);
-      setArchiveReason("");
       await Promise.all([load(), loadCourseOptions()]);
     } catch (error) {
       notify(error instanceof Error ? error.message : "Không ngừng sử dụng được khóa học.", "error");
@@ -479,6 +623,7 @@ export default function CoursesPage() {
                       {g.label}
                     </option>
                   ))}
+                  <option value={CUSTOM_OPTION_VALUE}>Khác</option>
                 </select>
               </div>
             )}
@@ -501,6 +646,7 @@ export default function CoursesPage() {
                       {s}
                     </option>
                   ))}
+                  <option value={CUSTOM_OPTION_VALUE}>Khác (tùy chỉnh)</option>
                 </select>
               </div>
             )}
@@ -587,7 +733,7 @@ export default function CoursesPage() {
                               </span>
                               {course.grade && (
                                 <span className="inline-flex items-center rounded-md bg-purple-50 dark:bg-purple-950/50 border border-purple-200/80 dark:border-purple-800/60 px-2 py-0.5 text-xs font-bold text-purple-700 dark:text-purple-300">
-                                  {`Khối ${course.grade}`}
+                                  {formatGradeLabel(course.grade)}
                                 </span>
                               )}
                               {course.subject && (
@@ -686,11 +832,16 @@ export default function CoursesPage() {
                             onClick={() => router.push(`/courses/classes/${item.id}`)}
                             className="group relative cursor-pointer rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 sm:p-5 shadow-xs hover:shadow-md hover:border-blue-400 dark:hover:border-blue-500 transition-all duration-200 flex flex-col md:flex-row md:items-center justify-between gap-4"
                           >
-                            {/* Cột thông tin chính: Icon gradient + Tên lớp + Mã lớp + Môn học + Khối */}
+                            {/* Cột thông tin chính: Avatar lớp hoặc icon gradient + Tên lớp + Mã lớp + Môn học + Khối */}
                             <div className="flex items-center gap-3.5 min-w-0">
-                              <div className={`size-12 rounded-xl bg-gradient-to-tr ${gradient} grid place-items-center text-white shrink-0 shadow-xs group-hover:scale-105 transition-transform`}>
-                                <GraduationCap size={22} />
-                              </div>
+                              <ClassAvatar
+                                avatarUrl={item.avatarUrl}
+                                name={item.name || item.code}
+                                gradient={gradient}
+                                sizeClass="size-12"
+                                iconSize={22}
+                                className="group-hover:scale-105 transition-transform"
+                              />
                               <div className="min-w-0">
                                 <div className="flex items-center gap-2 flex-wrap">
                                   <span className="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/60 border border-blue-200/80 dark:border-blue-800/60 text-blue-700 dark:text-blue-300 text-[11px] font-extrabold uppercase tracking-wide">
@@ -698,7 +849,7 @@ export default function CoursesPage() {
                                   </span>
                                   {classGrade && (
                                     <span className="px-2 py-0.5 rounded-md bg-purple-50 dark:bg-purple-950/60 border border-purple-200/80 dark:border-purple-800/60 text-purple-700 dark:text-purple-300 text-[10px] font-bold">
-                                      {`Khối ${classGrade}`}
+                                      {formatGradeLabel(classGrade)}
                                     </span>
                                   )}
                                   {classSubject && (
@@ -791,37 +942,85 @@ export default function CoursesPage() {
             />
           </Field>
 
-          {/* Phân cấp chuẩn K-12: Khối lớp & Môn học */}
+          {/* Phân cấp Khối & Môn học (12 khối + Khác, các môn + Khác) */}
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Khối lớp (K-12)">
-              <select
-                className={inputClass}
-                required
-                value={courseForm.grade}
-                onChange={(e) => setCourseForm({ ...courseForm, grade: e.target.value })}
-              >
-                <option value="">-- Chọn khối --</option>
-                {K12_GRADES.map((g) => (
-                  <option key={g.value} value={g.value}>
-                    {g.label}
-                  </option>
-                ))}
-              </select>
+            <Field label="Khối">
+              <div className="space-y-2">
+                <select
+                  className={inputClass}
+                  required
+                  value={courseForm.grade}
+                  onChange={(e) =>
+                    setCourseForm({
+                      ...courseForm,
+                      grade: e.target.value,
+                      customGrade:
+                        e.target.value === CUSTOM_OPTION_VALUE ? courseForm.customGrade : "",
+                    })
+                  }
+                >
+                  <option value="">-- Chọn khối --</option>
+                  {K12_GRADES.map((g) => (
+                    <option key={g.value} value={g.value}>
+                      {g.label}
+                    </option>
+                  ))}
+                  <option value={CUSTOM_OPTION_VALUE}>Khác</option>
+                </select>
+                {courseForm.grade === CUSTOM_OPTION_VALUE && (
+                  <input
+                    type="text"
+                    className={inputClass}
+                    required
+                    minLength={1}
+                    maxLength={100}
+                    placeholder="Nhập tên khối bất kỳ..."
+                    value={courseForm.customGrade}
+                    onChange={(e) =>
+                      setCourseForm({ ...courseForm, customGrade: e.target.value })
+                    }
+                  />
+                )}
+              </div>
             </Field>
             <Field label="Môn học">
-              <select
-                className={inputClass}
-                required
-                value={courseForm.subject}
-                onChange={(e) => setCourseForm({ ...courseForm, subject: e.target.value })}
-              >
-                <option value="">-- Chọn môn học --</option>
-                {K12_SUBJECTS.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
+              <div className="space-y-2">
+                <select
+                  className={inputClass}
+                  required
+                  value={courseForm.subject}
+                  onChange={(e) =>
+                    setCourseForm({
+                      ...courseForm,
+                      subject: e.target.value,
+                      customSubject:
+                        e.target.value === CUSTOM_OPTION_VALUE ? courseForm.customSubject : "",
+                    })
+                  }
+                >
+                  <option value="">-- Chọn môn học --</option>
+                  {K12_SUBJECTS.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                  <option value={CUSTOM_OPTION_VALUE}>Khác</option>
+                </select>
+                {courseForm.subject === CUSTOM_OPTION_VALUE && (
+                  <input
+                    type="text"
+                    className={inputClass}
+                    required
+                    minLength={1}
+                    maxLength={100}
+                    placeholder="Nhập tên môn học bất kỳ..."
+                    value={courseForm.customSubject}
+                    onChange={(e) =>
+                      setCourseForm({ ...courseForm, customSubject: e.target.value })
+                    }
+                  />
+                )}
+              </div>
             </Field>
           </div>
 
@@ -842,45 +1041,91 @@ export default function CoursesPage() {
       {/* MODAL MỞ LỚP HỌC */}
       <Modal open={mode === "class"} onClose={() => setMode(null)} title="Mở lớp học">
         <form className="space-y-4" onSubmit={(e) => void createClass(e)}>
-          <Field label="Môn học">
-            <SearchableSelect
-              aria-label="Tìm và chọn môn học"
-              onChange={(value) => {
-                const selectedCrs = courses.find((c) => c.id === value);
-                setClassForm({
-                  ...classForm,
-                  courseId: value,
-                  grade: selectedCrs?.grade ? String(selectedCrs.grade) : "",
-                  subject: selectedCrs?.subject || "",
-                });
-              }}
-              options={courses.filter((course) => course.status === "PUBLISHED").map((course) => ({
-                value: course.id,
-                label: `${course.code} — ${course.name}`,
-                description: `Khối ${course.grade ?? "?"} · Môn ${course.subject ?? "?"} · v${course.version}`,
-                keywords: `${course.id} ${course.subject ?? ""} ${course.grade ?? ""}`
-              }))}
-              placeholder="Gõ mã hoặc tên môn học để lọc…"
-              value={classForm.courseId}
-            />
-          </Field>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Khối">
+              <div className="space-y-2">
+                <select
+                  aria-label="Chọn khối"
+                  className={inputClass}
+                  required
+                  value={classForm.grade}
+                  onChange={(e) =>
+                    setClassForm({
+                      ...classForm,
+                      grade: e.target.value,
+                      customGrade:
+                        e.target.value === CUSTOM_OPTION_VALUE ? classForm.customGrade : "",
+                    })
+                  }
+                >
+                  <option value="">-- Chọn khối --</option>
+                  {K12_GRADES.map((g) => (
+                    <option key={g.value} value={g.value}>
+                      {g.label}
+                    </option>
+                  ))}
+                  <option value={CUSTOM_OPTION_VALUE}>Khác</option>
+                </select>
+                {classForm.grade === CUSTOM_OPTION_VALUE && (
+                  <input
+                    type="text"
+                    aria-label="Tên khối tùy chỉnh"
+                    className={inputClass}
+                    required
+                    minLength={1}
+                    maxLength={100}
+                    placeholder="Nhập tên khối bất kỳ..."
+                    value={classForm.customGrade}
+                    onChange={(e) =>
+                      setClassForm({ ...classForm, customGrade: e.target.value })
+                    }
+                  />
+                )}
+              </div>
+            </Field>
 
-          {/* Hiển thị Khối & Môn theo môn học được chọn */}
-          {classForm.courseId && (
-            <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 text-xs">
-              <span className="font-bold text-slate-500 dark:text-slate-600">Phân cấp K-12 kế thừa:</span>
-              {classForm.grade ? (
-                <span className="px-2 py-0.5 rounded-md bg-purple-50 dark:bg-purple-950/60 border border-purple-200/80 text-purple-700 dark:text-purple-300 font-bold">
-                  Khối {classForm.grade}
-                </span>
-              ) : null}
-              {classForm.subject ? (
-                <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 text-emerald-700 dark:text-emerald-300 font-bold">
-                  Môn {classForm.subject}
-                </span>
-              ) : null}
-            </div>
-          )}
+            <Field label="Môn học">
+              <div className="space-y-2">
+                <select
+                  aria-label="Chọn môn học"
+                  className={inputClass}
+                  required
+                  value={classForm.subject}
+                  onChange={(e) =>
+                    setClassForm({
+                      ...classForm,
+                      subject: e.target.value,
+                      customSubject:
+                        e.target.value === CUSTOM_OPTION_VALUE ? classForm.customSubject : "",
+                    })
+                  }
+                >
+                  <option value="">-- Chọn môn học --</option>
+                  {K12_SUBJECTS.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                  <option value={CUSTOM_OPTION_VALUE}>Khác</option>
+                </select>
+                {classForm.subject === CUSTOM_OPTION_VALUE && (
+                  <input
+                    type="text"
+                    aria-label="Tên môn học tùy chỉnh"
+                    className={inputClass}
+                    required
+                    minLength={1}
+                    maxLength={100}
+                    placeholder="Nhập tên môn học bất kỳ..."
+                    value={classForm.customSubject}
+                    onChange={(e) =>
+                      setClassForm({ ...classForm, customSubject: e.target.value })
+                    }
+                  />
+                )}
+              </div>
+            </Field>
+          </div>
 
           <Field label="Tên lớp">
             <input
@@ -914,7 +1159,103 @@ export default function CoursesPage() {
             />
           </Field>
 
-          <Button disabled={!classForm.courseId} loading={saving} type="submit">Mở lớp</Button>
+          <Field label="Ảnh đại diện lớp học (không bắt buộc)">
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-3">
+              <ClassAvatar
+                avatarUrl={newClassAvatarPreview}
+                name={classForm.name || classForm.code || "Lớp học"}
+                sizeClass="size-12"
+                iconSize={22}
+              />
+              <div className="flex-1 min-w-44 space-y-1.5">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Không chọn ảnh sẽ dùng icon mặc định. Hỗ trợ PNG, JPEG, WebP tối đa 3 MB.
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    ref={newClassAvatarInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    aria-label="Chọn ảnh đại diện khi tạo lớp"
+                    className="hidden"
+                    onChange={handleSelectNewClassAvatar}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => newClassAvatarInputRef.current?.click()}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    <ImagePlus size={13} />
+                    <span>Chọn ảnh đại diện</span>
+                  </button>
+                  {newClassAvatarPreview && (
+                    <button
+                      type="button"
+                      onClick={clearNewClassAvatar}
+                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+                    >
+                      <Trash2 size={13} />
+                      <span>Dùng icon mặc định</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </Field>
+
+          <div className="space-y-2">
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/60 p-3 text-xs dark:border-slate-700 dark:bg-slate-800/40">
+              <input
+                type="checkbox"
+                checked={classForm.allowPeerGradeViewing}
+                onChange={(event) =>
+                  setClassForm((current) => ({
+                    ...current,
+                    allowPeerGradeViewing: event.target.checked,
+                  }))
+                }
+                className="mt-0.5 h-4 w-4 accent-blue-600"
+              />
+              <span>
+                <strong className="block text-slate-900 dark:text-slate-100">
+                  Cho phép học sinh xem bảng điểm
+                </strong>
+                <span className="text-slate-500 dark:text-slate-400">
+                  Học sinh chỉ xem bảng điểm, không có thao tác chấm bài hay xem chi tiết bài làm.
+                </span>
+              </span>
+            </label>
+
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/60 p-3 text-xs dark:border-slate-700 dark:bg-slate-800/40">
+              <input
+                type="checkbox"
+                checked={classForm.allowLearnerFeedPosting}
+                onChange={(event) =>
+                  setClassForm((current) => ({
+                    ...current,
+                    allowLearnerFeedPosting: event.target.checked,
+                  }))
+                }
+                className="mt-0.5 h-4 w-4 accent-blue-600"
+              />
+              <span>
+                <strong className="block text-slate-900 dark:text-slate-100">
+                  Cho phép học sinh đăng bài trên bảng tin
+                </strong>
+                <span className="text-slate-500 dark:text-slate-400">
+                  Học sinh có thể tạo bài viết mới kèm ảnh/tệp trên bảng tin lớp học.
+                </span>
+              </span>
+            </label>
+          </div>
+
+          <Button
+            disabled={!effectiveClassGrade || !effectiveClassSubject || classForm.name.trim().length < 2}
+            loading={saving}
+            type="submit"
+          >
+            Mở lớp
+          </Button>
         </form>
       </Modal>
 
@@ -934,25 +1275,14 @@ export default function CoursesPage() {
       </Modal>
       <Modal
         open={Boolean(archiveTarget)}
-        onClose={() => { if (!saving) { setArchiveTarget(null); setArchiveReason(""); } }}
+        onClose={() => { if (!saving) { setArchiveTarget(null); } }}
         title={`Ngừng sử dụng ${archiveTarget?.code ?? "môn học"}`}
         description="Khóa học sẽ không thể mở lớp mới; lớp hiện có và snapshot phiên bản vẫn được giữ nguyên."
       >
         <form className="space-y-4" onSubmit={(event) => void archiveCourse(event)}>
-          <Field label="Lý do ngừng sử dụng">
-            <textarea
-              className={inputClass}
-              maxLength={500}
-              minLength={5}
-              onChange={(event) => setArchiveReason(event.target.value)}
-              required
-              rows={3}
-              value={archiveReason}
-            />
-          </Field>
           <div className="flex justify-end gap-2">
-            <Button disabled={saving} onClick={() => { setArchiveTarget(null); setArchiveReason(""); }} variant="ghost">Hủy</Button>
-            <Button disabled={archiveReason.trim().length < 5} loading={saving} type="submit" variant="danger">Xác nhận ngừng dùng</Button>
+            <Button disabled={saving} onClick={() => { setArchiveTarget(null); }} variant="ghost">Hủy</Button>
+            <Button loading={saving} type="submit" variant="danger">Xác nhận ngừng dùng</Button>
           </div>
         </form>
       </Modal>

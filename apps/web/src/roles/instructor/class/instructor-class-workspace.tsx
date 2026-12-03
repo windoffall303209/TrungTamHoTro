@@ -2,31 +2,27 @@
 
 import { InlineFilePreview } from "@/features/academic/inline-file-preview";
 import { SubmissionFile } from "@/features/academic/submission-file";
+import { parseLocalDateTimeInput } from "@/lib/date-time";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ClassFeedView } from "@/features/class-feed/class-feed-view";
 import { useI18n } from "@/providers/i18n-provider";
 import { ClassSchedulePanel } from "@/features/class-detail/class-schedule-panel";
 import { LectureSidebarNavigation } from "@/features/class-detail/lecture-sidebar-navigation";
-import { ClassFolderEntry } from "@/features/class-detail/class-folder-entry";
-import { ClassMaterialRow } from "@/features/class-detail/class-material-row";
 import { ExamTakingModal, type ExamTakingData } from "@/roles/learner/class/exam-taking-modal";
 import {
   ArrowLeft,
   Award,
   BarChart3,
-  Calendar,
   CalendarDays,
   ChevronDown,
   ChevronRight,
-  Download,
   Edit2,
   Edit3,
   Eye,
   EyeOff,
   FileCheck2,
   FileQuestion,
-  FileText,
   Filter,
   Folder,
   FolderOpen,
@@ -37,7 +33,6 @@ import {
   Link as LinkIcon,
   List,
   ListChecks,
-  MessageCircle,
   MessageSquare,
   Play,
   Plus,
@@ -45,7 +40,6 @@ import {
   Search,
   Settings,
   Share2,
-  SlidersHorizontal,
   Sparkles,
   Trash2,
   UploadCloud,
@@ -54,22 +48,23 @@ import {
   Video,
   Wand2,
   Scan,
-  Image as ImageIcon,
   X,
 } from "lucide-react";
 import type {
-  AiGeneratedExamResult,
   Assignment,
   AssignmentSubmission,
   Course,
   DirectoryUser,
   Exam,
+  GradebookAssessmentColumn,
+  GradebookResponse,
   GradebookRow,
   LearningClass,
   Material,
   Question,
-  QuestionImportResult,
 } from "@/lib/learning-types";
+import { AiExamBuilderModal, type AiAssignmentMode } from "./ai-exam-builder-modal";
+import { SmartExamScanModal, type SmartScanTargetMode } from "./smart-exam-scan-modal";
 import { useClassExamPage } from "@/lib/class-exams";
 import { apiRequest, downloadApiFile } from "@/lib/api-client";
 import { copyTextToClipboard } from "@/lib/clipboard";
@@ -77,16 +72,18 @@ import { isExamQuestionPreviewCurrent, toggleVisibleExamQuestions } from "@/lib/
 import { isMaterialForClass, loadClassMaterials } from "@/lib/materials";
 import { useApp } from "@/providers/app-provider";
 import { QuestionRenderPreview } from "@/features/questions/question-render-preview";
-import { ClassGradebookTable } from "@/features/academic/class-gradebook-table";
+import { ScoreStepperInput } from "@/shared/ui/score-stepper-input";
 import { Pagination, RichText } from "@/shared/ui/ui";
 import { useServerPagination, type PaginatedResponse } from "@/shared/hooks/use-server-pagination";
-import { UserAvatar } from "@/shared/ui/user-avatar";
-import { AssignmentBuilderModal, type AssignmentBuilderModalProps } from "@/features/exams/assignment-builder-modal";
 import {
+  AssignmentBuilderModal,
+  distributeEqualQuestionScores,
+  type AssignmentBuilderModalProps,
+} from "@/features/exams/assignment-builder-modal";
+import {
+  BANK_DIFFICULTY_LEVELS,
   detectLectureLinkPlatform,
-  exportGradebookCsv,
   filterClassQuestions,
-  filterClassResources,
   getClassQuestionStats,
   getScoreColorClass,
   getLectureEmbedUrl,
@@ -99,7 +96,15 @@ import {
   type LectureItem,
   type MaterialDisplayItem,
 } from "./instructor-class-workspace.helpers";
-import { ClassWorkDetailView, type DetailStatusFilter, type DetailSubTab } from "./class-work-detail-view";
+import { InstructorGradebookTab } from "./tabs/instructor-gradebook-tab";
+import { normalizeGradebookResponse } from "@/features/academic/class-gradebook-table";
+import { InstructorLecturesTab } from "./tabs/instructor-lectures-tab";
+import { InstructorMaterialsTab } from "./tabs/instructor-materials-tab";
+import { InstructorMembersTab } from "./tabs/instructor-members-tab";
+import { InstructorQuestionsTab } from "./tabs/instructor-questions-tab";
+import { InstructorRolesTab } from "./tabs/instructor-roles-tab";
+import { InstructorSettingsTab } from "./tabs/instructor-settings-tab";
+import { ClassWorkDetailView } from "./class-work-detail-view";
 import {
   ClassAssignmentEditModal,
   ClassAssignmentPreviewModal,
@@ -108,6 +113,7 @@ import {
   ClassExamPreviewModal,
 } from "./class-work-modals";
 import { detachOpener } from "@/lib/safe-content";
+import { ClassAvatar } from "@/shared/ui/class-avatar";
 
 export interface InstructorClassWorkspaceProps {
   item: LearningClass;
@@ -120,6 +126,7 @@ export interface InstructorClassWorkspaceProps {
     avatarUrl?: string;
   }>;
   onBack?: () => void;
+  onClassUpdated?: (updated: LearningClass) => void;
 }
 
 export type InstructorSubTab =
@@ -150,6 +157,7 @@ export function InstructorClassWorkspace({
   course,
   instructors = [],
   onBack,
+  onClassUpdated,
 }: InstructorClassWorkspaceProps) {
   const router = useRouter();
   const { session, notify } = useApp();
@@ -205,6 +213,7 @@ export function InstructorClassWorkspace({
   const [selectedExamId, setSelectedExamId] = useState("");
   const [assignments, setAssignments] = useState<AssignmentPreview[]>([]);
   const [gradebook, setGradebook] = useState<GradebookRow[]>([]);
+  const [gradebookAssessments, setGradebookAssessments] = useState<GradebookAssessmentColumn[]>([]);
   const [submissionsByAssignment, setSubmissionsByAssignment] = useState<Record<string, AssignmentSubmission[]>>({});
 
   // Bộ lọc và tìm kiếm chung
@@ -218,11 +227,8 @@ export function InstructorClassWorkspace({
   const [newFolderInput, setNewFolderInput] = useState("");
   const [showNewFolderModal, setShowNewFolderModal] = useState(false);
 
-  // Chế độ xem bài tập: "list" (danh sách 3 cột) hoặc "detail" (chi tiết & bảng điểm)
+  // Chế độ xem bài tập: "list" (danh sách 3 cột) hoặc "detail" (chi tiết & bảng điểm; state tìm kiếm/lọc cô lập trong ClassWorkDetailView)
   const [assignmentViewMode, setAssignmentViewMode] = useState<"list" | "detail">("list");
-  const [assignmentDetailSubTab, setAssignmentDetailSubTab] = useState<DetailSubTab>("gradebook");
-  const [assignmentStatusFilter, setAssignmentStatusFilter] = useState<DetailStatusFilter>("ALL");
-  const [assignmentStudentSearch, setAssignmentStudentSearch] = useState("");
   const [assignmentListDisplayMode, setAssignmentListDisplayMode] = useState<"list" | "grid">("list");
   const [assignmentSort, setAssignmentSort] = useState<"newest" | "oldest">("newest");
 
@@ -267,10 +273,7 @@ export function InstructorClassWorkspace({
 
   const [selectedLectureForPage, setSelectedLectureForPage] = useState<LectureItem | null>(null);
   const [selectedLectureId, setSelectedLectureId] = useState<string>("");
-  const [lectureSearch, setLectureSearch] = useState("");
-  const [lectureSort, setLectureSort] = useState<"alpha" | "newest" | "type">("newest");
   const [selectedLectureFolder, setSelectedLectureFolder] = useState<string>("__ALL__");
-  const [lectureFolderExpanded, setLectureFolderExpanded] = useState<Record<string, boolean>>({});
 
   // Modal tạo & chỉnh sửa Bài giảng 2 vùng (Two-Pane Creator)
   const [addLectureModalOpen, setAddLectureModalOpen] = useState(false);
@@ -307,6 +310,7 @@ export function InstructorClassWorkspace({
 
   // Modal tạo Bài tập mới
   const [addAssignmentModalOpen, setAddAssignmentModalOpen] = useState(false);
+  const [builderInitialMethod, setBuilderInitialMethod] = useState<"MANUAL" | "AI" | undefined>(undefined);
 
   // Modal Chỉnh sửa Bài tập tự luận
   const [editingAssignment, setEditingAssignment] = useState<Assignment | null>(null);
@@ -315,6 +319,7 @@ export function InstructorClassWorkspace({
   const [creationHubOpen, setCreationHubOpen] = useState(false);
   const [creationTarget, setCreationTarget] = useState<"ASSIGNMENT" | "QUESTION">("ASSIGNMENT");
   const [assignmentHubType, setAssignmentHubType] = useState<"MULTIPLE_CHOICE" | "ESSAY" | null>(null);
+  const [openedFromCreationHub, setOpenedFromCreationHub] = useState(false);
 
   // Cách 1: Soạn câu hỏi thủ công
   const [authoringModalOpen, setAuthoringModalOpen] = useState(false);
@@ -333,41 +338,30 @@ export function InstructorClassWorkspace({
 
   // Cách 2: Quét đề bằng AI OCR
   const [scanModalOpen, setScanModalOpen] = useState(false);
-  const [scanFile, setScanFile] = useState<File | null>(null);
-  const [scanStatus, setScanStatus] = useState<"IDLE" | "SCANNING" | "DONE">("IDLE");
-  const [scanSaving, setScanSaving] = useState(false);
-  const [scannedExamQuestions, setScannedExamQuestions] = useState<Array<{
-    type: Question["type"];
-    content: string;
-    options: string[];
-    correctAnswers: string[];
-    difficulty: Question["difficulty"];
-    tags: string[];
-    confidence: number;
-    answerSource?: string;
-    warnings: string[];
-  }>>([]);
-  const [scanProviderLabel, setScanProviderLabel] = useState("");
+  const [scanTargetMode, setScanTargetMode] = useState<SmartScanTargetMode>("BANK_ONLY");
 
-  // Cách 3: Tạo đề thi bằng AI
+  // Cách 3: Tạo đề thi / tự luận bằng AI (có duyệt & sửa câu hỏi)
   const [aiExamModalOpen, setAiExamModalOpen] = useState(false);
-  const [aiSubject, setAiSubject] = useState("Toán học");
-  const [aiTopic, setAiTopic] = useState("Hàm số & Khảo sát đồ thị");
-  const [aiQuestionCount, setAiQuestionCount] = useState(5);
-  const [aiDifficulty, setAiDifficulty] = useState<"EASY" | "MEDIUM" | "HARD">("MEDIUM");
-  const [aiGenerating, setAiGenerating] = useState(false);
-  const aiRequestRef = useRef<{ signature: string; id: string } | null>(null);
-  const [aiGeneratedExam, setAiGeneratedExam] = useState<AiGeneratedExamResult | null>(null);
+  const [aiBuilderMode, setAiBuilderMode] = useState<AiAssignmentMode>("MULTIPLE_CHOICE");
 
-  // Cách 4: Tạo đề thi từ ngân hàng câu hỏi (3 kiểu: 1. Thủ công, 2. Chọn mốc để AI chọn, 3. Ngẫu nhiên)
+  // Cách 4: Tạo đề thi / bài tập từ ngân hàng câu hỏi (3 kiểu: 1. Thủ công, 2. Chọn mốc, 3. Ngẫu nhiên)
   const [manualExamModalOpen, setManualExamModalOpen] = useState(false);
+  const [bankBuilderAssignmentType, setBankBuilderAssignmentType] = useState<"MULTIPLE_CHOICE" | "ESSAY">("MULTIPLE_CHOICE");
   const [examCreationMode, setExamCreationMode] = useState<"MANUAL" | "AI_CRITERIA" | "RANDOM">("MANUAL");
   const [manualExamTitle, setManualExamTitle] = useState("");
   const [manualExamDuration, setManualExamDuration] = useState(45);
   const [manualExamDueAt, setManualExamDueAt] = useState("");
+  const [manualExamTargetScore, setManualExamTargetScore] = useState(10);
+  const [manualExamQuestionScores, setManualExamQuestionScores] = useState<Record<string, number>>({});
+  const [manualExamCustomScored, setManualExamCustomScored] = useState(false);
+  const [manualExamTutorEnabled, setManualExamTutorEnabled] = useState(false);
+  const [manualExamShowAnswers, setManualExamShowAnswers] = useState(false);
   const [examSaving, setExamSaving] = useState(false);
   const [manualExamSelectedQuestions, setManualExamSelectedQuestions] = useState<string[]>([]);
-  const [manualExamFilterScope, setManualExamFilterScope] = useState<"ALL" | "MULTIPLE_CHOICE" | "ESSAY">("ALL");
+  const [manualExamSearch, setManualExamSearch] = useState("");
+  const [manualExamDifficulties, setManualExamDifficulties] = useState<string[]>([]);
+  const [manualDifficultyDropdownOpen, setManualDifficultyDropdownOpen] = useState(false);
+  const manualDifficultyFilterRef = useRef<HTMLDivElement | null>(null);
 
   // Kiểu 2: Chọn mốc để AI chọn câu hỏi
   const [aiCriteriaQuestionCount, setAiCriteriaQuestionCount] = useState(10);
@@ -376,12 +370,10 @@ export function InstructorClassWorkspace({
   const [aiRatioMedium, setAiRatioMedium] = useState(30);
   const [aiRatioHard, setAiRatioHard] = useState(20);
   const [aiRatioVeryHard, setAiRatioVeryHard] = useState(10);
-  const [aiCriteriaScope, setAiCriteriaScope] = useState<"ALL" | "MULTIPLE_CHOICE" | "ESSAY">("ALL");
   const [aiCriteriaPreviewList, setAiCriteriaPreviewList] = useState<ClassQuestion[]>([]);
 
   // Kiểu 3: Ngẫu nhiên
   const [randomQuestionCount, setRandomQuestionCount] = useState(10);
-  const [randomTypeScope, setRandomTypeScope] = useState<"ALL" | "MULTIPLE_CHOICE" | "ESSAY">("ALL");
   const [randomShuffle, setRandomShuffle] = useState(true);
 
   // Bộ lọc cho Tab 9: Ngân hàng câu hỏi
@@ -439,10 +431,52 @@ export function InstructorClassWorkspace({
     () => isExamQuestionPreviewCurrent(aiCriteriaPreviewList, classQuestions),
     [aiCriteriaPreviewList, classQuestions],
   );
-  const manualExamVisibleQuestions = useMemo(
-    () => filterClassQuestions(publishedClassQuestions, manualExamFilterScope),
-    [publishedClassQuestions, manualExamFilterScope],
+  const scopedPublishedBankQuestions = useMemo(
+    () => filterClassQuestions(publishedClassQuestions, bankBuilderAssignmentType),
+    [publishedClassQuestions, bankBuilderAssignmentType],
   );
+  const manualExamVisibleQuestions = useMemo(
+    () =>
+      filterClassQuestions(
+        publishedClassQuestions,
+        bankBuilderAssignmentType,
+        manualExamDifficulties,
+        manualExamSearch,
+      ),
+    [publishedClassQuestions, bankBuilderAssignmentType, manualExamDifficulties, manualExamSearch],
+  );
+  const manualExamDifficultyCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const level of BANK_DIFFICULTY_LEVELS) counts[level] = 0;
+    for (const q of scopedPublishedBankQuestions) {
+      counts[q.difficulty] = (counts[q.difficulty] ?? 0) + 1;
+    }
+    return counts;
+  }, [scopedPublishedBankQuestions]);
+
+  // Tự động đóng dropdown lọc độ khó khi giảng viên bấm ra ngoài hoặc nhấn phím Escape.
+  useEffect(() => {
+    if (!manualDifficultyDropdownOpen) return;
+    // Đóng menu lọc độ khó khi click chuột bên ngoài vùng tham chiếu.
+    const handlePointerDown = (event: MouseEvent) => {
+      if (
+        manualDifficultyFilterRef.current &&
+        !manualDifficultyFilterRef.current.contains(event.target as Node)
+      ) {
+        setManualDifficultyDropdownOpen(false);
+      }
+    };
+    // Đóng menu lọc độ khó khi nhấn phím Escape.
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setManualDifficultyDropdownOpen(false);
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [manualDifficultyDropdownOpen]);
   const manualExamAllVisibleSelected = manualExamVisibleQuestions.length > 0 &&
     manualExamVisibleQuestions.every((question) => manualExamSelectedQuestions.includes(question.id));
   const publishedQuestionStats = useMemo(() => getClassQuestionStats(publishedClassQuestions), [publishedClassQuestions]);
@@ -452,11 +486,8 @@ export function InstructorClassWorkspace({
   const rawMaterialsMapRef = useRef<Map<string, Material>>(new Map());
 
   const [selectedMaterialId, setSelectedMaterialId] = useState<string>("");
-  const [materialSearch, setMaterialSearch] = useState("");
-  const [materialSort, setMaterialSort] = useState<"alpha" | "newest" | "type">("alpha");
   // Thư mục tài liệu & biểu mẫu tải/chỉnh sửa tài liệu
   const [selectedMaterialFolder, setSelectedMaterialFolder] = useState<string>("__ALL__");
-  const [materialFolderExpanded, setMaterialFolderExpanded] = useState<Record<string, boolean>>({});
   const [addMaterialModalOpen, setAddMaterialModalOpen] = useState(false);
   const [editMaterialModalOpen, setEditMaterialModalOpen] = useState(false);
   const [editingMaterial, setEditingMaterial] = useState<MaterialDisplayItem | null>(null);
@@ -474,18 +505,29 @@ export function InstructorClassWorkspace({
     "PUBLISHED" | "HIDDEN"
   >("PUBLISHED");
 
-  // Tải thư mục lớp dùng chung từ API và đồng bộ thư mục trống cũ nếu có.
+  const foldersLoadedClassRef = useRef<string | null>(null);
+  const allInstructorClassesLoadedRoleRef = useRef<string | null>(null);
+  const needsFoldersTab = activeTab === "assignments" || activeTab === "lectures" || activeTab === "materials";
+
+  // Đặt lại bộ nhớ đệm thư mục khi chuyển sang lớp khác để tránh giữ nhãn thư mục của lớp cũ.
   useEffect(() => {
-    const controller = new AbortController();
-    const path = `/instructor/classes/${encodeURIComponent(item.id)}/folders`;
-    const options = { roleCode: session.roleCode, signal: controller.signal };
-    type Folders = { materials: string[]; lectures: string[]; assignments: string[] };
+    foldersLoadedClassRef.current = null;
     setCustomFolders([]);
     setCustomLectureFolders([]);
     setCustomMaterialFolders([]);
     setSelectedLectureFolder("__ALL__");
     setSelectedMaterialFolder("__ALL__");
     setSelectedFolder("__ALL__");
+  }, [item.id]);
+
+  // Chỉ tải thư mục lớp từ API khi người dùng thực sự mở tab Bài tập, Bài giảng hoặc Tài liệu.
+  useEffect(() => {
+    if (!needsFoldersTab) return;
+    if (foldersLoadedClassRef.current === item.id) return;
+    const controller = new AbortController();
+    const path = `/instructor/classes/${encodeURIComponent(item.id)}/folders`;
+    const options = { roleCode: session.roleCode, signal: controller.signal };
+    type Folders = { materials: string[]; lectures: string[]; assignments: string[] };
     // Tải danh sách thư mục của lớp từ API và đồng bộ thư mục cũ từ localStorage nếu có.
     async function loadFolders() {
       let folders = await apiRequest<Folders>(path, options);
@@ -505,6 +547,7 @@ export function InstructorClassWorkspace({
         try { window.localStorage.removeItem(key); } catch { /* Import is idempotent. */ }
       }
       if (!controller.signal.aborted) {
+        foldersLoadedClassRef.current = item.id;
         setCustomFolders(folders.assignments);
         setCustomLectureFolders(folders.lectures);
         setCustomMaterialFolders(folders.materials);
@@ -520,7 +563,7 @@ export function InstructorClassWorkspace({
       if (!controller.signal.aborted) notify("Không tải được thư mục của lớp.", "error");
     });
     return () => controller.abort();
-  }, [item.id, item.status, session.roleCode, notify]);
+  }, [needsFoldersTab, item.id, item.status, session.roleCode, notify]);
 
   // Modal di chuyển bài giảng / tài liệu sang lớp được phân công và thư mục hợp lệ
   const [moveItemModalOpen, setMoveItemModalOpen] = useState(false);
@@ -531,20 +574,26 @@ export function InstructorClassWorkspace({
   const [loadingDestinationFolders, setLoadingDestinationFolders] = useState(false);
   const [allInstructorClasses, setAllInstructorClasses] = useState<LearningClass[]>([]);
 
+  // Chỉ tải danh sách lớp giảng dạy khi người dùng mở hộp thoại di chuyển học liệu.
   useEffect(() => {
+    if (!moveItemModalOpen) return;
+    if (allInstructorClassesLoadedRoleRef.current === session.roleCode) return;
     const controller = new AbortController();
     apiRequest<LearningClass[]>("/instructor/classes", {
       roleCode: session.roleCode,
       signal: controller.signal,
     })
       .then((data) => {
-        if (!controller.signal.aborted && Array.isArray(data)) setAllInstructorClasses(data);
+        if (!controller.signal.aborted && Array.isArray(data)) {
+          allInstructorClassesLoadedRoleRef.current = session.roleCode;
+          setAllInstructorClasses(data);
+        }
       })
       .catch((err) => {
         if (!controller.signal.aborted) console.warn("Lỗi nạp danh sách lớp:", err);
       });
     return () => controller.abort();
-  }, [session.roleCode]);
+  }, [moveItemModalOpen, session.roleCode]);
 
   const movableDestinationClasses = useMemo(
     () =>
@@ -553,6 +602,14 @@ export function InstructorClassWorkspace({
       ),
     [allInstructorClasses, session.user.id],
   );
+
+  // Tự chọn lớp đích hợp lệ ngay khi danh sách lớp giảng dạy vừa tải xong lúc mở modal di chuyển.
+  useEffect(() => {
+    if (!moveItemModalOpen || targetDestinationClassId || movableDestinationClasses.length === 0) return;
+    const preferred =
+      movableDestinationClasses.find((cls) => cls.id !== item.id) ?? movableDestinationClasses[0];
+    if (preferred) setTargetDestinationClassId(preferred.id);
+  }, [moveItemModalOpen, targetDestinationClassId, movableDestinationClasses, item.id]);
 
   // Nạp danh sách thư mục hợp lệ từ class_folders của lớp đích khi mở hoặc đổi lớp
   useEffect(() => {
@@ -637,8 +694,17 @@ export function InstructorClassWorkspace({
     }
   };
 
-  const classDataRequestRef = useRef(0);
-  const classDataControllerRef = useRef<AbortController | null>(null);
+  const learnersLoadedClassRef = useRef<string | null>(null);
+  const learnersRequestRef = useRef(0);
+  const learnersControllerRef = useRef<AbortController | null>(null);
+  const assignmentsLoadedClassRef = useRef<string | null>(null);
+  const assignmentsRequestRef = useRef(0);
+  const assignmentsControllerRef = useRef<AbortController | null>(null);
+  const materialsLoadedClassRef = useRef<string | null>(null);
+  const materialsRequestRef = useRef(0);
+  const materialsControllerRef = useRef<AbortController | null>(null);
+  const loadedSubmissionKeysRef = useRef<Set<string>>(new Set());
+  const [submissionsRefreshToken, setSubmissionsRefreshToken] = useState(0);
   const gradebookLoadedClassRef = useRef<string | null>(null);
   const gradebookRequestRef = useRef(0);
   const gradebookControllerRef = useRef<AbortController | null>(null);
@@ -651,13 +717,15 @@ export function InstructorClassWorkspace({
     const controller = new AbortController();
     gradebookControllerRef.current = controller;
     try {
-      const rows = await apiRequest<GradebookRow[]>(`/academic/classes/${item.id}/gradebook`, {
+      const payload = await apiRequest<GradebookResponse | GradebookRow[]>(`/academic/classes/${item.id}/gradebook`, {
         roleCode: session.roleCode,
         signal: controller.signal,
       });
       if (requestId !== gradebookRequestRef.current || controller.signal.aborted) return;
+      const normalized = normalizeGradebookResponse(payload);
       gradebookLoadedClassRef.current = item.id;
-      setGradebook(rows);
+      setGradebookAssessments(normalized.assessments);
+      setGradebook(normalized.rows);
     } catch (error) {
       if (!controller.signal.aborted) console.warn("Không tải được bảng điểm của lớp:", error);
       if (requestId === gradebookRequestRef.current && !controller.signal.aborted) {
@@ -666,82 +734,153 @@ export function InstructorClassWorkspace({
     }
   }, [item.id, session.roleCode, notify]);
 
-  /** Tải dữ liệu cốt lõi của lớp học từ cơ sở dữ liệu vật lý */
-  const loadClassData = useCallback(async () => {
-    const requestId = ++classDataRequestRef.current;
-    classDataControllerRef.current?.abort();
+  /** Tải danh sách học viên chỉ khi cần cho tab Thành viên, Bài tập hoặc Bảng điểm. */
+  const loadLearnersSlice = useCallback(async (force = false) => {
+    if (!force && learnersLoadedClassRef.current === item.id) return;
+    const requestId = ++learnersRequestRef.current;
+    learnersControllerRef.current?.abort();
     const controller = new AbortController();
-    classDataControllerRef.current = controller;
-    gradebookLoadedClassRef.current = null;
+    learnersControllerRef.current = controller;
     try {
-      const [learnersResult, assignmentsResult, materialsResult] =
-        await Promise.allSettled([
-          apiRequest<DirectoryUser[]>(`/instructor/classes/${item.id}/learners`, {
-            roleCode: session.roleCode,
-            signal: controller.signal,
-          }),
-          apiRequest<Assignment[]>(`/academic/assignments?classId=${item.id}`, {
-            roleCode: session.roleCode,
-            signal: controller.signal,
-          }),
-          loadClassMaterials<Material>(item.id, {
-            roleCode: session.roleCode,
-            signal: controller.signal,
-          }),
-        ]);
-
-      if (requestId !== classDataRequestRef.current || controller.signal.aborted) return;
-      const failedSources = [
-        ["học viên", learnersResult],
-        ["bài tập", assignmentsResult],
-        ["tài liệu", materialsResult],
-      ] as const;
-      for (const [source, result] of failedSources) {
-        if (result.status === "rejected") console.warn(`Không tải được ${source} của lớp:`, result.reason);
-      }
-      if (failedSources.some(([, result]) => result.status === "rejected")) {
+      const rows = await apiRequest<DirectoryUser[]>(`/instructor/classes/${item.id}/learners`, {
+        roleCode: session.roleCode,
+        signal: controller.signal,
+      });
+      if (requestId !== learnersRequestRef.current || controller.signal.aborted) return;
+      learnersLoadedClassRef.current = item.id;
+      setLearners(rows);
+    } catch (error) {
+      if (!controller.signal.aborted) console.warn("Không tải được học viên của lớp:", error);
+      if (requestId === learnersRequestRef.current && !controller.signal.aborted) {
         notify("Một số dữ liệu lớp học không tải được. Vui lòng thử lại.", "error");
       }
-      if (learnersResult.status === "fulfilled") setLearners(learnersResult.value);
-      // API is authoritative; legacy local entries may contain fabricated IDs or stale publication states.
-      if (assignmentsResult.status === "fulfilled") setAssignments(assignmentsResult.value);
+    }
+  }, [item.id, session.roleCode, notify]);
 
-      // Đồng bộ tài liệu thật từ CSDL vào danh sách tài liệu lớp
-      if (materialsResult.status === "fulfilled") {
-        const classMaterials = materialsResult.value.filter((m) => isMaterialForClass(m, item.id));
-        rawMaterialsMapRef.current = new Map(classMaterials.map((m) => [m.id, m]));
-        const mappedLectures = classMaterials.filter(isLectureMaterial)
-          .map((material) => toLectureItem(material, session.user.name || "Giảng viên"));
-        setLectures(mappedLectures);
-        setSelectedLectureId((current) => mappedLectures.some((lecture) => lecture.id === current) ? current : (mappedLectures[0]?.id ?? ""));
-        setSelectedLectureForPage((current) => mappedLectures.find((lecture) => lecture.id === current?.id) ?? null);
-        const mappedMats = classMaterials
-          .filter((material) => !isLectureMaterial(material))
-          .map(toMaterialDisplayItem);
-        setMaterialsList(mappedMats);
-        setSelectedMaterialId((current) => mappedMats.some((m) => m.id === current) ? current : (mappedMats[0]?.id ?? ""));
-      }
-
-      if (assignmentsResult.status === "fulfilled") {
-        setSelectedAssignment((current) => assignmentsResult.value.find((assignment) => assignment.id === current?.id) ?? assignmentsResult.value[0] ?? null);
-      }
-
+  /** Tải danh sách bài tập tự luận kèm số bài đã nộp chỉ khi giảng viên mở tab Bài tập. */
+  const loadAssignmentsSlice = useCallback(async (force = false) => {
+    if (!force && assignmentsLoadedClassRef.current === item.id) return;
+    const requestId = ++assignmentsRequestRef.current;
+    assignmentsControllerRef.current?.abort();
+    const controller = new AbortController();
+    assignmentsControllerRef.current = controller;
+    if (force) {
+      loadedSubmissionKeysRef.current.clear();
+      setSubmissionsRefreshToken((value) => value + 1);
+    }
+    try {
+      const rows = await apiRequest<Assignment[]>(`/academic/assignments?classId=${item.id}`, {
+        roleCode: session.roleCode,
+        signal: controller.signal,
+      });
+      if (requestId !== assignmentsRequestRef.current || controller.signal.aborted) return;
+      assignmentsLoadedClassRef.current = item.id;
+      setAssignments(rows);
+      setSelectedAssignment((current) => rows.find((assignment) => assignment.id === current?.id) ?? rows[0] ?? null);
     } catch (error) {
-      if (!controller.signal.aborted) console.error("Lỗi tải dữ liệu lớp học:", error);
-      if (requestId === classDataRequestRef.current && !controller.signal.aborted) {
-        notify("Không tải được toàn bộ dữ liệu lớp học", "error");
+      if (!controller.signal.aborted) console.warn("Không tải được bài tập của lớp:", error);
+      if (requestId === assignmentsRequestRef.current && !controller.signal.aborted) {
+        notify("Một số dữ liệu lớp học không tải được. Vui lòng thử lại.", "error");
+      }
+    }
+  }, [item.id, session.roleCode, notify]);
+
+  /** Tải danh sách bài giảng và tài liệu chỉ khi mở tab Bài giảng hoặc Tài liệu. */
+  const loadMaterialsSlice = useCallback(async (force = false) => {
+    if (!force && materialsLoadedClassRef.current === item.id) return;
+    const requestId = ++materialsRequestRef.current;
+    materialsControllerRef.current?.abort();
+    const controller = new AbortController();
+    materialsControllerRef.current = controller;
+    try {
+      const rows = await loadClassMaterials<Material>(item.id, {
+        roleCode: session.roleCode,
+        signal: controller.signal,
+      });
+      if (requestId !== materialsRequestRef.current || controller.signal.aborted) return;
+      materialsLoadedClassRef.current = item.id;
+      const classMaterials = rows.filter((m) => isMaterialForClass(m, item.id));
+      rawMaterialsMapRef.current = new Map(classMaterials.map((m) => [m.id, m]));
+      const mappedLectures = classMaterials.filter(isLectureMaterial)
+        .map((material) => toLectureItem(material, session.user.name || "Giảng viên"));
+      setLectures(mappedLectures);
+      setSelectedLectureId((current) => mappedLectures.some((lecture) => lecture.id === current) ? current : (mappedLectures[0]?.id ?? ""));
+      setSelectedLectureForPage((current) => mappedLectures.find((lecture) => lecture.id === current?.id) ?? null);
+      const mappedMats = classMaterials
+        .filter((material) => !isLectureMaterial(material))
+        .map(toMaterialDisplayItem);
+      setMaterialsList(mappedMats);
+      setSelectedMaterialId((current) => mappedMats.some((m) => m.id === current) ? current : (mappedMats[0]?.id ?? ""));
+    } catch (error) {
+      if (!controller.signal.aborted) console.warn("Không tải được tài liệu của lớp:", error);
+      if (requestId === materialsRequestRef.current && !controller.signal.aborted) {
+        notify("Một số dữ liệu lớp học không tải được. Vui lòng thử lại.", "error");
       }
     }
   }, [item.id, session.roleCode, session.user.name, notify, setSelectedLectureId, setSelectedLectureForPage, setSelectedMaterialId]);
 
-  useEffect(() => {
-    void loadClassData();
-    return () => { classDataRequestRef.current += 1; classDataControllerRef.current?.abort(); };
-  }, [loadClassData]);
+  /** Làm mới các nhóm dữ liệu liên quan đến tab hiện tại sau khi giảng viên thêm/sửa/xóa nội dung. */
+  const loadClassData = useCallback(async () => {
+    gradebookLoadedClassRef.current = null;
+    const tasks: Array<Promise<void>> = [];
+    if (activeTab === "members" || activeTab === "gradebook" || learnersLoadedClassRef.current === item.id) {
+      tasks.push(loadLearnersSlice(true));
+    }
+    if (activeTab === "assignments" || assignmentsLoadedClassRef.current === item.id) {
+      tasks.push(loadAssignmentsSlice(true));
+    }
+    if (activeTab === "lectures" || activeTab === "materials" || materialsLoadedClassRef.current === item.id) {
+      tasks.push(loadMaterialsSlice(true));
+    }
+    await Promise.all(tasks);
+  }, [activeTab, item.id, loadLearnersSlice, loadAssignmentsSlice, loadMaterialsSlice]);
 
+  // Xóa dữ liệu cũ khi chuyển sang lớp khác để tránh hiển thị nhầm giữa các lớp.
   useEffect(() => {
+    learnersLoadedClassRef.current = null;
+    assignmentsLoadedClassRef.current = null;
+    materialsLoadedClassRef.current = null;
+    gradebookLoadedClassRef.current = null;
+    loadedSubmissionKeysRef.current.clear();
+    setLearners([]);
+    setAssignments([]);
+    setSelectedAssignment(null);
+    setSubmissionsByAssignment({});
+    setLectures([]);
+    setMaterialsList([]);
     setGradebook([]);
+    setGradebookAssessments([]);
   }, [item.id]);
+
+  // Chỉ tải danh sách học viên cho các tab thực sự hiển thị sĩ số hoặc bảng điểm.
+  useEffect(() => {
+    if (activeTab !== "members" && activeTab !== "assignments" && activeTab !== "gradebook") return;
+    void loadLearnersSlice();
+    return () => {
+      learnersRequestRef.current += 1;
+      learnersControllerRef.current?.abort();
+    };
+  }, [activeTab, loadLearnersSlice]);
+
+  // Chỉ tải danh sách bài tập khi giảng viên mở tab Bài tập.
+  useEffect(() => {
+    if (activeTab !== "assignments") return;
+    void loadAssignmentsSlice();
+    return () => {
+      assignmentsRequestRef.current += 1;
+      assignmentsControllerRef.current?.abort();
+    };
+  }, [activeTab, loadAssignmentsSlice]);
+
+  // Chỉ tải danh sách học liệu/bài giảng khi mở tab Bài giảng hoặc Tài liệu.
+  useEffect(() => {
+    if (activeTab !== "lectures" && activeTab !== "materials") return;
+    void loadMaterialsSlice();
+    return () => {
+      materialsRequestRef.current += 1;
+      materialsControllerRef.current?.abort();
+    };
+  }, [activeTab, loadMaterialsSlice]);
 
   useEffect(() => {
     if (activeTab !== "gradebook") return;
@@ -862,6 +1001,15 @@ export function InstructorClassWorkspace({
     void loadPublishedExamPool();
   }, [manualExamModalOpen, editingClassExam, loadPublishedExamPool]);
 
+  /** Cập nhật từ khóa tìm kiếm ngân hàng câu hỏi sau debounce ở tab con và đưa về trang 1. */
+  const handleQuestionSearchCommit = useCallback(
+    (nextQuery: string) => {
+      setQuestionBankSearch(nextQuery);
+      resetQuestionPage();
+    },
+    [resetQuestionPage],
+  );
+
   /** Làm mới trang câu hỏi và hủy bộ nhớ đệm câu hỏi xuất bản sau khi thay đổi dữ liệu. */
   const refreshQuestionData = async () => {
     publishedPoolLoadedRef.current = null;
@@ -871,31 +1019,34 @@ export function InstructorClassWorkspace({
     await Promise.all(tasks);
   };
 
-  const assignmentIds = assignments.map((assignment) => assignment.id).join("|");
+  const selectedAssignmentId = selectedAssignment?.id ?? "";
 
-  // Tải bài nộp theo từng bài tập để thống kê chính xác và tránh dùng dữ liệu giả.
+  // Chỉ tải bài nộp cho đúng bài tập đang được chọn trong tab Bài tập (xóa N+1 tải toàn bộ bài tập).
   useEffect(() => {
+    if (activeTab !== "assignments" || !selectedAssignmentId) return;
+    const cacheKey = `${item.id}:${selectedAssignmentId}`;
+    if (loadedSubmissionKeysRef.current.has(cacheKey)) return;
     let active = true;
     const controller = new AbortController();
-    const ids = assignmentIds ? assignmentIds.split("|") : [];
-    if (ids.length === 0) {
-      setSubmissionsByAssignment({});
-      return;
-    }
-    void Promise.allSettled(ids.map((id) => apiRequest<AssignmentSubmission[]>(
-      `/instructor/assignments/${id}/submissions`, { roleCode: session.roleCode, signal: controller.signal },
-    ))).then((results) => {
-      if (!active) return;
-      const next: Record<string, AssignmentSubmission[]> = {};
-      results.forEach((result, index) => {
-        if (result.status === "fulfilled") next[ids[index]!] = result.value;
-        else console.warn(`Không tải được bài nộp của ${ids[index]}:`, result.reason);
+    void apiRequest<AssignmentSubmission[]>(
+      `/instructor/assignments/${encodeURIComponent(selectedAssignmentId)}/submissions`,
+      { roleCode: session.roleCode, signal: controller.signal },
+    )
+      .then((rows) => {
+        if (!active || controller.signal.aborted) return;
+        loadedSubmissionKeysRef.current.add(cacheKey);
+        setSubmissionsByAssignment((prev) => ({ ...prev, [selectedAssignmentId]: rows }));
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) {
+          console.warn(`Không tải được bài nộp của ${selectedAssignmentId}:`, error);
+        }
       });
-      setSubmissionsByAssignment(next);
-    });
-    return () => { active = false; controller.abort(); };
-  // Chỉ tải lại khi danh sách ID thực sự thay đổi, không phụ thuộc identity của mảng assignments.
-  }, [assignmentIds, session.roleCode]);
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [activeTab, item.id, selectedAssignmentId, session.roleCode, submissionsRefreshToken]);
 
   const selectedSubmissions = selectedAssignment
     ? submissionsByAssignment[selectedAssignment.id] ?? []
@@ -1027,9 +1178,9 @@ export function InstructorClassWorkspace({
 
     const now = Date.now();
     const classEnd = new Date(item.endAt).getTime();
-    const openAt = data.settings.hasStartAt ? new Date(data.settings.startAt).getTime() : now;
+    const openAt = data.settings.hasStartAt ? (parseLocalDateTimeInput(data.settings.startAt)?.getTime() ?? NaN) : now;
     const dueAt = data.settings.hasDueAt
-      ? new Date(data.settings.dueAt).getTime()
+      ? (parseLocalDateTimeInput(data.settings.dueAt)?.getTime() ?? NaN)
       : Math.min(now + 7 * 86400000, classEnd);
     if (![classEnd, openAt, dueAt].every(Number.isFinite) || classEnd <= now ||
       dueAt <= now || dueAt <= openAt || dueAt > classEnd) {
@@ -1048,16 +1199,32 @@ export function InstructorClassWorkspace({
       }
 
       const questions = data.questions.map((question, index) => {
+        const resolvedType = question.questionType ?? "SINGLE_CHOICE";
         const validOptions = question.options
           .filter((option) => option.text.trim())
-          .map((option) => ({ key: option.key.trim().toUpperCase(), value: option.key.trim().toUpperCase() + ". " + option.text.trim() }));
-        const answer = validOptions.find((option) => option.key === question.correctAnswer.trim().toUpperCase());
+          .map((option) => {
+            const key = option.key.trim().toUpperCase();
+            const text = option.text.trim();
+            return {
+              key,
+              text,
+              value: resolvedType === "TRUE_FALSE" ? text : `${key}. ${text}`,
+            };
+          });
+        const requestedKeys = (
+          question.correctAnswers && question.correctAnswers.length > 0
+            ? question.correctAnswers
+            : [question.correctAnswer]
+        )
+          .map((entry) => entry.trim().toUpperCase())
+          .filter(Boolean);
+        const matchedAnswers = validOptions.filter((option) => requestedKeys.includes(option.key));
         if (question.type !== "Trắc nghiệm một đáp án" ||
           question.content.trim().length < 5 ||
           validOptions.length < 2 ||
           new Set(validOptions.map((option) => option.key)).size !== validOptions.length ||
-          new Set(validOptions.map((option) => option.value.slice(option.value.indexOf(".") + 1).trim())).size !== validOptions.length ||
-          !answer) {
+          new Set(validOptions.map((option) => option.text.toLocaleLowerCase())).size !== validOptions.length ||
+          matchedAnswers.length === 0) {
           throw new Error("Câu " + (index + 1) + ": cần nội dung hợp lệ, phương án khác nhau và đáp án đúng.");
         }
         if (!Number.isFinite(question.score) || question.score < 0.01 ||
@@ -1067,16 +1234,16 @@ export function InstructorClassWorkspace({
         return {
           courseId: item.courseId,
           content: question.content.trim(),
-          type: "SINGLE_CHOICE" as const,
+          type: resolvedType,
           options: validOptions.map((option) => option.value),
-          correctAnswers: [answer.value],
+          correctAnswers: matchedAnswers.map((option) => option.value),
           difficulty: 2,
           tags: ["Trắc nghiệm", "Tạo đề trong lớp"],
         };
       });
-      const totalScore = data.questions.reduce((sum, question) => sum + question.score, 0);
-      if (!Number.isFinite(totalScore) || totalScore < 1) {
-        throw new Error("Tổng điểm đề thi phải ít nhất 1 điểm.");
+      const totalScore = Math.round(data.questions.reduce((sum, question) => sum + question.score, 0) * 100) / 100;
+      if (!Number.isFinite(totalScore) || totalScore < 0.25) {
+        throw new Error("Tổng điểm đề thi phải ít nhất 0,25 điểm.");
       }
 
       const imported = await apiRequest<Array<{
@@ -1110,6 +1277,8 @@ export function InstructorClassWorkspace({
           closeAt: new Date(dueAt).toISOString(),
           attemptLimit: data.settings.maxAttempts,
           shuffleQuestions: data.settings.shuffleQuestions,
+          aiTutorEnabled: Boolean(data.settings.aiTutorEnabled),
+          showAnswersAfterSubmit: Boolean(data.settings.showAnswersAfterSubmit),
           scoreAllocations: questionIds.map((questionId, index) => ({
             questionId,
             score: data.questions[index]!.score,
@@ -1126,7 +1295,14 @@ export function InstructorClassWorkspace({
       }
       const description = data.description.trim() || "Bài tập tự luận: " + title;
       const instructions = [
-        ...essayQuestions.map((question, index) => `Câu ${index + 1}: ${question}`),
+        ...essayQuestions.map((question, index) => {
+          const qScore = data.essayQuestionScores?.[index];
+          const scoreLabel =
+            typeof qScore === "number" && Number.isFinite(qScore) && essayQuestions.length > 1
+              ? ` (${qScore} điểm)`
+              : "";
+          return `Câu ${index + 1}${scoreLabel}: ${question}`;
+        }),
         ...(data.attachedFile ? ["Xem hoặc tải tệp đề đính kèm để làm bài."] : []),
         "Nhập nội dung bài làm hoặc tải lên tệp câu trả lời.",
       ].join("\n\n");
@@ -1150,6 +1326,35 @@ export function InstructorClassWorkspace({
         if (!uploaded?.id) throw new Error("Máy chủ không trả về ID tệp đề đã tải lên.");
         sourceMaterialId = uploaded.id;
       }
+      const mcPointsRaw = data.scoreBreakdown?.multipleChoicePoints ?? 0;
+      const essayPointsRaw = data.scoreBreakdown?.essayPoints ?? 10;
+      const mcPoints = Number.isFinite(mcPointsRaw) && mcPointsRaw > 0 ? Math.round(mcPointsRaw * 100) / 100 : 0;
+      const essayPoints = Number.isFinite(essayPointsRaw) && essayPointsRaw > 0 ? Math.round(essayPointsRaw * 100) / 100 : 0;
+      const rubricCriteria: Array<{ title: string; description: string; maxPoints: number }> = [];
+      if (mcPoints > 0) {
+        rubricCriteria.push({
+          title: "Phần trắc nghiệm",
+          description: "Điểm phần trắc nghiệm.",
+          maxPoints: mcPoints,
+        });
+      }
+      if (essayPoints > 0) {
+        rubricCriteria.push({
+          title: "Phần tự luận",
+          description: "Điểm phần tự luận.",
+          maxPoints: essayPoints,
+        });
+      }
+      if (!rubricCriteria.length) {
+        rubricCriteria.push({
+          title: "Phần tự luận",
+          description: "Điểm phần tự luận.",
+          maxPoints: 10,
+        });
+      }
+      const computedMaxScore =
+        Math.round(rubricCriteria.reduce((sum, entry) => sum + entry.maxPoints, 0) * 100) / 100;
+
       let created: Assignment;
       try {
         created = await apiRequest<Assignment>(`/instructor/classes/${encodeURIComponent(item.id)}/assignments`, {
@@ -1162,12 +1367,8 @@ export function InstructorClassWorkspace({
             hidden: data.hidden,
             ...(sourceMaterialId ? { sourceMaterialId } : {}),
             dueAt: new Date(dueAt).toISOString(),
-            maxScore: 10,
-            rubric: [{
-              title: "Mức độ hoàn thành",
-              description: "Đánh giá chất lượng và mức độ hoàn thành bài làm.",
-              maxPoints: 10,
-            }],
+            maxScore: computedMaxScore,
+            rubric: rubricCriteria,
           }),
         });
       } catch (error) {
@@ -1196,18 +1397,6 @@ export function InstructorClassWorkspace({
     () => [...customLectureFolders].sort((a, b) => a.localeCompare(b, "vi")),
     [customLectureFolders],
   );
-
-  // Danh sách bài giảng lọc
-  const filteredLectures = useMemo(
-    () => filterClassResources(lectures, selectedLectureFolder, lectureSearch, lectureSort, false),
-    [lectures, selectedLectureFolder, lectureSearch, lectureSort],
-  );
-
-  // Bài giảng đang được chọn ở Cột 3
-  const activeLectureItem = useMemo(() => {
-    if (filteredLectures.length === 0) return null;
-    return filteredLectures.find((l) => l.id === selectedLectureId) || filteredLectures[0] || null;
-  }, [filteredLectures, selectedLectureId]);
 
   // Thư mục tài liệu của lớp học (kết hợp từ dữ liệu thực tế và thư mục giảng viên vừa tạo)
   const materialFolders = useMemo(
@@ -1245,18 +1434,6 @@ export function InstructorClassWorkspace({
     setShowNewFolderModal(false);
     notify("Đã tạo thư mục mới!", "success");
   };
-
-  // Danh sách tài liệu lọc
-  const filteredMaterials = useMemo(
-    () => filterClassResources(materialsList, selectedMaterialFolder, materialSearch, materialSort, true),
-    [materialsList, selectedMaterialFolder, materialSearch, materialSort],
-  );
-
-  // Tài liệu đang được chọn ở Cột 3
-  const activeMaterialItem = useMemo(() => {
-    if (filteredMaterials.length === 0) return null;
-    return filteredMaterials.find((m) => m.id === selectedMaterialId) || filteredMaterials[0] || null;
-  }, [filteredMaterials, selectedMaterialId]);
 
   // Xóa học liệu bài giảng tại máy chủ rồi đồng bộ lại danh sách.
   const handleDeleteLecture = async (lectureId: string, lectureTitle: string) => {
@@ -1560,6 +1737,8 @@ export function InstructorClassWorkspace({
         totalScore: selectedClassExam.totalScore,
         closeAt: selectedClassExam.closeAt,
         questionScores: selectedClassExam.questionScores,
+        aiTutorEnabled: selectedClassExam.aiTutorEnabled,
+        showAnswersAfterSubmit: selectedClassExam.showAnswersAfterSubmit,
       });
       return;
     }
@@ -1618,10 +1797,23 @@ export function InstructorClassWorkspace({
     }
   };
 
-  // Mở Hub điều phối chọn 1 trong 5 cách tạo Bài tập hoặc Soạn câu hỏi
+  // Mở Hub điều phối chọn phương thức tạo Bài tập hoặc bổ sung Ngân hàng câu hỏi.
   const handleOpenCreationHub = (target: "ASSIGNMENT" | "QUESTION") => {
     setCreationTarget(target);
     setAssignmentHubType(null);
+    setOpenedFromCreationHub(false);
+    setCreationHubOpen(true);
+  };
+
+  // Đóng modal phương thức hiện tại và quay lại màn hình chọn cách tạo khác trong Hub.
+  const handleReturnToCreationHub = () => {
+    setAddAssignmentModalOpen(false);
+    setBuilderInitialMethod(undefined);
+    setScanModalOpen(false);
+    setAiExamModalOpen(false);
+    setManualExamModalOpen(false);
+    setAuthoringModalOpen(false);
+    setAuthoringPreview(false);
     setCreationHubOpen(true);
   };
 
@@ -1668,122 +1860,6 @@ export function InstructorClassWorkspace({
       notify(error instanceof Error ? error.message : "Không lưu được câu hỏi.", "error");
     } finally {
       setAuthoringSaving(false);
-    }
-  };
-
-  /** Đọc tệp ảnh thực tế bằng API OCR; giữ kết quả nguyên vẹn để kiểm tra trước khi nhập. */
-  const handleTriggerScanExam = async () => {
-    if (scanStatus === "SCANNING") return;
-    if (!scanFile || !scanFile.type.startsWith("image/") || scanFile.size > 12 * 1024 * 1024) {
-      notify("Chọn một ảnh đề thi hợp lệ, dung lượng tối đa 12 MB.", "error");
-      return;
-    }
-    setScanStatus("SCANNING");
-    setScannedExamQuestions([]);
-    try {
-      const data = new FormData();
-      data.append("file", scanFile);
-      const result = await apiRequest<{
-        questions: typeof scannedExamQuestions;
-        provider: string;
-        model: string;
-        warnings: string[];
-      }>("/instructor/question-bank/scan-image", {
-        method: "POST", roleCode: session.roleCode, body: data,
-      });
-      setScannedExamQuestions(result.questions);
-      setScanProviderLabel(`${result.provider} / ${result.model}`);
-      setScanStatus("DONE");
-      notify(`Đã bóc tách ${result.questions.length} câu. Hãy kiểm tra đáp án trước khi nhập.`, "success");
-      if (result.warnings.length) console.warn("Cảnh báo OCR:", result.warnings);
-    } catch (error) {
-      setScanStatus("IDLE");
-      notify(error instanceof Error ? error.message : "Không quét được ảnh đề thi.", "error");
-    }
-  };
-
-  /** Nhập bản nháp OCR vào ngân hàng thật và báo rõ các dòng không nhập được. */
-  const handleSaveScannedExam = async () => {
-    if (scanSaving || scanStatus !== "DONE" || !scannedExamQuestions.length) return;
-    if (!item.courseId) {
-      notify("Lớp chưa gắn môn học để nhập câu hỏi.", "error");
-      return;
-    }
-    setScanSaving(true);
-    try {
-      const results = await apiRequest<QuestionImportResult[]>("/instructor/question-bank/questions/import", {
-        method: "POST", roleCode: session.roleCode,
-        body: JSON.stringify({ questions: scannedExamQuestions.map((q) => ({
-          courseId: item.courseId,
-          type: q.type,
-          content: q.content,
-          options: q.options,
-          correctAnswers: q.correctAnswers,
-          difficulty: q.difficulty,
-          tags: q.tags,
-        })) }),
-      });
-      const imported = results.filter((r) => r.status === "IMPORTED").length;
-      const failed = results.filter((r) => r.status === "FAILED");
-      await refreshQuestionData();
-      notify(`Đã nhập ${imported}/${results.length} câu hỏi nháp.${failed.length ? ` Lỗi: ${failed.map((r) => `dòng ${r.row}: ${r.message}`).join("; ")}` : ""}`, failed.length ? "error" : "success");
-      if (!failed.length) {
-        setScanModalOpen(false);
-        setScannedExamQuestions([]);
-        setScanStatus("IDLE");
-      } else {
-        const failedRows = new Set(failed.map((r) => r.row));
-        setScannedExamQuestions((current) => current.filter((_, i) => failedRows.has(i + 1)));
-      }
-    } catch (error) {
-      notify(error instanceof Error ? error.message : "Không nhập được câu hỏi OCR.", "error");
-    } finally {
-      setScanSaving(false);
-    }
-  };
-
-  /** Sinh đề AI bằng API thật; dùng cùng request ID khi người dùng thử lại cùng cấu hình. */
-  const handleTriggerAiExamGen = async () => {
-    if (aiGenerating) return;
-    const topic = aiTopic.trim();
-    if (topic.length < 5 || !Number.isInteger(aiQuestionCount) || aiQuestionCount < 1 || aiQuestionCount > 50) {
-      notify("Chuyên đề phải có ít nhất 5 ký tự và số câu trong khoảng 1–50.", "error");
-      return;
-    }
-    const signature = JSON.stringify([item.id, aiSubject, topic, aiQuestionCount, aiDifficulty]);
-    if (aiRequestRef.current?.signature !== signature) {
-      aiRequestRef.current = { signature, id: crypto.randomUUID() };
-    }
-    const openAt = new Date();
-    setAiGeneratedExam(null);
-    setAiGenerating(true);
-    try {
-      const result = await apiRequest<AiGeneratedExamResult>("/instructor/exams/ai-generate", {
-        method: "POST",
-        roleCode: session.roleCode,
-        body: JSON.stringify({
-          classId: item.id,
-          title: `Đề AI: ${topic} (${aiSubject})`,
-          focus: `${aiSubject}: ${topic}`,
-          difficulty: aiDifficulty === "EASY" ? 1 : aiDifficulty === "MEDIUM" ? 2 : 3,
-          distribution: [{ type: "SINGLE_CHOICE", count: aiQuestionCount }],
-          durationMinutes: 45,
-          totalScore: 10,
-          openAt: openAt.toISOString(),
-          closeAt: new Date(openAt.getTime() + 7 * 86400000).toISOString(),
-          attemptLimit: 1,
-          clientRequestId: aiRequestRef.current.id,
-        }),
-      });
-      const publishedExam = result.exam;
-      selectCreatedExam(publishedExam);
-      setAiGeneratedExam({ ...result, exam: publishedExam });
-      await loadClassData();
-      notify(`Đã tạo và phát hành đề AI ${publishedExam.title} gồm ${result.generatedQuestionCount} câu.`, "success");
-    } catch (error) {
-      notify(error instanceof Error ? error.message : "Không tạo được đề thi AI.", "error");
-    } finally {
-      setAiGenerating(false);
     }
   };
 
@@ -1860,30 +1936,125 @@ export function InstructorClassWorkspace({
     return result;
   };
 
-  /** Tạo đề thi đã phát hành; chỉ chấp nhận câu hỏi đã xuất bản và thông báo lỗi từ API. */
+  /** Chia đều thang điểm mục tiêu cho danh sách mã câu hỏi ngân hàng đang chọn. */
+  const buildEqualBankScoreMap = (questionIds: string[], targetTotal: number): Record<string, number> => {
+    const equal = distributeEqualQuestionScores(
+      questionIds.length,
+      targetTotal >= 0.25 ? targetTotal : 10,
+    );
+    return Object.fromEntries(questionIds.map((qid, idx) => [qid, equal[idx] ?? 1]));
+  };
+
+  /** Tạo đề trắc nghiệm hoặc bài tập tự luận đã phát hành từ câu hỏi ngân hàng đúng theo loại bài và mức điểm đã chọn. */
   const persistAndCacheExam = async (
     title: string,
     selectedQuestions: ClassQuestion[],
     shuffleQuestions = false,
+    customScoresMap?: Record<string, number>,
   ): Promise<boolean> => {
     if (examSaving) return false;
     const trimmedTitle = title.trim();
     if (trimmedTitle.length < 3) {
-      notify("Tiêu đề đề thi cần ít nhất 3 ký tự.", "error");
+      notify("Tiêu đề bài tập cần ít nhất 3 ký tự.", "error");
       return false;
     }
+    if (!selectedQuestions.length || selectedQuestions.some((question) => question.status !== "PUBLISHED")) {
+      notify("Chỉ được đóng gói từ câu hỏi đã xuất bản trong ngân hàng.", "error");
+      return false;
+    }
+    const openAt = new Date();
+    const closeAt = manualExamDueAt ? parseLocalDateTimeInput(manualExamDueAt) : new Date(openAt.getTime() + 7 * 86400000);
+    if (!closeAt || closeAt <= openAt) {
+      notify("Hạn nộp phải hợp lệ và muộn hơn thời điểm hiện tại.", "error");
+      return false;
+    }
+
+    const fallbackEqual = distributeEqualQuestionScores(
+      selectedQuestions.length,
+      manualExamTargetScore >= 0.25 ? manualExamTargetScore : 10,
+    );
+    const resolvedScores = selectedQuestions.map((question, idx) => {
+      const candidate = customScoresMap?.[question.id];
+      return typeof candidate === "number" && Number.isFinite(candidate) && candidate >= 0.01
+        ? Math.round(candidate * 100) / 100
+        : (fallbackEqual[idx] ?? 1);
+    });
+    const resolvedTotalScore =
+      Math.round(resolvedScores.reduce((acc, sc) => acc + sc, 0) * 100) / 100;
+    if (!Number.isFinite(resolvedTotalScore) || resolvedTotalScore < 0.25 || resolvedTotalScore > 1000) {
+      notify("Tổng điểm bài tập cần nằm trong khoảng từ 0,25 đến 1000 điểm.", "error");
+      return false;
+    }
+
+    if (bankBuilderAssignmentType === "ESSAY") {
+      if (selectedQuestions.some((question) => question.type !== "Tự luận")) {
+        notify("Bài tập tự luận chỉ nhận câu hỏi dạng Tự luận. Hãy bỏ chọn các câu trắc nghiệm.", "error");
+        return false;
+      }
+      setExamSaving(true);
+      try {
+        const instructions = [
+          ...selectedQuestions.map((question, idx) => {
+            const scoreLabel =
+              selectedQuestions.length > 1 ? ` (${resolvedScores[idx]} điểm)` : "";
+            return `Câu ${idx + 1}${scoreLabel}: ${question.content.trim()}`;
+          }),
+          "Nhập nội dung bài làm hoặc tải lên tệp câu trả lời.",
+        ].join("\n\n");
+        let created = await apiRequest<Assignment>(
+          `/instructor/classes/${encodeURIComponent(item.id)}/assignments`,
+          {
+            method: "POST",
+            roleCode: session.roleCode,
+            body: JSON.stringify({
+              title: trimmedTitle,
+              description: `Bài tập tự luận từ ngân hàng câu hỏi: ${trimmedTitle}`,
+              instructions,
+              hidden: false,
+              dueAt: closeAt.toISOString(),
+              maxScore: resolvedTotalScore,
+              rubric: [
+                {
+                  title: "Phần tự luận",
+                  description: "Điểm phần tự luận.",
+                  maxPoints: resolvedTotalScore,
+                },
+              ],
+            }),
+          },
+        );
+        if (created.status !== "PUBLISHED") {
+          created = await apiRequest<Assignment>(
+            `/instructor/assignments/${encodeURIComponent(created.id)}/publish`,
+            {
+              method: "POST",
+              roleCode: session.roleCode,
+            },
+          );
+        }
+        setSelectedExamId("");
+        setSearchQuery("");
+        setSelectedAssignment(created);
+        await loadClassData();
+        notify(
+          `Đã tạo và phát hành bài tập tự luận '${created.title}' gồm ${selectedQuestions.length} câu (tổng ${resolvedTotalScore} điểm).`,
+          "success",
+        );
+        return true;
+      } catch (error) {
+        notify(error instanceof Error ? error.message : "Không thể tạo bài tập tự luận.", "error");
+        return false;
+      } finally {
+        setExamSaving(false);
+      }
+    }
+
     if (!Number.isInteger(manualExamDuration) || manualExamDuration < 1) {
       notify("Thời lượng đề thi phải là số phút nguyên dương.", "error");
       return false;
     }
-    if (!selectedQuestions.length || selectedQuestions.some((question) => question.status !== "PUBLISHED")) {
-      notify("Chỉ được tạo đề từ câu hỏi đã xuất bản.", "error");
-      return false;
-    }
-    const openAt = new Date();
-    const closeAt = manualExamDueAt ? new Date(manualExamDueAt) : new Date(openAt.getTime() + 7 * 86400000);
-    if (!Number.isFinite(closeAt.getTime()) || closeAt <= openAt) {
-      notify("Hạn đóng đề thi phải hợp lệ và muộn hơn thời điểm mở đề.", "error");
+    if (selectedQuestions.some((question) => question.type === "Tự luận")) {
+      notify("Đề trắc nghiệm chỉ sử dụng câu hỏi trắc nghiệm. Hãy bỏ chọn câu tự luận.", "error");
       return false;
     }
 
@@ -1897,18 +2068,24 @@ export function InstructorClassWorkspace({
           title: trimmedTitle,
           questionIds: selectedQuestions.map((question) => question.id),
           durationMinutes: manualExamDuration,
-          totalScore: 10,
+          totalScore: resolvedTotalScore,
           openAt: openAt.toISOString(),
           closeAt: closeAt.toISOString(),
           attemptLimit: 1,
           shuffleQuestions,
+          aiTutorEnabled: manualExamTutorEnabled,
+          showAnswersAfterSubmit: manualExamShowAnswers,
+          scoreAllocations: selectedQuestions.map((question, idx) => ({
+            questionId: question.id,
+            score: resolvedScores[idx]!,
+          })),
         }),
       });
       if (!created?.id) throw new Error("Máy chủ không trả về đề thi vừa tạo.");
       const published = created;
       selectCreatedExam(published);
       await loadClassData();
-      notify("Đã tạo và phát hành đề thi '" + published.title + "' gồm " + selectedQuestions.length + " câu.", "success");
+      notify("Đã tạo và phát hành đề thi '" + published.title + "' gồm " + selectedQuestions.length + " câu (tổng " + resolvedTotalScore + " điểm).", "success");
       return true;
     } catch (error) {
       notify(error instanceof Error ? error.message : "Không thể tạo đề thi.", "error");
@@ -1929,16 +2106,18 @@ export function InstructorClassWorkspace({
       notify("Một số câu hỏi không còn trong ngân hàng. Hãy chọn lại.", "error");
       return;
     }
-    if (await persistAndCacheExam(manualExamTitle, selected)) {
+    if (await persistAndCacheExam(manualExamTitle, selected, false, manualExamQuestionScores)) {
       setManualExamModalOpen(false);
       setManualExamTitle("");
       setManualExamSelectedQuestions([]);
+      setManualExamQuestionScores({});
+      setManualExamCustomScored(false);
     }
   };
 
-  /** Chọn đúng số câu theo ma trận từ nhóm PUBLISHED và kiểm tra đủ nguồn theo từng mức. */
+  /** Chọn đúng số câu theo ma trận từ nhóm PUBLISHED cùng loại bài và kiểm tra đủ nguồn theo từng mức. */
   const handleTriggerAiCriteriaSelection = () => {
-    const pool = filterClassQuestions(publishedClassQuestions, aiCriteriaScope);
+    const pool = scopedPublishedBankQuestions;
     const ratios = [aiRatioBasic, aiRatioMedium, aiRatioHard, aiRatioVeryHard];
     if (!Number.isInteger(aiCriteriaQuestionCount) || aiCriteriaQuestionCount < 1 ||
       ratios.some((ratio) => !Number.isFinite(ratio) || ratio < 0) ||
@@ -1973,7 +2152,15 @@ export function InstructorClassWorkspace({
       }
       picked.push(...available.slice(0, group.count));
     }
-    setAiCriteriaPreviewList(shuffleQuestionPool(picked));
+    const shuffledPicked = shuffleQuestionPool(picked);
+    setAiCriteriaPreviewList(shuffledPicked);
+    setManualExamCustomScored(false);
+    setManualExamQuestionScores(
+      buildEqualBankScoreMap(
+        shuffledPicked.map((q) => q.id),
+        manualExamTargetScore,
+      ),
+    );
     notify("Đã chọn đủ " + picked.length + " câu theo ma trận độ khó. Hãy xem trước trước khi tạo đề.", "success");
   };
 
@@ -1988,16 +2175,18 @@ export function InstructorClassWorkspace({
       setAiCriteriaPreviewList([]);
       return;
     }
-    if (await persistAndCacheExam(manualExamTitle, aiCriteriaPreviewList)) {
+    if (await persistAndCacheExam(manualExamTitle, aiCriteriaPreviewList, false, manualExamQuestionScores)) {
       setManualExamModalOpen(false);
       setManualExamTitle("");
       setAiCriteriaPreviewList([]);
+      setManualExamQuestionScores({});
+      setManualExamCustomScored(false);
     }
   };
 
-  /** Bốc đủ số câu từ câu hỏi đã xuất bản và tạo đề thi thật. */
+  /** Bốc đủ số câu từ câu hỏi đã xuất bản đúng loại đề đã chọn và tạo đề thi / bài tự luận thật. */
   const handleCreateExamRandom = async () => {
-    const pool = filterClassQuestions(publishedClassQuestions, randomTypeScope);
+    const pool = scopedPublishedBankQuestions;
     if (!Number.isInteger(randomQuestionCount) || randomQuestionCount < 1 || pool.length < randomQuestionCount) {
       notify("Ngân hàng chưa có đủ câu hỏi đã xuất bản theo phạm vi yêu cầu.", "error");
       return;
@@ -2386,12 +2575,22 @@ export function InstructorClassWorkspace({
 
             {/* Thông tin lớp học */}
             <div className="border-b border-slate-100 dark:border-slate-800 pb-3 mb-3">
-              <h1 className="text-sm font-bold text-slate-900 dark:text-slate-100 line-clamp-1" title={item.name || item.code}>
-                {item.name || item.code}
-              </h1>
-              <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                Mã lớp: <strong className="text-blue-600 dark:text-blue-400">{item.code}</strong>
-              </p>
+              <div className="flex items-center gap-2.5">
+                <ClassAvatar
+                  avatarUrl={item.avatarUrl}
+                  name={item.name || item.code}
+                  sizeClass="size-10"
+                  iconSize={18}
+                />
+                <div className="min-w-0 flex-1">
+                  <h1 className="text-sm font-bold text-slate-900 dark:text-slate-100 line-clamp-1" title={item.name || item.code}>
+                    {item.name || item.code}
+                  </h1>
+                  <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                    Mã lớp: <strong className="text-blue-600 dark:text-blue-400">{item.code}</strong>
+                  </p>
+                </div>
+              </div>
 
               {/* Chia sẻ lớp học */}
               <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
@@ -2502,172 +2701,21 @@ export function InstructorClassWorkspace({
 
         {/* TAB 3: THÀNH VIÊN */}
         {activeTab === "members" && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <h2 className="text-xl font-extrabold text-slate-900 dark:text-slate-100">
-                  Thành viên lớp học ({learners.length} học sinh)
-                </h2>
-                <p className="text-xs text-slate-500">Danh sách học sinh và giáo viên phụ trách trong lớp</p>
-              </div>
-              <div className="relative w-64">
-                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                <input
-                  type="text"
-                  placeholder="Tìm học sinh theo tên/email..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
-                />
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 overflow-hidden shadow-xs">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 uppercase font-extrabold text-[10px]">
-                  <tr>
-                    <th className="px-4 py-3">Họ và tên</th>
-                    <th className="px-4 py-3">Email</th>
-                    <th className="px-4 py-3">Vai trò</th>
-                    <th className="px-4 py-3">Trạng thái</th>
-                    <th className="px-4 py-3 text-right">Nhắn tin</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {/* Giáo viên */}
-                  <tr className="bg-blue-50/40 dark:bg-blue-950/20">
-                    <td className="px-4 py-3 font-bold flex items-center gap-2">
-                      <UserAvatar name={session.user.name} className="size-6 text-[10px]" />
-                      <span>{session.user.name}</span>
-                    </td>
-                    <td className="px-4 py-3 text-slate-500">{session.user.email}</td>
-                    <td className="px-4 py-3">
-                      <span className="px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-bold text-[10px]">
-                        Giảng viên chính
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-emerald-600 font-bold">Phụ trách</td>
-                    <td className="px-4 py-3 text-right text-slate-400">—</td>
-                  </tr>
-
-                  {/* Học sinh */}
-                  {learners
-                    .filter((l) => !searchQuery || l.displayName.toLowerCase().includes(searchQuery.toLowerCase()))
-                    .map((l) => (
-                      <tr key={l.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                        <td className="px-4 py-3 font-medium flex items-center gap-2">
-                          <UserAvatar name={l.displayName} className="size-6 text-[10px]" />
-                          <span>{l.displayName}</span>
-                        </td>
-                        <td className="px-4 py-3 text-slate-500">{l.email}</td>
-                        <td className="px-4 py-3 text-slate-500">Học sinh</td>
-                        <td className="px-4 py-3 text-emerald-600 font-bold">Đang học</td>
-                        <td className="px-4 py-3 text-right">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              window.dispatchEvent(
-                                new CustomEvent("open-mini-chat", {
-                                  detail: {
-                                    id: l.id,
-                                    name: l.displayName,
-                                    role: "LEARNER",
-                                  },
-                                }),
-                              );
-                            }}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-600 dark:text-blue-400 text-xs font-bold transition-colors cursor-pointer shrink-0"
-                            title={`Nhắn tin với ${l.displayName}`}
-                          >
-                            <MessageCircle size={14} />
-                            <span>Nhắn tin</span>
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <InstructorMembersTab
+            instructorName={session.user.name}
+            instructorEmail={session.user.email}
+            learners={learners}
+          />
         )}
 
         {/* TAB 4: VAI TRÒ (THÊM ĐỒNG GIÁO VIÊN ĐỂ CHẤM ĐIỂM) */}
         {activeTab === "roles" && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-xl font-extrabold text-slate-900 dark:text-slate-100">
-                  Vai trò & Phân quyền giảng dạy
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Danh sách giảng viên được phân công. Việc thêm, gỡ hoặc đổi giảng viên chính do quản lý trung tâm thực hiện.
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-3">
-              {/* Giảng viên chính */}
-              <div className="rounded-2xl border border-blue-200 dark:border-blue-800/60 bg-blue-50/40 dark:bg-blue-950/20 p-4 flex items-center justify-between shadow-xs">
-                <div className="flex items-center gap-3">
-                  <UserAvatar name={session.user.name} className="size-10" />
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <strong className="text-xs font-bold">{session.user.name}</strong>
-                      <span className="px-2 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-bold">
-                        Giảng viên chính (Primary)
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-500">{session.user.email}</p>
-                  </div>
-                </div>
-                <span className="text-xs font-bold text-blue-600 dark:text-blue-400">Toàn quyền</span>
-              </div>
-
-              {/* Các đồng giáo viên hiện có */}
-              {instructors
-                .filter((ins) => ins.instructorId !== session.user.id)
-                .map((ins, idx) => (
-                  <div
-                    key={idx}
-                    className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 flex items-center justify-between shadow-xs"
-                  >
-                    <div className="flex items-center gap-3">
-                      <UserAvatar name={ins.displayName || "Đồng giáo viên"} className="size-10" />
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <strong className="text-xs font-bold">{ins.displayName || "Đồng giáo viên"}</strong>
-                          <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[10px] font-bold">
-                            {ins.role === "ASSISTANT" ? "Trợ giảng" : "Đồng giáo viên"}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-slate-500">{ins.email || "Chưa có email"}</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          window.dispatchEvent(
-                            new CustomEvent("open-mini-chat", {
-                              detail: {
-                                id: ins.instructorId,
-                                name: ins.displayName || "Đồng giáo viên",
-                                role: "INSTRUCTOR",
-                              },
-                            }),
-                          );
-                        }}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-600 dark:text-blue-400 text-xs font-bold transition-colors cursor-pointer shrink-0"
-                        title={`Nhắn tin với ${ins.displayName || "Đồng giáo viên"}`}
-                      >
-                        <MessageCircle size={14} />
-                        <span>Nhắn tin</span>
-                      </button>
-                    </div>
-                  </div>
-                ))}
-            </div>
-          </div>
+          <InstructorRolesTab
+            currentUserId={session.user.id}
+            currentUserName={session.user.name}
+            currentUserEmail={session.user.email}
+            instructors={instructors}
+          />
         )}
 
         {/* TAB 5: BÀI TẬP (HỖ TRỢ DANH SÁCH 3 CỘT VÀ XEM CHI TIẾT BẢNG ĐIỂM CHO CẢ TRẮC NGHIỆM & TỰ LUẬN) */}
@@ -2675,6 +2723,7 @@ export function InstructorClassWorkspace({
           <>
             {assignmentViewMode === "detail" && selectedWork ? (
               <ClassWorkDetailView
+                key={selectedWork.id}
                 work={
                   selectedClassExam
                     ? { kind: "EXAM", exam: selectedClassExam }
@@ -2684,12 +2733,6 @@ export function InstructorClassWorkspace({
                 locale={locale}
                 learners={learners}
                 submissions={selectedSubmissions}
-                subTab={assignmentDetailSubTab}
-                onChangeSubTab={setAssignmentDetailSubTab}
-                statusFilter={assignmentStatusFilter}
-                onChangeStatusFilter={setAssignmentStatusFilter}
-                studentSearch={assignmentStudentSearch}
-                onChangeStudentSearch={setAssignmentStudentSearch}
                 changingWork={changingWork}
                 onBack={() => setAssignmentViewMode("list")}
                 onOpenPreviewModal={openWorkPreview}
@@ -2857,7 +2900,10 @@ export function InstructorClassWorkspace({
                           .map(work => {
                             const exam = "attemptLimit" in work;
                             const isSelected = selectedWork?.id === work.id;
-                            const submittedCount = new Set((submissionsByAssignment[work.id] ?? []).map(submission => submission.learnerId)).size;
+                            const loadedSubmissions = submissionsByAssignment[work.id];
+                            const submittedCount = loadedSubmissions
+                              ? new Set(loadedSubmissions.map((submission) => submission.learnerId)).size
+                              : (!exam && typeof work.submissionCount === "number" ? work.submissionCount : 0);
                             return (
                               <button type="button"
                                 key={work.id}
@@ -2928,10 +2974,7 @@ export function InstructorClassWorkspace({
 
                           <button
                             type="button"
-                            onClick={() => {
-                              setAssignmentDetailSubTab("gradebook");
-                              setAssignmentViewMode("detail");
-                            }}
+                            onClick={() => setAssignmentViewMode("detail")}
                             aria-label="Xem chi tiết"
                             title="Xem bảng điểm cả bài tập"
                             className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-xl border border-indigo-200 dark:border-indigo-900/60 bg-indigo-50/60 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-xs font-bold transition-colors cursor-pointer"
@@ -3001,927 +3044,130 @@ export function InstructorClassWorkspace({
 
         {/* Bảng điểm theo dữ liệu thật từ API lớp học. */}
         {activeTab === "gradebook" && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <h2 className="text-xl font-extrabold text-slate-900 dark:text-slate-100">
-                  Bảng điểm tổng hợp ({item.name})
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Điểm thi, điểm bài tập và trạng thái chấm bài được tổng hợp từ hệ thống.
-                </p>
-              </div>
-              <div className="flex items-center gap-3">
-                <div className="relative w-64">
-                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                  <input
-                    type="text"
-                    placeholder="Tìm theo tên hoặc email..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-9 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => exportGradebookCsv(gradebook, item.name)}
-                  className="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5 cursor-pointer shadow-xs"
-                >
-                  <Download size={14} />
-                  <span>Xuất CSV</span>
-                </button>
-              </div>
-            </div>
-            <ClassGradebookTable
-              rows={gradebook.filter(
-                (row) => !searchQuery || `${row.learnerName} ${row.learnerEmail}`.toLowerCase().includes(searchQuery.toLowerCase()),
-              )}
-              emptyMessage={searchQuery ? "Không tìm thấy học sinh phù hợp." : "Chưa có dữ liệu bảng điểm."}
-            />
-          </div>
+          <InstructorGradebookTab
+            classId={item.id}
+            roleCode={session.roleCode}
+            className={item.name}
+            gradebook={gradebook}
+            assessments={gradebookAssessments}
+            onRefreshGradebook={() => void loadClassGradebookTab(true)}
+          />
         )}
-        {/* TAB 7: BÀI GIẢNG (GIAO DIỆN 3 CỘT MASTER-DETAIL CHUẨN ẢNH 1 ĐỒNG BỘ VỚI HỌC SINH + TÍNH NĂNG GIẢNG VIÊN) */}
+        {/* TAB 7: BÀI GIẢNG */}
         {activeTab === "lectures" && (
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs overflow-hidden">
-            {/* Header tiêu đề danh mục */}
-            <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
-              <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                  Bài giảng
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Video bài học chuyên đề, slide trình chiếu và audio ghi âm theo chương mục.
-                </p>
-              </div>
-              {canManageClassContent && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const defaultFolder =
-                      customLectureFolders.includes(selectedLectureFolder)
-                        ? selectedLectureFolder
-                        : (customLectureFolders[0] ?? "");
-                    setLectureFormFolder(defaultFolder);
-                    setLectureFormVisibility("PUBLISHED");
-                    setAddLectureModalOpen(true);
-                  }}
-                  className="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
-                >
-                  <Plus size={14} />
-                  <span>Thêm bài giảng</span>
-                </button>
-              )}
-            </div>
-
-            {/* Khung 3 cột Master-Detail chuẩn Ảnh 1 */}
-            <div className="flex flex-col lg:flex-row min-h-[580px]">
-              {/* CỘT 1: CÂY THƯ MỤC (~220px) */}
-              <div className="w-full lg:w-56 shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-800 p-3.5 space-y-3 bg-slate-50/50 dark:bg-slate-900/40">
-                <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200 pb-2 border-b border-slate-200/60 dark:border-slate-800/60">
-                  <span>Thư mục</span>
-                  <div className="flex items-center gap-1.5">
-                    {canManageClassContent && (
-                      <button
-                        type="button"
-                        onClick={() => setShowNewFolderModal(true)}
-                        className="text-blue-600 dark:text-blue-400 hover:underline text-[11px] font-bold cursor-pointer"
-                        title="Tạo thư mục mới"
-                      >
-                        + Tạo
-                      </button>
-                    )}
-                    <SlidersHorizontal size={14} className="text-slate-400" />
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedLectureFolder("__ALL__")}
-                    className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors text-left cursor-pointer ${
-                      selectedLectureFolder === "__ALL__"
-                        ? "text-blue-600 dark:text-blue-400 font-bold bg-blue-50/80 dark:bg-blue-950/50"
-                        : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60"
-                    }`}
-                  >
-                    <Folder
-                      size={16}
-                      className={
-                        selectedLectureFolder === "__ALL__"
-                          ? "text-blue-600 fill-blue-500/20"
-                          : "text-slate-400"
-                      }
-                    />
-                    <span className="truncate">Tất cả bài giảng</span>
-                  </button>
-
-                  {lectureFolders.map((folderName) => (
-                    <ClassFolderEntry
-                      key={folderName}
-                      name={folderName}
-                      expanded={lectureFolderExpanded[folderName] ?? true}
-                      selected={selectedLectureFolder === folderName}
-                      onSelect={() => setSelectedLectureFolder(folderName)}
-                      onToggle={() => setLectureFolderExpanded((prev) => ({ ...prev, [folderName]: !(lectureFolderExpanded[folderName] ?? true) }))}
-                      toggleCursor
-                    />
-                  ))}
-                </div>
-              </div>
-
-              {/* CỘT 2: DANH SÁCH BÀI GIẢNG (FLEX-1 CHUẨN ẢNH 1) */}
-              <div className="flex-1 min-w-0 border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-800 p-4 space-y-3">
-                <div className="flex items-center gap-2">
-                  <div className="relative flex-1">
-                    <input
-                      type="text"
-                      value={lectureSearch}
-                      onChange={(e) => setLectureSearch(e.target.value)}
-                      placeholder="Tìm kiếm bài giảng..."
-                      className="w-full pl-3 pr-8 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:border-blue-500"
-                    />
-                    <Search
-                      size={14}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
-                    />
-                  </div>
-
-                  <div className="relative">
-                    <select
-                      value={lectureSort}
-                      onChange={(e) => setLectureSort(e.target.value as "alpha" | "newest" | "type")}
-                      className="appearance-none py-1.5 pl-3 pr-7 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
-                    >
-                      <option value="newest">Mới nhất</option>
-                      <option value="alpha">Tên A-Z</option>
-                      <option value="type">Loại tệp</option>
-                    </select>
-                    <ChevronDown
-                      size={13}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  {filteredLectures.length === 0 ? (
-                    <div className="py-12 text-center space-y-2">
-                      <Video size={32} className="mx-auto text-slate-300 dark:text-slate-600" />
-                      <p className="text-xs text-slate-400">Không có bài giảng nào trong thư mục này</p>
-                    </div>
-                  ) : (
-                    filteredLectures.map((lec) => {
-                      const isSelected = (activeLectureItem?.id || filteredLectures[0]?.id) === lec.id;
-                      return (
-                          <div
-                          key={lec.id}
-                          onClick={() => setSelectedLectureId(lec.id)}
-                            onDoubleClick={() => setSelectedLectureForPage(lec)}
-                            title="Bấm đúp để xem bài giảng"
-                          className={`flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer ${
-                            isSelected
-                              ? "bg-purple-50/70 dark:bg-purple-950/30 border-purple-400 dark:border-purple-500 shadow-2xs"
-                              : "bg-white dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 hover:border-purple-300 dark:hover:border-purple-800"
-                          }`}
-                        >
-                          <div className="flex items-center gap-3 min-w-0 flex-1 pr-3">
-                            <div className={`size-8 rounded-lg text-white font-bold text-xs uppercase flex items-center justify-center shrink-0 shadow-xs ${
-                              lec.fileType === "mp4"
-                                ? "bg-purple-600"
-                                : lec.fileType === "mp3"
-                                  ? "bg-amber-600"
-                                  : "bg-rose-600"
-                            }`}>
-                              {lec.fileType}
-                            </div>
-                            <div className="min-w-0 flex-1 space-y-1">
-                              <div className="flex items-center gap-2">
-                                <strong className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 block truncate">
-                                  {lec.title}
-                                </strong>
-                                {lec.visibility === "HIDDEN" && (
-                                  <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                                    <EyeOff size={11} />
-                                    <span>Đã ẩn</span>
-                                  </span>
-                                )}
-                              </div>
-                              <div className="w-full max-w-[200px] h-1 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
-                                <div
-                                  className="h-full bg-purple-500 rounded-full"
-                                  style={{ width: `${lec.progressPercent || 0}%` }}
-                                />
-                              </div>
-                              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                                {lec.duration} · GV: {lec.teacher}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="shrink-0 text-right">
-                            <span className="text-[11px] font-bold text-purple-600 dark:text-purple-400">
-                              {lec.progressPercent ?? 0}% đã xem
-                            </span>
-                          </div>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-
-              {/* CỘT 3: CHI TIẾT BÀI GIẢNG (~320px CHUẨN ẢNH 1 + NÚT CHỈNH SỬA / XÓA BÀI GIẢNG) */}
-              <div className="w-full lg:w-80 shrink-0 p-5 space-y-4 bg-slate-50/20 dark:bg-slate-900/20 flex flex-col justify-between">
-                {activeLectureItem ? (
-                  <div className="space-y-4">
-                    {/* Tiêu đề bài giảng */}
-                    <div className="space-y-1">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400 block">
-                        Bài giảng
-                      </span>
-                      <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug">
-                        {activeLectureItem.title}
-                      </h4>
-                    </div>
-
-                    {/* Trạng thái hiển thị và Ngày đăng */}
-                    <div className="space-y-2 text-xs text-slate-600 dark:text-slate-400 py-2 border-t border-b border-slate-200/60 dark:border-slate-800/60">
-                      <div className="flex items-center justify-between">
-                        <span>Trạng thái</span>
-                        <span
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold ${
-                            activeLectureItem.visibility === "HIDDEN"
-                              ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-                              : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                          }`}
-                        >
-                          {activeLectureItem.visibility === "HIDDEN" ? (
-                            <>
-                              <EyeOff size={12} />
-                              <span>Đã ẩn</span>
-                            </>
-                          ) : (
-                            <>
-                              <Eye size={12} />
-                              <span>Đang hiển thị</span>
-                            </>
-                          )}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="flex items-center gap-1.5">
-                          <Calendar size={13} className="text-slate-400" />
-                          <span>Ngày đăng</span>
-                        </span>
-                        <span className="font-semibold text-slate-900 dark:text-slate-100">
-                          {activeLectureItem.uploadedAt}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Danh sách chức năng bài giảng: từng hàng 1 chức năng, tên trái - icon phải */}
-                    <div className="pt-2 space-y-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedLectureForPage(activeLectureItem)}
-                        className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
-                      >
-                        <span>Xem bài giảng</span>
-                        <Play size={15} className="shrink-0" />
-                      </button>
-
-                      {canManageClassContent && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void handleToggleResourceVisibility(
-                                activeLectureItem.id,
-                                activeLectureItem.visibility,
-                                activeLectureItem.title,
-                              )
-                            }
-                            className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-bold transition-colors cursor-pointer shadow-2xs"
-                          >
-                            <span>
-                              {activeLectureItem.visibility === "HIDDEN"
-                                ? "Hiển thị bài giảng"
-                                : "Ẩn bài giảng"}
-                            </span>
-                            {activeLectureItem.visibility === "HIDDEN" ? (
-                              <Eye size={15} className="shrink-0 text-emerald-600" />
-                            ) : (
-                              <EyeOff size={15} className="shrink-0 text-slate-500" />
-                            )}
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEditLecture(activeLectureItem)}
-                            className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-bold transition-colors cursor-pointer shadow-2xs"
-                          >
-                            <span>Chỉnh sửa</span>
-                            <Edit3 size={15} className="shrink-0" />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleOpenMoveItem(
-                                activeLectureItem.id,
-                                activeLectureItem.title,
-                                "LECTURE",
-                              )
-                            }
-                            className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-xs font-bold transition-colors cursor-pointer shadow-2xs"
-                          >
-                            <span>Di chuyển</span>
-                            <FolderInput size={15} className="shrink-0" />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleDeleteLecture(activeLectureItem.id, activeLectureItem.title)
-                            }
-                            className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-xs font-bold transition-colors cursor-pointer shadow-2xs"
-                          >
-                            <span>Xóa</span>
-                            <Trash2 size={15} className="shrink-0" />
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="py-12 text-center text-xs text-slate-400">
-                    Chọn một bài giảng để xem thông tin
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
+          <InstructorLecturesTab
+            lectures={lectures}
+            lectureFolders={lectureFolders}
+            selectedLectureFolder={selectedLectureFolder}
+            selectedLectureId={selectedLectureId}
+            canManageClassContent={canManageClassContent}
+            onSelectFolder={setSelectedLectureFolder}
+            onSelectLectureId={setSelectedLectureId}
+            onOpenLecturePage={setSelectedLectureForPage}
+            onOpenAddLecture={() => {
+              const defaultFolder = customLectureFolders.includes(selectedLectureFolder)
+                ? selectedLectureFolder
+                : (customLectureFolders[0] ?? "");
+              setLectureFormFolder(defaultFolder);
+              setLectureFormVisibility("PUBLISHED");
+              setAddLectureModalOpen(true);
+            }}
+            onOpenNewFolder={() => setShowNewFolderModal(true)}
+            onToggleVisibility={(id, visibility, title) => void handleToggleResourceVisibility(id, visibility, title)}
+            onEditLecture={handleOpenEditLecture}
+            onMoveLecture={(id, title) => handleOpenMoveItem(id, title, "LECTURE")}
+            onDeleteLecture={(id, title) => void handleDeleteLecture(id, title)}
+          />
         )}
 
-        {/* TAB 8: TÀI LIỆU (CẤU TRÚC 3 CỘT ĐỒNG BỘ 100% VỚI HỌC SINH + TÍNH NĂNG GIẢNG VIÊN) */}
+        {/* TAB 8: TÀI LIỆU */}
         {activeTab === "materials" && (
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs overflow-hidden">
-            {/* Header tiêu đề danh mục */}
-            <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
-              <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                  Tài liệu ({materialsList.length})
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Học liệu số, giáo trình và tài liệu tham khảo phân loại theo thư mục chuyên đề.
-                </p>
-              </div>
-              {canManageClassContent && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const defaultFolder =
-                      customMaterialFolders.includes(selectedMaterialFolder)
-                        ? selectedMaterialFolder
-                        : (customMaterialFolders[0] ?? "");
-                    setMaterialFormFolder(defaultFolder);
-                    setMaterialFormVisibility("PUBLISHED");
-                    setAddMaterialModalOpen(true);
-                  }}
-                  className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
-                >
-                  <UploadCloud size={14} />
-                  <span>Tải tài liệu</span>
-                </button>
-              )}
-            </div>
-
-            {/* Khung 3 cột Master-Detail */}
-            <div className="flex flex-col lg:flex-row min-h-[580px]">
-              {/* CỘT 1: CÂY THƯ MỤC (~220px) */}
-              <div className="w-full lg:w-56 shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-800 p-3.5 space-y-3 bg-slate-50/50 dark:bg-slate-900/40">
-                <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200 pb-2 border-b border-slate-200/60 dark:border-slate-800/60">
-                  <span>Thư mục</span>
-                  {canManageClassContent && (
-                    <button
-                      type="button"
-                      onClick={() => setShowNewFolderModal(true)}
-                      className="text-blue-600 dark:text-blue-400 hover:underline text-[11px] font-bold cursor-pointer"
-                    >
-                      + Tạo
-                    </button>
-                  )}
-                </div>
-
-                <div className="space-y-1">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedMaterialFolder("__ALL__")}
-                    className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors text-left cursor-pointer ${
-                      selectedMaterialFolder === "__ALL__"
-                        ? "text-blue-600 dark:text-blue-400 font-bold bg-blue-50/80 dark:bg-blue-950/50"
-                        : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60"
-                    }`}
-                  >
-                    <Folder
-                      size={16}
-                      className={
-                        selectedMaterialFolder === "__ALL__"
-                          ? "text-blue-600 fill-blue-500/20"
-                          : "text-slate-400"
-                      }
-                    />
-                    <span className="truncate">Tất cả tài liệu</span>
-                  </button>
-
-                  {materialFolders.map((folderName) => (
-                    <ClassFolderEntry
-                      key={folderName}
-                      name={folderName}
-                      expanded={materialFolderExpanded[folderName] ?? true}
-                      selected={selectedMaterialFolder === folderName}
-                      onSelect={() => setSelectedMaterialFolder(folderName)}
-                      onToggle={() => setMaterialFolderExpanded((prev) => ({ ...prev, [folderName]: !(materialFolderExpanded[folderName] ?? true) }))}
-                    />
-                  ))}
-                </div>
-              </div>
-
-              {/* CỘT 2: DANH SÁCH TÀI LIỆU (FLEX-1) */}
-              <div className="flex-1 min-w-0 border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-800 p-4 space-y-3">
-                <div className="flex items-center gap-2">
-                  <div className="relative flex-1">
-                    <input
-                      type="text"
-                      value={materialSearch}
-                      onChange={(e) => setMaterialSearch(e.target.value)}
-                      placeholder="Tìm kiếm tài liệu..."
-                      className="w-full pl-3 pr-8 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:border-blue-500"
-                    />
-                    <Search
-                      size={14}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
-                    />
-                  </div>
-
-                  <div className="relative">
-                    <select
-                      value={materialSort}
-                      onChange={(e) => setMaterialSort(e.target.value as "alpha" | "newest" | "type")}
-                      className="appearance-none py-1.5 pl-3 pr-7 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
-                    >
-                      <option value="alpha">Tên A-Z</option>
-                      <option value="type">Theo loại tệp</option>
-                      <option value="newest">Mới nhất</option>
-                    </select>
-                    <ChevronDown
-                      size={13}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  {filteredMaterials.length === 0 ? (
-                    <div className="py-12 text-center space-y-2">
-                      <Folder size={32} className="mx-auto text-slate-300 dark:text-slate-600" />
-                      <p className="text-xs text-slate-400">Không có tài liệu nào trong thư mục này</p>
-                    </div>
-                  ) : (
-                    filteredMaterials.map((mat) => {
-                      const isSelected = (activeMaterialItem?.id || filteredMaterials[0]?.id) === mat.id;
-                      return (
-                        <ClassMaterialRow
-                          key={mat.id}
-                          fileType={mat.fileType}
-                          title={mat.title}
-                          size={mat.size}
-                          uploadedAt={mat.uploadedAt}
-                          selected={isSelected}
-                          onSelect={() => setSelectedMaterialId(mat.id)}
-                          titleBadge={
-                            mat.visibility === "HIDDEN" ? (
-                              <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                                <EyeOff size={11} />
-                                <span>Đã ẩn</span>
-                              </span>
-                            ) : undefined
-                          }
-                        />
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-
-              {/* CỘT 3: CHI TIẾT TÀI LIỆU (~320px + NÚT CHỈNH SỬA / XÓA TÀI LIỆU) */}
-              <div className="w-full lg:w-80 shrink-0 p-4 space-y-4 bg-slate-50/20 dark:bg-slate-900/20 flex flex-col justify-between">
-                {activeMaterialItem ? (
-                  <div className="space-y-4">
-                    {/* Banner đen bo góc */}
-                    <div className="rounded-xl bg-slate-800 text-white py-2.5 px-4 flex items-center justify-center gap-2 shadow-sm">
-                      <FileText size={16} className="text-emerald-400" />
-                      <span className="text-sm font-bold">
-                        {activeMaterialItem.fileType.toUpperCase()} · {activeMaterialItem.size}
-                      </span>
-                    </div>
-
-                    <div>
-                      <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                        {activeMaterialItem.title}
-                      </h4>
-                    </div>
-
-                    <div className="space-y-2 text-xs">
-                      <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                        <span>Trạng thái</span>
-                        <span
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold ${
-                            activeMaterialItem.visibility === "HIDDEN"
-                              ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-                              : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                          }`}
-                        >
-                          {activeMaterialItem.visibility === "HIDDEN" ? (
-                            <>
-                              <EyeOff size={12} />
-                              <span>Đã ẩn</span>
-                            </>
-                          ) : (
-                            <>
-                              <Eye size={12} />
-                              <span>Đang hiển thị</span>
-                            </>
-                          )}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                        <span>Định dạng</span>
-                        <span className="font-semibold text-slate-900 dark:text-slate-100 uppercase">
-                          {activeMaterialItem.fileType}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                        <span>Dung lượng</span>
-                        <span className="font-semibold text-slate-900 dark:text-slate-100">
-                          {activeMaterialItem.size}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                        <span>Ngày tải lên</span>
-                        <span className="font-semibold text-slate-900 dark:text-slate-100">
-                          {activeMaterialItem.uploadedAt}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Danh sách chức năng tài liệu: từng hàng 1 chức năng, tên trái - icon phải */}
-                    <div className="pt-2 space-y-1.5">
-                      <button
-                        type="button"
-                        onClick={() => void handleDownloadMaterial(activeMaterialItem.id)}
-                        className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
-                      >
-                        <span>Tải xuống tài liệu</span>
-                        <Download size={15} className="shrink-0" />
-                      </button>
-
-                      {canManageClassContent && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void handleToggleResourceVisibility(
-                                activeMaterialItem.id,
-                                activeMaterialItem.visibility,
-                                activeMaterialItem.title,
-                              )
-                            }
-                            className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-bold transition-colors cursor-pointer shadow-2xs"
-                          >
-                            <span>
-                              {activeMaterialItem.visibility === "HIDDEN"
-                                ? "Hiển thị tài liệu"
-                                : "Ẩn tài liệu"}
-                            </span>
-                            {activeMaterialItem.visibility === "HIDDEN" ? (
-                              <Eye size={15} className="shrink-0 text-emerald-600" />
-                            ) : (
-                              <EyeOff size={15} className="shrink-0 text-slate-500" />
-                            )}
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEditMaterial(activeMaterialItem)}
-                            className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-bold transition-colors cursor-pointer shadow-2xs"
-                          >
-                            <span>Chỉnh sửa</span>
-                            <Edit3 size={15} className="shrink-0" />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleOpenMoveItem(
-                                activeMaterialItem.id,
-                                activeMaterialItem.title,
-                                "MATERIAL",
-                              )
-                            }
-                            className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-xs font-bold transition-colors cursor-pointer shadow-2xs"
-                          >
-                            <span>Di chuyển</span>
-                            <FolderInput size={15} className="shrink-0" />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleDeleteMaterial(activeMaterialItem.id, activeMaterialItem.title)
-                            }
-                            className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-xs font-bold transition-colors cursor-pointer shadow-2xs"
-                          >
-                            <span>Xóa</span>
-                            <Trash2 size={15} className="shrink-0" />
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="py-12 text-center text-xs text-slate-400">
-                    Chọn một tài liệu để xem chi tiết
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
+          <InstructorMaterialsTab
+            materials={materialsList}
+            materialFolders={materialFolders}
+            selectedMaterialFolder={selectedMaterialFolder}
+            selectedMaterialId={selectedMaterialId}
+            canManageClassContent={canManageClassContent}
+            onSelectFolder={setSelectedMaterialFolder}
+            onSelectMaterialId={setSelectedMaterialId}
+            onOpenAddMaterial={() => {
+              const defaultFolder = customMaterialFolders.includes(selectedMaterialFolder)
+                ? selectedMaterialFolder
+                : (customMaterialFolders[0] ?? "");
+              setMaterialFormFolder(defaultFolder);
+              setMaterialFormVisibility("PUBLISHED");
+              setAddMaterialModalOpen(true);
+            }}
+            onOpenNewFolder={() => setShowNewFolderModal(true)}
+            onDownloadMaterial={(id) => void handleDownloadMaterial(id)}
+            onToggleVisibility={(id, visibility, title) => void handleToggleResourceVisibility(id, visibility, title)}
+            onEditMaterial={handleOpenEditMaterial}
+            onMoveMaterial={(id, title) => handleOpenMoveItem(id, title, "MATERIAL")}
+            onDeleteMaterial={(id, title) => void handleDeleteMaterial(id, title)}
+          />
         )}
 
         {/* TAB 9: NGÂN HÀNG CÂU HỎI LỚP HỌC */}
         {activeTab === "questions" && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between flex-wrap gap-3">
-              <div>
-                <h2 className="text-xl font-extrabold text-slate-900 dark:text-slate-100">
-                  Ngân hàng câu hỏi riêng lớp {item.name}
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Tổng hợp tất cả câu hỏi được tách tự động từ bài tập và đề kiểm tra trong lớp này
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setExamCreationMode("MANUAL");
-                    setManualExamTitle(t(`Đề kiểm tra lớp ${item.name} - ${new Date().toLocaleDateString(locale)}`));
-                    setManualExamModalOpen(true);
-                  }}
-                  className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
-                >
-                  <FileCheck2 size={15} />
-                  <span>Tạo đề</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleOpenCreationHub("QUESTION")}
-                  className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
-                >
-                  <Plus size={15} />
-                  <span>Soạn câu hỏi mới</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Thanh phân loại Trắc nghiệm / Tự luận và Tìm kiếm */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs">
-              <div className="flex items-center gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 text-xs font-bold">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuestionBankTab("ALL");
-                    resetQuestionPage();
-                  }}
-                  className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
-                    questionBankTab === "ALL"
-                      ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-2xs font-extrabold"
-                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-                  }`}
-                >
-                  <span>Tất cả</span>
-                  <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-slate-200 dark:bg-slate-600 text-slate-700 dark:text-slate-200 font-bold">
-                    {questionSummary.total}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuestionBankTab("MULTIPLE_CHOICE");
-                    resetQuestionPage();
-                  }}
-                  className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
-                    questionBankTab === "MULTIPLE_CHOICE"
-                      ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-2xs font-extrabold"
-                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-                  }`}
-                >
-                  <span>Trắc nghiệm</span>
-                  <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-bold">
-                    {questionSummary.multipleChoice}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuestionBankTab("ESSAY");
-                    resetQuestionPage();
-                  }}
-                  className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
-                    questionBankTab === "ESSAY"
-                      ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-2xs font-extrabold"
-                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-                  }`}
-                >
-                  <span>Tự luận</span>
-                  <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 font-bold">
-                    {questionSummary.essay}
-                  </span>
-                </button>
-              </div>
-
-              {/* Ô tìm kiếm và lọc độ khó */}
-              <div className="flex items-center gap-2">
-                <div className="relative flex-1 sm:w-60">
-                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="text"
-                    placeholder="Tìm câu hỏi, nguồn..."
-                    value={questionBankSearch}
-                    onChange={(e) => {
-                      setQuestionBankSearch(e.target.value);
-                      resetQuestionPage();
-                    }}
-                    className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100"
-                  />
-                </div>
-
-                <select
-                  value={questionBankDifficulty}
-                  onChange={(e) => {
-                    setQuestionBankDifficulty(e.target.value);
-                    resetQuestionPage();
-                  }}
-                  className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-slate-100"
-                >
-                  <option value="ALL">Tất cả độ khó</option>
-                  <option value="Cơ bản">Cơ bản</option>
-                  <option value="Thông hiểu">Thông hiểu</option>
-                  <option value="Vận dụng">Vận dụng</option>
-                  <option value="Vận dụng cao">Vận dụng cao</option>
-                </select>
-              </div>
-            </div>
-
-            {questionBankError ? (
-              <div className="rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 p-4 flex items-center justify-between gap-3">
-                <p className="text-xs font-medium text-rose-700 dark:text-rose-300">{questionBankError}</p>
-                <button
-                  type="button"
-                  onClick={() => void loadClassQuestionBank()}
-                  className="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 cursor-pointer shrink-0"
-                >
-                  Thử lại
-                </button>
-              </div>
-            ) : null}
-
-            <div className="space-y-3">
-              {questionBankLoading && pagedClassQuestions.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-800 p-8 text-center">
-                  <p className="text-xs text-slate-500 font-medium">Đang tải ngân hàng câu hỏi...</p>
-                </div>
-              ) : pagedClassQuestions.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-800 p-8 text-center space-y-3">
-                  <FileQuestion size={32} className="mx-auto text-slate-400" />
-                  <p className="text-xs text-slate-500 font-medium">
-                    {questionSummary.total === 0
-                      ? "Chưa có câu hỏi nào trong ngân hàng riêng của lớp."
-                      : "Không tìm thấy câu hỏi nào phù hợp với bộ lọc hiện tại."}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => handleOpenCreationHub("QUESTION")}
-                    className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 cursor-pointer shadow-xs inline-flex items-center gap-1.5"
-                  >
-                    <Sparkles size={14} />
-                    <span>Khởi tạo câu hỏi bằng AI hoặc Thủ công</span>
-                  </button>
-                </div>
-              ) : (
-                pagedClassQuestions.map((q) => (
-                  <div
-                    key={q.id}
-                    className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-xs space-y-3 hover:border-slate-300 dark:hover:border-slate-700 transition"
-                  >
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900/60">
-                          {q.type}
-                        </span>
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-900/60">
-                          {q.difficulty}
-                        </span>
-                        <span className="text-[11px] text-slate-400 font-medium">
-                          Nguồn: <strong className="text-slate-600 dark:text-slate-300">{q.source}</strong>
-                        </span>
-                        <span className="text-[10px] text-slate-400">({q.createdAt})</span>
-                      </div>
-
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleOpenEditQuestion(q)}
-                          className="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-200 dark:border-slate-700 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition inline-flex items-center gap-1 cursor-pointer"
-                        >
-                          <Edit3 size={12} />
-                          <span>Chỉnh sửa</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    <QuestionRenderPreview
-                      content={q.content}
-                      options={q.options}
-                      correctOptionIndexes={q.correctAnswers}
-                      solution={q.solution}
-                    />
-                  </div>
-                ))
-              )}
-            </div>
-
-            <Pagination
-              page={questionDisplayPage}
-              pageSize={questionPageSize}
-              totalItems={questionTotalItems}
-              itemLabel="câu hỏi"
-              onPageChange={setQuestionPage}
-              onPageSizeChange={setQuestionPageSize}
-            />
-          </div>
+          <InstructorQuestionsTab
+            className={item.name}
+            questionBankTab={questionBankTab}
+            questionBankSearch={questionBankSearch}
+            questionBankDifficulty={questionBankDifficulty}
+            questionSummary={questionSummary}
+            questionBankLoading={questionBankLoading}
+            questionBankError={questionBankError}
+            pagedClassQuestions={pagedClassQuestions}
+            questionDisplayPage={questionDisplayPage}
+            questionPageSize={questionPageSize}
+            questionTotalItems={questionTotalItems}
+            onChangeTab={(nextTab) => {
+              setQuestionBankTab(nextTab);
+              resetQuestionPage();
+            }}
+            onSearchCommit={handleQuestionSearchCommit}
+            onChangeDifficulty={(nextDifficulty) => {
+              setQuestionBankDifficulty(nextDifficulty);
+              resetQuestionPage();
+            }}
+            onPageChange={setQuestionPage}
+            onPageSizeChange={setQuestionPageSize}
+            onRetry={() => void loadClassQuestionBank()}
+            onOpenCreateExam={() => {
+              const targetType = questionBankTab === "ESSAY" ? "ESSAY" : "MULTIPLE_CHOICE";
+              setOpenedFromCreationHub(false);
+              setBankBuilderAssignmentType(targetType);
+              setManualExamTargetScore(10);
+              setManualExamQuestionScores({});
+              setManualExamCustomScored(false);
+              setManualExamSelectedQuestions([]);
+              setManualExamSearch("");
+              setManualExamDifficulties([]);
+              setManualDifficultyDropdownOpen(false);
+              setAiCriteriaPreviewList([]);
+              setExamCreationMode("MANUAL");
+              setManualExamTitle(
+                t(
+                  targetType === "ESSAY"
+                    ? `Bài tập tự luận lớp ${item.name} - ${new Date().toLocaleDateString(locale)}`
+                    : `Đề kiểm tra lớp ${item.name} - ${new Date().toLocaleDateString(locale)}`,
+                ),
+              );
+              setManualExamModalOpen(true);
+            }}
+            onOpenCreateQuestion={() => handleOpenCreationHub("QUESTION")}
+            onEditQuestion={handleOpenEditQuestion}
+          />
         )}
 
-        {/* =========================================================================
-            TAB 10: CÀI ĐẶT LỚP HỌC (TÁCH BIỆT)
-            ========================================================================= */}
+        {/* TAB 10: CÀI ĐẶT LỚP HỌC (TÁCH BIỆT) */}
         {activeTab === "settings" && (
-          <div className="space-y-4">
-            <div>
-              <h2 className="text-xl font-extrabold text-slate-900 dark:text-slate-100">
-                Cài đặt lớp học ({item.name})
-              </h2>
-              <p className="text-xs text-slate-500">
-                Thông tin lớp do quản lý trung tâm quản lý
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-6 shadow-xs space-y-5">
-              <div className="space-y-4">
-                <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
-                  Thông tin lớp học
-                </h3>
-                <div className="grid grid-cols-2 gap-3 p-3.5 rounded-xl bg-slate-100/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/60 text-xs">
-                  <div>
-                    <span className="text-slate-400 block text-[10px] font-bold">TÊN LỚP</span>
-                    <strong className="text-slate-700 dark:text-slate-200">{item.name}</strong>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[10px] font-bold">MÃ LỚP CHÍNH THỨC</span>
-                    <strong className="text-slate-700 dark:text-slate-200">{item.code}</strong>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[10px] font-bold">KHÓA HỌC / HỌC PHẦN</span>
-                    <strong className="text-slate-700 dark:text-slate-200">{course?.name || item.courseId}</strong>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[10px] font-bold">KHỐI HỌC</span>
-                    <strong className="text-slate-700 dark:text-slate-200">{item.grade ? `Khối ${item.grade}` : "Chưa đặt"}</strong>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[10px] font-bold">MÔN HỌC</span>
-                    <strong className="text-slate-700 dark:text-slate-200">{item.subject || "Chưa đặt"}</strong>
-                  </div>
-                </div>
-                <p className="text-[11px] leading-relaxed text-slate-500">
-                  Tên, mô tả và quy định của lớp do quản lý trung tâm cập nhật. Số lượt làm bài, hạn nộp và việc cho nộp muộn được cấu hình trong từng đề thi hoặc bài tập.
-                </p>
-              </div>
-            </div>
-          </div>
+          <InstructorSettingsTab
+            item={item}
+            course={course}
+            roleCode={session.roleCode}
+            onClassUpdated={onClassUpdated}
+          />
         )}
       </main>
       </div>
@@ -4134,6 +3380,9 @@ export function InstructorClassWorkspace({
                       <button
                         type="button"
                         onClick={() => {
+                          setOpenedFromCreationHub(false);
+                          setAssignmentHubType(null);
+                          setBuilderInitialMethod(undefined);
                           setAddLectureModalOpen(false);
                           setAddAssignmentModalOpen(true);
                         }}
@@ -4167,10 +3416,16 @@ export function InstructorClassWorkspace({
       {addAssignmentModalOpen && (
         <AssignmentBuilderModal
           open
-          onClose={() => setAddAssignmentModalOpen(false)}
+          onClose={() => {
+            setAddAssignmentModalOpen(false);
+            setBuilderInitialMethod(undefined);
+            setOpenedFromCreationHub(false);
+          }}
+          onBackToHub={openedFromCreationHub ? handleReturnToCreationHub : undefined}
           targetClassName={item.name || item.code}
           targetClassEndAt={item.endAt}
           initialType={assignmentHubType ?? undefined}
+          initialMethod={builderInitialMethod}
           onSaveAssignment={handleSaveFromBuilder}
         />
       )}
@@ -4352,6 +3607,8 @@ export function InstructorClassWorkspace({
             totalScore: target.totalScore,
             closeAt: target.closeAt,
             questionScores: target.questionScores,
+            aiTutorEnabled: target.aiTutorEnabled,
+            showAnswersAfterSubmit: target.showAnswersAfterSubmit,
           });
         }}
         onEditExam={(target) => setEditingClassExam(target)}
@@ -4859,7 +4116,7 @@ export function InstructorClassWorkspace({
       )}
 
       {/* =========================================================================
-          MODAL HUB ĐIỀU PHỐI 5 PHƯƠNG THỨC TẠO BÀI TẬP & SOẠN CÂU HỎI
+          MODAL HUB ĐIỀU PHỐI TÁCH BẠCH LUỒNG TẠO BÀI TẬP & BỔ SUNG NGÂN HÀNG CÂU HỎI
           ========================================================================= */}
       {creationHubOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/80 backdrop-blur-xs">
@@ -4871,11 +4128,17 @@ export function InstructorClassWorkspace({
                   <span>
                     {creationTarget === "ASSIGNMENT"
                       ? `Tạo bài tập mới cho lớp ${item.name}`
-                      : `Soạn câu hỏi mới vào ngân hàng câu hỏi`}
+                      : `Thêm câu hỏi mới vào Ngân hàng câu hỏi`}
                   </span>
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  {creationTarget === "ASSIGNMENT" && !assignmentHubType ? "Chọn loại bài trước, sau đó chọn một trong 5 phương thức tạo bài." : "Chọn 1 trong 5 phương thức khởi tạo thông minh dưới đây:"}
+                  {creationTarget === "QUESTION"
+                    ? "Chọn phương thức bổ sung câu hỏi mới vào Ngân hàng câu hỏi của lớp:"
+                    : !assignmentHubType
+                      ? "Chọn loại bài trước, sau đó chọn một trong 5 phương thức tạo bài tương ứng."
+                      : assignmentHubType === "ESSAY"
+                        ? "Chọn 1 trong 5 phương thức tạo bài tập tự luận dưới đây:"
+                        : "Chọn 1 trong 5 phương thức tạo đề trắc nghiệm dưới đây:"}
                 </p>
               </div>
               <button
@@ -4887,119 +4150,244 @@ export function InstructorClassWorkspace({
               </button>
             </div>
 
-            {creationTarget === "ASSIGNMENT" && !assignmentHubType ? <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><button type="button" onClick={() => setAssignmentHubType("MULTIPLE_CHOICE")} className="rounded-2xl border-2 border-slate-200 p-5 text-left transition hover:border-blue-500 hover:bg-blue-50/50 dark:border-slate-800 dark:hover:bg-blue-950/30"><strong className="block text-sm font-bold text-slate-900 dark:text-slate-100">Trắc nghiệm</strong><span className="mt-1 block text-xs leading-relaxed text-slate-500">Chấm tự động, có phương án và đáp án đúng.</span></button><button type="button" onClick={() => setAssignmentHubType("ESSAY")} className="rounded-2xl border-2 border-slate-200 p-5 text-left transition hover:border-blue-500 hover:bg-blue-50/50 dark:border-slate-800 dark:hover:bg-blue-950/30"><strong className="block text-sm font-bold text-slate-900 dark:text-slate-100">Tự luận</strong><span className="mt-1 block text-xs leading-relaxed text-slate-500">Học viên viết câu trả lời hoặc nộp tệp để giáo viên chấm.</span></button></div> : <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {/* Danh sách 5 phương thức */}
-              {/* Cách 1: Tạo đề thủ công */}
-              <button
-                type="button"
-                onClick={() => {
-                  setCreationHubOpen(false);
-                  // Ở ngân hàng câu hỏi, cách 1 là soạn câu hỏi thủ công; ở bài tập là ghép đề từ ngân hàng.
-                  if (creationTarget === "QUESTION") setAuthoringModalOpen(true);
-                  else setManualExamModalOpen(true);
-                }}
-                className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-600 bg-white dark:bg-slate-800/60 hover:bg-blue-50/50 dark:hover:bg-blue-950/30 text-left transition space-y-2 cursor-pointer group shadow-2xs"
-              >
-                <div className="w-9 h-9 rounded-xl bg-blue-100 dark:bg-blue-900/60 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold group-hover:scale-105 transition-transform">
-                  <Edit3 size={18} />
-                </div>
-                <strong className="block text-xs font-bold text-slate-900 dark:text-slate-100">
-                    {creationTarget === "QUESTION" ? "1. Soạn câu hỏi thủ công" : "1. Tạo đề thủ công"}
-                </strong>
-                <p className="text-[11px] text-slate-500 leading-relaxed">
-                    {creationTarget === "QUESTION"
-                      ? "Nhập nội dung, phương án, đáp án và lời giải cho từng câu hỏi mới của ngân hàng."
-                      : "Chọn câu hỏi trong ngân hàng, sắp xếp thành đề thi và cấu hình thời lượng, hạn nộp."}
-                </p>
-              </button>
-
-              {/* Cách 2: Quét đề bằng AI OCR */}
-              <button
-                type="button"
-                onClick={() => {
-                  setCreationHubOpen(false);
-                  setScanModalOpen(true);
-                }}
-                className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-600 bg-white dark:bg-slate-800/60 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/30 text-left transition space-y-2 cursor-pointer group shadow-2xs"
-              >
-                <div className="w-9 h-9 rounded-xl bg-indigo-100 dark:bg-indigo-900/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold group-hover:scale-105 transition-transform">
-                  <Scan size={18} />
-                </div>
-                <strong className="block text-xs font-bold text-slate-900 dark:text-slate-100">
-                  2. Quét đề thông minh (AI OCR)
-                </strong>
-                <p className="text-[11px] text-slate-500 leading-relaxed">
-                  Tải ảnh đề thi chụp thực tế, AI tự động quét nhận diện và bóc tách toàn bộ câu hỏi đối chiếu với ảnh gốc.
-                </p>
-              </button>
-
-              {/* Cách 3: Tạo đề bằng AI */}
-              <button
-                type="button"
-                onClick={() => {
-                  setCreationHubOpen(false);
-                  setAiExamModalOpen(true);
-                }}
-                className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-emerald-400 dark:hover:border-emerald-600 bg-white dark:bg-slate-800/60 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/30 text-left transition space-y-2 cursor-pointer group shadow-2xs"
-              >
-                <div className="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-900/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold group-hover:scale-105 transition-transform">
-                  <Wand2 size={18} />
-                </div>
-                <strong className="block text-xs font-bold text-slate-900 dark:text-slate-100">
-                  3. Tạo đề bằng AI
-                </strong>
-                <p className="text-[11px] text-slate-500 leading-relaxed">
-                  Chỉ cần nhập môn học và chủ đề bài học, AI tự động sinh đề trắc nghiệm chuẩn kiến thức kèm lời giải đầy đủ.
-                </p>
-              </button>
-
-              {/* Cách 4: Soạn đề thi từ ngân hàng câu hỏi */}
-              <button
-                type="button"
-                onClick={() => {
-                  setCreationHubOpen(false);
-                  setManualExamModalOpen(true);
-                }}
-                className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-amber-400 dark:hover:border-amber-600 bg-white dark:bg-slate-800/60 hover:bg-amber-50/50 dark:hover:bg-amber-950/30 text-left transition space-y-2 cursor-pointer group shadow-2xs"
-              >
-                <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold group-hover:scale-105 transition-transform">
-                  <Layers size={18} />
-                </div>
-                <strong className="block text-xs font-bold text-slate-900 dark:text-slate-100">
-                  4. Soạn đề từ Ngân hàng câu hỏi
-                </strong>
-                <p className="text-[11px] text-slate-500 leading-relaxed">
-                  Chọn lọc từ các câu hỏi có sẵn trong ngân hàng để đóng gói thành bài kiểm tra 15p, 45p hoặc giữa kỳ.
-                </p>
-              </button>
-
-              {/* Cách 5: Tạo bài tập đa năng (AssignmentBuilderModal) */}
-              <button
-                type="button"
-                onClick={() => {
-                  setCreationHubOpen(false);
-                  setAddAssignmentModalOpen(true);
-                }}
-                className="p-4 rounded-2xl border border-blue-300 dark:border-blue-700 hover:border-blue-500 bg-linear-to-r from-blue-50/80 to-indigo-50/80 dark:from-blue-950/40 dark:to-indigo-950/40 text-left transition space-y-2 cursor-pointer group shadow-sm sm:col-span-2"
-              >
-                <div className="flex items-center gap-2">
-                  <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold group-hover:scale-105 transition-transform">
-                    <FileCheck2 size={18} />
+            {creationTarget === "QUESTION" ? (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenedFromCreationHub(true);
+                    setCreationHubOpen(false);
+                    setAuthoringModalOpen(true);
+                  }}
+                  className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-600 bg-white dark:bg-slate-800/60 hover:bg-blue-50/50 dark:hover:bg-blue-950/30 text-left transition space-y-2 cursor-pointer group shadow-2xs"
+                >
+                  <div className="w-9 h-9 rounded-xl bg-blue-100 dark:bg-blue-900/60 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold group-hover:scale-105 transition-transform">
+                    <Edit3 size={18} />
                   </div>
-                  <div>
-                    <strong className="block text-xs font-bold text-blue-900 dark:text-blue-100">
-                      5. Tạo bài tập đa năng (AI tách câu Word/PDF & Tự luận)
+                  <strong className="block text-xs font-bold text-slate-900 dark:text-slate-100">
+                    1. Soạn câu hỏi thủ công
+                  </strong>
+                  <p className="text-[11px] text-slate-500 leading-relaxed">
+                    Nhập nội dung, phương án, đáp án và mức độ khó cho từng câu hỏi mới lưu vào ngân hàng lớp.
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenedFromCreationHub(true);
+                    setCreationHubOpen(false);
+                    setScanTargetMode("BANK_ONLY");
+                    setScanModalOpen(true);
+                  }}
+                  className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-600 bg-white dark:bg-slate-800/60 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/30 text-left transition space-y-2 cursor-pointer group shadow-2xs"
+                >
+                  <div className="w-9 h-9 rounded-xl bg-indigo-100 dark:bg-indigo-900/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold group-hover:scale-105 transition-transform">
+                    <Scan size={18} />
+                  </div>
+                  <strong className="block text-xs font-bold text-slate-900 dark:text-slate-100">
+                    2. Quét câu hỏi từ ảnh (AI OCR)
+                  </strong>
+                  <p className="text-[11px] text-slate-500 leading-relaxed">
+                    Chọn tối đa 5 ảnh đề chụp thực tế, quét cộng dồn câu hỏi và chỉnh sửa trước khi nhập vào ngân hàng.
+                  </p>
+                </button>
+              </div>
+            ) : !assignmentHubType ? (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => setAssignmentHubType("MULTIPLE_CHOICE")}
+                  className="rounded-2xl border-2 border-slate-200 p-5 text-left transition hover:border-blue-500 hover:bg-blue-50/50 dark:border-slate-800 dark:hover:bg-blue-950/30 cursor-pointer"
+                >
+                  <strong className="block text-sm font-bold text-slate-900 dark:text-slate-100">
+                    Đề Trắc nghiệm
+                  </strong>
+                  <span className="mt-1 block text-xs leading-relaxed text-slate-500">
+                    Có phương án lựa chọn, chấm điểm tự động trên thang 10 điểm và hỗ trợ hỏi đáp AI dẫn dắt.
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAssignmentHubType("ESSAY")}
+                  className="rounded-2xl border-2 border-slate-200 p-5 text-left transition hover:border-blue-500 hover:bg-blue-50/50 dark:border-slate-800 dark:hover:bg-blue-950/30 cursor-pointer"
+                >
+                  <strong className="block text-sm font-bold text-slate-900 dark:text-slate-100">
+                    Đề Tự luận
+                  </strong>
+                  <span className="mt-1 block text-xs leading-relaxed text-slate-500">
+                    Học viên trình bày lời giải hoặc nộp tệp bài làm trên thang 10 điểm để giảng viên chấm.
+                  </span>
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50/70 px-3.5 py-2 text-xs dark:border-blue-900/60 dark:bg-blue-950/30">
+                  <span className="font-bold text-blue-800 dark:text-blue-200">
+                    Loại bài đang chọn:{" "}
+                    {assignmentHubType === "ESSAY" ? "Đề Tự luận" : "Đề Trắc nghiệm"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setAssignmentHubType(null)}
+                    className="inline-flex items-center gap-1 font-bold text-blue-600 hover:underline dark:text-blue-400 cursor-pointer"
+                  >
+                    <ArrowLeft size={13} />
+                    <span>Đổi loại đề</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {/* Cách 1: Soạn thủ công đúng theo loại đề */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenedFromCreationHub(true);
+                      setCreationHubOpen(false);
+                      setBuilderInitialMethod("MANUAL");
+                      setAddAssignmentModalOpen(true);
+                    }}
+                    className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-600 bg-white dark:bg-slate-800/60 hover:bg-blue-50/50 dark:hover:bg-blue-950/30 text-left transition space-y-2 cursor-pointer group shadow-2xs"
+                  >
+                    <div className="w-9 h-9 rounded-xl bg-blue-100 dark:bg-blue-900/60 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold group-hover:scale-105 transition-transform">
+                      <Edit3 size={18} />
+                    </div>
+                    <strong className="block text-xs font-bold text-slate-900 dark:text-slate-100">
+                      {assignmentHubType === "ESSAY"
+                        ? "1. Soạn đề tự luận thủ công"
+                        : "1. Soạn đề trắc nghiệm thủ công"}
                     </strong>
-                    <span className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold">
-                      Khuyến nghị cho bài tập tổng hợp và tự luận
-                    </span>
-                  </div>
+                    <p className="text-[11px] text-slate-500 leading-relaxed">
+                      {assignmentHubType === "ESSAY"
+                        ? "Tự nhập từng câu hỏi tự luận, đính kèm tệp đề (nếu có) và thiết lập hạn nộp."
+                        : "Tự nhập từng câu trắc nghiệm, phương án A–D, đáp án đúng và tự động chia đều 10 điểm."}
+                    </p>
+                  </button>
+
+                  {/* Cách 2: Quét ảnh bằng AI OCR tạo đề trực tiếp */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenedFromCreationHub(true);
+                      setCreationHubOpen(false);
+                      setScanTargetMode(assignmentHubType);
+                      setScanModalOpen(true);
+                    }}
+                    className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-600 bg-white dark:bg-slate-800/60 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/30 text-left transition space-y-2 cursor-pointer group shadow-2xs"
+                  >
+                    <div className="w-9 h-9 rounded-xl bg-indigo-100 dark:bg-indigo-900/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold group-hover:scale-105 transition-transform">
+                      <Scan size={18} />
+                    </div>
+                    <strong className="block text-xs font-bold text-slate-900 dark:text-slate-100">
+                      {assignmentHubType === "ESSAY"
+                        ? "2. Quét ảnh đề tự luận (AI OCR)"
+                        : "2. Quét ảnh đề trắc nghiệm (AI OCR)"}
+                    </strong>
+                    <p className="text-[11px] text-slate-500 leading-relaxed">
+                      {assignmentHubType === "ESSAY"
+                        ? "Quét cộng dồn tối đa 5 ảnh đề tự luận, sửa từng câu hỏi và lưu tạo trực tiếp thành bài tập."
+                        : "Quét cộng dồn tối đa 5 ảnh đề thi, sửa câu hỏi/đáp án, chia đều 10 điểm và lưu tạo thành bài tập."}
+                    </p>
+                  </button>
+
+                  {/* Cách 3: Tạo đề bằng AI có duyệt sửa */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenedFromCreationHub(true);
+                      setCreationHubOpen(false);
+                      setAiBuilderMode(assignmentHubType);
+                      setAiExamModalOpen(true);
+                    }}
+                    className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-emerald-400 dark:hover:border-emerald-600 bg-white dark:bg-slate-800/60 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/30 text-left transition space-y-2 cursor-pointer group shadow-2xs"
+                  >
+                    <div className="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-900/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold group-hover:scale-105 transition-transform">
+                      <Wand2 size={18} />
+                    </div>
+                    <strong className="block text-xs font-bold text-slate-900 dark:text-slate-100">
+                      {assignmentHubType === "ESSAY"
+                        ? "3. Tạo đề tự luận bằng AI"
+                        : "3. Tạo đề trắc nghiệm bằng AI"}
+                    </strong>
+                    <p className="text-[11px] text-slate-500 leading-relaxed">
+                      {assignmentHubType === "ESSAY"
+                        ? "Nhập môn học & chuyên đề để AI sinh câu tự luận nháp, xem & sửa từng câu trước khi phát hành."
+                        : "Nhập môn học & chuyên đề để AI sinh câu trắc nghiệm nháp, xem & sửa câu hỏi/đáp án trước khi phát hành."}
+                    </p>
+                  </button>
+
+                  {/* Cách 4: Đóng gói từ Ngân hàng câu hỏi đúng theo loại đề */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenedFromCreationHub(true);
+                      setBankBuilderAssignmentType(assignmentHubType);
+                      setManualExamTargetScore(10);
+                      setManualExamQuestionScores({});
+                      setManualExamCustomScored(false);
+                      setManualExamSelectedQuestions([]);
+                      setManualExamSearch("");
+                      setManualExamDifficulties([]);
+                      setManualDifficultyDropdownOpen(false);
+                      setAiCriteriaPreviewList([]);
+                      setExamCreationMode("MANUAL");
+                      setCreationHubOpen(false);
+                      setManualExamModalOpen(true);
+                    }}
+                    className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-amber-400 dark:hover:border-amber-600 bg-white dark:bg-slate-800/60 hover:bg-amber-50/50 dark:hover:bg-amber-950/30 text-left transition space-y-2 cursor-pointer group shadow-2xs"
+                  >
+                    <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold group-hover:scale-105 transition-transform">
+                      <Layers size={18} />
+                    </div>
+                    <strong className="block text-xs font-bold text-slate-900 dark:text-slate-100">
+                      {assignmentHubType === "ESSAY"
+                        ? "4. Chọn câu tự luận từ Ngân hàng"
+                        : "4. Chọn câu trắc nghiệm từ Ngân hàng"}
+                    </strong>
+                    <p className="text-[11px] text-slate-500 leading-relaxed">
+                      {assignmentHubType === "ESSAY"
+                        ? "Chỉ hiển thị và bốc các câu tự luận đã xuất bản trong ngân hàng để giao bài tập."
+                        : "Chỉ hiển thị và bốc các câu trắc nghiệm đã xuất bản trong ngân hàng thành đề 10 điểm."}
+                    </p>
+                  </button>
+
+                  {/* Cách 5: Tách đề từ tệp Word / PDF / TXT */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenedFromCreationHub(true);
+                      setCreationHubOpen(false);
+                      setBuilderInitialMethod("AI");
+                      setAddAssignmentModalOpen(true);
+                    }}
+                    className="p-4 rounded-2xl border border-blue-300 dark:border-blue-700 hover:border-blue-500 bg-linear-to-r from-blue-50/80 to-indigo-50/80 dark:from-blue-950/40 dark:to-indigo-950/40 text-left transition space-y-2 cursor-pointer group shadow-sm sm:col-span-2"
+                  >
+                    <div className="flex items-center gap-2">
+                      <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold group-hover:scale-105 transition-transform">
+                        <FileCheck2 size={18} />
+                      </div>
+                      <div>
+                        <strong className="block text-xs font-bold text-blue-900 dark:text-blue-100">
+                          {assignmentHubType === "ESSAY"
+                            ? "5. Tách đề tự luận từ tệp Word / PDF / TXT"
+                            : "5. Tách đề trắc nghiệm từ tệp Word / PDF / TXT"}
+                        </strong>
+                        <span className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold">
+                          {assignmentHubType === "ESSAY"
+                            ? "Tự động tách từng câu hỏi tự luận để giảng viên rà soát và đính kèm tệp đề"
+                            : "Hỗ trợ nhận diện bảng phương án, bảng đáp án cuối đề và tự động chia đều 10 điểm"}
+                        </span>
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                      {assignmentHubType === "ESSAY"
+                        ? "Tải tệp Word, PDF hoặc TXT có sẵn để bóc tách câu hỏi tự luận, chỉnh sửa nội dung và đính kèm tệp đề gốc."
+                        : "Tải tệp Word, PDF hoặc TXT có sẵn để tự tách câu hỏi, phương án, ghép đáp án và kiểm duyệt trước khi lưu."}
+                    </p>
+                  </button>
                 </div>
-                <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                  Tải tệp Word/PDF có sẵn để AI tự tách câu hỏi, hoặc tạo bài tập tự luận với rubric chấm điểm và cấu hình nộp bài nâng cao.
-                </p>
-              </button>
-            </div>}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -5184,304 +4572,81 @@ export function InstructorClassWorkspace({
               )}
             </div>
 
-            <div className="px-6 py-3 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2 bg-slate-50/50 dark:bg-slate-900/50">
-              <button
-                type="button"
-                onClick={() => {
-                  setAuthoringModalOpen(false);
-                  setAuthoringPreview(false);
-                }}
-                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-              >
-                Hủy
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveManualQuestion}
-                disabled={authoringSaving}
-                className="px-5 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 shadow-xs cursor-pointer disabled:opacity-50"
-              >
-                {authoringSaving ? "Đang lưu..." : "Lưu câu hỏi"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* =========================================================================
-          CÁCH 2: MODAL QUÉT ĐỀ THÔNG MINH BẰNG AI (OCR)
-          ========================================================================= */}
-      {scanModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/80 backdrop-blur-xs">
-          <div className="w-full max-w-4xl max-h-[90vh] overflow-hidden rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col animate-in fade-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800">
-              <div className="flex items-center gap-2">
-                <Scan size={18} className="text-indigo-600" />
-                <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100">
-                  Quét đề thi thông minh (AI OCR & Đối chiếu)
-                </h3>
+            <div className="px-6 py-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap justify-between items-center gap-2 bg-slate-50/50 dark:bg-slate-900/50">
+              <div>
+                {openedFromCreationHub && (
+                  <button
+                    type="button"
+                    disabled={authoringSaving}
+                    onClick={handleReturnToCreationHub}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+                  >
+                    <ArrowLeft size={14} />
+                    <span>Chọn cách thêm khác</span>
+                  </button>
+                )}
               </div>
-              <button
-                type="button"
-                onClick={() => setScanModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto p-6 grid md:grid-cols-2 gap-6">
-              {/* Cột trái: Tệp ảnh đề thi gốc */}
-              <div className="space-y-4 border-r border-slate-100 dark:border-slate-800 pr-0 md:pr-6 text-xs">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-600 block">
-                  Vùng 1: Ảnh chụp hoặc Tệp đề thi gốc
-                </span>
-
-                <div className="border-2 border-dashed border-indigo-200 dark:border-indigo-900/60 rounded-2xl p-6 text-center space-y-2 bg-indigo-50/20 dark:bg-indigo-950/20">
-                  <ImageIcon size={32} className="mx-auto text-indigo-500" />
-                  <p className="font-bold text-slate-700 dark:text-slate-200">
-                    {scanFile?.name ?? "Chưa chọn ảnh đề thi"}
-                  </p>
-                  <p className="text-[11px] text-slate-400">
-                    {scanFile ? (scanFile.size / 1024 / 1024).toFixed(2) + " MB" : "Chọn một ảnh đề thi để quét."}
-                  </p>
-                </div>
-
-                <div className="space-y-2">
-                  <label htmlFor="scan-exam-file" className="block text-xs font-bold text-slate-700 dark:text-slate-300">Ảnh đề thi (tối đa 12 MB):</label>
-                  <input id="scan-exam-file" type="file" accept="image/*"
-                    disabled={scanSaving || scanStatus === "SCANNING"}
-                    onChange={(event) => {
-                      setScanFile(event.target.files?.[0] ?? null);
-                      setScanStatus("IDLE");
-                      setScannedExamQuestions([]);
-                      setScanProviderLabel("");
-                    }}
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 p-2" />
-                  {scanProviderLabel && <p className="text-slate-500">Đã nhận diện bằng: {scanProviderLabel}</p>}
-                </div>
-
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={handleTriggerScanExam}
-                  disabled={scanStatus === "SCANNING" || scanSaving || !scanFile}
-                  className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs transition flex items-center justify-center gap-2 cursor-pointer shadow-xs disabled:opacity-50"
+                  onClick={() => {
+                    setAuthoringModalOpen(false);
+                    setAuthoringPreview(false);
+                    setOpenedFromCreationHub(false);
+                  }}
+                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                 >
-                  <Scan size={15} />
-                  <span>
-                    {scanStatus === "SCANNING" ? "Đang quét và bóc tách..." : "Bắt đầu quét AI"}
-                  </span>
+                  Hủy
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveManualQuestion}
+                  disabled={authoringSaving}
+                  className="px-5 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 shadow-xs cursor-pointer disabled:opacity-50"
+                >
+                  {authoringSaving ? "Đang lưu..." : "Lưu câu hỏi"}
                 </button>
               </div>
-
-              {/* Cột phải: Kết quả bóc tách câu hỏi & đáp án */}
-              <div className="space-y-3 text-xs overflow-y-auto max-h-[460px]">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-600 block">
-                    Vùng 2: Kết quả bóc tách ({scannedExamQuestions.length} câu)
-                  </span>
-                  <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950 px-2 py-0.5 rounded-full">
-                    {scanStatus === "DONE" ? "Cần kiểm tra đáp án" : "Chưa có kết quả"}
-                  </span>
-                </div>
-
-                <div className="space-y-3">
-                  {scannedExamQuestions.map((q, index) => (
-                    <div
-                      key={index}
-                      className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-850 space-y-2"
-                    >
-                      <RichText className="font-bold text-slate-800 dark:text-slate-200 [&>p:first-child]:mt-0 [&>p:last-child]:mb-0">
-                        {q.content}
-                      </RichText>
-                      <div className="grid grid-cols-2 gap-1.5 pt-1">
-                        {q.options.map((opt, optIdx) => {
-                          const prefix = String.fromCharCode(65 + optIdx);
-                          const isCorrect = q.correctAnswers.includes(opt);
-                          return (
-                            <button
-                              type="button"
-                              disabled={scanSaving}
-                              aria-pressed={isCorrect}
-                              onClick={() => setScannedExamQuestions((rows) => rows.map((row, position) => {
-                                if (position !== index) return row;
-                                const answers = row.type === "MULTIPLE_CHOICE"
-                                  ? (isCorrect ? row.correctAnswers.filter((value) => value !== opt) : [...row.correctAnswers, opt])
-                                  : [opt];
-                                return { ...row, correctAnswers: answers, answerSource: "Giảng viên đã chọn đáp án", warnings: row.warnings.filter((message) => !/đáp án/iu.test(message)) };
-                              }))}
-                              key={optIdx}
-                              className={`p-1.5 rounded-lg text-[11px] flex items-center gap-1.5 border ${
-                                isCorrect
-                                  ? "border-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 font-bold"
-                                  : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400"
-                              }`}
-                            >
-                              <span className="font-bold shrink-0">{prefix}.</span>
-                              <RichText className="min-w-0 flex-1 text-left leading-relaxed [&>p]:my-0 [&_*]:text-inherit">
-                                {opt}
-                              </RichText>
-                            </button>
-                          );
-                        })}
-                      </div>
-                      {q.answerSource && <p className="text-xs">{q.answerSource}</p>}
-                      {q.correctAnswers.length > 0 && <p className="text-[11px] text-emerald-700">Đáp án nhận diện: {q.correctAnswers.join("; ")}</p>}
-                      <p className="text-[11px] text-slate-500">Độ tin cậy: {Math.round(q.confidence * 100)}%</p>
-                      {q.warnings.map((warning, warningIndex) => <p key={warningIndex} className="text-[11px] text-amber-700">{warning}</p>)}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <div className="px-6 py-3 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2 bg-slate-50/50 dark:bg-slate-900/50">
-              <button
-                type="button"
-                onClick={() => setScanModalOpen(false)}
-                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                Đóng
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveScannedExam}
-                disabled={scanSaving || scanStatus !== "DONE" || !scannedExamQuestions.length}
-                className="px-4 py-2 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 text-xs font-bold hover:bg-indigo-100 transition cursor-pointer"
-              >
-                {scanSaving ? "Đang nhập..." : "Nhập câu hỏi vào ngân hàng"}
-              </button>
             </div>
           </div>
         </div>
       )}
 
       {/* =========================================================================
-          CÁCH 3: MODAL TẠO ĐỀ THÔNG MINH BẰNG AI
+          CÁCH 2: MODAL QUÉT ĐỀ THÔNG MINH BẰNG AI (OCR ĐA ẢNH & CHỈNH SỬA TRỰC QUAN)
           ========================================================================= */}
-      {aiExamModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/80 backdrop-blur-xs">
-          <div className="w-full max-w-2xl max-h-[90vh] overflow-hidden rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col animate-in fade-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800">
-              <div className="flex items-center gap-2">
-                <Wand2 size={18} className="text-emerald-600" />
-                <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100">
-                  Tạo đề thi trắc nghiệm bằng AI
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setAiExamModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg"
-              >
-                <X size={18} />
-              </button>
-            </div>
+      <SmartExamScanModal
+        open={scanModalOpen}
+        courseId={item.courseId}
+        roleCode={session.roleCode}
+        targetMode={scanTargetMode}
+        targetClassEndAt={item.endAt}
+        onClose={() => {
+          setScanModalOpen(false);
+          setOpenedFromCreationHub(false);
+        }}
+        onBackToHub={openedFromCreationHub ? handleReturnToCreationHub : undefined}
+        onImported={refreshQuestionData}
+        onSaveAssignment={handleSaveFromBuilder}
+      />
 
-            <div className="flex-1 overflow-y-auto p-6 space-y-4 text-xs">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Môn học:
-                  </label>
-                  <select
-                    value={aiSubject}
-                    onChange={(e) => setAiSubject(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 font-semibold"
-                  >
-                    <option value="Toán học">Toán học</option>
-                    <option value="Vật lý">Vật lý</option>
-                    <option value="Hóa học">Hóa học</option>
-                    <option value="Sinh học">Sinh học</option>
-                    <option value="Tiếng Anh">Tiếng Anh</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Chuyên đề / Bài học:
-                  </label>
-                  <input
-                    type="text"
-                    value={aiTopic}
-                    onChange={(e) => setAiTopic(e.target.value)}
-                    placeholder="Ví dụ: Hàm số, Hình học không gian..."
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Số lượng câu hỏi:
-                  </label>
-                  <select
-                    value={aiQuestionCount}
-                    onChange={(e) => setAiQuestionCount(Number(e.target.value))}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100"
-                  >
-                    <option value={5}>5 câu hỏi nhanh</option>
-                    <option value={10}>10 câu hỏi chuẩn</option>
-                    <option value={20}>20 câu hỏi kiểm tra</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Độ khó:
-                  </label>
-                  <select
-                    value={aiDifficulty}
-                    onChange={(e) => setAiDifficulty(e.target.value as typeof aiDifficulty)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100"
-                  >
-                    <option value="EASY">Cơ bản (Nhận biết)</option>
-                    <option value="MEDIUM">Thông hiểu</option>
-                    <option value="HARD">Vận dụng & Phân hóa</option>
-                  </select>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleTriggerAiExamGen}
-                disabled={aiGenerating}
-                className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition flex items-center justify-center gap-2 cursor-pointer shadow-xs disabled:opacity-50"
-              >
-                <Sparkles size={15} />
-                <span>{aiGenerating ? "AI đang suy nghĩ và sinh câu hỏi..." : "Bắt đầu tạo đề AI"}</span>
-              </button>
-
-              {aiGeneratedExam && (
-                <div className="space-y-2 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/30 dark:bg-emerald-950/20 p-4" role="status">
-                  <strong className="block text-emerald-700 dark:text-emerald-300">
-                    Đã tạo đề: {aiGeneratedExam.exam.title}
-                  </strong>
-                  <p>{aiGeneratedExam.generatedQuestionCount} câu hỏi đã được lưu và đề đã phát hành cho học viên.</p>
-                  <p>Trạng thái: {aiGeneratedExam.exam.status} · Nguồn AI: {aiGeneratedExam.provider} / {aiGeneratedExam.model}</p>
-                  {aiGeneratedExam.context.materialNames.length > 0 && (
-                    <p>Tài liệu tham chiếu: {aiGeneratedExam.context.materialNames.join(", ")}</p>
-                  )}
-                  {aiGeneratedExam.warnings.map((warning, index) => (
-                    <p key={index} className="text-amber-700 dark:text-amber-300">{warning}</p>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="px-6 py-3 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2 bg-slate-50/50 dark:bg-slate-900/50">
-              <button
-                type="button"
-                onClick={() => setAiExamModalOpen(false)}
-                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                Đóng
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* =========================================================================
+          CÁCH 3: MODAL TẠO ĐỀ BẰNG AI CÓ DUYỆT & CHỈNH SỬA CÂU HỎI
+          ========================================================================= */}
+      <AiExamBuilderModal
+        open={aiExamModalOpen}
+        initialMode={aiBuilderMode}
+        classId={item.id}
+        defaultSubject={item.subject || course?.subject || course?.name || undefined}
+        targetClassEndAt={item.endAt}
+        roleCode={session.roleCode}
+        onClose={() => {
+          setAiExamModalOpen(false);
+          setOpenedFromCreationHub(false);
+        }}
+        onBackToHub={openedFromCreationHub ? handleReturnToCreationHub : undefined}
+        onSaveAssignment={handleSaveFromBuilder}
+      />
 
       {/* =========================================================================
           MODAL: CHỈNH SỬA CÂU HỎI TRONG NGÂN HÀNG CÂU HỎI LỚP
@@ -5761,70 +4926,159 @@ export function InstructorClassWorkspace({
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 dark:bg-black/80 backdrop-blur-xs overflow-y-auto">
           <div className="w-full max-w-3xl max-h-[92vh] overflow-hidden rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col animate-in fade-in zoom-in-95 duration-200 my-auto">
             {/* Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-indigo-50/30 dark:bg-indigo-950/20">
+            <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-indigo-50/30 dark:bg-indigo-950/20">
               <div className="flex items-center gap-2">
                 <FileCheck2 size={20} className="text-indigo-600 dark:text-indigo-400" />
                 <div>
                   <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100">
-                    Tạo đề thi / bài tập từ Ngân hàng câu hỏi
+                    {bankBuilderAssignmentType === "ESSAY"
+                      ? "Tạo bài tập tự luận từ Ngân hàng câu hỏi"
+                      : "Tạo đề trắc nghiệm từ Ngân hàng câu hỏi"}
                   </h3>
                   <p className="text-[11px] text-slate-500">
-                    Ngân hàng lớp hiện có {questionSummary.total} câu ({questionSummary.multipleChoice} trắc nghiệm, {questionSummary.essay} tự luận)
+                    {bankBuilderAssignmentType === "ESSAY"
+                      ? `Ngân hàng lớp hiện có ${publishedQuestionStats.essay} câu tự luận đã xuất bản · Tổng ${manualExamTargetScore} điểm`
+                      : `Ngân hàng lớp hiện có ${publishedQuestionStats.multipleChoice} câu trắc nghiệm đã xuất bản · Tổng ${manualExamTargetScore} điểm`}
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setManualExamModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-lg cursor-pointer"
-              >
-                <X size={18} />
-              </button>
+              <div className="flex items-center gap-2">
+                {openedFromCreationHub && (
+                  <button
+                    type="button"
+                    disabled={examSaving}
+                    onClick={handleReturnToCreationHub}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+                  >
+                    <ArrowLeft size={14} />
+                    <span>Chọn cách tạo khác</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setManualExamModalOpen(false);
+                    setOpenedFromCreationHub(false);
+                  }}
+                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-lg cursor-pointer"
+                >
+                  <X size={18} />
+                </button>
+              </div>
             </div>
 
             <div className="flex-1 overflow-y-auto p-6 space-y-5 text-xs">
               {/* Thông tin chung */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="sm:col-span-2">
+                <div className={bankBuilderAssignmentType === "ESSAY" ? "sm:col-span-3" : "sm:col-span-2"}>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                     Tiêu đề bài kiểm tra / bài tập <span className="text-rose-500">*</span>:
                   </label>
                   <input
                     type="text"
-                    placeholder="Ví dụ: Kiểm tra 15 phút Toán học số 1..."
+                    placeholder={
+                      bankBuilderAssignmentType === "ESSAY"
+                        ? "Ví dụ: Bài tập tự luận chương 1..."
+                        : "Ví dụ: Kiểm tra 15 phút Toán học số 1..."
+                    }
                     value={manualExamTitle}
                     onChange={(e) => setManualExamTitle(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 font-medium"
                   />
                 </div>
 
+                {bankBuilderAssignmentType === "MULTIPLE_CHOICE" && (
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      Thời lượng (phút):
+                    </label>
+                    <input
+                      type="number"
+                      min={5}
+                      max={180}
+                      value={manualExamDuration}
+                      onChange={(e) => setManualExamDuration(Number(e.target.value))}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 font-bold"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Thời lượng (phút):
+                  <label htmlFor="manual-exam-due-at" className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Hạn nộp (để trống: sau 7 ngày):
                   </label>
                   <input
-                    type="number"
-                    min={5}
-                    max={180}
-                    value={manualExamDuration}
-                    onChange={(e) => setManualExamDuration(Number(e.target.value))}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 font-bold"
+                    id="manual-exam-due-at"
+                    type="datetime-local"
+                    value={manualExamDueAt}
+                    onChange={(event) => setManualExamDueAt(event.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 px-3 py-2">
+                  <label htmlFor="manual-exam-target-score" className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    Tổng điểm thang đề:
+                  </label>
+                  <ScoreStepperInput
+                    id="manual-exam-target-score"
+                    stepTargetLabel="tổng điểm ngân hàng"
+                    min={0.25}
+                    max={1000}
+                    value={manualExamTargetScore}
+                    onChange={(val) => {
+                      const safe = val >= 0.25 ? val : 0.25;
+                      setManualExamTargetScore(safe);
+                      setManualExamCustomScored(false);
+                      const activeIds =
+                        examCreationMode === "AI_CRITERIA"
+                          ? aiCriteriaPreviewList.map((q) => q.id)
+                          : manualExamSelectedQuestions;
+                      setManualExamQuestionScores(buildEqualBankScoreMap(activeIds, safe));
+                    }}
                   />
                 </div>
               </div>
 
-              <div>
-                <label htmlFor="manual-exam-due-at" className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Hạn đóng đề (để trống: sau 7 ngày):
-                </label>
-                <input
-                  id="manual-exam-due-at"
-                  type="datetime-local"
-                  value={manualExamDueAt}
-                  onChange={(event) => setManualExamDueAt(event.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
-                />
-              </div>
+              {bankBuilderAssignmentType === "MULTIPLE_CHOICE" && (
+                <div className="space-y-2.5">
+                  <label className="flex items-start gap-2.5 rounded-xl border border-indigo-200 dark:border-indigo-900/60 bg-indigo-50/60 dark:bg-indigo-950/30 p-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={manualExamTutorEnabled}
+                      onChange={(event) => setManualExamTutorEnabled(event.target.checked)}
+                      className="mt-0.5 size-4 accent-indigo-600"
+                    />
+                    <span>
+                      <span className="block font-bold text-slate-900 dark:text-slate-100">
+                        Cho phép học sinh hỏi đáp AI dẫn dắt khi làm bài
+                      </span>
+                      <span className="block text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
+                        Mỗi câu hỏi có khung chat gợi ý riêng theo hạn mức hệ thống, không tiết lộ đáp án.
+                      </span>
+                    </span>
+                  </label>
+
+                  <label className="flex items-start gap-2.5 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/60 dark:bg-emerald-950/30 p-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={manualExamShowAnswers}
+                      onChange={(event) => setManualExamShowAnswers(event.target.checked)}
+                      className="mt-0.5 size-4 accent-emerald-600"
+                    />
+                    <span>
+                      <span className="block font-bold text-emerald-950 dark:text-emerald-100">
+                        Cho phép học sinh xem đáp án sau khi làm xong bài
+                      </span>
+                      <span className="block text-[11px] text-emerald-800/80 dark:text-emerald-200/80 mt-0.5">
+                        Mặc định tắt để học sinh làm trước không biết và chia sẻ đáp án cho các bạn khác.
+                      </span>
+                    </span>
+                  </label>
+                </div>
+              )}
 
               {/* BỘ CHỌN 3 KIỂU TẠO ĐỀ */}
               <div className="space-y-2">
@@ -5889,136 +5143,302 @@ export function InstructorClassWorkspace({
               </div>
 
               {/* =================================================================
-                  NỘI DUNG KIỂU 1: GIÁO VIÊN CHỌN THỦ CÔNG
+                  NỘI DUNG KIỂU 1: GIÁO VIÊN CHỌN THỦ CÔNG (CHỈ HIỂN THỊ ĐÚNG LOẠI ĐỀ)
                   ================================================================= */}
               {examCreationMode === "MANUAL" && (
                 <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-                  <div className="flex items-center justify-between flex-wrap gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-slate-700 dark:text-slate-300">
-                        Chọn câu hỏi ({manualExamSelectedQuestions.length}/{publishedClassQuestions.length} câu đã xuất bản):
-                      </span>
-                      <div className="flex items-center gap-1 p-0.5 bg-slate-100 dark:bg-slate-800 rounded-lg text-[11px]">
-                        {(["ALL", "MULTIPLE_CHOICE", "ESSAY"] as const).map((sc) => (
-                          <button
-                            key={sc}
-                            type="button"
-                            onClick={() => setManualExamFilterScope(sc)}
-                            className={`px-2 py-0.5 rounded-md font-semibold cursor-pointer ${
-                              manualExamFilterScope === sc
-                                ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-2xs"
-                                : "text-slate-500"
-                            }`}
-                          >
-                            {sc === "ALL" ? "Tất cả" : sc === "MULTIPLE_CHOICE" ? "Trắc nghiệm" : "Tự luận"}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                      {bankBuilderAssignmentType === "ESSAY"
+                        ? `Chọn câu tự luận (${manualExamSelectedQuestions.length}/${scopedPublishedBankQuestions.length} câu đã xuất bản):`
+                        : `Chọn câu trắc nghiệm (${manualExamSelectedQuestions.length}/${scopedPublishedBankQuestions.length} câu đã xuất bản):`}
+                    </span>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const visibleIds = manualExamVisibleQuestions.map((question) => question.id);
-                        setManualExamSelectedQuestions((selected) => toggleVisibleExamQuestions(selected, visibleIds));
-                      }}
-                      disabled={manualExamVisibleQuestions.length === 0}
-                      className="text-indigo-600 font-bold hover:underline cursor-pointer"
-                    >
-                      {manualExamAllVisibleSelected ? "Bỏ chọn tất cả" : "Chọn tất cả"}
-                    </button>
+                    <div className="flex flex-1 flex-wrap items-center justify-end gap-2 min-w-[260px]">
+                      <div className="relative flex-1 min-w-[150px] max-w-[220px]">
+                        <Search
+                          size={13}
+                          aria-hidden="true"
+                          className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+                        />
+                        <input
+                          type="text"
+                          value={manualExamSearch}
+                          onChange={(e) => setManualExamSearch(e.target.value)}
+                          placeholder="Tìm câu hỏi, nguồn..."
+                          aria-label="Tìm kiếm câu hỏi ngân hàng"
+                          className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pl-7 pr-6 py-1.5 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                        />
+                        {manualExamSearch.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setManualExamSearch("")}
+                            aria-label="Xóa từ khóa tìm kiếm"
+                            className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200 cursor-pointer"
+                          >
+                            <X size={12} aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+
+                      <div ref={manualDifficultyFilterRef} className="relative shrink-0">
+                        <button
+                          type="button"
+                          aria-expanded={manualDifficultyDropdownOpen}
+                          aria-haspopup="true"
+                          onClick={() => setManualDifficultyDropdownOpen((prev) => !prev)}
+                          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                            manualExamDifficulties.length > 0
+                              ? "border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300"
+                              : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                          }`}
+                        >
+                          <Filter size={13} aria-hidden="true" />
+                          <span>
+                            {manualExamDifficulties.length > 0
+                              ? `Lọc (${manualExamDifficulties.length})`
+                              : "Lọc"}
+                          </span>
+                          <ChevronDown
+                            size={13}
+                            aria-hidden="true"
+                            className={`transition-transform ${manualDifficultyDropdownOpen ? "rotate-180" : ""}`}
+                          />
+                        </button>
+
+                        {manualDifficultyDropdownOpen && (
+                          <div
+                            role="group"
+                            aria-label="Lọc mức độ khó câu hỏi"
+                            className="absolute right-0 top-full z-30 mt-1.5 w-56 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-2.5 shadow-xl space-y-1.5"
+                          >
+                            <div className="flex items-center justify-between px-1 pb-1 border-b border-slate-100 dark:border-slate-800">
+                              <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                                Mức độ khó
+                              </span>
+                              {manualExamDifficulties.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => setManualExamDifficulties([])}
+                                  className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
+                                >
+                                  Bỏ lọc
+                                </button>
+                              )}
+                            </div>
+                            <div className="space-y-1">
+                              {BANK_DIFFICULTY_LEVELS.map((level) => {
+                                const checked = manualExamDifficulties.includes(level);
+                                return (
+                                  <label
+                                    key={level}
+                                    className={`flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs cursor-pointer transition ${
+                                      checked
+                                        ? "bg-indigo-50/80 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300 font-semibold"
+                                        : "text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70"
+                                    }`}
+                                  >
+                                    <span className="flex items-center gap-2">
+                                      <input
+                                        type="checkbox"
+                                        aria-label={`Độ khó ${level}`}
+                                        checked={checked}
+                                        onChange={(e) => {
+                                          setManualExamDifficulties((prev) =>
+                                            e.target.checked
+                                              ? prev.includes(level)
+                                                ? prev
+                                                : [...prev, level]
+                                              : prev.filter((item) => item !== level),
+                                          );
+                                        }}
+                                        className="rounded text-indigo-600 accent-indigo-600"
+                                      />
+                                      <span>{level}</span>
+                                    </span>
+                                    <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                                      {manualExamDifficultyCounts[level] ?? 0}
+                                    </span>
+                                  </label>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      {manualExamSelectedQuestions.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setManualExamCustomScored(false);
+                            setManualExamQuestionScores(
+                              buildEqualBankScoreMap(manualExamSelectedQuestions, manualExamTargetScore),
+                            );
+                          }}
+                          className="text-emerald-600 font-bold hover:underline cursor-pointer whitespace-nowrap"
+                        >
+                          Chia đều điểm
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const visibleIds = manualExamVisibleQuestions.map((question) => question.id);
+                          const nextSelected = toggleVisibleExamQuestions(manualExamSelectedQuestions, visibleIds);
+                          setManualExamSelectedQuestions(nextSelected);
+                          setManualExamCustomScored(false);
+                          setManualExamQuestionScores(
+                            buildEqualBankScoreMap(nextSelected, manualExamTargetScore),
+                          );
+                        }}
+                        disabled={manualExamVisibleQuestions.length === 0}
+                        className="text-indigo-600 font-bold hover:underline cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                      >
+                        {manualExamAllVisibleSelected ? "Bỏ chọn tất cả" : "Chọn tất cả"}
+                      </button>
+                    </div>
                   </div>
 
-                  <div className="space-y-2 max-h-[300px] overflow-y-auto pr-1">
-                    {manualExamVisibleQuestions
-                      .map((q) => {
+                  {manualExamVisibleQuestions.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-slate-200 dark:border-slate-700 p-6 text-center text-xs text-slate-500 space-y-2">
+                      <p>
+                        {scopedPublishedBankQuestions.length === 0
+                          ? bankBuilderAssignmentType === "ESSAY"
+                            ? "Ngân hàng lớp hiện chưa có câu hỏi tự luận nào đã xuất bản."
+                            : "Ngân hàng lớp hiện chưa có câu hỏi trắc nghiệm nào đã xuất bản."
+                          : "Không tìm thấy câu hỏi phù hợp với từ khóa hoặc bộ lọc độ khó đang chọn."}
+                      </p>
+                      {scopedPublishedBankQuestions.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setManualExamSearch("");
+                            setManualExamDifficulties([]);
+                          }}
+                          className="font-bold text-indigo-600 hover:underline cursor-pointer"
+                        >
+                          Xóa tìm kiếm & bộ lọc
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="space-y-2 max-h-[300px] overflow-y-auto pr-1">
+                      {manualExamVisibleQuestions.map((q, qIdx) => {
                         const isSelected = manualExamSelectedQuestions.includes(q.id);
                         return (
-                          <label
+                          <div
                             key={q.id}
-                            className={`p-3 rounded-xl border flex items-start gap-3 cursor-pointer transition ${
+                            className={`p-3 rounded-xl border flex items-start justify-between gap-3 transition ${
                               isSelected
                                 ? "border-indigo-400 bg-indigo-50/50 dark:bg-indigo-950/30"
                                 : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850"
                             }`}
                           >
-                            <input
-                              type="checkbox"
-                              checked={isSelected}
-                              onChange={(e) => {
-                                if (e.target.checked) {
-                                  setManualExamSelectedQuestions((selected) =>
-                                    selected.includes(q.id) ? selected : [...selected, q.id]
-                                  );
-                                } else {
-                                  setManualExamSelectedQuestions(
-                                    (selected) => selected.filter((id) => id !== q.id)
-                                  );
-                                }
-                              }}
-                              className="mt-0.5 rounded text-indigo-600 accent-indigo-600"
-                            />
-                            <div className="flex-1 space-y-1">
-                              <div className="flex items-center gap-2">
-                                <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                                  {q.type}
-                                </span>
-                                <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-900/60">
-                                  {q.difficulty}
-                                </span>
-                                <span className="text-[10px] text-slate-400">Nguồn: {q.source}</span>
+                            <label className="flex flex-1 items-start gap-3 cursor-pointer min-w-0">
+                              <input
+                                type="checkbox"
+                                checked={isSelected}
+                                onChange={(e) => {
+                                  const nextSelected = e.target.checked
+                                    ? manualExamSelectedQuestions.includes(q.id)
+                                      ? manualExamSelectedQuestions
+                                      : [...manualExamSelectedQuestions, q.id]
+                                    : manualExamSelectedQuestions.filter((id) => id !== q.id);
+                                  setManualExamSelectedQuestions(nextSelected);
+                                  if (!manualExamCustomScored) {
+                                    setManualExamQuestionScores(
+                                      buildEqualBankScoreMap(nextSelected, manualExamTargetScore),
+                                    );
+                                  } else {
+                                    setManualExamQuestionScores((prev) => {
+                                      const next = { ...prev };
+                                      if (e.target.checked && next[q.id] === undefined) {
+                                        next[q.id] = 1;
+                                      }
+                                      const sum =
+                                        Math.round(
+                                          nextSelected.reduce((acc, id) => acc + (Number(next[id]) || 0), 0) * 100,
+                                        ) / 100;
+                                      if (sum >= 0.25) setManualExamTargetScore(sum);
+                                      return next;
+                                    });
+                                  }
+                                }}
+                                className="mt-0.5 rounded text-indigo-600 accent-indigo-600"
+                              />
+                              <div className="flex-1 space-y-1 min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                                    {q.type}
+                                  </span>
+                                  <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-900/60">
+                                    {q.difficulty}
+                                  </span>
+                                  <span className="text-[10px] text-slate-400">Nguồn: {q.source}</span>
+                                </div>
+                                <RichText className="font-semibold text-slate-800 dark:text-slate-200 [&>p]:my-0">
+                                  {q.content}
+                                </RichText>
                               </div>
-                              <RichText className="font-semibold text-slate-800 dark:text-slate-200 [&>p]:my-0">
-                                {q.content}
-                              </RichText>
-                            </div>
-                          </label>
+                            </label>
+                            {isSelected && (
+                              <div className="shrink-0 flex items-center gap-1.5">
+                                <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Điểm:</span>
+                                <ScoreStepperInput
+                                  ariaLabel={`Điểm câu ngân hàng ${qIdx + 1}`}
+                                  stepTargetLabel={`câu ngân hàng ${qIdx + 1}`}
+                                  min={0.25}
+                                  max={1000}
+                                  value={manualExamQuestionScores[q.id] ?? 1}
+                                  onChange={(val) => {
+                                    setManualExamCustomScored(true);
+                                    setManualExamQuestionScores((prev) => {
+                                      const next = { ...prev, [q.id]: val };
+                                      const sum =
+                                        Math.round(
+                                          manualExamSelectedQuestions.reduce(
+                                            (acc, id) => acc + (Number(next[id]) || 0),
+                                            0,
+                                          ) * 100,
+                                        ) / 100;
+                                      if (sum >= 0.25) setManualExamTargetScore(sum);
+                                      return next;
+                                    });
+                                  }}
+                                />
+                              </div>
+                            )}
+                          </div>
                         );
                       })}
-                  </div>
+                    </div>
+                  )}
                 </div>
               )}
 
               {/* =================================================================
-                  NỘI DUNG KIỂU 2: CHỌN MỐC RỒI ĐỂ AI CHỌN
+                  NỘI DUNG KIỂU 2: CHỌN MỐC MA TRẬN ĐỘ KHÓ (CHỈ LỌC TRONG LOẠI ĐỀ ĐÃ CHỌN)
                   ================================================================= */}
               {examCreationMode === "AI_CRITERIA" && (
                 <div className="space-y-4 pt-2 border-t border-slate-100 dark:border-slate-800">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        Tổng số lượng câu hỏi trong đề:
-                      </label>
-                      <input
-                        type="number"
-                        min={1}
-                        max={Math.max(1, publishedClassQuestions.length)}
-                        value={aiCriteriaQuestionCount}
-                        onChange={(e) => {
-                          setAiCriteriaQuestionCount(Number(e.target.value));
-                          setAiCriteriaPreviewList([]);
-                        }}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        Phạm vi câu hỏi:
-                      </label>
-                      <select
-                        value={aiCriteriaScope}
-                        onChange={(e) => {
-                          setAiCriteriaScope(e.target.value as typeof aiCriteriaScope);
-                          setAiCriteriaPreviewList([]);
-                        }}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium"
-                      >
-                        <option value="ALL">Tất cả (Trắc nghiệm & Tự luận)</option>
-                        <option value="MULTIPLE_CHOICE">Chỉ trắc nghiệm</option>
-                        <option value="ESSAY">Chỉ tự luận</option>
-                      </select>
-                    </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      {bankBuilderAssignmentType === "ESSAY"
+                        ? `Tổng số lượng câu tự luận trong bài (khả dụng ${scopedPublishedBankQuestions.length} câu đã xuất bản):`
+                        : `Tổng số lượng câu trắc nghiệm trong đề (khả dụng ${scopedPublishedBankQuestions.length} câu đã xuất bản):`}
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={Math.max(1, scopedPublishedBankQuestions.length)}
+                      value={aiCriteriaQuestionCount}
+                      onChange={(e) => {
+                        setAiCriteriaQuestionCount(Number(e.target.value));
+                        setAiCriteriaPreviewList([]);
+                      }}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold"
+                    />
                   </div>
 
                   <div>
@@ -6138,7 +5558,7 @@ export function InstructorClassWorkspace({
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <button
                       type="button"
                       onClick={handleTriggerAiCriteriaSelection}
@@ -6148,30 +5568,74 @@ export function InstructorClassWorkspace({
                       <span>Lọc câu hỏi & Xem trước</span>
                     </button>
                     {aiCriteriaPreviewIsCurrent && (
-                      <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
-                        ✓ Đã chọn {aiCriteriaPreviewList.length} câu hỏi theo mốc
-                      </span>
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setManualExamCustomScored(false);
+                            setManualExamQuestionScores(
+                              buildEqualBankScoreMap(
+                                aiCriteriaPreviewList.map((q) => q.id),
+                                manualExamTargetScore,
+                              ),
+                            );
+                          }}
+                          className="text-indigo-600 font-bold hover:underline cursor-pointer"
+                        >
+                          Chia đều điểm
+                        </button>
+                        <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                          ✓ Đã chọn {aiCriteriaPreviewList.length} câu hỏi theo mốc
+                        </span>
+                      </div>
                     )}
                   </div>
 
-                  {/* Danh sách câu hỏi AI đã lọc để giáo viên kiểm tra */}
+                  {/* Danh sách câu hỏi AI đã lọc để giáo viên kiểm tra và chỉnh điểm từng câu */}
                   {aiCriteriaPreviewIsCurrent && (
                     <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1">
                       {aiCriteriaPreviewList.map((q, idx) => (
                         <div
                           key={q.id || idx}
-                          className="p-3 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/20 dark:bg-emerald-950/20 space-y-1"
+                          className="p-3 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/20 dark:bg-emerald-950/20 space-y-1.5"
                         >
-                          <div className="flex items-center gap-2">
-                            <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/80 text-emerald-700 dark:text-emerald-300">
-                              Câu {idx + 1}
-                            </span>
-                            <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                              {q.type}
-                            </span>
-                            <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-900/60">
-                              {q.difficulty}
-                            </span>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/80 text-emerald-700 dark:text-emerald-300">
+                                Câu {idx + 1}
+                              </span>
+                              <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                                {q.type}
+                              </span>
+                              <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-900/60">
+                                {q.difficulty}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Điểm:</span>
+                              <ScoreStepperInput
+                                ariaLabel={`Điểm câu ma trận ${idx + 1}`}
+                                stepTargetLabel={`câu ma trận ${idx + 1}`}
+                                min={0.25}
+                                max={1000}
+                                value={manualExamQuestionScores[q.id] ?? 1}
+                                onChange={(val) => {
+                                  setManualExamCustomScored(true);
+                                  setManualExamQuestionScores((prev) => {
+                                    const next = { ...prev, [q.id]: val };
+                                    const sum =
+                                      Math.round(
+                                        aiCriteriaPreviewList.reduce(
+                                          (acc, item) => acc + (Number(next[item.id]) || 0),
+                                          0,
+                                        ) * 100,
+                                      ) / 100;
+                                    if (sum >= 0.25) setManualExamTargetScore(sum);
+                                    return next;
+                                  });
+                                }}
+                              />
+                            </div>
                           </div>
                           <RichText className="font-semibold text-slate-800 dark:text-slate-200 text-xs [&>p]:my-0">
                             {q.content}
@@ -6189,70 +5653,73 @@ export function InstructorClassWorkspace({
               )}
 
               {/* =================================================================
-                  NỘI DUNG KIỂU 3: BỐC NGẪU NHIÊN CÂU HỎI
+                  NỘI DUNG KIỂU 3: BỐC NGẪU NHIÊN CÂU HỎI (CHỈ BỐC ĐÚNG LOẠI ĐỀ)
                   ================================================================= */}
               {examCreationMode === "RANDOM" && (
                 <div className="space-y-4 pt-2 border-t border-slate-100 dark:border-slate-800">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        Số lượng câu cần bốc ngẫu nhiên:
-                      </label>
-                      <input
-                        type="number"
-                        min={1}
-                        max={Math.max(1, publishedClassQuestions.length)}
-                        value={randomQuestionCount}
-                        onChange={(e) => setRandomQuestionCount(Number(e.target.value))}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        Phạm vi bốc câu hỏi:
-                      </label>
-                      <select
-                        value={randomTypeScope}
-                        onChange={(e) => setRandomTypeScope(e.target.value as typeof randomTypeScope)}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium"
-                      >
-                        <option value="ALL">Tất cả câu hỏi ({publishedQuestionStats.total} câu)</option>
-                        <option value="MULTIPLE_CHOICE">Chỉ trắc nghiệm ({publishedQuestionStats.multipleChoice} câu)</option>
-                        <option value="ESSAY">Chỉ tự luận ({publishedQuestionStats.essay} câu)</option>
-                      </select>
-                    </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      {bankBuilderAssignmentType === "ESSAY"
+                        ? `Số lượng câu tự luận cần bốc ngẫu nhiên (tối đa ${scopedPublishedBankQuestions.length} câu đã xuất bản):`
+                        : `Số lượng câu trắc nghiệm cần bốc ngẫu nhiên (tối đa ${scopedPublishedBankQuestions.length} câu đã xuất bản):`}
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={Math.max(1, scopedPublishedBankQuestions.length)}
+                      value={randomQuestionCount}
+                      onChange={(e) => setRandomQuestionCount(Number(e.target.value))}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold"
+                    />
                   </div>
 
-                  <label className="flex items-center gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={randomShuffle}
-                      onChange={(e) => setRandomShuffle(e.target.checked)}
-                      className="rounded accent-indigo-600"
-                    />
-                    <div>
-                      <strong className="block text-xs font-bold text-slate-800 dark:text-slate-200">
-                        Xáo trộn ngẫu nhiên thứ tự các câu hỏi
-                      </strong>
-                      <span className="text-[11px] text-slate-500">
-                        Đảm bảo cấu trúc đề thi đa dạng và khách quan cho học sinh
-                      </span>
-                    </div>
-                  </label>
+                  {bankBuilderAssignmentType === "MULTIPLE_CHOICE" && (
+                    <label className="flex items-center gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={randomShuffle}
+                        onChange={(e) => setRandomShuffle(e.target.checked)}
+                        className="rounded accent-indigo-600"
+                      />
+                      <div>
+                        <strong className="block text-xs font-bold text-slate-800 dark:text-slate-200">
+                          Xáo trộn ngẫu nhiên thứ tự các câu hỏi
+                        </strong>
+                        <span className="text-[11px] text-slate-500">
+                          Đảm bảo cấu trúc đề thi đa dạng và khách quan cho học sinh
+                        </span>
+                      </div>
+                    </label>
+                  )}
                 </div>
               )}
             </div>
 
             {/* Footer */}
-            <div className="px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 flex justify-between items-center gap-2 bg-slate-50/50 dark:bg-slate-900/50">
-              <button
-                type="button"
-                onClick={() => setManualExamModalOpen(false)}
-                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-              >
-                Hủy
-              </button>
+            <div className="px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 flex flex-wrap justify-between items-center gap-2 bg-slate-50/50 dark:bg-slate-900/50">
+              <div className="flex items-center gap-2">
+                {openedFromCreationHub && (
+                  <button
+                    type="button"
+                    disabled={examSaving}
+                    onClick={handleReturnToCreationHub}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+                  >
+                    <ArrowLeft size={14} />
+                    <span>Quay lại chọn cách tạo khác</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setManualExamModalOpen(false);
+                    setOpenedFromCreationHub(false);
+                  }}
+                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  Hủy
+                </button>
+              </div>
 
               {examCreationMode === "MANUAL" && (
                 <button
@@ -6261,7 +5728,11 @@ export function InstructorClassWorkspace({
                    disabled={examSaving || manualExamSelectedQuestions.length === 0}
                   className="px-5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 shadow-xs cursor-pointer disabled:opacity-40"
                 >
-                   {examSaving ? "Đang tạo đề..." : `Tạo đề thi thủ công (${manualExamSelectedQuestions.length} câu)`}
+                   {examSaving
+                     ? "Đang phát hành..."
+                     : bankBuilderAssignmentType === "ESSAY"
+                       ? `Tạo bài tự luận (${manualExamSelectedQuestions.length} câu)`
+                       : `Tạo đề trắc nghiệm (${manualExamSelectedQuestions.length} câu)`}
                 </button>
               )}
 
@@ -6272,7 +5743,11 @@ export function InstructorClassWorkspace({
                    disabled={examSaving || !aiCriteriaPreviewIsCurrent}
                   className="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 shadow-xs cursor-pointer"
                 >
-                   {examSaving ? "Đang tạo đề..." : "Xác nhận & Tạo đề thi theo ma trận"}
+                   {examSaving
+                     ? "Đang phát hành..."
+                     : bankBuilderAssignmentType === "ESSAY"
+                       ? "Xác nhận & Tạo bài tự luận theo ma trận"
+                       : "Xác nhận & Tạo đề trắc nghiệm theo ma trận"}
                 </button>
               )}
 
@@ -6283,7 +5758,11 @@ export function InstructorClassWorkspace({
                    disabled={examSaving}
                   className="px-5 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold hover:bg-amber-700 shadow-xs cursor-pointer"
                 >
-                   {examSaving ? "Đang tạo đề..." : "Bốc ngẫu nhiên & Tạo đề thi"}
+                   {examSaving
+                     ? "Đang phát hành..."
+                     : bankBuilderAssignmentType === "ESSAY"
+                       ? "Bốc ngẫu nhiên & Tạo bài tự luận"
+                       : "Bốc ngẫu nhiên & Tạo đề trắc nghiệm"}
                 </button>
               )}
             </div>
