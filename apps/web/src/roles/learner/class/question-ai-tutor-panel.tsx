@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import {
   Bot,
   Check,
-  CornerDownRight,
   Lightbulb,
   LoaderCircle,
   Send,
@@ -401,7 +400,19 @@ export function QuestionAiTutorPanel({
                               className="rounded-xl border border-indigo-100/90 bg-indigo-50/35 px-2.5 py-2 dark:border-indigo-950/80 dark:bg-indigo-950/20"
                             >
                               <p className="mb-1.5 flex items-center gap-1 text-[10px] font-extrabold text-indigo-700 dark:text-indigo-300">
-                                <CornerDownRight size={11} className="shrink-0" />
+                                <svg
+                                  aria-hidden="true"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth="2.25"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  className="size-3 shrink-0"
+                                >
+                                  <polyline points="15 10 20 15 15 20" />
+                                  <path d="M4 4v7a4 4 0 0 0 4 4h12" />
+                                </svg>
                                 <span>Gợi ý hỏi tiếp theo ngữ cảnh:</span>
                               </p>
                               <div className="flex flex-wrap gap-1.5">

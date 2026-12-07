@@ -2,13 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
-  BookOpen,
+  AlertTriangle,
   Bot,
   Check,
-  ChevronDown,
-  ChevronUp,
-  CornerDownRight,
-  FileWarning,
+  ChevronRight,
+  FileText,
   Lightbulb,
   LoaderCircle,
   Send,
@@ -228,7 +226,7 @@ export function MaterialAiTutorPanel({
         className="flex flex-col items-center justify-center gap-3 rounded-xl border border-amber-200/80 bg-amber-50/50 p-5 text-center dark:border-amber-900/60 dark:bg-amber-950/20"
       >
         <span className="grid size-10 place-items-center rounded-2xl bg-amber-100 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300">
-          <FileWarning size={20} />
+          <AlertTriangle size={20} />
         </span>
         <div className="space-y-1">
           <h4 className="text-xs font-extrabold text-slate-900 dark:text-slate-100">
@@ -366,7 +364,7 @@ export function MaterialAiTutorPanel({
                               <div className="mt-2.5 space-y-1.5 border-t border-slate-200/80 pt-2 dark:border-slate-800">
                                 <div className="flex flex-wrap items-center gap-1">
                                   <span className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-500 dark:text-slate-400">
-                                    <BookOpen size={10} />
+                                    <FileText size={10} />
                                     <span>Nguồn trích dẫn:</span>
                                   </span>
                                   {turn.citations.map((cite) => {
@@ -380,7 +378,10 @@ export function MaterialAiTutorPanel({
                                         className="inline-flex items-center gap-0.5 rounded-md border border-blue-200 bg-blue-50/80 px-1.5 py-0.5 text-[10px] font-bold text-blue-700 hover:bg-blue-100 dark:border-blue-900/70 dark:bg-blue-950/50 dark:text-blue-300 cursor-pointer"
                                       >
                                         <span>Trang {cite.page}</span>
-                                        {isOpen ? <ChevronUp size={10} /> : <ChevronDown size={10} />}
+                                        <ChevronRight
+                                          size={10}
+                                          className={`transition-transform ${isOpen ? "-rotate-90" : "rotate-90"}`}
+                                        />
                                       </button>
                                     );
                                   })}
@@ -411,7 +412,19 @@ export function MaterialAiTutorPanel({
                               className="rounded-xl border border-indigo-100/90 bg-indigo-50/35 px-2.5 py-2 dark:border-indigo-950/80 dark:bg-indigo-950/20"
                             >
                               <p className="mb-1.5 flex items-center gap-1 text-[10px] font-extrabold text-indigo-700 dark:text-indigo-300">
-                                <CornerDownRight size={11} className="shrink-0" />
+                                <svg
+                                  aria-hidden="true"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth="2.25"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  className="size-3 shrink-0"
+                                >
+                                  <polyline points="15 10 20 15 15 20" />
+                                  <path d="M4 4v7a4 4 0 0 0 4 4h12" />
+                                </svg>
                                 <span>Gợi ý hỏi tiếp theo ngữ cảnh:</span>
                               </p>
                               <div className="flex flex-wrap gap-1.5">
