@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   ArrowLeft,
   ChevronLeft,
@@ -13,6 +13,7 @@ import {
   Folder,
   Move,
   Share2,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 import { DocumentRichViewer } from "@/features/academic/document-rich-viewer";
@@ -21,6 +22,10 @@ import {
   LectureSidebarNavigation,
   type LectureSidebarTab,
 } from "@/features/class-detail/lecture-sidebar-navigation";
+import {
+  MaterialAiTutorPanel,
+  isMaterialAiQaSupported,
+} from "@/features/materials/material-ai-tutor-panel";
 import {
   ResourceSourceIcon,
   detectResourceIconKind,
@@ -153,8 +158,10 @@ export function MaterialViewerPage({
   libraryContext,
   managementActions,
 }: MaterialViewerPageProps) {
+  const [rightSidebarTab, setRightSidebarTab] = useState<"playlist" | "ai">("playlist");
   const resolvedMime = resolveMaterialMimeType(material.fileType, material.mimeType, material.title);
   const isMediaFile = resolvedMime.startsWith("video/") || resolvedMime.startsWith("audio/");
+  const canAskAiOnMaterial = isMaterialAiQaSupported(resolvedMime, material.title);
   const activeBadge = resolveMaterialBadgeMeta(material.fileType, material.mimeType, material.title);
   const displaySize = formatDisplaySize(material.size, material.sizeBytes);
 
@@ -294,6 +301,22 @@ export function MaterialViewerPage({
                 <span className="text-xs text-slate-400 font-medium mr-1">
                   {material.uploadedAt}
                 </span>
+                {canAskAiOnMaterial && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setRightSidebarTab((prev) => (prev === "ai" ? "playlist" : "ai"))
+                    }
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer ${
+                      rightSidebarTab === "ai"
+                        ? "bg-indigo-600 text-white hover:bg-indigo-700"
+                        : "border border-indigo-200 dark:border-indigo-800/80 bg-indigo-50/70 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/70"
+                    }`}
+                  >
+                    <Sparkles size={13} />
+                    <span>{rightSidebarTab === "ai" ? "Đang mở Hỏi đáp AI" : "Hỏi đáp AI"}</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => onDownload(material)}
@@ -459,100 +482,150 @@ export function MaterialViewerPage({
           </div>
         </main>
 
-        {/* CỘT 3: CỘT PHẢI - THƯ MỤC & DANH SÁCH CHUYỂN NHANH TÀI LIỆU */}
-        <aside className="w-full lg:w-80 shrink-0 space-y-4">
+        {/* CỘT 3: CỘT PHẢI - CHUYỂN ĐỔI GIỮA DANH SÁCH TÀI LIỆU VÀ HỎI ĐÁP AI ĐA LƯỢT */}
+        <aside
+          className={`w-full shrink-0 space-y-4 transition-all ${
+            rightSidebarTab === "ai" ? "lg:w-96" : "lg:w-80"
+          }`}
+        >
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-xs space-y-3">
-            {showFolderSelector ? (
-              <div className="space-y-1.5 pb-3 border-b border-slate-100 dark:border-slate-800">
-                <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
-                  <Folder size={15} className="text-blue-600 fill-blue-500/20" />
-                  <span>Thư mục tài liệu</span>
-                </div>
-                <select
-                  aria-label="Chọn thư mục tài liệu"
-                  value={selectedFolder}
-                  onChange={(e) => onSelectFolder(e.target.value)}
-                  className="w-full py-2 px-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer"
-                >
-                  <option value="__ALL__">{allFolderLabel}</option>
-                  {folders.map((folderName) => (
-                    <option key={folderName} value={folderName}>
-                      {folderName}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ) : (
-              <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200 pb-2 border-b border-slate-100 dark:border-slate-800">
-                <Folder size={15} className="text-blue-600 fill-blue-500/20" />
-                <span className="truncate">{selectedFolder || material.folder || "Tài liệu"}</span>
-              </div>
-            )}
-
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
-                <span className="font-bold text-slate-800 dark:text-slate-200 truncate">
-                  {selectedFolder === "__ALL__" ? allFolderLabel : selectedFolder}
-                </span>
-                <span>{playlist.length} tài liệu</span>
-              </div>
-
-              <div className="space-y-2 max-h-[560px] overflow-y-auto pr-0.5">
-                {playlist.length === 0 ? (
-                  <p className="py-6 text-center text-xs text-slate-400">
-                    Không có tài liệu nào trong thư mục này.
-                  </p>
-                ) : (
-                  playlist.map((entry) => {
-                    const isCurrent = entry.id === material.id;
-                    const entrySize = formatDisplaySize(entry.size, entry.sizeBytes);
-                    return (
-                      <button
-                        key={entry.id}
-                        type="button"
-                        onClick={() => onSelectMaterial(entry)}
-                        aria-current={isCurrent ? "true" : undefined}
-                        className={`w-full text-left flex items-center gap-3 p-2.5 rounded-xl border transition-all cursor-pointer ${
-                          isCurrent
-                            ? "bg-blue-50/80 dark:bg-blue-950/40 border-blue-500 dark:border-blue-400 shadow-2xs"
-                            : "bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:border-blue-300 dark:hover:border-slate-700"
-                        }`}
-                      >
-                        <ResourceSourceIcon
-                          fileName={entry.title}
-                          mimeType={entry.mimeType}
-                          fileType={entry.fileType}
-                          sizeClass="size-10"
-                        />
-                        <div className="min-w-0 flex-1 space-y-0.5">
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            <strong
-                              className={`text-xs font-bold block truncate ${
-                                isCurrent
-                                  ? "text-blue-700 dark:text-blue-400"
-                                  : "text-slate-900 dark:text-slate-100"
-                              }`}
-                            >
-                              {entry.title}
-                            </strong>
-                            {entry.visibility === "HIDDEN" && (
-                              <span className="shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-                                <EyeOff size={9} />
-                                <span>Ẩn</span>
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-[10px] text-slate-400 truncate">
-                            {entrySize !== "—" ? `${entrySize} · ` : ""}
-                            {entry.uploadedAt}
-                          </p>
-                        </div>
-                      </button>
-                    );
-                  })
-                )}
-              </div>
+            <div
+              role="tablist"
+              aria-label="Chế độ cột bên phải trang xem tài liệu"
+              className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100/90 p-1 dark:bg-slate-800/80"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={rightSidebarTab === "playlist"}
+                onClick={() => setRightSidebarTab("playlist")}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-all cursor-pointer ${
+                  rightSidebarTab === "playlist"
+                    ? "bg-white text-slate-900 shadow-2xs dark:bg-slate-900 dark:text-slate-100"
+                    : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
+                }`}
+              >
+                <Folder size={13} className="shrink-0 text-blue-600 dark:text-blue-400" />
+                <span>Danh sách</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={rightSidebarTab === "ai"}
+                onClick={() => setRightSidebarTab("ai")}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-all cursor-pointer ${
+                  rightSidebarTab === "ai"
+                    ? "bg-indigo-600 text-white shadow-2xs"
+                    : "text-indigo-700 hover:bg-indigo-50/70 dark:text-indigo-300 dark:hover:bg-indigo-950/40"
+                }`}
+              >
+                <Sparkles size={13} className="shrink-0" />
+                <span>Hỏi đáp AI</span>
+              </button>
             </div>
+
+            {rightSidebarTab === "ai" ? (
+              <MaterialAiTutorPanel
+                materialId={material.id}
+                materialTitle={material.title}
+                resolvedMimeType={resolvedMime}
+                sizeBytes={material.sizeBytes}
+              />
+            ) : (
+              <>
+                {showFolderSelector ? (
+                  <div className="space-y-1.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
+                      <Folder size={15} className="text-blue-600 fill-blue-500/20" />
+                      <span>Thư mục tài liệu</span>
+                    </div>
+                    <select
+                      aria-label="Chọn thư mục tài liệu"
+                      value={selectedFolder}
+                      onChange={(e) => onSelectFolder(e.target.value)}
+                      className="w-full py-2 px-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer"
+                    >
+                      <option value="__ALL__">{allFolderLabel}</option>
+                      {folders.map((folderName) => (
+                        <option key={folderName} value={folderName}>
+                          {folderName}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200 pb-2 border-b border-slate-100 dark:border-slate-800">
+                    <Folder size={15} className="text-blue-600 fill-blue-500/20" />
+                    <span className="truncate">{selectedFolder || material.folder || "Tài liệu"}</span>
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
+                    <span className="font-bold text-slate-800 dark:text-slate-200 truncate">
+                      {selectedFolder === "__ALL__" ? allFolderLabel : selectedFolder}
+                    </span>
+                    <span>{playlist.length} tài liệu</span>
+                  </div>
+
+                  <div className="space-y-2 max-h-[560px] overflow-y-auto pr-0.5">
+                    {playlist.length === 0 ? (
+                      <p className="py-6 text-center text-xs text-slate-400">
+                        Không có tài liệu nào trong thư mục này.
+                      </p>
+                    ) : (
+                      playlist.map((entry) => {
+                        const isCurrent = entry.id === material.id;
+                        const entrySize = formatDisplaySize(entry.size, entry.sizeBytes);
+                        return (
+                          <button
+                            key={entry.id}
+                            type="button"
+                            onClick={() => onSelectMaterial(entry)}
+                            aria-current={isCurrent ? "true" : undefined}
+                            className={`w-full text-left flex items-center gap-3 p-2.5 rounded-xl border transition-all cursor-pointer ${
+                              isCurrent
+                                ? "bg-blue-50/80 dark:bg-blue-950/40 border-blue-500 dark:border-blue-400 shadow-2xs"
+                                : "bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:border-blue-300 dark:hover:border-slate-700"
+                            }`}
+                          >
+                            <ResourceSourceIcon
+                              fileName={entry.title}
+                              mimeType={entry.mimeType}
+                              fileType={entry.fileType}
+                              sizeClass="size-10"
+                            />
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <strong
+                                  className={`text-xs font-bold block truncate ${
+                                    isCurrent
+                                      ? "text-blue-700 dark:text-blue-400"
+                                      : "text-slate-900 dark:text-slate-100"
+                                  }`}
+                                >
+                                  {entry.title}
+                                </strong>
+                                {entry.visibility === "HIDDEN" && (
+                                  <span className="shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                                    <EyeOff size={9} />
+                                    <span>Ẩn</span>
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-[10px] text-slate-400 truncate">
+                                {entrySize !== "—" ? `${entrySize} · ` : ""}
+                                {entry.uploadedAt}
+                              </p>
+                            </div>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </aside>
       </div>

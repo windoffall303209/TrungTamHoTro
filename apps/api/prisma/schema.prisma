@@ -1030,21 +1030,27 @@ model AiDocumentExtraction {
 }
 
 model AiDocumentAnswer {
-  id             String    @id @db.VarChar(191)
-  ownerId        String    @map("owner_id") @db.VarChar(191)
-  materialId     String?   @map("material_id") @db.VarChar(191)
-  sourceVersion  Int?      @map("source_version")
-  question       String?   @db.Text
-  language       String?   @db.VarChar(16)
-  state          String    @default("GENERATING") @db.VarChar(24)
-  version        Int       @default(1)
-  result         Json?
-  leaseToken     String?   @map("lease_token") @db.VarChar(64)
-  leaseExpiresAt DateTime? @map("lease_expires_at")
-  createdAt      DateTime  @default(now()) @map("created_at")
-  updatedAt      DateTime  @updatedAt @map("updated_at")
+  id              String    @id @db.VarChar(191)
+  ownerId         String    @map("owner_id") @db.VarChar(191)
+  entryKind       String    @default("DIRECT_ANSWER") @map("entry_kind") @db.VarChar(24)
+  materialId      String?   @map("material_id") @db.VarChar(191)
+  sourceVersion   Int?      @map("source_version")
+  parentAnswerId  String?   @map("parent_answer_id") @db.VarChar(191)
+  presetKey       String?   @map("preset_key") @db.VarChar(191)
+  question        String?   @db.Text
+  language        String?   @db.VarChar(16)
+  state           String    @default("GENERATING") @db.VarChar(24)
+  version         Int       @default(1)
+  result          Json?
+  followUpPresets Json?     @map("follow_up_presets")
+  fromCache       Boolean   @default(false) @map("from_cache")
+  leaseToken      String?   @map("lease_token") @db.VarChar(64)
+  leaseExpiresAt  DateTime? @map("lease_expires_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
 
   @@index([ownerId, materialId, sourceVersion, createdAt(sort: Desc), id(sort: Desc)], map: "ai_document_answers_history_idx")
+  @@index([entryKind, materialId, sourceVersion, presetKey, language], map: "ai_document_answers_preset_lookup_idx")
   @@index([state, createdAt(sort: Desc), id(sort: Desc)], map: "ai_document_answers_state_created_id_idx")
   @@map("ai_document_answers")
 }

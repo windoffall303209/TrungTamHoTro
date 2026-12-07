@@ -1,0 +1,453 @@
+import { BadRequestException, ForbiddenException } from "@nestjs/common";
+import { describe, expect, it, vi } from "vitest";
+import type { PrismaService } from "../../src/database/prisma.service.js";
+import { AiDocumentAnswerStore } from "../../src/domains/learning/ai/ai-document-answer-store.js";
+import { AiDocumentExtractionStore } from "../../src/domains/learning/ai/ai-document-extraction-store.js";
+import {
+  AiMaterialTutorService,
+  SHARED_MATERIAL_PRESET_OWNER,
+} from "../../src/domains/learning/ai/ai-material-tutor.service.js";
+import type { ContentMaterialService } from "../../src/domains/learning/content/content-material.service.js";
+import type { LearningMaterial } from "../../src/domains/learning/core/learning.types.js";
+import type { AiProviderService } from "../../src/domains/system/ai/ai-provider.service.js";
+
+interface SimulatedAnswerRow {
+  id: string;
+  ownerId: string;
+  entryKind: string;
+  materialId: string | null;
+  sourceVersion: number | null;
+  parentAnswerId: string | null;
+  presetKey: string | null;
+  question: string | null;
+  language: string | null;
+  state: string;
+  version: number;
+  result: unknown;
+  followUpPresets: unknown;
+  fromCache: boolean;
+  leaseToken: string | null;
+  leaseExpiresAt: Date | null;
+  createdAt: Date;
+}
+
+interface SimulatedExtractionRow {
+  id: string;
+  ownerId: string;
+  state: string;
+  version: number;
+  pages: unknown;
+  leaseToken: string | null;
+  leaseExpiresAt: Date | null;
+}
+
+// Tạo giả lập Prisma dùng chung hai bảng sẵn có ai_document_extractions và ai_document_answers (+0 bảng mới).
+function createMaterialAiPrismaHarness(): {
+  prisma: PrismaService;
+  answerRows: Map<string, SimulatedAnswerRow>;
+  extractionRows: Map<string, SimulatedExtractionRow>;
+} {
+  const answerRows = new Map<string, SimulatedAnswerRow>();
+  const extractionRows = new Map<string, SimulatedExtractionRow>();
+  let seq = 0;
+
+  const prisma = {
+    isStartupConnectionEnabled: () => true,
+    learningClass: {
+      findUnique: () => Promise.resolve({ status: "ACTIVE" }),
+    },
+    aiDocumentExtraction: {
+      findUnique: ({ where }: { where: { id: string } }) =>
+        Promise.resolve(structuredClone(extractionRows.get(where.id) ?? null)),
+      create: ({ data }: { data: Partial<SimulatedExtractionRow> & { id: string; ownerId: string } }) => {
+        if (extractionRows.has(data.id)) {
+          return Promise.reject(Object.assign(new Error("Duplicate extraction"), { code: "P2002" }));
+        }
+        const created: SimulatedExtractionRow = {
+          id: data.id,
+          ownerId: data.ownerId,
+          state: data.state ?? "GENERATING",
+          version: 1,
+          pages: data.pages ?? null,
+          leaseToken: data.leaseToken ?? null,
+          leaseExpiresAt: data.leaseExpiresAt ?? null,
+        };
+        extractionRows.set(data.id, created);
+        return Promise.resolve(structuredClone(created));
+      },
+      updateMany: ({
+        where,
+        data,
+      }: {
+        where: { id: string; version?: number; state?: string; leaseToken?: string | null };
+        data: Record<string, unknown>;
+      }) => {
+        const current = extractionRows.get(where.id);
+        if (!current) return Promise.resolve({ count: 0 });
+        if (where.version !== undefined && current.version !== where.version) return Promise.resolve({ count: 0 });
+        if (where.state !== undefined && current.state !== where.state) return Promise.resolve({ count: 0 });
+        if (where.leaseToken !== undefined && current.leaseToken !== where.leaseToken) {
+          return Promise.resolve({ count: 0 });
+        }
+        extractionRows.set(where.id, {
+          ...current,
+          state: typeof data.state === "string" ? data.state : current.state,
+          pages: "pages" in data ? (typeof data.pages === "symbol" ? null : structuredClone(data.pages)) : current.pages,
+          leaseToken: "leaseToken" in data ? (data.leaseToken as string | null) : current.leaseToken,
+          leaseExpiresAt:
+            "leaseExpiresAt" in data ? (data.leaseExpiresAt as Date | null) : current.leaseExpiresAt,
+          version: current.version + 1,
+        });
+        return Promise.resolve({ count: 1 });
+      },
+    },
+    aiDocumentAnswer: {
+      findUnique: ({ where }: { where: { id: string } }) =>
+        Promise.resolve(structuredClone(answerRows.get(where.id) ?? null)),
+      findFirst: ({ where }: { where: Record<string, unknown> }) => {
+        for (const row of answerRows.values()) {
+          if (where.id && row.id !== where.id) continue;
+          if (where.ownerId && row.ownerId !== where.ownerId) continue;
+          if (where.entryKind && row.entryKind !== where.entryKind) continue;
+          return Promise.resolve(structuredClone(row));
+        }
+        return Promise.resolve(null);
+      },
+      findMany: ({ where }: { where: Record<string, unknown> }) => {
+        const matched = [...answerRows.values()]
+          .filter((row) => {
+            if (where.ownerId && row.ownerId !== where.ownerId) return false;
+            if (where.entryKind && row.entryKind !== where.entryKind) return false;
+            if (where.materialId && row.materialId !== where.materialId) return false;
+            if (where.sourceVersion !== undefined && row.sourceVersion !== where.sourceVersion) return false;
+            if (typeof where.state === "string" && row.state !== where.state) return false;
+            return true;
+          })
+          .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+        return Promise.resolve(structuredClone(matched));
+      },
+      create: ({ data }: { data: Partial<SimulatedAnswerRow> & { id: string; ownerId: string } }) => {
+        if (answerRows.has(data.id)) {
+          return Promise.reject(Object.assign(new Error("Duplicate answer"), { code: "P2002" }));
+        }
+        seq += 1;
+        const created: SimulatedAnswerRow = {
+          id: data.id,
+          ownerId: data.ownerId,
+          entryKind: data.entryKind ?? "DIRECT_ANSWER",
+          materialId: data.materialId ?? null,
+          sourceVersion: data.sourceVersion ?? null,
+          parentAnswerId: data.parentAnswerId ?? null,
+          presetKey: data.presetKey ?? null,
+          question: data.question ?? null,
+          language: data.language ?? null,
+          state: data.state ?? "GENERATING",
+          version: 1,
+          result: Array.isArray(data.result) || (data.result && typeof data.result === "object")
+            ? structuredClone(data.result)
+            : null,
+          followUpPresets: Array.isArray(data.followUpPresets)
+            ? structuredClone(data.followUpPresets)
+            : null,
+          fromCache: Boolean(data.fromCache),
+          leaseToken: data.leaseToken ?? null,
+          leaseExpiresAt: data.leaseExpiresAt ?? null,
+          createdAt: new Date(1_700_000_000_000 + seq * 1_000),
+        };
+        answerRows.set(data.id, created);
+        return Promise.resolve(structuredClone(created));
+      },
+      updateMany: ({
+        where,
+        data,
+      }: {
+        where: { id: string; version?: number; state?: string; leaseToken?: string | null };
+        data: Record<string, unknown>;
+      }) => {
+        const current = answerRows.get(where.id);
+        if (!current) return Promise.resolve({ count: 0 });
+        if (where.version !== undefined && current.version !== where.version) return Promise.resolve({ count: 0 });
+        if (where.state !== undefined && current.state !== where.state) return Promise.resolve({ count: 0 });
+        if (where.leaseToken !== undefined && current.leaseToken !== where.leaseToken) {
+          return Promise.resolve({ count: 0 });
+        }
+        const nextResult =
+          "result" in data
+            ? data.result && typeof data.result === "object" && !("Symbol" in Object(data.result))
+              ? structuredClone(data.result)
+              : null
+            : current.result;
+        const nextFollowUps =
+          "followUpPresets" in data
+            ? Array.isArray(data.followUpPresets)
+              ? structuredClone(data.followUpPresets)
+              : null
+            : current.followUpPresets;
+        answerRows.set(where.id, {
+          ...current,
+          state: typeof data.state === "string" ? data.state : current.state,
+          parentAnswerId:
+            "parentAnswerId" in data
+              ? ((data.parentAnswerId as string | null) ?? null)
+              : current.parentAnswerId,
+          question: "question" in data ? ((data.question as string | null) ?? null) : current.question,
+          result: nextResult,
+          followUpPresets: nextFollowUps,
+          leaseToken: "leaseToken" in data ? (data.leaseToken as string | null) : current.leaseToken,
+          leaseExpiresAt:
+            "leaseExpiresAt" in data ? (data.leaseExpiresAt as Date | null) : current.leaseExpiresAt,
+          version: current.version + 1,
+        });
+        return Promise.resolve({ count: 1 });
+      },
+    },
+  } as unknown as PrismaService;
+
+  return { prisma, answerRows, extractionRows };
+}
+
+// Khởi tạo đối tượng LearningMaterial mẫu cho các kịch bản kiểm thử hỏi đáp AI.
+function buildMaterial(overrides?: Partial<LearningMaterial>): LearningMaterial {
+  return {
+    id: "mat-pdf-01",
+    classId: "class-01",
+    ownerId: "usr-instructor",
+    name: "Kien-truc-REST.pdf",
+    mimeType: "application/pdf",
+    sizeBytes: 240_000,
+    folder: "Chương 1",
+    tags: ["REST"],
+    version: 1,
+    visibility: "PUBLISHED",
+    scope: "CLASS",
+    createdAt: "2026-12-08T00:00:00.000Z",
+    ...overrides,
+  };
+}
+
+describe("AiMaterialTutorService - Hỏi đáp tài liệu đa lượt trên bảng ai_document_answers (+0 bảng mới)", () => {
+  it("lưu cây câu hỏi mẫu nối tiếp đa lượt vào ai_document_answers, ăn cache 100% giữa các học viên và không rò rỉ sang AiDocumentAnswerStore.list", async () => {
+    const { prisma, answerRows } = createMaterialAiPrismaHarness();
+    const material = buildMaterial();
+
+    const learning = {
+      listMaterials: vi.fn().mockResolvedValue([material]),
+      createMaterialAccess: vi.fn().mockResolvedValue({
+        url: "/materials/mat-pdf-01/download?expires=999999&signature=ok",
+      }),
+      readMaterialDownload: vi.fn().mockResolvedValue({
+        fileName: material.name,
+        mimeType: material.mimeType,
+        buffer: Buffer.from("%PDF-1.4 REST architectural constraints"),
+      }),
+    };
+
+    const ai = {
+      resolveTask: vi.fn().mockResolvedValue({ providerId: "gemini", model: "gemini-2.5-flash" }),
+      extractDocumentPages: vi.fn().mockResolvedValue([
+        { page: 1, text: "REST quy định giao tiếp phi trạng thái (Stateless) giữa client và server." },
+        { page: 2, text: "Phương thức PUT thay thế toàn bộ tài nguyên, còn PATCH cập nhật một phần." },
+      ]),
+      answerMaterialConversation: vi.fn().mockImplementation(
+        (input: {
+          question: string;
+          chunks: Array<{ id: string; page: number; text: string }>;
+          history?: Array<{ userPrompt: string; aiReply: string }>;
+        }) => {
+          const depth = (input.history?.length ?? 0) + 1;
+          return Promise.resolve({
+            answer: `Giải thích tầng ${depth} cho: ${input.question}`,
+            insufficientContext: false,
+            citations: [input.chunks[0]!],
+            followUpOptions: [
+              {
+                label: `Đi sâu ràng buộc Stateless (tầng ${depth})`,
+                prompt: `Từ giải thích tầng ${depth}, tại sao máy chủ không lưu session của client?`,
+              },
+              {
+                label: `So sánh PUT và PATCH (tầng ${depth})`,
+                prompt: `Từ giải thích tầng ${depth}, tài liệu phân biệt PUT với PATCH như thế nào?`,
+              },
+              {
+                label: `Ứng dụng thiết kế URI chuẩn (tầng ${depth})`,
+                prompt: `Từ giải thích tầng ${depth}, quy tắc đặt tên endpoint trong tài liệu là gì?`,
+              },
+            ],
+            model: "gemini-2.5-flash",
+          });
+        },
+      ),
+    };
+
+    const service = new AiMaterialTutorService(
+      learning as unknown as ContentMaterialService,
+      ai as unknown as AiProviderService,
+      prisma,
+      new AiDocumentExtractionStore(prisma),
+    );
+
+    // Lượt 1: Học viên A bấm câu hỏi mẫu gốc OVERVIEW_SUMMARY -> OCR 1 lần, gọi AI 1 lần, lưu nút gốc + 3 lựa chọn mẫu nối tiếp.
+    const turnA1 = await service.askMaterialTutor(material.id, "learner-a", "LEARNER", {
+      presetKey: "OVERVIEW_SUMMARY",
+    });
+    expect(turnA1.turn.fromCache).toBe(false);
+    expect(turnA1.turn.citations[0]?.page).toBeGreaterThanOrEqual(1);
+    expect(turnA1.turn.followUpPresets.map((item) => item.key)).toEqual([
+      "OVERVIEW_SUMMARY.F1",
+      "OVERVIEW_SUMMARY.F2",
+      "OVERVIEW_SUMMARY.F3",
+    ]);
+    expect(ai.extractDocumentPages).toHaveBeenCalledTimes(1);
+    expect(ai.answerMaterialConversation).toHaveBeenCalledTimes(1);
+
+    // Lượt 2: Học viên A bấm câu hỏi mẫu nối tiếp OVERVIEW_SUMMARY.F2 -> truyền đúng ngữ cảnh lượt 1, không OCR lại!
+    const turnA2 = await service.askMaterialTutor(material.id, "learner-a", "LEARNER", {
+      presetKey: "OVERVIEW_SUMMARY.F2",
+    });
+    expect(turnA2.turn.fromCache).toBe(false);
+    expect(turnA2.turn.presetKey).toBe("OVERVIEW_SUMMARY.F2");
+    expect(turnA2.turn.followUpPresets.map((item) => item.key)).toEqual([
+      "OVERVIEW_SUMMARY.F2.F1",
+      "OVERVIEW_SUMMARY.F2.F2",
+      "OVERVIEW_SUMMARY.F2.F3",
+    ]);
+    expect(ai.extractDocumentPages).toHaveBeenCalledTimes(1);
+    expect(ai.answerMaterialConversation).toHaveBeenCalledTimes(2);
+    const secondCallInput = ai.answerMaterialConversation.mock.calls[1]?.[0] as
+      | { history?: Array<{ userPrompt: string; aiReply: string }> }
+      | undefined;
+    expect(secondCallInput?.history).toEqual([
+      {
+        userPrompt: turnA1.turn.userPrompt,
+        aiReply: turnA1.turn.aiReply,
+      },
+    ]);
+
+    // Học viên B (và Giảng viên) bấm cùng nhánh OVERVIEW_SUMMARY -> OVERVIEW_SUMMARY.F2:
+    // Trúng cache DB 100%, KHÔNG tải file và KHÔNG gọi AI thêm bất kỳ lần nào!
+    learning.readMaterialDownload.mockClear();
+    const turnB1 = await service.askMaterialTutor(material.id, "learner-b", "LEARNER", {
+      presetKey: "OVERVIEW_SUMMARY",
+    });
+    const turnB2 = await service.askMaterialTutor(material.id, "learner-b", "LEARNER", {
+      presetKey: "OVERVIEW_SUMMARY.F2",
+    });
+    expect(turnB1.turn.fromCache).toBe(true);
+    expect(turnB1.turn.aiReply).toBe(turnA1.turn.aiReply);
+    expect(turnB2.turn.fromCache).toBe(true);
+    expect(turnB2.turn.aiReply).toBe(turnA2.turn.aiReply);
+    expect(turnB2.turn.followUpPresets).toEqual(turnA2.turn.followUpPresets);
+    expect(learning.readMaterialDownload).not.toHaveBeenCalled();
+    expect(ai.answerMaterialConversation).toHaveBeenCalledTimes(2);
+
+    // Kiểm tra dữ liệu thực lưu trong ai_document_answers: có đúng 2 bản ghi PRESET_CACHE dùng chung.
+    const sharedPresetRows = [...answerRows.values()].filter(
+      (row) => row.ownerId === SHARED_MATERIAL_PRESET_OWNER && row.entryKind === "PRESET_CACHE",
+    );
+    expect(sharedPresetRows).toHaveLength(2);
+    expect(sharedPresetRows[1]?.parentAnswerId).toBe(sharedPresetRows[0]?.id);
+
+    // Lịch sử hội thoại của từng học viên tách biệt nhau và khôi phục đủ followUpPresets.
+    const stateB = await service.getMaterialTutorState(material.id, "learner-b", "LEARNER");
+    expect(stateB.supported).toBe(true);
+    expect(stateB.turns).toHaveLength(2);
+    expect(stateB.turns[1]?.followUpPresets).toHaveLength(3);
+
+    // Đảm bảo AiDocumentAnswerStore.list (API cũ của giảng viên) không bao giờ bị lẫn các dòng CHAT_TURN hoặc PRESET_CACHE.
+    const legacyStore = new AiDocumentAnswerStore(prisma);
+    const legacyList = await legacyStore.list({
+      ownerId: "learner-b",
+      materialId: material.id,
+      version: 1,
+    });
+    expect(legacyList.items).toEqual([]);
+  });
+
+  it("hỗ trợ tệp văn bản TXT trực tiếp không tốn OCR, lấy mẫu đoạn đa ngôn ngữ và báo không hỗ trợ với liên kết video ngoài", async () => {
+    const txtMaterial = buildMaterial({
+      id: "mat-txt-en",
+      name: "english-notes.txt",
+      mimeType: "text/plain",
+      sizeBytes: 1_200,
+    });
+
+    const learning = {
+      listMaterials: vi.fn().mockResolvedValue([txtMaterial]),
+      createMaterialAccess: vi.fn().mockResolvedValue({
+        url: "/materials/mat-txt-en/download?expires=999999&signature=ok",
+      }),
+      readMaterialDownload: vi.fn().mockResolvedValue({
+        fileName: txtMaterial.name,
+        mimeType: txtMaterial.mimeType,
+        buffer: Buffer.from(
+          "Binary search requires a sorted array and runs in O(log n) worst-case time complexity.",
+          "utf8",
+        ),
+      }),
+    };
+
+    const ai = {
+      resolveTask: vi.fn().mockResolvedValue({ providerId: "openai", model: "gpt-4o-mini" }),
+      extractDocumentPages: vi.fn(),
+      answerMaterialConversation: vi.fn().mockImplementation(
+        (input: { chunks: Array<{ id: string; page: number; text: string }> }) =>
+          Promise.resolve({
+            answer: "Thuật toán tìm kiếm nhị phân yêu cầu mảng đã sắp xếp với độ phức tạp $O(\\log n)$.",
+            insufficientContext: false,
+            citations: [input.chunks[0]!],
+            followUpOptions: [
+              {
+                label: "Điều kiện tiên quyết của mảng đầu vào",
+                prompt: "Điều gì xảy ra nếu áp dụng tìm kiếm nhị phân trên mảng chưa sắp xếp?",
+              },
+              {
+                label: "Giải thích độ phức tạp O(log n)",
+                prompt: "Vì sao mỗi bước chia đôi không gian tìm kiếm lại dẫn tới độ phức tạp logarit?",
+              },
+            ],
+            model: "gpt-4o-mini",
+          }),
+      ),
+    };
+
+    const service = new AiMaterialTutorService(
+      learning as unknown as ContentMaterialService,
+      ai as unknown as AiProviderService,
+    );
+
+    // Câu hỏi mẫu tiếng Việt trên tài liệu tiếng Anh vẫn lấy được đoạn trích (nhờ fallback sampling) và không gọi OCR!
+    const txtResult = await service.askMaterialTutor(txtMaterial.id, "learner-1", "LEARNER", {
+      presetKey: "KEY_CONCEPTS",
+    });
+    expect(ai.extractDocumentPages).not.toHaveBeenCalled();
+    expect(txtResult.turn.insufficientContext).toBe(false);
+    expect(txtResult.turn.citations).toHaveLength(1);
+
+    // Liên kết ngoài (YouTube/Drive) trả supported = false khi nạp state và chặn askMaterialTutor rõ ràng.
+    const youtubeLecture = buildMaterial({
+      id: "mat-yt",
+      name: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      mimeType: "text/uri-list",
+    });
+    learning.listMaterials.mockResolvedValueOnce([youtubeLecture]);
+    const ytState = await service.getMaterialTutorState(youtubeLecture.id, "learner-1", "LEARNER");
+    expect(ytState.supported).toBe(false);
+    expect(ytState.unsupportedReason).toContain("liên kết ngoài");
+
+    learning.listMaterials.mockResolvedValueOnce([youtubeLecture]);
+    await expect(
+      service.askMaterialTutor(youtubeLecture.id, "learner-1", "LEARNER", {
+        presetKey: "OVERVIEW_SUMMARY",
+      }),
+    ).rejects.toThrow(BadRequestException);
+
+    // Thu hồi quyền xem tài liệu chặn ngay cả khi nhánh câu hỏi mẫu đã có sẵn trong cache.
+    learning.listMaterials.mockResolvedValueOnce([txtMaterial]);
+    learning.createMaterialAccess.mockRejectedValueOnce(new ForbiddenException("Đã ẩn học liệu"));
+    await expect(
+      service.askMaterialTutor(txtMaterial.id, "learner-2", "LEARNER", {
+        presetKey: "KEY_CONCEPTS",
+      }),
+    ).rejects.toThrow(ForbiddenException);
+  });
+});

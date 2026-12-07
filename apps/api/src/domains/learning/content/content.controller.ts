@@ -11,16 +11,17 @@ import type { AuthenticatedSession } from "../../../auth/auth.service.js";
 import { CurrentSession } from "../../../auth/current-session.decorator.js";
 import { RequirePermissions } from "../../../auth/require-permissions.decorator.js";
 import { fileContentDisposition, normalizeMultipartFileName } from "../../../infrastructure/file-transfer.js";
-import { AskExamTutorDto, AskInstructorPreviewTutorDto, ClassFolderDto, CreateExamDto, CreateMaterialDto, CreateQuestionDto, DraftAiExamDto, GenerateAiExamDto, GradeAttemptDto, ImportQuestionsDto, RequestRegradeDto, ResolveRegradeDto, SaveAnswerDto, SubmitAttemptDto, UpdateExamDto, UpdateMaterialDto, UpdateQuestionDto, UploadMaterialDto } from "../core/learning.dto.js";
+import { AskExamTutorDto, AskInstructorPreviewTutorDto, AskMaterialAiTutorDto, ClassFolderDto, CreateExamDto, CreateMaterialDto, CreateQuestionDto, DraftAiExamDto, GenerateAiExamDto, GradeAttemptDto, ImportQuestionsDto, RequestRegradeDto, ResolveRegradeDto, SaveAnswerDto, SubmitAttemptDto, UpdateExamDto, UpdateMaterialDto, UpdateQuestionDto, UploadMaterialDto } from "../core/learning.dto.js";
 import type { MaterialAccessAction, MaterialSearchResult, MaterialSummaryBucket, QuestionSummary, UploadedMaterialFile } from "../core/learning.shared.js";
 import { ContentMaterialService } from "./content-material.service.js";
 import { ExamAssessmentService } from "../exams/exam-assessment.service.js";
 import type { AttachmentDocumentPreview } from "../academic/academic.shared.js";
-import type { AiGeneratedExamResult, ExamAttempt, ExamAttemptReview, ExamAttemptTutorState, ExamTutorAskResult, ExamTutorTurn, LearnerExamSummary, LearnerResult, LearningExam, LearningMaterial, LearningQuestion, QuestionImportResult, RegradeRequest } from "../core/learning.types.js";
+import type { AiGeneratedExamResult, ExamAttempt, ExamAttemptReview, ExamAttemptTutorState, ExamTutorAskResult, ExamTutorTurn, LearnerExamSummary, LearnerResult, LearningExam, LearningMaterial, LearningQuestion, MaterialAiTutorAskResult, MaterialAiTutorState, QuestionImportResult, RegradeRequest } from "../core/learning.types.js";
 import { AiProviderService, type GeneratedExamDraft, type QuestionScanResult } from "../../system/ai/ai-provider.service.js";
 import { AiGenerationRequestService } from "../ai/ai-generation-request.service.js";
 import { AiMaterialContextService } from "../ai/ai-material-context.service.js";
 import { AiExamTutorService } from "../ai/ai-exam-tutor.service.js";
+import { AiMaterialTutorService } from "../ai/ai-material-tutor.service.js";
 import { MaterialAiContextDto, MaterialAiQuestionDto, MaterialAiQuestionStatusDto, MaterialAiHistoryQueryDto, MaterialStudyGuideDto, StudyDraftListQueryDto } from "../core/learning.dto.js";
 import { EditExamQuestionDto, EditStudyDraftDto, PublishStudyDraftDto, UnpublishStudyDraftDto, SubmitExamDto } from "../core/learning.dto.js";
 import { isInlineSafeMime, USER_FILE_CSP } from "../../../infrastructure/file-signature.js";
@@ -36,6 +37,7 @@ export class ContentController {
     private readonly aiRequests: AiGenerationRequestService,
     private readonly materialAi: AiMaterialContextService,
     @Optional() private readonly examTutor?: AiExamTutorService,
+    @Optional() private readonly materialTutor?: AiMaterialTutorService,
   ) {}
 
   /** Chặn mọi thao tác tạo, sửa, xuất bản và AI trên câu hỏi/đề thi đối với vai trò chỉ xem. */
@@ -293,6 +295,29 @@ export class ContentController {
     @CurrentSession() session: AuthenticatedSession,
   ): Promise<AttachmentDocumentPreview> {
     return this.materials.readMaterialPreviewContent(materialId, session.roleCode, session.user.id);
+  }
+
+  @Get("materials/:materialId/ai-tutor") @RequirePermissions("material:view")
+  @Header("Cache-Control", "no-store")
+  /** Nạp trạng thái hỗ trợ AI, bộ câu hỏi mẫu gốc và lịch sử hỏi đáp trên tài liệu đang mở. */
+  getMaterialAiTutorState(
+    @Param("materialId") materialId: string,
+    @CurrentSession() session: AuthenticatedSession,
+  ): Promise<MaterialAiTutorState> {
+    if (!this.materialTutor) throw new BadRequestException("Dịch vụ hỏi đáp AI tài liệu chưa được khởi tạo.");
+    return this.materialTutor.getMaterialTutorState(materialId, session.user.id, session.roleCode);
+  }
+
+  @Post("materials/:materialId/ai-tutor") @RequirePermissions("material:view")
+  @Header("Cache-Control", "no-store")
+  /** Gửi câu hỏi mẫu (gốc hoặc nối tiếp có cache CSDL) hoặc câu hỏi tự nhập để hỏi đáp kèm trích dẫn trang trên tài liệu. */
+  askMaterialAiTutor(
+    @Param("materialId") materialId: string,
+    @Body() input: AskMaterialAiTutorDto,
+    @CurrentSession() session: AuthenticatedSession,
+  ): Promise<MaterialAiTutorAskResult> {
+    if (!this.materialTutor) throw new BadRequestException("Dịch vụ hỏi đáp AI tài liệu chưa được khởi tạo.");
+    return this.materialTutor.askMaterialTutor(materialId, session.user.id, session.roleCode, input);
   }
 
   @Get("instructor/question-bank/questions") @RequirePermissions("question:view")

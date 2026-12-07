@@ -137,6 +137,60 @@ export interface LearningMaterial {
   createdAt: IsoDateTimeString;
 }
 
+export type MaterialAiRootPresetKey =
+  | "OVERVIEW_SUMMARY"
+  | "KEY_CONCEPTS"
+  | "PRACTICAL_TAKEAWAYS"
+  | "SELF_CHECK_QUESTIONS";
+
+export type MaterialAiPresetKey =
+  | MaterialAiRootPresetKey
+  | `${MaterialAiRootPresetKey}.${string}`;
+
+/** Câu hỏi gợi mở mẫu (gốc hoặc nối tiếp theo ngữ cảnh) trên tài liệu, lưu cache dùng chung trong CSDL. */
+export interface MaterialAiPresetPrompt {
+  key: MaterialAiPresetKey;
+  label: string;
+  prompt: string;
+}
+
+/** Đoạn trích dẫn có đánh số trang từ tài liệu gốc đi kèm câu trả lời của AI. */
+export interface MaterialAiCitationView {
+  id: string;
+  page: number;
+  text: string;
+}
+
+/** Một lượt hỏi đáp AI trên tài liệu kèm trích dẫn trang và danh sách gợi ý hỏi tiếp theo ngữ cảnh. */
+export interface MaterialAiTutorTurn {
+  id: string;
+  materialId: string;
+  sourceVersion: number;
+  presetKey?: MaterialAiPresetKey | null;
+  userPrompt: string;
+  aiReply: string;
+  insufficientContext: boolean;
+  citations: MaterialAiCitationView[];
+  followUpPresets: MaterialAiPresetPrompt[];
+  warning: string;
+  fromCache: boolean;
+  createdAt: IsoDateTimeString;
+}
+
+/** Trạng thái hội thoại hỏi đáp AI, khả năng hỗ trợ định dạng và các câu hỏi mẫu của tài liệu đang mở. */
+export interface MaterialAiTutorState {
+  supported: boolean;
+  unsupportedReason?: string;
+  materialVersion: number;
+  presets: MaterialAiPresetPrompt[];
+  turns: MaterialAiTutorTurn[];
+}
+
+/** Kết quả trả về ngay sau một lượt hỏi đáp AI trên tài liệu. */
+export interface MaterialAiTutorAskResult {
+  turn: MaterialAiTutorTurn;
+}
+
 export interface ForumTopic {
   id: string;
   classId: string;
