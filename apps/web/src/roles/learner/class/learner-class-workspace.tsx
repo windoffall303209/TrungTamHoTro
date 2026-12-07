@@ -10,6 +10,7 @@ import { canLearnerJoinSession } from "@/features/class-detail/live-session-util
 import { LectureSidebarNavigation } from "@/features/class-detail/lecture-sidebar-navigation";
 import { ClassFolderEntry } from "@/features/class-detail/class-folder-entry";
 import { ClassMaterialRow } from "@/features/class-detail/class-material-row";
+import { MaterialViewerPage, type MaterialViewerItem } from "@/features/materials/material-viewer-page";
 import {
   ArrowLeft,
   Calendar,
@@ -136,6 +137,8 @@ interface MaterialItem {
   id: string;
   title: string;
   fileType: string;
+  mimeType?: string;
+  sizeBytes?: number;
   size?: string;
   uploadedAt: string;
   folder?: string;
@@ -300,6 +303,12 @@ export function LearnerClassWorkspace({
     return () => window.removeEventListener("select-class-tab", handleExternalTabSelect);
   }, [handleSelectTab, item.id]);
 
+  // State trang xem chi tiết bài giảng và tài liệu độc lập (khai báo trước useEffect reset theo item.id)
+  const [selectedLectureForPage, setSelectedLectureForPage] = useState<LectureItem | null>(null);
+  const [lecturePageFolder, setLecturePageFolder] = useState<string>("__ALL__");
+  const [selectedMaterialForPage, setSelectedMaterialForPage] = useState<MaterialItem | null>(null);
+  const [materialPageFolder, setMaterialPageFolder] = useState<string>("__ALL__");
+
   // Xóa dữ liệu theo lớp khi chuyển sang lớp khác để tránh hiển thị dữ liệu cũ giữa hai lớp.
   useEffect(() => {
     assignmentsLoadedClassRef.current = null;
@@ -311,6 +320,8 @@ export function LearnerClassWorkspace({
     setClassMaterials([]);
     setLearnerResults([]);
     setClassSessions([]);
+    setSelectedLectureForPage(null);
+    setSelectedMaterialForPage(null);
     setDataLoadError(null);
   }, [item.id]);
 
@@ -459,15 +470,11 @@ export function LearnerClassWorkspace({
     attempt: AttemptRecord;
   } | null>(null);
 
-  // State trang xem chi tiết bài giảng độc lập (3 cột theo ảnh minh họa)
-  const [selectedLectureForPage, setSelectedLectureForPage] = useState<LectureItem | null>(null);
-
   // Chỉ nạp danh sách đề thi/bài tập khi bài giảng đang mở thực sự có đính kèm bài tập/đề thi.
   useEffect(() => {
     if (!selectedLectureForPage?.attachedExamId && !selectedLectureForPage?.attachedExamTitle) return;
     void loadAssignmentsTab();
   }, [selectedLectureForPage?.attachedExamId, selectedLectureForPage?.attachedExamTitle, loadAssignmentsTab]);
-  const [lecturePageFolder, setLecturePageFolder] = useState<string>("__ALL__");
 
   // State thông báo toast hiện đại (thay thế hoàn toàn alert popup của trình duyệt)
   const [toast, setToast] = useState<{
@@ -814,6 +821,8 @@ export function LearnerClassWorkspace({
         id: mat.id,
         title: mat.name,
         fileType,
+        mimeType: mat.mimeType,
+        sizeBytes: mat.sizeBytes,
         size: sizeMb >= 1 ? `${sizeMb.toFixed(1)} MB` : `${Math.round(sizeMb * 1024)} KB`,
         uploadedAt: mat.createdAt,
         folder: mat.folder || undefined,
@@ -1203,6 +1212,67 @@ export function LearnerClassWorkspace({
         {/* THÔNG BÁO TOAST NỘI BỘ THAY THẾ TOÀN BỘ POPUP NATIVE */}
         {toastNotification}
       </div>
+    );
+  }
+
+  // TRANG CHI TIẾT XEM TÀI LIỆU (3 CỘT ĐỒNG BỘ TRANG BÀI GIẢNG)
+  if (selectedMaterialForPage) {
+    /** Chuyển item tài liệu của lớp học viên sang dữ liệu hiển thị cho trình xem. */
+    const toLearnerViewerItem = (mat: MaterialItem): MaterialViewerItem => ({
+      id: mat.id,
+      title: mat.title,
+      fileType: mat.fileType,
+      mimeType: mat.mimeType,
+      sizeBytes: mat.sizeBytes,
+      size: mat.size,
+      uploadedAt: new Date(mat.uploadedAt).toLocaleDateString(locale),
+      folder: mat.folder || "Tài liệu chung",
+      authorName: teacherName,
+      downloadsCount: mat.downloadsCount,
+    });
+    const viewerMaterials = materialsList.map(toLearnerViewerItem);
+    const activeViewerMaterial =
+      viewerMaterials.find((entry) => entry.id === selectedMaterialForPage.id) ??
+      toLearnerViewerItem(selectedMaterialForPage);
+
+    return (
+      <>
+        <MaterialViewerPage
+          material={activeViewerMaterial}
+          materials={viewerMaterials}
+          folders={materialFolders}
+          selectedFolder={materialPageFolder}
+          onSelectFolder={setMaterialPageFolder}
+          onSelectMaterial={(next) => {
+            const matched = materialsList.find((entry) => entry.id === next.id);
+            if (matched) setSelectedMaterialForPage(matched);
+          }}
+          onBack={() => setSelectedMaterialForPage(null)}
+          backLabel="Quay lại tài liệu"
+          allFolderLabel="Tất cả tài liệu"
+          onDownload={(target) => void downloadClassMaterial(target.id)}
+          classContext={{
+            name: item.name || item.code,
+            code: item.code,
+            shareUrl:
+              typeof window !== "undefined"
+                ? `${window.location.origin}/classes/${item.id}`
+                : `/classes/${item.id}`,
+            onCopyShareLink: async () => {
+              try {
+                await copyTextToClipboard(window.location.href);
+              } catch {
+                notify("Không thể sao chép liên kết lớp học.", "error");
+              }
+            },
+            onSelectTab: (tab) => {
+              setSelectedMaterialForPage(null);
+              handleSelectTab(tab);
+            },
+          }}
+        />
+        {toastNotification}
+      </>
     );
   }
 
@@ -2167,6 +2237,10 @@ export function LearnerClassWorkspace({
                             uploadedAt={new Date(mat.uploadedAt).toLocaleDateString(locale)}
                             selected={isSelected}
                             onSelect={() => setSelectedMaterialId(mat.id)}
+                            onDoubleClick={() => {
+                              setMaterialPageFolder(selectedMaterialFolder);
+                              setSelectedMaterialForPage(mat);
+                            }}
                             trailing={
                               mat.downloadsCount !== undefined ? (
                                 <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
@@ -2252,7 +2326,10 @@ export function LearnerClassWorkspace({
                       <div className="border-t border-slate-200 dark:border-slate-800 pt-3 flex items-center justify-between gap-2">
                         <button
                           type="button"
-                          onClick={() => previewClassMaterial(activeMaterialItem.id, activeMaterialItem.title)}
+                          onClick={() => {
+                            setMaterialPageFolder(selectedMaterialFolder);
+                            setSelectedMaterialForPage(activeMaterialItem);
+                          }}
                           className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900 text-blue-600 dark:text-blue-400 text-xs font-bold transition-colors cursor-pointer"
                         >
                           <Eye size={13} />

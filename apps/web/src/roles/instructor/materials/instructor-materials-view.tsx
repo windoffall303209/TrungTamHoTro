@@ -27,9 +27,9 @@ import {
 } from "lucide-react";
 import { useApp } from "@/providers/app-provider";
 import { useI18n } from "@/providers/i18n-provider";
-import { Modal, Pagination } from "@/shared/ui/ui";
+import { Pagination } from "@/shared/ui/ui";
 import { useServerPagination } from "@/shared/hooks/use-server-pagination";
-import { InlineFilePreview } from "@/features/academic/inline-file-preview";
+import { MaterialViewerPage, type MaterialViewerItem } from "@/features/materials/material-viewer-page";
 import { apiRequest, downloadApiFile } from "@/lib/api-client";
 import {
   loadMaterialSummary,
@@ -56,6 +56,7 @@ export interface MaterialFileItem {
   classId: string;
   name: string;
   mimeType: string;
+  sizeBytes?: number;
   type: "word" | "pdf" | "image" | "video" | "slide";
   size: string;
   updatedAt: string;
@@ -164,6 +165,7 @@ function mapMaterialToFileItem(m: Material & { title?: string }): MaterialFileIt
     classId: m.classId ?? "",
     name: rawName,
     mimeType: m.mimeType,
+    sizeBytes: m.sizeBytes,
     type: getMaterialFileType(rawName, m.mimeType),
     size: formatMaterialSize(m.sizeBytes),
     updatedAt: m.createdAt ?? "",
@@ -370,7 +372,11 @@ export function InstructorMaterialsView() {
           { roleCode: session.roleCode, signal },
         );
         if (requestId !== filesRequestRef.current || signal?.aborted) return;
-        setFolderFiles(result.items.map(mapMaterialToFileItem));
+        const mapped = result.items.map(mapMaterialToFileItem);
+        setFolderFiles(mapped);
+        setPreviewFile((current) =>
+          current ? (mapped.find((entry) => entry.id === current.id) ?? current) : null,
+        );
         syncFilePage(result);
       } catch (err) {
         if (requestId === filesRequestRef.current && !signal?.aborted) {
@@ -399,6 +405,7 @@ export function InstructorMaterialsView() {
     if (!selectedClassId || !selectedFolder) {
       filesRequestRef.current += 1;
       setFolderFiles([]);
+      setPreviewFile(null);
       setFolderFilesLoading(false);
       return;
     }
@@ -760,6 +767,9 @@ export function InstructorMaterialsView() {
         }),
       });
       const destCls = movableClasses.find((cls) => cls.id === moveTargetClassId);
+      if (previewFile?.id === movingFile.id) {
+        setPreviewFile(null);
+      }
       setMoveModalOpen(false);
       setMovingFile(null);
       await refreshAfterMutation(
@@ -779,6 +789,9 @@ export function InstructorMaterialsView() {
         method: "DELETE",
         roleCode: session.roleCode,
       });
+      if (previewFile?.id === file.id) {
+        setPreviewFile(null);
+      }
       setActiveMenuFileId(null);
       await refreshAfterMutation(`Đã xóa '${file.name}'.`);
     } catch (err) {
@@ -840,11 +853,113 @@ export function InstructorMaterialsView() {
             ? "Tên thư mục"
             : "Tên tệp";
 
+  /** Ánh xạ tệp học liệu trong thư mục sang dữ liệu chuẩn cho trang xem tài liệu. */
+  const toViewerItem = (file: MaterialFileItem): MaterialViewerItem => ({
+    id: file.id,
+    title: file.name,
+    fileType:
+      file.name.split(".").pop()?.toLowerCase() && file.name.includes(".")
+        ? (file.name.split(".").pop()?.toLowerCase() ?? file.type)
+        : file.type,
+    mimeType: file.mimeType,
+    sizeBytes: file.sizeBytes,
+    size: file.size,
+    uploadedAt: formatMaterialUpdatedAt(file.updatedAt, locale, t),
+    folder: file.folder,
+    visibility: file.visibility,
+    kind: file.kind,
+  });
+
   return (
     <div
       onClick={() => setActiveMenuFileId(null)}
       className="min-h-[calc(100vh-80px)] w-full bg-slate-50/50 dark:bg-[#070b14] text-slate-900 dark:text-slate-100"
     >
+      {previewFile ? (
+        <div className="mx-auto max-w-7xl">
+          <MaterialViewerPage
+            material={toViewerItem(previewFile)}
+            materials={folderFiles.map(toViewerItem)}
+            folders={selectedFolder ? [selectedFolder.name] : []}
+            selectedFolder={selectedFolder?.name ?? "__ALL__"}
+            onSelectFolder={() => {}}
+            onSelectMaterial={(next) => {
+              const found = folderFiles.find((entry) => entry.id === next.id);
+              if (found) setPreviewFile(found);
+            }}
+            onBack={() => setPreviewFile(null)}
+            backLabel="Quay lại thư mục"
+            showFolderSelector={false}
+            showVisibilityStatus={canManageCurrentClass}
+            onDownload={(target) => {
+              const found = folderFiles.find((entry) => entry.id === target.id) ?? previewFile;
+              void handleAccessFile(found, "DOWNLOAD");
+            }}
+            libraryContext={{
+              folderName: selectedFolder?.name ?? previewFile.folder,
+              breadcrumbs: [
+                {
+                  label: "Học liệu",
+                  onClick: () => {
+                    setPreviewFile(null);
+                    setSelectedGradeId(null);
+                    setSelectedSubjectId(null);
+                    setSelectedClassId(null);
+                    setSelectedFolder(null);
+                  },
+                },
+                ...(currentGrade
+                  ? [
+                      {
+                        label: currentGrade.label,
+                        onClick: () => {
+                          setPreviewFile(null);
+                          setSelectedSubjectId(null);
+                          setSelectedClassId(null);
+                          setSelectedFolder(null);
+                        },
+                      },
+                    ]
+                  : []),
+                ...(currentSubject
+                  ? [
+                      {
+                        label: formatSubjectLabel(currentSubject.name),
+                        onClick: () => {
+                          setPreviewFile(null);
+                          setSelectedClassId(null);
+                          setSelectedFolder(null);
+                        },
+                      },
+                    ]
+                  : []),
+                ...(currentClass
+                  ? [
+                      {
+                        label: currentClass.name,
+                        onClick: () => {
+                          setPreviewFile(null);
+                          setSelectedFolder(null);
+                        },
+                      },
+                    ]
+                  : []),
+                ...(selectedFolder ? [{ label: selectedFolder.name }] : []),
+              ],
+            }}
+            managementActions={
+              canManageCurrentClass
+                ? {
+                    onEdit: () => openEditModal(previewFile),
+                    onToggleVisibility: () => void handleToggleVisibility(previewFile),
+                    onMove: () => openMoveModal(previewFile),
+                    onDelete: () => void handleDeleteFile(previewFile),
+                  }
+                : undefined
+            }
+          />
+        </div>
+      ) : (
       <main className="mx-auto max-w-6xl p-5 sm:p-6 space-y-4">
         {/* Header: Breadcrumb Khối → Môn → Lớp → Thư mục → Tệp + Nút tạo thư mục & tải tệp */}
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1239,7 +1354,16 @@ export function InstructorMaterialsView() {
                         </div>
                       )}
 
-                      <div className={viewMode === "grid" ? "flex items-center justify-end gap-1.5" : "col-span-1 text-right relative"}>
+                      <div className={viewMode === "grid" ? "flex items-center justify-end gap-1.5" : "col-span-1 text-right relative flex items-center justify-end gap-1"}>
+                        <button
+                          type="button"
+                          onClick={() => void handleAccessFile(file, "PREVIEW")}
+                          title="Xem tài liệu"
+                          aria-label={`Xem tài liệu ${file.name}`}
+                          className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-blue-600 cursor-pointer inline-flex items-center"
+                        >
+                          <Eye size={14} />
+                        </button>
                         <button
                           type="button"
                           onClick={() => void handleAccessFile(file, "DOWNLOAD")}
@@ -1337,12 +1461,9 @@ export function InstructorMaterialsView() {
           )}
         </div>
       </main>
+      )}
 
       {/* MODAL TẠO THƯ MỤC Ở CẤP LỚP */}
-      {previewFile && <Modal open title={previewFile.name} onClose={() => setPreviewFile(null)}>
-        <InlineFilePreview key={previewFile.id} materialId={previewFile.id} title={previewFile.name} />
-        <button type="button" className="mt-3 text-sm font-semibold underline" onClick={() => void handleAccessFile(previewFile, "DOWNLOAD")}>Tải xuống</button>
-      </Modal>}
       {createFolderModalOpen && currentClass && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/80 backdrop-blur-xs">
           <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4">

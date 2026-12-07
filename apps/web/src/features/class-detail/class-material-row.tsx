@@ -7,6 +7,7 @@ interface ClassMaterialRowProps {
   uploadedAt: string;
   selected: boolean;
   onSelect: () => void;
+  onDoubleClick?: () => void;
   titleBadge?: ReactNode;
   trailing?: ReactNode;
 }
@@ -27,12 +28,14 @@ export function ClassMaterialRow({
   uploadedAt,
   selected,
   onSelect,
+  onDoubleClick,
   titleBadge,
   trailing,
 }: ClassMaterialRowProps) {
   return (
     <div
       onClick={onSelect}
+      onDoubleClick={onDoubleClick}
       className={`flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer ${
         selected
           ? "bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-400 dark:border-emerald-500 shadow-2xs"

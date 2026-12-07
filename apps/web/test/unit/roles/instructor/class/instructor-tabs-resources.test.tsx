@@ -103,6 +103,7 @@ describe("C06b Instructor Lectures & Materials tabs state isolation", () => {
   it("cô lập state tìm kiếm và sắp xếp trong InstructorMaterialsTab (0 re-render cha khi gõ)", () => {
     let parentRenders = 0;
     const onDownloadMaterial = vi.fn();
+    const onOpenMaterialPage = vi.fn();
 
     /** Vỏ cha đo số lần re-render khi người dùng lọc danh sách tài liệu. */
     function MaterialsParent() {
@@ -116,6 +117,7 @@ describe("C06b Instructor Lectures & Materials tabs state isolation", () => {
           canManageClassContent
           onSelectFolder={vi.fn()}
           onSelectMaterialId={vi.fn()}
+          onOpenMaterialPage={onOpenMaterialPage}
           onOpenAddMaterial={vi.fn()}
           onOpenNewFolder={vi.fn()}
           onDownloadMaterial={onDownloadMaterial}
@@ -137,6 +139,9 @@ describe("C06b Instructor Lectures & Materials tabs state isolation", () => {
     expect(screen.getAllByText("Đề cương Hàm số.pdf").length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText("Bài tập Đạo hàm.docx")).not.toBeInTheDocument();
     expect(parentRenders).toBe(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Xem tài liệu" }));
+    expect(onOpenMaterialPage).toHaveBeenCalledWith(materials[0]);
 
     fireEvent.click(screen.getByRole("button", { name: "Tải xuống tài liệu" }));
     expect(onDownloadMaterial).toHaveBeenCalledWith("mat-1");

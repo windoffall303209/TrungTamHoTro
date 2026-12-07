@@ -9,6 +9,7 @@ import { ClassFeedView } from "@/features/class-feed/class-feed-view";
 import { useI18n } from "@/providers/i18n-provider";
 import { ClassSchedulePanel } from "@/features/class-detail/class-schedule-panel";
 import { LectureSidebarNavigation } from "@/features/class-detail/lecture-sidebar-navigation";
+import { MaterialViewerPage, type MaterialViewerItem } from "@/features/materials/material-viewer-page";
 import { ExamTakingModal, type ExamTakingData } from "@/roles/learner/class/exam-taking-modal";
 import {
   ArrowLeft,
@@ -483,9 +484,12 @@ export function InstructorClassWorkspace({
 
   // API là nguồn dữ liệu duy nhất để tránh hiện tài liệu đã xóa/di chuyển hoặc bản ghi giả.
   const [materialsList, setMaterialsList] = useState<MaterialDisplayItem[]>([]);
+  const [materialsMetaById, setMaterialsMetaById] = useState<Record<string, { mimeType?: string; sizeBytes?: number }>>({});
   const rawMaterialsMapRef = useRef<Map<string, Material>>(new Map());
 
   const [selectedMaterialId, setSelectedMaterialId] = useState<string>("");
+  const [selectedMaterialForPage, setSelectedMaterialForPage] = useState<MaterialDisplayItem | null>(null);
+  const [materialPageFolder, setMaterialPageFolder] = useState<string>("__ALL__");
   // Thư mục tài liệu & biểu mẫu tải/chỉnh sửa tài liệu
   const [selectedMaterialFolder, setSelectedMaterialFolder] = useState<string>("__ALL__");
   const [addMaterialModalOpen, setAddMaterialModalOpen] = useState(false);
@@ -677,6 +681,7 @@ export function InstructorClassWorkspace({
           setLectures((prev) => prev.filter((l) => l.id !== itemForMove.id));
         } else {
           setMaterialsList((prev) => prev.filter((m) => m.id !== itemForMove.id));
+          setSelectedMaterialForPage((current) => (current?.id === itemForMove.id ? null : current));
         }
       } else {
         await loadClassData();
@@ -801,6 +806,11 @@ export function InstructorClassWorkspace({
       materialsLoadedClassRef.current = item.id;
       const classMaterials = rows.filter((m) => isMaterialForClass(m, item.id));
       rawMaterialsMapRef.current = new Map(classMaterials.map((m) => [m.id, m]));
+      setMaterialsMetaById(
+        Object.fromEntries(
+          classMaterials.map((m) => [m.id, { mimeType: m.mimeType, sizeBytes: m.sizeBytes }]),
+        ),
+      );
       const mappedLectures = classMaterials.filter(isLectureMaterial)
         .map((material) => toLectureItem(material, session.user.name || "Giảng viên"));
       setLectures(mappedLectures);
@@ -811,6 +821,7 @@ export function InstructorClassWorkspace({
         .map(toMaterialDisplayItem);
       setMaterialsList(mappedMats);
       setSelectedMaterialId((current) => mappedMats.some((m) => m.id === current) ? current : (mappedMats[0]?.id ?? ""));
+      setSelectedMaterialForPage((current) => mappedMats.find((m) => m.id === current?.id) ?? null);
     } catch (error) {
       if (!controller.signal.aborted) console.warn("Không tải được tài liệu của lớp:", error);
       if (requestId === materialsRequestRef.current && !controller.signal.aborted) {
@@ -848,6 +859,9 @@ export function InstructorClassWorkspace({
     setSubmissionsByAssignment({});
     setLectures([]);
     setMaterialsList([]);
+    setMaterialsMetaById({});
+    setSelectedLectureForPage(null);
+    setSelectedMaterialForPage(null);
     setGradebook([]);
     setGradebookAssessments([]);
   }, [item.id]);
@@ -1602,6 +1616,7 @@ export function InstructorClassWorkspace({
       });
       setMaterialsList((prev) => prev.filter((m) => m.id !== materialId));
       setSelectedMaterialId((current) => current === materialId ? "" : current);
+      setSelectedMaterialForPage((current) => (current?.id === materialId ? null : current));
       notify("Đã xóa tài liệu thành công!", "success");
     } catch (error) {
       console.error("Lỗi xóa tài liệu:", error);
@@ -2552,11 +2567,89 @@ export function InstructorClassWorkspace({
     );
   }
 
+  /** Chuyển item tài liệu của lớp giảng viên sang dữ liệu cho trang xem chi tiết. */
+  const toInstructorViewerItem = (mat: MaterialDisplayItem): MaterialViewerItem => {
+    const meta = materialsMetaById[mat.id];
+    return {
+      id: mat.id,
+      title: mat.title,
+      fileType: mat.fileType,
+      mimeType: meta?.mimeType,
+      sizeBytes: meta?.sizeBytes,
+      size: mat.size,
+      uploadedAt: mat.uploadedAt,
+      folder: mat.folder,
+      visibility: mat.visibility,
+    };
+  };
+
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8 py-5">
-      {/* =========================================================================
+      {selectedMaterialForPage ? (
+        <MaterialViewerPage
+          material={toInstructorViewerItem(selectedMaterialForPage)}
+          materials={materialsList.map(toInstructorViewerItem)}
+          folders={materialFolders}
+          selectedFolder={materialPageFolder}
+          onSelectFolder={setMaterialPageFolder}
+          onSelectMaterial={(next) => {
+            const matched = materialsList.find((entry) => entry.id === next.id);
+            if (matched) setSelectedMaterialForPage(matched);
+          }}
+          onBack={() => setSelectedMaterialForPage(null)}
+          backLabel="Quay lại tài liệu"
+          allFolderLabel="Tất cả tài liệu"
+          showVisibilityStatus={true}
+          onDownload={(target) => void handleDownloadMaterial(target.id)}
+          classContext={{
+            name: item.name || "Lớp học",
+            code: item.code || "OPS-K01",
+            shareUrl:
+              typeof window !== "undefined"
+                ? window.location.href
+                : `https://windedu.vn/c/${item.code}`,
+            onCopyShareLink: async () => {
+              try {
+                await copyTextToClipboard(window.location.href);
+                notify("Đã sao chép link lớp học!", "success");
+              } catch {
+                notify("Không thể sao chép liên kết lớp học.", "error");
+              }
+            },
+            onSelectTab: (tab) => {
+              setSelectedMaterialForPage(null);
+              handleSelectTab(tab);
+            },
+          }}
+          managementActions={
+            canManageClassContent
+              ? {
+                  onEdit: () => handleOpenEditMaterial(selectedMaterialForPage),
+                  onToggleVisibility: () =>
+                    void handleToggleResourceVisibility(
+                      selectedMaterialForPage.id,
+                      selectedMaterialForPage.visibility,
+                      selectedMaterialForPage.title,
+                    ),
+                  onMove: () =>
+                    handleOpenMoveItem(
+                      selectedMaterialForPage.id,
+                      selectedMaterialForPage.title,
+                      "MATERIAL",
+                    ),
+                  onDelete: () =>
+                    void handleDeleteMaterial(
+                      selectedMaterialForPage.id,
+                      selectedMaterialForPage.title,
+                    ),
+                }
+              : undefined
+          }
+        />
+      ) : (
+      /* =========================================================================
           KHUNG BỐ CỤC 2 CỘT ĐỒNG BỘ HOÀN TOÀN VỚI HỌC SINH
-          ========================================================================= */}
+          ========================================================================= */
       <div className="flex flex-col lg:flex-row gap-5 items-start">
         {/* =========================================================================
             CỘT 1: THANH HEADER DỌC CỦA LỚP HỌC (SIDEBAR CỦA GIÁO VIÊN - CHUẨN DESIGN HỌC SINH)
@@ -3090,6 +3183,10 @@ export function InstructorClassWorkspace({
             canManageClassContent={canManageClassContent}
             onSelectFolder={setSelectedMaterialFolder}
             onSelectMaterialId={setSelectedMaterialId}
+            onOpenMaterialPage={(material) => {
+              setMaterialPageFolder(selectedMaterialFolder);
+              setSelectedMaterialForPage(material);
+            }}
             onOpenAddMaterial={() => {
               const defaultFolder = customMaterialFolders.includes(selectedMaterialFolder)
                 ? selectedMaterialFolder
@@ -3171,6 +3268,7 @@ export function InstructorClassWorkspace({
         )}
       </main>
       </div>
+      )}
 
       {/* =========================================================================
           MODAL THÊM BÀI GIẢNG HAI VÙNG (TWO-PANE LECTURE CREATOR)

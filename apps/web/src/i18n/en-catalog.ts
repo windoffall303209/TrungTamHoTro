@@ -1615,6 +1615,22 @@ const curatedEnglishCatalog: Record<string, string> = {
   "P1 — Cao": "P1 — High",
   "Link Google Meet": "Google Meet link",
   "Đề bài": "Prompt",
+  "Chọn thư mục tài liệu": "Choose material folder",
+  "Dung lượng:": "Size:",
+  "Định dạng:": "Format:",
+  "Đường dẫn vị trí tài liệu": "Material location breadcrumb",
+  "Kho bài giảng số": "Digital lecture library",
+  "Kho học liệu lớp học": "Class material library",
+  "Không có tài liệu nào trong thư mục này.": "No materials in this folder.",
+  "Lượt tải:": "Downloads:",
+  "Người tải lên:": "Uploaded by:",
+  "Quay lại tài liệu": "Back to materials",
+  "Quay lại thư mục": "Back to folder",
+  "Tài liệu tiếp": "Next material",
+  "Tài liệu trước": "Previous material",
+  "Vị trí lưu trữ": "Storage location",
+  "Xem tài liệu": "View material",
+  "Xem tài liệu {{0}}": "View material {{0}}",
 };
 
 

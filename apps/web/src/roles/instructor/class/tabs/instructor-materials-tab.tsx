@@ -26,6 +26,7 @@ export interface InstructorMaterialsTabProps {
   canManageClassContent: boolean;
   onSelectFolder: (folder: string) => void;
   onSelectMaterialId: (id: string) => void;
+  onOpenMaterialPage: (material: MaterialDisplayItem) => void;
   onOpenAddMaterial: () => void;
   onOpenNewFolder: () => void;
   onDownloadMaterial: (id: string) => void;
@@ -44,6 +45,7 @@ export const InstructorMaterialsTab = memo(function InstructorMaterialsTab({
   canManageClassContent,
   onSelectFolder,
   onSelectMaterialId,
+  onOpenMaterialPage,
   onOpenAddMaterial,
   onOpenNewFolder,
   onDownloadMaterial,
@@ -198,6 +200,7 @@ export const InstructorMaterialsTab = memo(function InstructorMaterialsTab({
                     uploadedAt={mat.uploadedAt}
                     selected={isSelected}
                     onSelect={() => onSelectMaterialId(mat.id)}
+                    onDoubleClick={() => onOpenMaterialPage(mat)}
                     titleBadge={
                       mat.visibility === "HIDDEN" ? (
                         <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
@@ -274,6 +277,15 @@ export const InstructorMaterialsTab = memo(function InstructorMaterialsTab({
               </div>
 
               <div className="pt-2 space-y-1.5">
+                <button
+                  type="button"
+                  onClick={() => onOpenMaterialPage(activeMaterialItem)}
+                  className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                >
+                  <span>Xem tài liệu</span>
+                  <Eye size={15} className="shrink-0" />
+                </button>
+
                 <button
                   type="button"
                   onClick={() => onDownloadMaterial(activeMaterialItem.id)}
