@@ -1,7 +1,9 @@
 export type {
   AiGeneratedExamResult,
+  AiTutorFollowUpSlot,
   AiTutorPresetKey,
   AiTutorPresetPrompt,
+  AiTutorRootPresetKey,
   ClassCapabilities,
   ClassClosureReadiness,
   ClassProgressReport,

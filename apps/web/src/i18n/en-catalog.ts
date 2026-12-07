@@ -1634,6 +1634,12 @@ const curatedEnglishCatalog: Record<string, string> = {
   "Âm thanh": "Audio",
   "Hình ảnh": "Image",
   "Văn bản TXT": "TXT text",
+  "Gợi ý hỏi tiếp theo ngữ cảnh": "Contextual follow-up suggestions",
+  "Gợi ý hỏi tiếp theo ngữ cảnh:": "Suggested follow-up questions:",
+  "Trợ lý AI trả về danh sách gợi ý nối tiếp không hợp lệ.": "The AI assistant returned an invalid list of follow-up suggestions.",
+  "Nhánh câu hỏi gợi ý mẫu trước đó không tồn tại hoặc đã hết hiệu lực. Vui lòng chọn lại từ gợi ý gốc.": "The previous suggested prompt branch no longer exists or has expired. Please select from the root suggestions again.",
+  "Gợi ý mẫu trước đó chưa sẵn sàng hoặc nội dung câu hỏi vừa thay đổi. Vui lòng chọn lại từ gợi ý gốc.": "The previous suggested prompt is not ready or the question content was just updated. Please select from the root suggestions again.",
+  "Lựa chọn câu hỏi gợi ý nối tiếp không tồn tại trong ngữ cảnh trả lời trước đó.": "The selected follow-up prompt does not exist in the previous reply context.",
 };
 
 

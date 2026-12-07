@@ -307,10 +307,18 @@ export class CreateExamDto {
   scoreAllocations?: ExamScoreAllocationDto[];
 }
 
+/** Biểu thức kiểm tra khóa câu hỏi mẫu gốc hoặc đường dẫn nhánh gợi ý nối tiếp tối đa 20 tầng. */
+export const AI_TUTOR_PRESET_KEY_PATTERN =
+  /^(?:CONCEPT_HINT|FIRST_STEP|KEY_CLUES|APPROACH_STRATEGY)(?:\.F[1-3]){0,19}$/;
+
 /** Yêu cầu hỏi đáp dẫn dắt AI cho một câu hỏi trong lượt làm bài đang mở. */
 export class AskExamTutorDto {
   @IsOptional()
-  @IsIn(["CONCEPT_HINT", "FIRST_STEP", "KEY_CLUES", "APPROACH_STRATEGY"])
+  @IsString()
+  @MaxLength(191)
+  @Matches(AI_TUTOR_PRESET_KEY_PATTERN, {
+    message: "Câu hỏi gợi ý mẫu không hợp lệ.",
+  })
   presetKey?: AiTutorPresetKey;
 
   @IsOptional()

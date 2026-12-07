@@ -8,14 +8,20 @@ import {
 } from "@nestjs/common";
 import { createHash } from "node:crypto";
 import type { PrismaService } from "../../../database/prisma.service.js";
+import { Prisma } from "../../../generated/prisma/client.js";
 import { createAiClaimLease, isAiLeaseExpired } from "../../system/ai/ai-claim-policy.js";
-import { AiProviderService, type ExamLanguage } from "../../system/ai/ai-provider.service.js";
+import {
+  AiProviderService,
+  type ExamLanguage,
+  type RawTutorFollowUpOption,
+} from "../../system/ai/ai-provider.service.js";
 import { SystemService } from "../../system/core/system.service.js";
 import { LearningRuntimeService } from "../core/learning-runtime.service.js";
 import { id } from "../core/learning.shared.js";
 import type {
   AiTutorPresetKey,
   AiTutorPresetPrompt,
+  AiTutorRootPresetKey,
   ExamAttemptTutorState,
   ExamTutorAskResult,
   ExamTutorQuotaSnapshot,
@@ -47,6 +53,26 @@ export const AI_TUTOR_PRESETS: readonly AiTutorPresetPrompt[] = Object.freeze([
   },
 ]);
 
+/** Độ sâu tối đa của cây gợi ý câu hỏi mẫu nối tiếp, đồng bộ với giới hạn tối đa 20 lượt hỏi mỗi câu. */
+export const AI_TUTOR_MAX_PRESET_DEPTH = 20;
+
+const PRESET_PATH_PATTERN =
+  /^(CONCEPT_HINT|FIRST_STEP|KEY_CLUES|APPROACH_STRATEGY)((?:\.F[1-3]){0,19})$/;
+
+interface MemoryPresetCacheNode {
+  parentCacheId: string | null;
+  promptText: string;
+  reply: string;
+  followUpPresets: AiTutorPresetPrompt[];
+  model: string;
+}
+
+interface ParsedPresetChain {
+  rootKey: AiTutorRootPresetKey;
+  ancestorKeys: AiTutorPresetKey[];
+  depth: number;
+}
+
 interface MemoryTutorTurn extends ExamTutorTurn {
   attemptId: string;
 }
@@ -65,6 +91,63 @@ interface ResolvedAttemptQuestionContext {
   };
 }
 
+// Kiểm tra khóa gợi ý mẫu thuộc tập gốc hoặc nhánh nối tiếp hợp lệ (.F1, .F2, .F3).
+function isValidTutorPresetKey(value: unknown): value is AiTutorPresetKey {
+  return typeof value === "string" && value.length <= 191 && PRESET_PATH_PATTERN.test(value);
+}
+
+// Phân rã khóa gợi ý mẫu thành nút gốc và danh sách toàn bộ nút tổ tiên cần đối chiếu ngữ cảnh.
+function parsePresetKeyChain(presetKey: string): ParsedPresetChain | null {
+  if (!isValidTutorPresetKey(presetKey)) return null;
+  const parts = presetKey.split(".");
+  const rootKey = parts[0] as AiTutorRootPresetKey;
+  const ancestorKeys: AiTutorPresetKey[] = [];
+  for (let index = 1; index < parts.length; index += 1) {
+    ancestorKeys.push(parts.slice(0, index).join(".") as AiTutorPresetKey);
+  }
+  return {
+    rootKey,
+    ancestorKeys,
+    depth: parts.length,
+  };
+}
+
+// Sinh danh sách câu hỏi mẫu nối tiếp có định danh phân cấp (.F1..F3) từ kết quả gợi mở của AI.
+function buildChildFollowUpPresets(
+  parentKey: AiTutorPresetKey,
+  depth: number,
+  rawOptions: RawTutorFollowUpOption[] | undefined,
+): AiTutorPresetPrompt[] {
+  if (depth >= AI_TUTOR_MAX_PRESET_DEPTH || !Array.isArray(rawOptions) || rawOptions.length === 0) {
+    return [];
+  }
+  return rawOptions
+    .slice(0, 3)
+    .map((option, index) => ({
+      key: `${parentKey}.F${index + 1}` as AiTutorPresetKey,
+      label: option.label.trim(),
+      prompt: option.prompt.trim(),
+    }))
+    .filter((item) => item.label.length >= 2 && item.prompt.length >= 4);
+}
+
+// Đọc và xác thực mảng câu hỏi mẫu nối tiếp từ cột JSON trong PostgreSQL.
+function parseStoredFollowUpPresets(raw: unknown): AiTutorPresetPrompt[] {
+  if (!Array.isArray(raw)) return [];
+  const result: AiTutorPresetPrompt[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const record = item as { key?: unknown; label?: unknown; prompt?: unknown };
+    if (!isValidTutorPresetKey(record.key)) continue;
+    const label = typeof record.label === "string" ? record.label.trim() : "";
+    const prompt = typeof record.prompt === "string" ? record.prompt.trim() : "";
+    if (label.length < 2 || prompt.length < 4) continue;
+    result.push({ key: record.key, label, prompt });
+    if (result.length >= 3) break;
+  }
+  return result;
+}
+
 // Loại bỏ ký hiệu đầu dòng A., B), C: khỏi phương án để cache gợi ý không phụ thuộc thứ tự hiển thị.
 function stripOptionLabel(option: string): string {
   return option.replace(/^[A-F][.):\s-]+/iu, "").trim();
@@ -76,7 +159,7 @@ function computeOptionsHash(options: string[]): string {
   return createHash("sha256").update(JSON.stringify(normalized)).digest("hex");
 }
 
-// Tạo khóa định danh SHA-256 duy nhất cho một câu hỏi ngân hàng và một câu hỏi gợi mở mẫu.
+// Tạo khóa định danh SHA-256 duy nhất cho một câu hỏi ngân hàng và một nút trong cây gợi ý mẫu.
 function buildPresetCacheId(
   questionId: string,
   contentHash: string,
@@ -85,7 +168,7 @@ function buildPresetCacheId(
   language: ExamLanguage,
 ): string {
   return createHash("sha256")
-    .update(JSON.stringify(["v1", questionId, contentHash, optionsHash, presetKey, language]))
+    .update(JSON.stringify(["v2", questionId, contentHash, optionsHash, presetKey, language]))
     .digest("hex");
 }
 
@@ -119,7 +202,7 @@ function buildQuotaSnapshot(
 export class AiExamTutorService {
   private readonly runtime: LearningRuntimeService;
   private readonly activeAttemptLocks = new Set<string>();
-  private readonly memoryPresetCache = new Map<string, { reply: string; model: string }>();
+  private readonly memoryPresetCache = new Map<string, MemoryPresetCacheNode>();
   private readonly memoryTurns: MemoryTutorTurn[] = [];
 
   constructor(
@@ -193,14 +276,12 @@ export class AiExamTutorService {
       priorTurns?: Array<{ userPrompt: string; aiReply: string }>;
     },
   ): Promise<{ turn: ExamTutorTurn; maxPerQuestion: number; maxPerExam: number }> {
-    const preset = input.presetKey
-      ? AI_TUTOR_PRESETS.find((item) => item.key === input.presetKey)
-      : undefined;
-    if (input.presetKey && !preset) {
+    const requestedPresetKey = input.presetKey;
+    if (requestedPresetKey !== undefined && !isValidTutorPresetKey(requestedPresetKey)) {
       throw new BadRequestException("Câu hỏi gợi ý mẫu không hợp lệ.");
     }
     const customMessage = input.message?.trim() ?? "";
-    if (!preset && (customMessage.length < 2 || customMessage.length > 1_000)) {
+    if (!requestedPresetKey && (customMessage.length < 2 || customMessage.length > 1_000)) {
       throw new BadRequestException("Nội dung câu hỏi cần từ 2 đến 1.000 ký tự.");
     }
 
@@ -215,10 +296,9 @@ export class AiExamTutorService {
     const settings = await this.system.getSettings();
     const language: ExamLanguage = input.language ?? "VI";
     const optionTexts = context.question.options.map(stripOptionLabel).filter(Boolean);
-    const effectivePrompt = preset ? preset.prompt : customMessage;
 
-    const guidance = preset
-      ? await this.resolveOrGeneratePresetGuidance(context.question, optionTexts, preset, language)
+    const guidance = requestedPresetKey
+      ? await this.resolveOrGeneratePresetGuidance(context.question, optionTexts, requestedPresetKey, language)
       : {
           ...(await this.aiProviders.guideExamQuestion({
             questionType: context.question.type,
@@ -228,11 +308,13 @@ export class AiExamTutorService {
               userPrompt: turn.userPrompt,
               aiReply: turn.aiReply,
             })),
-            studentPrompt: effectivePrompt,
+            studentPrompt: customMessage,
             studentDraftAnswer: input.draftAnswer,
             isPresetSharedCache: false,
             language,
           })),
+          userPrompt: customMessage,
+          followUpPresets: [] as AiTutorPresetPrompt[],
           fromCache: false,
         };
 
@@ -240,9 +322,10 @@ export class AiExamTutorService {
       turn: {
         id: id("tutor_preview"),
         questionId,
-        presetKey: preset?.key ?? null,
-        userPrompt: effectivePrompt,
+        presetKey: requestedPresetKey ?? null,
+        userPrompt: guidance.userPrompt,
         aiReply: guidance.reply,
+        followUpPresets: guidance.followUpPresets,
         fromCache: guidance.fromCache,
         createdAt: new Date().toISOString(),
       },
@@ -263,14 +346,12 @@ export class AiExamTutorService {
       language?: ExamLanguage;
     },
   ): Promise<ExamTutorAskResult> {
-    const preset = input.presetKey
-      ? AI_TUTOR_PRESETS.find((item) => item.key === input.presetKey)
-      : undefined;
-    if (input.presetKey && !preset) {
+    const requestedPresetKey = input.presetKey;
+    if (requestedPresetKey !== undefined && !isValidTutorPresetKey(requestedPresetKey)) {
       throw new BadRequestException("Câu hỏi gợi ý mẫu không hợp lệ.");
     }
     const customMessage = input.message?.trim() ?? "";
-    if (!preset && (customMessage.length < 2 || customMessage.length > 1_000)) {
+    if (!requestedPresetKey && (customMessage.length < 2 || customMessage.length > 1_000)) {
       throw new BadRequestException("Nội dung câu hỏi cần từ 2 đến 1.000 ký tự.");
     }
 
@@ -300,9 +381,9 @@ export class AiExamTutorService {
       const existingTurns = await this.loadAttemptTurns(attemptId);
       const questionTurns = existingTurns.filter((item) => item.questionId === questionId);
 
-      // Nếu học viên bấm lại đúng câu gợi ý mẫu đã hỏi ở câu này thì trả lại ngay mà không trừ thêm quota.
-      if (preset) {
-        const duplicatePresetTurn = questionTurns.find((item) => item.presetKey === preset.key);
+      // Nếu học viên bấm lại đúng nút gợi ý mẫu (gốc hoặc nhánh nối tiếp) đã hỏi ở câu này thì trả lại ngay mà không trừ quota.
+      if (requestedPresetKey) {
+        const duplicatePresetTurn = questionTurns.find((item) => item.presetKey === requestedPresetKey);
         if (duplicatePresetTurn) {
           return {
             turn: duplicatePresetTurn,
@@ -320,10 +401,9 @@ export class AiExamTutorService {
 
       const language: ExamLanguage = input.language ?? "VI";
       const optionTexts = context.question.options.map(stripOptionLabel).filter(Boolean);
-      const effectivePrompt = preset ? preset.prompt : customMessage;
 
-      const guidance = preset
-        ? await this.resolveOrGeneratePresetGuidance(context.question, optionTexts, preset, language)
+      const guidance = requestedPresetKey
+        ? await this.resolveOrGeneratePresetGuidance(context.question, optionTexts, requestedPresetKey, language)
         : {
             ...(await this.aiProviders.guideExamQuestion({
               questionType: context.question.type,
@@ -333,11 +413,13 @@ export class AiExamTutorService {
                 userPrompt: turn.userPrompt,
                 aiReply: turn.aiReply,
               })),
-              studentPrompt: effectivePrompt,
+              studentPrompt: customMessage,
               studentDraftAnswer: input.draftAnswer,
               isPresetSharedCache: false,
               language,
             })),
+            userPrompt: customMessage,
+            followUpPresets: [] as AiTutorPresetPrompt[],
             fromCache: false,
           };
 
@@ -345,9 +427,10 @@ export class AiExamTutorService {
         attemptId,
         learnerId,
         questionId,
-        presetKey: preset?.key ?? null,
-        userPrompt: effectivePrompt,
+        presetKey: requestedPresetKey ?? null,
+        userPrompt: guidance.userPrompt,
         aiReply: guidance.reply,
+        followUpPresets: guidance.followUpPresets,
         fromCache: guidance.fromCache,
         model: guidance.model,
         maxPerQuestion,
@@ -358,43 +441,188 @@ export class AiExamTutorService {
     }
   }
 
-  /** Đọc câu trả lời dẫn dắt từ bảng cache dùng chung hoặc giữ lease gọi AI đúng một lần cho mọi học viên. */
+  /** Truy vết chuỗi nút tổ tiên của một câu hỏi mẫu để lấy prompt xác thực và lịch sử ngữ cảnh cha. */
+  private async resolvePresetLineage(
+    question: NonNullable<ResolvedAttemptQuestionContext["question"]>,
+    optionsHash: string,
+    presetKey: AiTutorPresetKey,
+    parsedChain: ParsedPresetChain,
+    language: ExamLanguage,
+    db: PrismaService | undefined,
+  ): Promise<{
+    targetPrompt: string;
+    parentCacheId: string | null;
+    branchHistory: Array<{ userPrompt: string; aiReply: string }>;
+  }> {
+    const rootPreset = AI_TUTOR_PRESETS.find((item) => item.key === parsedChain.rootKey);
+    if (!rootPreset) {
+      throw new BadRequestException("Câu hỏi gợi ý mẫu không hợp lệ.");
+    }
+    if (parsedChain.ancestorKeys.length === 0) {
+      return {
+        targetPrompt: rootPreset.prompt,
+        parentCacheId: null,
+        branchHistory: [],
+      };
+    }
+
+    const branchHistory: Array<{ userPrompt: string; aiReply: string }> = [];
+    let expectedPrompt = rootPreset.prompt;
+    let lastCacheId: string | null = null;
+    let currentFollowUps: AiTutorPresetPrompt[] = [];
+
+    for (let index = 0; index < parsedChain.ancestorKeys.length; index += 1) {
+      const ancestorKey = parsedChain.ancestorKeys[index]!;
+      if (index > 0) {
+        const matchedAncestor = currentFollowUps.find((item) => item.key === ancestorKey);
+        if (!matchedAncestor) {
+          throw new BadRequestException(
+            "Nhánh câu hỏi gợi ý mẫu trước đó không tồn tại hoặc đã hết hiệu lực. Vui lòng chọn lại từ gợi ý gốc.",
+          );
+        }
+        expectedPrompt = matchedAncestor.prompt;
+      }
+
+      const ancestorCacheId = buildPresetCacheId(
+        question.id,
+        question.contentHash,
+        optionsHash,
+        ancestorKey,
+        language,
+      );
+
+      if (db) {
+        const ancestorRow = await db.aiTutorPresetCache.findUnique({ where: { id: ancestorCacheId } });
+        if (ancestorRow?.state !== "READY" || !ancestorRow.reply?.trim()) {
+          throw new BadRequestException(
+            "Gợi ý mẫu trước đó chưa sẵn sàng hoặc nội dung câu hỏi vừa thay đổi. Vui lòng chọn lại từ gợi ý gốc.",
+          );
+        }
+        branchHistory.push({
+          userPrompt: ancestorRow.promptText?.trim() || expectedPrompt,
+          aiReply: ancestorRow.reply,
+        });
+        currentFollowUps = parseStoredFollowUpPresets(ancestorRow.followUpPresets);
+      } else {
+        const memAncestor = this.memoryPresetCache.get(ancestorCacheId);
+        if (!memAncestor?.reply.trim()) {
+          throw new BadRequestException(
+            "Gợi ý mẫu trước đó chưa sẵn sàng hoặc nội dung câu hỏi vừa thay đổi. Vui lòng chọn lại từ gợi ý gốc.",
+          );
+        }
+        branchHistory.push({
+          userPrompt: memAncestor.promptText.trim() || expectedPrompt,
+          aiReply: memAncestor.reply,
+        });
+        currentFollowUps = memAncestor.followUpPresets;
+      }
+
+      lastCacheId = ancestorCacheId;
+    }
+
+    const targetOption = currentFollowUps.find((item) => item.key === presetKey);
+    if (!targetOption) {
+      throw new BadRequestException(
+        "Lựa chọn câu hỏi gợi ý nối tiếp không tồn tại trong ngữ cảnh trả lời trước đó.",
+      );
+    }
+
+    return {
+      targetPrompt: targetOption.prompt,
+      parentCacheId: lastCacheId,
+      branchHistory,
+    };
+  }
+
+  /** Đọc nút gợi ý mẫu (gốc hoặc nối tiếp) từ cache dùng chung hoặc giữ lease gọi AI một lần rồi lưu kèm các lựa chọn kế tiếp. */
   private async resolveOrGeneratePresetGuidance(
     question: NonNullable<ResolvedAttemptQuestionContext["question"]>,
     optionTexts: string[],
-    preset: AiTutorPresetPrompt,
+    presetKey: AiTutorPresetKey,
     language: ExamLanguage,
-  ): Promise<{ reply: string; model: string; fromCache: boolean }> {
+  ): Promise<{
+    userPrompt: string;
+    reply: string;
+    followUpPresets: AiTutorPresetPrompt[];
+    model: string;
+    fromCache: boolean;
+  }> {
+    const parsedChain = parsePresetKeyChain(presetKey);
+    if (!parsedChain) {
+      throw new BadRequestException("Câu hỏi gợi ý mẫu không hợp lệ.");
+    }
     const optionsHash = computeOptionsHash(question.options);
-    const cacheId = buildPresetCacheId(question.id, question.contentHash, optionsHash, preset.key, language);
+    const cacheId = buildPresetCacheId(question.id, question.contentHash, optionsHash, presetKey, language);
     const db = this.database();
 
     if (!db) {
       const memHit = this.memoryPresetCache.get(cacheId);
       if (memHit) {
-        return { reply: memHit.reply, model: memHit.model, fromCache: true };
+        return {
+          userPrompt: memHit.promptText,
+          reply: memHit.reply,
+          followUpPresets: structuredClone(memHit.followUpPresets),
+          model: memHit.model,
+          fromCache: true,
+        };
       }
+      const lineage = await this.resolvePresetLineage(
+        question,
+        optionsHash,
+        presetKey,
+        parsedChain,
+        language,
+        undefined,
+      );
       const generated = await this.aiProviders.guideExamQuestion({
         questionType: question.type,
         questionContent: question.content,
         optionTexts,
-        history: [],
-        studentPrompt: preset.prompt,
+        history: lineage.branchHistory,
+        studentPrompt: lineage.targetPrompt,
         isPresetSharedCache: true,
         language,
       });
-      this.memoryPresetCache.set(cacheId, generated);
-      return { reply: generated.reply, model: generated.model, fromCache: false };
+      const followUpPresets = buildChildFollowUpPresets(
+        presetKey,
+        parsedChain.depth,
+        generated.followUpOptions,
+      );
+      this.memoryPresetCache.set(cacheId, {
+        parentCacheId: lineage.parentCacheId,
+        promptText: lineage.targetPrompt,
+        reply: generated.reply,
+        followUpPresets,
+        model: generated.model,
+      });
+      return {
+        userPrompt: lineage.targetPrompt,
+        reply: generated.reply,
+        followUpPresets: structuredClone(followUpPresets),
+        model: generated.model,
+        fromCache: false,
+      };
     }
 
     const existing = await db.aiTutorPresetCache.findUnique({ where: { id: cacheId } });
-    if (existing?.state === "READY" && existing.reply?.trim()) {
+    if (existing?.state === "READY" && existing.reply?.trim() && existing.promptText?.trim()) {
       return {
+        userPrompt: existing.promptText,
         reply: existing.reply,
+        followUpPresets: parseStoredFollowUpPresets(existing.followUpPresets),
         model: existing.model ?? "cached",
         fromCache: true,
       };
     }
+
+    const lineage = await this.resolvePresetLineage(
+      question,
+      optionsHash,
+      presetKey,
+      parsedChain,
+      language,
+      db,
+    );
 
     const lease = createAiClaimLease();
     let claimed = false;
@@ -407,7 +635,9 @@ export class AiExamTutorService {
             id: cacheId,
             questionId: question.id,
             contentHash: question.contentHash,
-            presetKey: preset.key,
+            parentCacheId: lineage.parentCacheId,
+            presetKey,
+            promptText: lineage.targetPrompt,
             language,
             state: "GENERATING",
             version: 1,
@@ -427,17 +657,34 @@ export class AiExamTutorService {
     if (!claimed) {
       const latest = await db.aiTutorPresetCache.findUnique({ where: { id: cacheId } });
       if (latest?.state === "READY" && latest.reply?.trim()) {
-        return { reply: latest.reply, model: latest.model ?? "cached", fromCache: true };
+        return {
+          userPrompt: latest.promptText?.trim() || lineage.targetPrompt,
+          reply: latest.reply,
+          followUpPresets: parseStoredFollowUpPresets(latest.followUpPresets),
+          model: latest.model ?? "cached",
+          fromCache: true,
+        };
       }
 
       const canStealExpiredGenerating =
         latest?.state === "GENERATING" && isAiLeaseExpired(latest.leaseExpiresAt, new Date());
-      if (latest && (latest.state === "RETRY_AUTHORIZED" || latest.state === "UNCERTAIN" || canStealExpiredGenerating)) {
+      const isIncompleteLegacyReady =
+        latest?.state === "READY" && (!latest.reply?.trim() || !latest.promptText?.trim());
+      if (
+        latest &&
+        (latest.state === "RETRY_AUTHORIZED" ||
+          latest.state === "UNCERTAIN" ||
+          canStealExpiredGenerating ||
+          isIncompleteLegacyReady)
+      ) {
         const reopened = await db.aiTutorPresetCache.updateMany({
           where: { id: cacheId, version: latest.version },
           data: {
             state: "GENERATING",
+            parentCacheId: lineage.parentCacheId,
+            promptText: lineage.targetPrompt,
             reply: null,
+            followUpPresets: Prisma.DbNull,
             leaseToken: lease.leaseToken,
             leaseExpiresAt: lease.leaseExpiresAt,
             version: { increment: 1 },
@@ -450,13 +697,19 @@ export class AiExamTutorService {
       }
     }
 
-    // Nếu một học viên khác vừa bấm cùng câu hỏi mẫu vài mili-giây trước, chờ tối đa 3 giây để lấy thẳng bản cache vừa sinh xong.
+    // Nếu một học viên khác vừa bấm cùng nhánh câu hỏi mẫu vài mili-giây trước, chờ tối đa 3 giây để lấy thẳng bản cache vừa sinh xong.
     if (!claimed) {
       for (let attempt = 0; attempt < 6; attempt += 1) {
         await sleep(500);
         const polled = await db.aiTutorPresetCache.findUnique({ where: { id: cacheId } });
         if (polled?.state === "READY" && polled.reply?.trim()) {
-          return { reply: polled.reply, model: polled.model ?? "cached", fromCache: true };
+          return {
+            userPrompt: polled.promptText?.trim() || lineage.targetPrompt,
+            reply: polled.reply,
+            followUpPresets: parseStoredFollowUpPresets(polled.followUpPresets),
+            model: polled.model ?? "cached",
+            fromCache: true,
+          };
         }
       }
       throw new ConflictException("Gợi ý cho câu hỏi mẫu này đang được chuẩn bị. Vui lòng bấm lại sau vài giây.");
@@ -467,29 +720,44 @@ export class AiExamTutorService {
         questionType: question.type,
         questionContent: question.content,
         optionTexts,
-        history: [],
-        studentPrompt: preset.prompt,
+        history: lineage.branchHistory,
+        studentPrompt: lineage.targetPrompt,
         isPresetSharedCache: true,
         language,
       });
+      const followUpPresets = buildChildFollowUpPresets(
+        presetKey,
+        parsedChain.depth,
+        generated.followUpOptions,
+      );
       await db.aiTutorPresetCache.updateMany({
         where: { id: cacheId, version: claimedVersion, state: "GENERATING", leaseToken: lease.leaseToken },
         data: {
           state: "READY",
+          parentCacheId: lineage.parentCacheId,
+          promptText: lineage.targetPrompt,
           reply: generated.reply,
+          followUpPresets: followUpPresets as unknown as Prisma.InputJsonValue,
           model: generated.model,
           leaseToken: null,
           leaseExpiresAt: null,
           version: { increment: 1 },
         },
       });
-      return { reply: generated.reply, model: generated.model, fromCache: false };
+      return {
+        userPrompt: lineage.targetPrompt,
+        reply: generated.reply,
+        followUpPresets,
+        model: generated.model,
+        fromCache: false,
+      };
     } catch (error) {
       await db.aiTutorPresetCache.updateMany({
         where: { id: cacheId, version: claimedVersion, state: "GENERATING", leaseToken: lease.leaseToken },
         data: {
           state: "RETRY_AUTHORIZED",
           reply: null,
+          followUpPresets: Prisma.DbNull,
           leaseToken: null,
           leaseExpiresAt: null,
           version: { increment: 1 },
@@ -499,7 +767,7 @@ export class AiExamTutorService {
     }
   }
 
-  /** Khóa dòng lượt làm bài ngắn hạn để kiểm tra lại hạn mức rồi lưu lượt hỏi đáp mới một cách nguyên tử. */
+  /** Khóa dòng lượt làm bài ngắn hạn để kiểm tra lại hạn mức rồi lưu lượt hỏi đáp mới kèm gợi ý nối tiếp một cách nguyên tử. */
   private async persistTutorTurn(params: {
     attemptId: string;
     learnerId: string;
@@ -507,6 +775,7 @@ export class AiExamTutorService {
     presetKey: AiTutorPresetKey | null;
     userPrompt: string;
     aiReply: string;
+    followUpPresets: AiTutorPresetPrompt[];
     fromCache: boolean;
     model: string;
     maxPerQuestion: number;
@@ -558,6 +827,10 @@ export class AiExamTutorService {
             presetKey: params.presetKey,
             userPrompt: params.userPrompt,
             aiReply: params.aiReply,
+            followUpPresets:
+              params.followUpPresets.length > 0
+                ? (params.followUpPresets as unknown as Prisma.InputJsonValue)
+                : Prisma.DbNull,
             fromCache: params.fromCache,
             model: params.model,
           },
@@ -586,6 +859,7 @@ export class AiExamTutorService {
       presetKey: params.presetKey,
       userPrompt: params.userPrompt,
       aiReply: params.aiReply,
+      followUpPresets: structuredClone(params.followUpPresets),
       fromCache: params.fromCache,
       createdAt: new Date().toISOString(),
     };
@@ -795,18 +1069,18 @@ export class AiExamTutorService {
     presetKey: string | null;
     userPrompt: string;
     aiReply: string;
+    followUpPresets?: unknown;
     fromCache: boolean;
     createdAt: Date;
   }): ExamTutorTurn {
-    const validPreset = AI_TUTOR_PRESETS.some((item) => item.key === row.presetKey)
-      ? (row.presetKey as AiTutorPresetKey)
-      : null;
+    const validPreset = isValidTutorPresetKey(row.presetKey) ? row.presetKey : null;
     return {
       id: row.id,
       questionId: row.questionId,
       presetKey: validPreset,
       userPrompt: row.userPrompt,
       aiReply: row.aiReply,
+      followUpPresets: parseStoredFollowUpPresets(row.followUpPresets),
       fromCache: row.fromCache,
       createdAt: row.createdAt.toISOString(),
     };
