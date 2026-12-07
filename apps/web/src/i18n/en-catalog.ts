@@ -1682,6 +1682,9 @@ const curatedEnglishCatalog: Record<string, string> = {
   "Tài liệu này nhấn mạnh những lưu ý quan trọng, ví dụ minh họa hoặc cách áp dụng thực tế nào?": "What important notes, illustrative examples, or practical applications are emphasized in this material?",
   "Dựa trên nội dung tài liệu, hãy tổng hợp các trọng tâm kiến thức người học nên tự kiểm tra để nắm chắc bài.": "Based on the material content, summarize the key knowledge areas learners should self-check to master the lesson.",
   "Trích đoạn Trang": "Excerpt from Page",
+  "Định dạng tệp hỏi đáp trực tiếp không hợp lệ.": "Unsupported file format for direct AI document Q&A.",
+  "Đọc trực tiếp tệp PDF dài hiện cần cấu hình nhà cung cấp Gemini.": "Direct reading of multi-page PDF documents currently requires a Gemini provider.",
+  "Ngày tải lên:": "Uploaded:",
 };
 
 

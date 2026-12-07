@@ -49,14 +49,20 @@ export function ClassMaterialRow({
         />
         <div className="min-w-0 flex-1 space-y-1">
           {titleBadge ? (
-            <div className="flex items-center gap-2">
-              <strong className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 block truncate">
+            <div className="flex items-center gap-2 min-w-0">
+              <strong
+                title={title}
+                className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 block truncate"
+              >
                 {title}
               </strong>
               {titleBadge}
             </div>
           ) : (
-            <strong className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 block truncate">
+            <strong
+              title={title}
+              className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 block truncate"
+            >
               {title}
             </strong>
           )}

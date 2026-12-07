@@ -1,4 +1,9 @@
-import { BadRequestException, ForbiddenException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  ServiceUnavailableException,
+} from "@nestjs/common";
 import { describe, expect, it, vi } from "vitest";
 import type { PrismaService } from "../../src/database/prisma.service.js";
 import { AiDocumentAnswerStore } from "../../src/domains/learning/ai/ai-document-answer-store.js";
@@ -6,6 +11,7 @@ import { AiDocumentExtractionStore } from "../../src/domains/learning/ai/ai-docu
 import {
   AiMaterialTutorService,
   SHARED_MATERIAL_PRESET_OWNER,
+  estimatePdfPageCount,
 } from "../../src/domains/learning/ai/ai-material-tutor.service.js";
 import type { ContentMaterialService } from "../../src/domains/learning/content/content-material.service.js";
 import type { LearningMaterial } from "../../src/domains/learning/core/learning.types.js";
@@ -449,5 +455,106 @@ describe("AiMaterialTutorService - Hỏi đáp tài liệu đa lượt trên b�
         presetKey: "KEY_CONCEPTS",
       }),
     ).rejects.toThrow(ForbiddenException);
+  });
+
+  it("chuyển thẳng PDF dài 92 trang sang hỏi đáp đa phương thức trực tiếp và tự phục hồi khi trích xuất PDF ngắn gặp lỗi 503/409", async () => {
+    const longPdfBuffer = Buffer.from(
+      "%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Count 92 /Kids [] >> endobj\n%%EOF",
+      "latin1",
+    );
+    expect(estimatePdfPageCount(longPdfBuffer)).toBe(92);
+
+    const longPdfMaterial = buildMaterial({
+      id: "mat-pdf-92p",
+      name: "Dac-ta-22-luong-tuan-tu-Wind-Edu",
+      mimeType: "application/pdf",
+      sizeBytes: longPdfBuffer.length,
+    });
+
+    const shortPdfBuffer = Buffer.from(
+      "%PDF-1.4\n1 0 obj << /Type /Page >> endobj\n2 0 obj << /Type /Page >> endobj\n%%EOF",
+      "latin1",
+    );
+    expect(estimatePdfPageCount(shortPdfBuffer)).toBe(2);
+
+    const shortPdfMaterial = buildMaterial({
+      id: "mat-pdf-short-503",
+      name: "Phieu-toan-lop-4.pdf",
+      mimeType: "application/pdf",
+      sizeBytes: shortPdfBuffer.length,
+    });
+
+    const learning = {
+      listMaterials: vi.fn().mockImplementation((_role: string, _courseId?: string, _actorId?: string, _limit?: number, targetId?: string) =>
+        Promise.resolve(targetId === shortPdfMaterial.id ? [shortPdfMaterial] : [longPdfMaterial]),
+      ),
+      createMaterialAccess: vi.fn().mockImplementation((matId: string) =>
+        Promise.resolve({ url: `/materials/${matId}/download?expires=999999&signature=ok` }),
+      ),
+      readMaterialDownload: vi.fn().mockImplementation((matId: string) =>
+        Promise.resolve(
+          matId === shortPdfMaterial.id
+            ? { fileName: shortPdfMaterial.name, mimeType: "application/pdf", buffer: shortPdfBuffer }
+            : { fileName: longPdfMaterial.name, mimeType: "application/pdf", buffer: longPdfBuffer },
+        ),
+      ),
+    };
+
+    const ai = {
+      resolveTask: vi.fn().mockResolvedValue({ providerId: "ai-gemini", model: "gemini-2.5-flash" }),
+      extractDocumentPages: vi
+        .fn()
+        .mockRejectedValueOnce(
+          new ServiceUnavailableException("Provider tạm thời không phục vụ khi trích xuất tài liệu Gemini (503)."),
+        )
+        .mockRejectedValueOnce(new ConflictException("Bản trích xuất trước đang ở trạng thái UNCERTAIN.")),
+      answerMaterialConversation: vi.fn(),
+      answerDirectDocumentFile: vi.fn().mockResolvedValue({
+        answer: "Tài liệu đặc tả 22 luồng tuần tự cốt lõi (UC-01 đến UC-22) chia làm 06 phân hệ nghiệp vụ.",
+        insufficientContext: false,
+        citations: [
+          {
+            id: "direct-p1-1",
+            page: 1,
+            text: "Tổng số phân hệ nghiệp vụ: 06 phân hệ; Tổng số chức năng đặc tả: 22 luồng tuần tự cốt lõi.",
+          },
+        ],
+        followUpOptions: [
+          { label: "Danh sách 06 phân hệ nghiệp vụ", prompt: "Tài liệu chia 22 chức năng vào 06 phân hệ nào?" },
+          { label: "Cấu trúc kịch bản từng UC", prompt: "Mỗi luồng tuần tự UC được mô tả gồm những thành phần nào?" },
+          { label: "Luồng ngoại lệ và hậu điều kiện", prompt: "Các luồng ngoại lệ được quy định ra sao trong tài liệu?" },
+        ],
+        model: "gemini-2.5-flash",
+      }),
+    };
+
+    const service = new AiMaterialTutorService(
+      learning as unknown as ContentMaterialService,
+      ai as unknown as AiProviderService,
+    );
+
+    // 1. Tệp PDF 92 trang (>15 trang) đi thẳng qua answerDirectDocumentFile, KHÔNG gọi extractDocumentPages.
+    const longRes = await service.askMaterialTutor(longPdfMaterial.id, "learner-1", "LEARNER", {
+      presetKey: "OVERVIEW_SUMMARY",
+    });
+    expect(ai.extractDocumentPages).not.toHaveBeenCalled();
+    expect(ai.answerDirectDocumentFile).toHaveBeenCalledTimes(1);
+    expect(longRes.turn.citations[0]?.page).toBe(1);
+    expect(longRes.turn.followUpPresets).toHaveLength(3);
+
+    // 2. Tệp PDF ngắn gặp lỗi 503 (hoặc 409 UNCERTAIN) ở bước OCR tự động chuyển sang answerDirectDocumentFile thay vì ném lỗi ra UI.
+    const fallback503 = await service.askMaterialTutor(shortPdfMaterial.id, "learner-1", "LEARNER", {
+      presetKey: "OVERVIEW_SUMMARY",
+    });
+    expect(ai.extractDocumentPages).toHaveBeenCalledTimes(1);
+    expect(ai.answerDirectDocumentFile).toHaveBeenCalledTimes(2);
+    expect(fallback503.turn.aiReply).toContain("22 luồng tuần tự");
+
+    const fallback409 = await service.askMaterialTutor(shortPdfMaterial.id, "learner-1", "LEARNER", {
+      message: "Tóm tắt trang bìa tài liệu này giúp em.",
+    });
+    expect(ai.extractDocumentPages).toHaveBeenCalledTimes(2);
+    expect(ai.answerDirectDocumentFile).toHaveBeenCalledTimes(3);
+    expect(fallback409.turn.insufficientContext).toBe(false);
   });
 });

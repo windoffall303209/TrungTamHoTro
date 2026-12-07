@@ -294,4 +294,53 @@ describe("MaterialViewerPage", () => {
       ).toBeInTheDocument();
     });
   });
+
+  it("hiển thị hàng thao tác phía trên dạng chỉ icon (không kèm chữ) và giữ nguyên tên tệp dài kèm cắt dấu ba chấm (truncate)", () => {
+    const longNamedMaterial: MaterialViewerItem = {
+      id: "mat-long-docx",
+      title: "Đặc tả chi tiết luồng tuần tự 22 chức năng chính của hệ thống Wind Edu phiên bản hoàn chỉnh",
+      fileType: "docx",
+      mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      sizeBytes: 512000,
+      size: "500 KB",
+      uploadedAt: "08/12/2026",
+      folder: "Tài liệu chung",
+      visibility: "PUBLISHED",
+    };
+
+    render(
+      <MaterialViewerPage
+        material={longNamedMaterial}
+        materials={[longNamedMaterial]}
+        folders={["Tài liệu chung"]}
+        selectedFolder="__ALL__"
+        onSelectFolder={vi.fn()}
+        onSelectMaterial={vi.fn()}
+        onBack={vi.fn()}
+        onDownload={vi.fn()}
+        managementActions={{
+          onEdit: vi.fn(),
+          onToggleVisibility: vi.fn(),
+          onMove: vi.fn(),
+          onDelete: vi.fn(),
+        }}
+      />,
+    );
+
+    // Các nút thao tác trên thanh tiêu đề chỉ chứa icon (textContent rỗng) và định danh qua aria-label/title.
+    const topAiBtn = screen.getAllByRole("button", { name: "Hỏi đáp AI" })[0]!;
+    const downloadBtn = screen.getByRole("button", { name: "Tải xuống tài liệu" });
+    const editBtn = screen.getByRole("button", { name: "Chỉnh sửa" });
+    const hideBtn = screen.getByRole("button", { name: "Ẩn" });
+    const moveBtn = screen.getByRole("button", { name: "Di chuyển" });
+    const deleteBtn = screen.getByRole("button", { name: "Xóa" });
+
+    for (const btn of [topAiBtn, downloadBtn, editBtn, hideBtn, moveBtn, deleteBtn]) {
+      expect(btn.textContent).toBe("");
+    }
+
+    // Tên tệp hiển thị đúng nguyên văn tên đã đặt và có lớp truncate để tự rút gọn thành "..." khi quá dài.
+    const headingTitleSpan = screen.getAllByText(longNamedMaterial.title)[0]!;
+    expect(headingTitleSpan).toHaveClass("truncate");
+  });
 });

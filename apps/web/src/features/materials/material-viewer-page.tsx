@@ -278,16 +278,17 @@ export function MaterialViewerPage({
         {/* CỘT 2: Ở GIỮA - TRÌNH XEM TÀI LIỆU CỠ LỚN, THAO TÁC VÀ THÔNG TIN CHI TIẾT */}
         <main className="flex-1 min-w-0 space-y-4 w-full">
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-xs space-y-4">
-            {/* Thanh tiêu đề tài liệu và các nút thao tác */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 gap-3">
-              <div className="flex items-center gap-2.5 min-w-0">
+            {/* Thanh tiêu đề tài liệu và các nút thao tác dạng icon gọn gàng */}
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 gap-3">
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
                 <button
                   type="button"
                   onClick={onBack}
-                  className="inline-flex items-center gap-2 text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 hover:text-blue-600 transition-colors cursor-pointer min-w-0"
+                  title={material.title}
+                  className="inline-flex items-center gap-2 text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 hover:text-blue-600 transition-colors cursor-pointer min-w-0 max-w-full"
                 >
                   <ArrowLeft size={18} className="shrink-0 text-slate-500" />
-                  <span className="truncate">{material.title}</span>
+                  <span className="min-w-0 truncate">{material.title}</span>
                 </button>
                 <span
                   className={`shrink-0 px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase ${activeBadge.badgeClass}`}
@@ -296,17 +297,17 @@ export function MaterialViewerPage({
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <span className="text-xs text-slate-400 font-medium mr-1">
-                  {material.uploadedAt}
-                </span>
+              <div className="flex items-center gap-1.5 shrink-0">
                 {canAskAiOnMaterial && (
                   <button
                     type="button"
+                    aria-label="Hỏi đáp AI"
+                    aria-pressed={rightSidebarTab === "ai"}
+                    title={rightSidebarTab === "ai" ? "Đang mở Hỏi đáp AI" : "Hỏi đáp AI"}
                     onClick={() =>
                       setRightSidebarTab((prev) => (prev === "ai" ? "playlist" : "ai"))
                     }
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer ${
+                    className={`inline-flex size-9 items-center justify-center rounded-xl shadow-xs transition-colors cursor-pointer ${
                       rightSidebarTab === "ai"
                         ? "bg-indigo-600 text-white hover:bg-indigo-700"
                         : "border border-indigo-200 dark:border-indigo-800/80 bg-indigo-50/70 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/70"
@@ -320,63 +321,67 @@ export function MaterialViewerPage({
                       strokeWidth="2"
                       strokeLinecap="round"
                       strokeLinejoin="round"
-                      className="size-3.5 shrink-0"
+                      className="size-4 shrink-0"
                     >
                       <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
                     </svg>
-                    <span>{rightSidebarTab === "ai" ? "Đang mở Hỏi đáp AI" : "Hỏi đáp AI"}</span>
                   </button>
                 )}
                 <button
                   type="button"
+                  aria-label="Tải xuống tài liệu"
+                  title="Tải xuống tài liệu"
                   onClick={() => onDownload(material)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                  className="inline-flex size-9 items-center justify-center rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-colors cursor-pointer"
                 >
-                  <Download size={13} />
-                  <span>Tải xuống tài liệu</span>
+                  <Download size={16} />
                 </button>
 
                 {managementActions?.onEdit && (
                   <button
                     type="button"
+                    aria-label="Chỉnh sửa"
+                    title="Chỉnh sửa"
                     onClick={() => managementActions.onEdit?.(material)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/60 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 text-xs font-bold hover:bg-blue-100 dark:hover:bg-blue-900/80 cursor-pointer transition-colors"
+                    className="inline-flex size-9 items-center justify-center rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/60 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/80 cursor-pointer transition-colors"
                   >
-                    <Edit3 size={13} />
-                    <span>Chỉnh sửa</span>
+                    <Edit3 size={16} />
                   </button>
                 )}
 
                 {managementActions?.onToggleVisibility && (
                   <button
                     type="button"
+                    aria-label={material.visibility === "HIDDEN" ? "Hiển thị" : "Ẩn"}
+                    title={material.visibility === "HIDDEN" ? "Hiển thị" : "Ẩn"}
                     onClick={() => managementActions.onToggleVisibility?.(material)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer transition-colors"
+                    className="inline-flex size-9 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer transition-colors"
                   >
-                    {material.visibility === "HIDDEN" ? <Eye size={13} /> : <EyeOff size={13} />}
-                    <span>{material.visibility === "HIDDEN" ? "Hiển thị" : "Ẩn"}</span>
+                    {material.visibility === "HIDDEN" ? <Eye size={16} /> : <EyeOff size={16} />}
                   </button>
                 )}
 
                 {managementActions?.onMove && (
                   <button
                     type="button"
+                    aria-label="Di chuyển"
+                    title="Di chuyển"
                     onClick={() => managementActions.onMove?.(material)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/60 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 text-xs font-bold hover:bg-amber-100 dark:hover:bg-amber-900/80 cursor-pointer transition-colors"
+                    className="inline-flex size-9 items-center justify-center rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/60 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/80 cursor-pointer transition-colors"
                   >
-                    <Move size={13} />
-                    <span>Di chuyển</span>
+                    <Move size={16} />
                   </button>
                 )}
 
                 {managementActions?.onDelete && (
                   <button
                     type="button"
+                    aria-label="Xóa"
+                    title="Xóa"
                     onClick={() => managementActions.onDelete?.(material)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/60 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-xs font-bold hover:bg-rose-100 dark:hover:bg-rose-900/80 cursor-pointer transition-colors"
+                    className="inline-flex size-9 items-center justify-center rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/60 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/80 cursor-pointer transition-colors"
                   >
-                    <Trash2 size={13} />
-                    <span>Xóa</span>
+                    <Trash2 size={16} />
                   </button>
                 )}
               </div>
@@ -427,6 +432,14 @@ export function MaterialViewerPage({
                     {material.folder || "Tài liệu chung"}
                   </strong>
                 </span>
+                {material.uploadedAt && (
+                  <span>
+                    Ngày tải lên:{" "}
+                    <strong className="text-slate-900 dark:text-slate-100">
+                      {material.uploadedAt}
+                    </strong>
+                  </span>
+                )}
                 {material.authorName && (
                   <span>
                     Người tải lên:{" "}
@@ -619,6 +632,7 @@ export function MaterialViewerPage({
                             <div className="min-w-0 flex-1 space-y-0.5">
                               <div className="flex items-center gap-1.5 min-w-0">
                                 <strong
+                                  title={entry.title}
                                   className={`text-xs font-bold block truncate ${
                                     isCurrent
                                       ? "text-blue-700 dark:text-blue-400"

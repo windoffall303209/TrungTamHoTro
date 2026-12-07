@@ -15,6 +15,7 @@ import {
   ResourceSourceIcon,
   detectResourceIconKind,
   getResourceKindLabel,
+  resolveShortMaterialFormat,
 } from "@/shared/ui/resource-source-icon";
 import {
   ArrowLeft,
@@ -816,20 +817,7 @@ export function LearnerClassWorkspace({
       const tags = Array.isArray(mat.tags) ? mat.tags : [];
       return !tags.some((tag) => /lecture|video|bài giảng/i.test(tag)) && !mime.startsWith("video/") && !mime.startsWith("audio/");
     }).map((mat) => {
-      const isPdf = (mat.mimeType || "").includes("pdf");
-      const isDoc =
-        (mat.mimeType || "").includes("word") ||
-        (mat.mimeType || "").includes("document");
-      const isXlsx =
-        (mat.mimeType || "").includes("sheet") ||
-        (mat.mimeType || "").includes("excel");
-      const fileType = isPdf
-        ? "pdf"
-        : isDoc
-          ? "doc"
-          : isXlsx
-            ? "xlsx"
-            : mat.name.split(".").at(-1)?.toLowerCase() || "file";
+      const fileType = resolveShortMaterialFormat(mat.name, mat.mimeType);
       const sizeMb = mat.sizeBytes / (1024 * 1024);
       return {
         id: mat.id,
@@ -2306,23 +2294,26 @@ export function LearnerClassWorkspace({
                   {activeMaterialItem ? (
                     <div className="space-y-4">
                       {/* Banner đen bo góc */}
-                      <div className="rounded-xl bg-slate-800 text-white py-2.5 px-4 flex items-center justify-center gap-2 shadow-sm">
-                        <FileText size={16} className="text-emerald-400" />
-                        <span className="text-sm font-bold">
+                      <div className="rounded-xl bg-slate-800 text-white py-2.5 px-4 flex items-center justify-center gap-2 shadow-sm min-w-0">
+                        <FileText size={16} className="text-emerald-400 shrink-0" />
+                        <span className="text-sm font-bold truncate">
                           {activeMaterialItem.fileType.toUpperCase()} · {activeMaterialItem.size}
                         </span>
                       </div>
 
-                      <div>
-                        <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                      <div className="min-w-0">
+                        <h4
+                          title={activeMaterialItem.title}
+                          className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate"
+                        >
                           {activeMaterialItem.title}
                         </h4>
                       </div>
 
                       <div className="space-y-2 text-xs">
-                        <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                          <span>Định dạng</span>
-                          <span className="font-semibold text-slate-900 dark:text-slate-100 uppercase">
+                        <div className="flex items-center justify-between gap-2 text-slate-600 dark:text-slate-300">
+                          <span className="shrink-0">Định dạng</span>
+                          <span className="font-semibold text-slate-900 dark:text-slate-100 uppercase truncate">
                             {activeMaterialItem.fileType}
                           </span>
                         </div>

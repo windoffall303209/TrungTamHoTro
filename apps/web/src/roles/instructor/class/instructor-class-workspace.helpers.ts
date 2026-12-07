@@ -2,7 +2,9 @@ import { translateText } from "@/i18n/catalog";
 import { activeLocale } from "@/i18n/runtime";
 import type { Assignment, GradebookRow, Material, Question } from "@/lib/learning-types";
 import { detectLectureLinkPlatform, getLectureSourceUrl, getLectureYoutubeId } from "@/lib/lecture-links";
+import { resolveShortMaterialFormat } from "@/shared/ui/resource-source-icon";
 export { detectLectureLinkPlatform, getLectureEmbedUrl, getLectureYoutubeId } from "@/lib/lecture-links";
+export { resolveShortMaterialFormat };
 
 export interface LectureItem {
   id: string;
@@ -155,10 +157,7 @@ export function filterClassQuestions(
 
 /** Chuyển metadata thực tế từ API thành dữ liệu hiển thị, không tự tạo số liệu thống kê. */
 export function toMaterialDisplayItem(material: Material): MaterialDisplayItem {
-  const extension = material.name.split(".").pop()?.toLowerCase();
-  const format = extension && extension !== material.name.toLowerCase()
-    ? extension
-    : material.mimeType.split("/").pop()?.toLowerCase() || "file";
+  const format = resolveShortMaterialFormat(material.name, material.mimeType);
   const date = new Date(material.createdAt);
   return {
     id: material.id,

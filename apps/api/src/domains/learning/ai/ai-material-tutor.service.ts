@@ -44,6 +44,9 @@ export const SHARED_MATERIAL_PRESET_OWNER = "__MATERIAL_PRESET_CACHE__";
 /** Độ sâu tối đa của cây câu hỏi mẫu nối tiếp trên tài liệu. */
 export const MATERIAL_AI_MAX_PRESET_DEPTH = 20;
 
+/** Ngưỡng số trang PDF chuyển thẳng sang hỏi đáp đa phương thức trực tiếp thay vì chép nguyên văn từng trang ra JSON. */
+export const DIRECT_MULTIMODAL_PDF_PAGE_THRESHOLD = 15;
+
 const MAX_MATERIAL_AI_BYTES = 12 * 1024 * 1024;
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const OCR_MIMES = new Set(["application/pdf", "image/png", "image/jpeg", "image/webp"]);
@@ -224,6 +227,27 @@ function parseStoredAnswerPayload(raw: unknown, expectedVersion: number): Stored
     version: expectedVersion,
     ...(typeof record.model === "string" && record.model ? { model: record.model } : {}),
   };
+}
+
+// Ước lượng nhanh số trang của tệp PDF từ cây /Pages (/Count N) và các đối tượng /Type /Page để định tuyến tài liệu dài.
+export function estimatePdfPageCount(buffer: Buffer): number {
+  if (!buffer.length) return 0;
+  const raw = buffer.toString("latin1");
+  const pageNodes = raw.match(/\/Type\s*\/Page\b(?!s)/g)?.length ?? 0;
+  let maxTreeCount = 0;
+  const forwardTreeRegex = /\/Type\s*\/Pages\b[\s\S]{0,300}?\/Count\s+(\d+)/g;
+  const reverseTreeRegex = /\/Count\s+(\d+)[\s\S]{0,300}?\/Type\s*\/Pages\b/g;
+  for (const regex of [forwardTreeRegex, reverseTreeRegex]) {
+    let match = regex.exec(raw);
+    while (match) {
+      const parsed = Number(match[1]);
+      if (Number.isInteger(parsed) && parsed > maxTreeCount && parsed <= 5_000) {
+        maxTreeCount = parsed;
+      }
+      match = regex.exec(raw);
+    }
+  }
+  return Math.max(pageNodes, maxTreeCount);
 }
 
 // Suy ra phân loại trích xuất tài liệu (OCR cho PDF/Ảnh, đọc trực tiếp cho DOCX/TXT, hoặc không hỗ trợ).
@@ -607,19 +631,14 @@ export class AiMaterialTutorService {
         language,
         undefined,
       );
-      const chunks = await this.prepareMaterialChunks(
+      const generated = await this.generateMaterialAnswerWithFallback(
         material,
         actorId,
         role,
         lineage.targetPrompt,
         lineage.branchHistory,
-      );
-      const generated = await this.ai.answerMaterialConversation({
-        question: lineage.targetPrompt,
-        chunks,
-        history: lineage.branchHistory,
         language,
-      });
+      );
       const payload: StoredMaterialAnswerPayload = {
         answer: generated.answer,
         insufficientContext: generated.insufficientContext,
@@ -766,19 +785,14 @@ export class AiMaterialTutorService {
     }
 
     try {
-      const chunks = await this.prepareMaterialChunks(
+      const generated = await this.generateMaterialAnswerWithFallback(
         material,
         actorId,
         role,
         lineage.targetPrompt,
         lineage.branchHistory,
-      );
-      const generated = await this.ai.answerMaterialConversation({
-        question: lineage.targetPrompt,
-        chunks,
-        history: lineage.branchHistory,
         language,
-      });
+      );
       const payload: StoredMaterialAnswerPayload = {
         answer: generated.answer,
         insufficientContext: generated.insufficientContext,
@@ -849,13 +863,14 @@ export class AiMaterialTutorService {
       userPrompt: turn.userPrompt,
       aiReply: turn.aiReply,
     }));
-    const chunks = await this.prepareMaterialChunks(material, actorId, role, customMessage, history);
-    const generated = await this.ai.answerMaterialConversation({
-      question: customMessage,
-      chunks,
+    const generated = await this.generateMaterialAnswerWithFallback(
+      material,
+      actorId,
+      role,
+      customMessage,
       history,
       language,
-    });
+    );
     return {
       userPrompt: customMessage,
       payload: {
@@ -875,15 +890,97 @@ export class AiMaterialTutorService {
     };
   }
 
-  /** Đọc tệp tài liệu, trích xuất văn bản (OCR có cache chung cho PDF/Ảnh, đọc trực tiếp cho DOCX/TXT) và chọn đoạn liên quan. */
-  private async prepareMaterialChunks(
+  /** Sinh câu trả lời từ tài liệu; với PDF dài (>15 trang) hoặc khi trích xuất OCR nguyên văn gặp lỗi 503/409 thì chuyển thẳng sang đọc đa phương thức trực tiếp. */
+  private async generateMaterialAnswerWithFallback(
     material: LearningMaterial,
     actorId: string,
     role: string,
     query: string,
     history: Array<{ userPrompt: string; aiReply: string }>,
-  ): Promise<ContextChunk[]> {
+    language: ExamLanguage,
+  ): Promise<{
+    answer: string;
+    insufficientContext: boolean;
+    citations: Array<{ id: string; page: number; text: string }>;
+    followUpOptions: RawTutorFollowUpOption[];
+    model?: string;
+  }> {
     await this.ai.resolveTask("DOCUMENT_QA");
+    const file = await this.loadMaterialBinary(material, actorId, role);
+    const effectiveMime = (file.mimeType || material.mimeType || "").trim().toLowerCase();
+    const effectiveName = file.fileName || material.name;
+    const mode = classifyMaterialExtractionMode(effectiveMime, effectiveName);
+    const isPdf = effectiveMime === "application/pdf" || effectiveName.toLowerCase().endsWith(".pdf");
+    const directMime = OCR_MIMES.has(effectiveMime) ? effectiveMime : "application/pdf";
+    const canDirectFileQa = typeof this.ai.answerDirectDocumentFile === "function";
+    const estimatedPages = mode === "OCR" && isPdf ? estimatePdfPageCount(file.buffer) : 0;
+
+    if (
+      mode === "OCR" &&
+      isPdf &&
+      canDirectFileQa &&
+      estimatedPages > DIRECT_MULTIMODAL_PDF_PAGE_THRESHOLD
+    ) {
+      return this.ai.answerDirectDocumentFile({
+        file: {
+          name: effectiveName,
+          mimeType: directMime,
+          buffer: file.buffer,
+        },
+        question: query,
+        history,
+        maxPageHint: estimatedPages,
+        language,
+      });
+    }
+
+    try {
+      const chunks = await this.extractChunksFromLoadedFile(
+        material,
+        file,
+        mode,
+        actorId,
+        query,
+        history,
+      );
+      return await this.ai.answerMaterialConversation({
+        question: query,
+        chunks,
+        history,
+        language,
+      });
+    } catch (error) {
+      const status =
+        error && typeof error === "object" && "getStatus" in error && typeof error.getStatus === "function"
+          ? Number((error as { getStatus: () => number }).getStatus())
+          : 0;
+      const shouldFallbackToDirect =
+        mode === "OCR" &&
+        canDirectFileQa &&
+        (error instanceof ConflictException || status === 409 || status >= 500);
+      if (!shouldFallbackToDirect) {
+        throw error;
+      }
+      return this.ai.answerDirectDocumentFile({
+        file: {
+          name: effectiveName,
+          mimeType: directMime,
+          buffer: file.buffer,
+        },
+        question: query,
+        history,
+        ...(estimatedPages > 0 ? { maxPageHint: estimatedPages } : {}),
+        language,
+      });
+    }
+  }
+
+  /** Tải nội dung nhị phân đã kiểm tra chữ ký truy cập và giới hạn dung lượng 12 MB của học liệu. */
+  private async loadMaterialBinary(
+    material: LearningMaterial,
+    actorId: string,
+    role: string,
+  ): Promise<{ buffer: Buffer; mimeType: string; fileName: string }> {
     const access = await this.learning.createMaterialAccess(material.id, role, "PREVIEW", actorId);
     const url = new URL(access.url, "http://internal.invalid");
     const file = await this.learning.readMaterialDownload(
@@ -897,9 +994,19 @@ export class AiMaterialTutorService {
     if (!file.buffer.length || file.buffer.length > MAX_MATERIAL_AI_BYTES) {
       throw new BadRequestException("Tài liệu AI phải có dung lượng từ 1 byte đến 12 MB.");
     }
+    return file;
+  }
 
+  /** Trích xuất văn bản theo trang từ bộ đệm tệp đã nạp (OCR có cache cho PDF ngắn/Ảnh, đọc trực tiếp cho DOCX/TXT) và chọn đoạn liên quan. */
+  private async extractChunksFromLoadedFile(
+    material: LearningMaterial,
+    file: { buffer: Buffer; mimeType: string; fileName: string },
+    mode: "OCR" | "DOCX" | "TEXT" | "UNSUPPORTED",
+    actorId: string,
+    query: string,
+    history: Array<{ userPrompt: string; aiReply: string }>,
+  ): Promise<ContextChunk[]> {
     const checksum = createHash("sha256").update(file.buffer).digest("hex");
-    const mode = classifyMaterialExtractionMode(file.mimeType || material.mimeType, file.fileName || material.name);
     let pages: DocumentPage[];
 
     if (mode === "DOCX") {

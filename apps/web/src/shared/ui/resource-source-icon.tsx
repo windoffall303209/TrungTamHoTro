@@ -63,8 +63,9 @@ export function detectResourceIconKind({
   if (mime.startsWith("audio/")) return "audio";
 
   const trimmedName = (fileName ?? "").trim();
-  const hasDot = trimmedName.includes(".");
-  const extFromName = hasDot ? (trimmedName.split(".").pop()?.trim().toLowerCase() ?? "") : "";
+  const dotIndex = trimmedName.lastIndexOf(".");
+  const rawExt = dotIndex > 0 ? trimmedName.slice(dotIndex + 1).trim().toLowerCase() : "";
+  const extFromName = /^[a-z0-9]{1,8}$/.test(rawExt) ? rawExt : "";
   const normalizedType = (fileType ?? "").trim().toLowerCase();
   const candidate = extFromName || normalizedType;
 
@@ -109,12 +110,45 @@ export function getResourceKindLabel(kind: ResourceIconKind): string {
   }
 }
 
+/** Chuẩn hóa mã định dạng ngắn gọn (pdf, docx, xlsx, pptx, txt, mp4...) từ tên tệp và MIME type, không để tràn chuỗi vnd.openxmlformats. */
+export function resolveShortMaterialFormat(fileName?: string, mimeType?: string): string {
+  const trimmedName = (fileName ?? "").trim();
+  const dotIndex = trimmedName.lastIndexOf(".");
+  const rawExt = dotIndex > 0 ? trimmedName.slice(dotIndex + 1).trim().toLowerCase() : "";
+  if (/^[a-z0-9]{1,8}$/.test(rawExt)) {
+    return rawExt;
+  }
+
+  const mime = (mimeType ?? "").trim().toLowerCase();
+  if (mime.includes("wordprocessingml")) return "docx";
+  if (mime === DOC_MIME || mime.includes("msword")) return "doc";
+  if (mime.includes("spreadsheetml")) return "xlsx";
+  if (mime === XLS_MIME || mime.includes("ms-excel") || mime.includes("excel")) return "xls";
+  if (mime.includes("presentationml")) return "pptx";
+  if (mime === PPT_MIME || mime.includes("ms-powerpoint") || mime.includes("powerpoint")) return "ppt";
+  if (mime.includes("pdf")) return "pdf";
+  if (mime === "text/plain") return "txt";
+  if (mime === "text/csv") return "csv";
+  if (mime === "text/markdown") return "md";
+  if (mime === "text/uri-list") return "link";
+  if (mime === "audio/mpeg") return "mp3";
+
+  const subtype = mime.split("/").pop()?.split(";")[0]?.trim().toLowerCase() ?? "";
+  if (/^[a-z0-9]{1,8}$/.test(subtype)) {
+    return subtype;
+  }
+  return "file";
+}
+
 /** Trả về nhãn viết tắt ngắn gọn an toàn dùng cho badge cạnh tiêu đề tài liệu. */
 export function getResourceShortBadge(kind: ResourceIconKind, fileName?: string, fileType?: string): {
   label: string;
   badgeClass: string;
 } {
-  const ext = fileName?.includes(".") ? fileName.split(".").pop()?.trim().toLowerCase() : undefined;
+  const trimmedName = (fileName ?? "").trim();
+  const dotIndex = trimmedName.lastIndexOf(".");
+  const rawExt = dotIndex > 0 ? trimmedName.slice(dotIndex + 1).trim().toLowerCase() : "";
+  const ext = /^[a-z0-9]{1,8}$/.test(rawExt) ? rawExt : undefined;
   const fallbackExt = (fileType ?? "").trim().toLowerCase();
   switch (kind) {
     case "youtube":

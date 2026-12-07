@@ -277,9 +277,9 @@ function DocumentRichViewerContent({
     >
       {/* Thanh công cụ thao tác tài liệu */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/95 px-3.5 py-2.5 text-xs">
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           <FileText size={15} className="text-sky-600 dark:text-sky-400 shrink-0" />
-          <span className="font-bold text-slate-900 dark:text-slate-100 truncate max-w-[220px] sm:max-w-xs" title={fileName}>
+          <span className="font-bold text-slate-900 dark:text-slate-100 truncate max-w-[220px] sm:max-w-md lg:max-w-lg" title={fileName}>
             {fileName}
           </span>
           {fileSizeBytes > 0 && (

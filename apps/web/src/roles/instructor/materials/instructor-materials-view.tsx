@@ -112,11 +112,15 @@ function formatMaterialSize(bytes: number): string {
 
 // Phân loại biểu tượng theo MIME và phần mở rộng của tên tệp thật.
 function getMaterialFileType(name: string, mimeType = ""): MaterialFileItem["type"] {
-  const extension = name.split(".").pop()?.toLowerCase();
-  if (mimeType.startsWith("image/") || ["png", "jpg", "jpeg"].includes(extension ?? "")) return "image";
-  if (mimeType.startsWith("video/") || extension === "mp4" || mimeType === "text/uri-list") return "video";
-  if (extension === "ppt" || extension === "pptx") return "slide";
-  if (extension === "doc" || extension === "docx") return "word";
+  const dotIndex = name.lastIndexOf(".");
+  const extension = dotIndex > 0 ? name.slice(dotIndex + 1).trim().toLowerCase() : "";
+  const mime = mimeType.toLowerCase();
+  if (mime.startsWith("image/") || ["png", "jpg", "jpeg", "webp", "gif"].includes(extension)) return "image";
+  if (mime.startsWith("video/") || extension === "mp4" || mime === "text/uri-list") return "video";
+  if (mime.includes("presentation") || mime.includes("powerpoint") || extension === "ppt" || extension === "pptx") {
+    return "slide";
+  }
+  if (mime.includes("word") || extension === "doc" || extension === "docx") return "word";
   return "pdf";
 }
 
@@ -1314,6 +1318,7 @@ export function InstructorMaterialsView() {
                         <div className="min-w-0 flex-1">
                           <button
                             type="button"
+                            title={file.name}
                             onClick={() => void handleAccessFile(file, "PREVIEW")}
                             className="font-bold text-slate-900 dark:text-slate-100 hover:text-blue-600 truncate block text-left w-full cursor-pointer"
                           >
