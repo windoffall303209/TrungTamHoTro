@@ -21,6 +21,11 @@ import {
   LectureSidebarNavigation,
   type LectureSidebarTab,
 } from "@/features/class-detail/lecture-sidebar-navigation";
+import {
+  ResourceSourceIcon,
+  detectResourceIconKind,
+  getResourceShortBadge,
+} from "@/shared/ui/resource-source-icon";
 
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const DOC_MIME = "application/msword";
@@ -118,34 +123,8 @@ function resolveMaterialBadgeMeta(
   mimeType?: string,
   title?: string,
 ): { label: string; badgeClass: string } {
-  const resolvedMime = resolveMaterialMimeType(fileType, mimeType, title);
-  const titleExt = title?.split(".").pop()?.trim().toLowerCase() ?? "";
-  const rawExt = titleExt && titleExt !== title?.trim().toLowerCase()
-    ? titleExt
-    : (fileType ?? "").trim().toLowerCase();
-
-  if (resolvedMime === "application/pdf" || rawExt === "pdf") {
-    return { label: "PDF", badgeClass: "bg-rose-600 text-white" };
-  }
-  if (resolvedMime === DOCX_MIME || resolvedMime === DOC_MIME || rawExt === "doc" || rawExt === "docx") {
-    return { label: rawExt === "doc" ? "DOC" : "DOCX", badgeClass: "bg-blue-600 text-white" };
-  }
-  if (resolvedMime.startsWith("image/") || /^(png|jpe?g|webp|gif)$/.test(rawExt)) {
-    return { label: (rawExt || "IMG").toUpperCase().slice(0, 4), badgeClass: "bg-emerald-600 text-white" };
-  }
-  if (resolvedMime.startsWith("video/") || rawExt === "mp4") {
-    return { label: "MP4", badgeClass: "bg-purple-600 text-white" };
-  }
-  if (resolvedMime.startsWith("audio/") || rawExt === "mp3") {
-    return { label: "MP3", badgeClass: "bg-purple-600 text-white" };
-  }
-  if (rawExt === "xlsx" || rawExt === "xls") {
-    return { label: rawExt.toUpperCase(), badgeClass: "bg-emerald-600 text-white" };
-  }
-  if (rawExt === "pptx" || rawExt === "ppt") {
-    return { label: rawExt.toUpperCase(), badgeClass: "bg-amber-600 text-white" };
-  }
-  return { label: (rawExt || "FILE").toUpperCase().slice(0, 4), badgeClass: "bg-slate-600 text-white" };
+  const kind = detectResourceIconKind({ fileName: title, mimeType, fileType });
+  return getResourceShortBadge(kind, title, fileType);
 }
 
 /** Định dạng kích thước tệp hiển thị thân thiện khi dữ liệu chỉ có sizeBytes thô. */
@@ -389,7 +368,7 @@ export function MaterialViewerPage({
                   mimeType: resolvedMime,
                   sizeBytes: material.sizeBytes,
                 }}
-                heightClass="h-[74dvh]"
+                heightClass="h-[84dvh] min-h-[760px]"
               />
             )}
 
@@ -401,7 +380,7 @@ export function MaterialViewerPage({
                   <span>
                     Định dạng:{" "}
                     <strong className="text-slate-900 dark:text-slate-100 uppercase">
-                      {material.fileType || activeBadge.label}
+                      {activeBadge.label}
                     </strong>
                   </span>
                 </span>
@@ -526,11 +505,6 @@ export function MaterialViewerPage({
                 ) : (
                   playlist.map((entry) => {
                     const isCurrent = entry.id === material.id;
-                    const entryBadge = resolveMaterialBadgeMeta(
-                      entry.fileType,
-                      entry.mimeType,
-                      entry.title,
-                    );
                     const entrySize = formatDisplaySize(entry.size, entry.sizeBytes);
                     return (
                       <button
@@ -544,11 +518,12 @@ export function MaterialViewerPage({
                             : "bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:border-blue-300 dark:hover:border-slate-700"
                         }`}
                       >
-                        <div
-                          className={`size-10 rounded-lg font-extrabold text-[10px] uppercase flex items-center justify-center shrink-0 shadow-2xs ${entryBadge.badgeClass}`}
-                        >
-                          {entryBadge.label}
-                        </div>
+                        <ResourceSourceIcon
+                          fileName={entry.title}
+                          mimeType={entry.mimeType}
+                          fileType={entry.fileType}
+                          sizeClass="size-10"
+                        />
                         <div className="min-w-0 flex-1 space-y-0.5">
                           <div className="flex items-center gap-1.5 min-w-0">
                             <strong

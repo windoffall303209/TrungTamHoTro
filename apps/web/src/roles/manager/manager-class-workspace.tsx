@@ -36,6 +36,7 @@ import { ClassFeedView } from "@/features/class-feed/class-feed-view";
 import { ClassSchedulePanel } from "@/features/class-detail/class-schedule-panel";
 import { ClassMaterialRow } from "@/features/class-detail/class-material-row";
 import { MaterialViewerPage, type MaterialViewerItem } from "@/features/materials/material-viewer-page";
+import { ResourceSourceIcon } from "@/shared/ui/resource-source-icon";
 import { activeLocale } from "@/i18n/runtime";
 import { hasPermission } from "@/lib/access-control";
 import { useI18n } from "@/providers/i18n-provider";
@@ -1373,6 +1374,7 @@ export function ManagerClassWorkspace({
                             <ClassMaterialRow
                               key={mat.id}
                               fileType={mat.fileType}
+                              mimeType={classMaterials.find((entry) => entry.id === mat.id)?.mimeType}
                               title={mat.title}
                               size={mat.size}
                               uploadedAt={mat.uploadedAt}
@@ -1527,6 +1529,9 @@ export function ManagerClassWorkspace({
                   title: lec.title,
                   folder: lec.folder?.trim() || "Chuyên đề chung",
                   fileType: lec.fileType || (lec.sourceType === "LINK" ? "link" : "mp4"),
+                  mimeType: material.mimeType,
+                  platform: lec.platform,
+                  youtubeId: lec.youtubeId,
                   teacher: lec.teacher || primaryInstructor?.displayName || "Giảng viên phụ trách",
                   uploadedAt: uploadedAtLabel,
                   visibility: lec.visibility,
@@ -1594,9 +1599,15 @@ export function ManagerClassWorkspace({
                               }`}
                             >
                               <div className="flex items-center gap-3 min-w-0 flex-1 pr-3">
-                                <div className="size-8 rounded-lg bg-purple-600 text-white font-bold text-xs uppercase flex items-center justify-center shrink-0 shadow-xs">
-                                  {lec.fileType}
-                                </div>
+                                <ResourceSourceIcon
+                                  platform={lec.platform}
+                                  sourceUrl={lec.sourceUrl}
+                                  youtubeId={lec.youtubeId}
+                                  fileName={lec.title}
+                                  mimeType={lec.mimeType}
+                                  fileType={lec.fileType}
+                                  sizeClass="size-9"
+                                />
                                 <div className="min-w-0 flex-1 space-y-1">
                                   <strong className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 block truncate">
                                     {lec.title}

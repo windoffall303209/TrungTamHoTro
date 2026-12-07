@@ -1631,6 +1631,9 @@ const curatedEnglishCatalog: Record<string, string> = {
   "Vị trí lưu trữ": "Storage location",
   "Xem tài liệu": "View material",
   "Xem tài liệu {{0}}": "View material {{0}}",
+  "Âm thanh": "Audio",
+  "Hình ảnh": "Image",
+  "Văn bản TXT": "TXT text",
 };
 
 

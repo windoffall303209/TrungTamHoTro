@@ -130,6 +130,8 @@ describe("MaterialViewerPage", () => {
       const iframe = document.querySelector('iframe[title="De-cuong-on-tap.pdf"]');
       expect(iframe).not.toBeNull();
       expect(iframe).toHaveAttribute("src", "blob:material-preview");
+      expect(iframe?.parentElement).toHaveClass("h-[84dvh]", "min-h-[760px]");
+      expect(iframe?.parentElement).not.toHaveClass("flex-1");
     });
 
     expect(screen.getByText("Thư mục tài liệu")).toBeInTheDocument();

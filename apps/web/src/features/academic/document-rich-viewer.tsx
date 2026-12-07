@@ -105,7 +105,7 @@ function DocumentRichViewerContent({
   submissionId,
   attachment,
   material,
-  heightClass = "h-[68dvh]",
+  heightClass = "h-[78dvh] min-h-[640px]",
   resourceId,
 }: DocumentRichViewerProps & { resourceId: string }) {
   const { session, notify } = useApp();
@@ -262,7 +262,10 @@ function DocumentRichViewerContent({
   };
 
   const loading = previewType !== "unsupported" && !error && !blobPreview && !docPreview;
-  const effectiveHeight = fullscreen ? "h-[calc(100dvh-10rem)]" : heightClass;
+  // Không đặt flex-1 ở chế độ thường vì flex-basis: 0% làm khung xem thu gọn còn ~150px khi cha cao auto.
+  const viewerAreaClass = fullscreen
+    ? "flex-1 min-h-0 h-[calc(100dvh-10rem)] overflow-auto bg-slate-100/70 dark:bg-slate-950/60"
+    : `flex-none overflow-auto bg-slate-100/70 dark:bg-slate-950/60 ${heightClass}`;
 
   return (
     <div
@@ -421,7 +424,7 @@ function DocumentRichViewerContent({
       </div>
 
       {/* Vùng hiển thị nội dung tài liệu */}
-      <div className={`flex-1 overflow-auto bg-slate-100/70 dark:bg-slate-950/60 ${effectiveHeight}`}>
+      <div className={viewerAreaClass}>
         {loading ? (
           <div className="flex h-full items-center justify-center p-8 text-sm font-medium text-slate-500" role="status">
             Đang tải bản xem trước tài liệu...
@@ -457,7 +460,7 @@ function DocumentRichViewerContent({
           <iframe
             title={fileName}
             src={blobPreview.url}
-            className="h-full w-full border-0 bg-white"
+            className="block h-full min-h-full w-full border-0 bg-white"
           />
         ) : docPreview && docPreview.kind !== "unsupported" ? (
           <div className="mx-auto max-w-4xl space-y-3 p-5 sm:p-8">

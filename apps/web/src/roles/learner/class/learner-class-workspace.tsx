@@ -12,6 +12,11 @@ import { ClassFolderEntry } from "@/features/class-detail/class-folder-entry";
 import { ClassMaterialRow } from "@/features/class-detail/class-material-row";
 import { MaterialViewerPage, type MaterialViewerItem } from "@/features/materials/material-viewer-page";
 import {
+  ResourceSourceIcon,
+  detectResourceIconKind,
+  getResourceKindLabel,
+} from "@/shared/ui/resource-source-icon";
+import {
   ArrowLeft,
   Calendar,
   CalendarDays,
@@ -52,7 +57,12 @@ import type {
 import { apiRequest, downloadApiFile, previewApiFile } from "@/lib/api-client";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { isMaterialForClass, loadClassMaterials } from "@/lib/materials";
-import { getLectureEmbedUrl, getLectureSourceUrl, getLectureYoutubeId } from "@/lib/lecture-links";
+import {
+  detectLectureLinkPlatform,
+  getLectureEmbedUrl,
+  getLectureSourceUrl,
+  getLectureYoutubeId,
+} from "@/lib/lecture-links";
 import { useApp } from "@/providers/app-provider";
 import { useI18n } from "@/providers/i18n-provider";
 import { RichText } from "@/shared/ui/ui";
@@ -121,6 +131,8 @@ interface LectureItem {
   id: string;
   title: string;
   fileType: "mp4" | "mp3" | "pptx" | "pdf" | "other";
+  mimeType?: string;
+  platform?: "YOUTUBE" | "FACEBOOK" | "DRIVE" | "DIRECT" | "INVALID";
   duration?: string;
   teacher: string;
   uploadedAt: string;
@@ -773,6 +785,8 @@ export function LearnerClassWorkspace({
           id: mat.id,
           title: mat.name,
           fileType,
+          mimeType: mat.mimeType,
+          platform: sourceUrl ? detectLectureLinkPlatform(sourceUrl) : "DIRECT",
           teacher: teacherName,
           uploadedAt: mat.createdAt,
           folder: mat.folder || undefined,
@@ -1171,8 +1185,16 @@ export function LearnerClassWorkspace({
                               className="w-full h-full object-cover"
                             />
                           ) : (
-                            <div className="w-full h-full flex items-center justify-center bg-purple-900/60 text-purple-300">
-                              <Video size={16} />
+                            <div className="w-full h-full flex items-center justify-center bg-slate-100 dark:bg-slate-800">
+                              <ResourceSourceIcon
+                                platform={lec.platform}
+                                sourceUrl={lec.sourceUrl}
+                                youtubeId={lec.youtubeId}
+                                fileName={lec.title}
+                                mimeType={lec.mimeType}
+                                fileType={lec.fileType}
+                                sizeClass="size-8"
+                              />
                             </div>
                           )}
                           {isPlaying && (
@@ -2043,15 +2065,15 @@ export function LearnerClassWorkspace({
                             }`}
                           >
                             <div className="flex items-center gap-3 min-w-0 flex-1 pr-3">
-                              <div className={`size-8 rounded-lg text-white font-bold text-xs uppercase flex items-center justify-center shrink-0 shadow-xs ${
-                                lec.fileType === "mp4"
-                                  ? "bg-purple-600"
-                                  : lec.fileType === "mp3"
-                                    ? "bg-amber-600"
-                                    : "bg-rose-600"
-                              }`}>
-                                {lec.fileType}
-                              </div>
+                              <ResourceSourceIcon
+                                platform={lec.platform}
+                                sourceUrl={lec.sourceUrl}
+                                youtubeId={lec.youtubeId}
+                                fileName={lec.title}
+                                mimeType={lec.mimeType}
+                                fileType={lec.fileType}
+                                sizeClass="size-9"
+                              />
                               <div className="min-w-0 flex-1 space-y-1">
                                 <strong className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 block truncate">
                                   {lec.title}
@@ -2091,6 +2113,29 @@ export function LearnerClassWorkspace({
                         <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug">
                           {activeLectureItem.title}
                         </h4>
+                        <div className="inline-flex items-center gap-1.5 pt-0.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                          <ResourceSourceIcon
+                            platform={activeLectureItem.platform}
+                            sourceUrl={activeLectureItem.sourceUrl}
+                            youtubeId={activeLectureItem.youtubeId}
+                            fileName={activeLectureItem.title}
+                            mimeType={activeLectureItem.mimeType}
+                            fileType={activeLectureItem.fileType}
+                            sizeClass="size-5"
+                          />
+                          <span>
+                            {getResourceKindLabel(
+                              detectResourceIconKind({
+                                platform: activeLectureItem.platform,
+                                sourceUrl: activeLectureItem.sourceUrl,
+                                youtubeId: activeLectureItem.youtubeId,
+                                fileName: activeLectureItem.title,
+                                mimeType: activeLectureItem.mimeType,
+                                fileType: activeLectureItem.fileType,
+                              }),
+                            )}
+                          </span>
+                        </div>
                       </div>
 
 
@@ -2232,6 +2277,7 @@ export function LearnerClassWorkspace({
                           <ClassMaterialRow
                             key={mat.id}
                             fileType={mat.fileType}
+                            mimeType={mat.mimeType}
                             title={mat.title}
                             size={mat.size}
                             uploadedAt={new Date(mat.uploadedAt).toLocaleDateString(locale)}

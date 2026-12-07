@@ -20,6 +20,7 @@ import { filterClassResources, type MaterialDisplayItem } from "../instructor-cl
 
 export interface InstructorMaterialsTabProps {
   materials: MaterialDisplayItem[];
+  materialMimeTypes?: Record<string, string | undefined>;
   materialFolders: string[];
   selectedMaterialFolder: string;
   selectedMaterialId: string;
@@ -39,6 +40,7 @@ export interface InstructorMaterialsTabProps {
 /** Tab Tài liệu tách độc lập, tự giữ state tìm kiếm/sắp xếp/thư mục để gõ lọc không re-render workspace cha. */
 export const InstructorMaterialsTab = memo(function InstructorMaterialsTab({
   materials,
+  materialMimeTypes,
   materialFolders,
   selectedMaterialFolder,
   selectedMaterialId,
@@ -195,6 +197,7 @@ export const InstructorMaterialsTab = memo(function InstructorMaterialsTab({
                   <ClassMaterialRow
                     key={mat.id}
                     fileType={mat.fileType}
+                    mimeType={materialMimeTypes?.[mat.id]}
                     title={mat.title}
                     size={mat.size}
                     uploadedAt={mat.uploadedAt}

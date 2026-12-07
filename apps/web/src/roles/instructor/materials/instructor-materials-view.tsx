@@ -30,6 +30,8 @@ import { useI18n } from "@/providers/i18n-provider";
 import { Pagination } from "@/shared/ui/ui";
 import { useServerPagination } from "@/shared/hooks/use-server-pagination";
 import { MaterialViewerPage, type MaterialViewerItem } from "@/features/materials/material-viewer-page";
+import { getLectureSourceUrl } from "@/lib/lecture-links";
+import { ResourceSourceIcon } from "@/shared/ui/resource-source-icon";
 import { apiRequest, downloadApiFile } from "@/lib/api-client";
 import {
   loadMaterialSummary,
@@ -64,6 +66,7 @@ export interface MaterialFileItem {
   kind: FolderKind;
   visibility: "PUBLISHED" | "HIDDEN";
   tags: string[];
+  sourceUrl?: string;
 }
 
 interface ClassTreeItem {
@@ -173,6 +176,7 @@ function mapMaterialToFileItem(m: Material & { title?: string }): MaterialFileIt
     kind,
     visibility: m.visibility === "HIDDEN" ? "HIDDEN" : "PUBLISHED",
     tags,
+    sourceUrl: getLectureSourceUrl(tags),
   };
 }
 
@@ -1300,19 +1304,13 @@ export function InstructorMaterialsView() {
                       }
                     >
                       <div className={viewMode === "grid" ? "flex items-start gap-2.5" : "col-span-6 flex items-center gap-3 min-w-0"}>
-                        <span
-                          className={`size-7 rounded-lg text-white font-extrabold text-[11px] grid place-items-center shrink-0 ${
-                            file.type === "word"
-                              ? "bg-blue-600"
-                              : file.type === "pdf"
-                                ? "bg-rose-600"
-                                : file.type === "video"
-                                  ? "bg-purple-600"
-                                  : "bg-emerald-600"
-                          }`}
-                        >
-                          {file.type === "word" ? "W" : file.type === "pdf" ? "PDF" : file.type === "video" ? "MP4" : "DOC"}
-                        </span>
+                        <ResourceSourceIcon
+                          sourceUrl={file.sourceUrl}
+                          fileName={file.name}
+                          mimeType={file.mimeType}
+                          fileType={file.type}
+                          sizeClass="size-8"
+                        />
                         <div className="min-w-0 flex-1">
                           <button
                             type="button"

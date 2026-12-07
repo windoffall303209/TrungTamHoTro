@@ -13,6 +13,7 @@ export interface LectureItem {
   sourceUrl?: string;
   youtubeId?: string;
   platform?: "YOUTUBE" | "FACEBOOK" | "DRIVE" | "DIRECT" | "INVALID";
+  mimeType?: string;
   fileType?: "mp4" | "mp3" | "pptx";
   duration?: string;
   teacher?: string;
@@ -195,6 +196,7 @@ export function toLectureItem(material: Material, authorName: string): LectureIt
     sourceUrl,
     youtubeId,
     platform: sourceUrl ? detectLectureLinkPlatform(sourceUrl) : "DIRECT",
+    mimeType: material.mimeType,
     fileType,
     fileName: material.name,
     folder: material.folder,

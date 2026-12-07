@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
+import { ResourceSourceIcon } from "@/shared/ui/resource-source-icon";
 
 interface ClassMaterialRowProps {
   fileType: string;
+  mimeType?: string;
+  sourceUrl?: string;
   title: string;
   size?: string;
   uploadedAt: string;
@@ -12,17 +15,11 @@ interface ClassMaterialRowProps {
   trailing?: ReactNode;
 }
 
-/** Chọn màu nền nhãn định dạng tệp theo đuôi tài liệu học tập. */
-function resolveFileTypeBadgeClass(fileType: string): string {
-  if (fileType === "pdf") return "bg-rose-600";
-  if (fileType === "xlsx") return "bg-emerald-600";
-  if (fileType === "pptx") return "bg-amber-600";
-  return "bg-blue-600";
-}
-
 /** Hiển thị một hàng chọn học liệu dùng chung giữa giảng viên, học viên và quản lý. */
 export function ClassMaterialRow({
   fileType,
+  mimeType,
+  sourceUrl,
   title,
   size,
   uploadedAt,
@@ -43,13 +40,13 @@ export function ClassMaterialRow({
       }`}
     >
       <div className="flex items-center gap-3 min-w-0 flex-1 pr-3">
-        <div
-          className={`size-8 rounded-lg text-white font-bold text-xs uppercase flex items-center justify-center shrink-0 shadow-xs ${resolveFileTypeBadgeClass(
-            fileType,
-          )}`}
-        >
-          {fileType}
-        </div>
+        <ResourceSourceIcon
+          fileName={title}
+          fileType={fileType}
+          mimeType={mimeType}
+          sourceUrl={sourceUrl}
+          sizeClass="size-9"
+        />
         <div className="min-w-0 flex-1 space-y-1">
           {titleBadge ? (
             <div className="flex items-center gap-2">

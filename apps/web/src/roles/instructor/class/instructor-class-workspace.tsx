@@ -10,6 +10,7 @@ import { useI18n } from "@/providers/i18n-provider";
 import { ClassSchedulePanel } from "@/features/class-detail/class-schedule-panel";
 import { LectureSidebarNavigation } from "@/features/class-detail/lecture-sidebar-navigation";
 import { MaterialViewerPage, type MaterialViewerItem } from "@/features/materials/material-viewer-page";
+import { ResourceSourceIcon } from "@/shared/ui/resource-source-icon";
 import { ExamTakingModal, type ExamTakingData } from "@/roles/learner/class/exam-taking-modal";
 import {
   ArrowLeft,
@@ -485,6 +486,13 @@ export function InstructorClassWorkspace({
   // API là nguồn dữ liệu duy nhất để tránh hiện tài liệu đã xóa/di chuyển hoặc bản ghi giả.
   const [materialsList, setMaterialsList] = useState<MaterialDisplayItem[]>([]);
   const [materialsMetaById, setMaterialsMetaById] = useState<Record<string, { mimeType?: string; sizeBytes?: number }>>({});
+  const materialMimeTypes = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(materialsMetaById).map(([id, meta]) => [id, meta.mimeType]),
+      ),
+    [materialsMetaById],
+  );
   const rawMaterialsMapRef = useRef<Map<string, Material>>(new Map());
 
   const [selectedMaterialId, setSelectedMaterialId] = useState<string>("");
@@ -2529,8 +2537,16 @@ export function InstructorClassWorkspace({
                               className="w-full h-full object-cover"
                             />
                           ) : (
-                            <div className="w-full h-full flex items-center justify-center bg-purple-900/60 text-purple-300">
-                              <Video size={16} />
+                            <div className="w-full h-full flex items-center justify-center bg-slate-100 dark:bg-slate-800">
+                              <ResourceSourceIcon
+                                platform={lec.platform}
+                                sourceUrl={lec.sourceUrl}
+                                youtubeId={ytId ?? undefined}
+                                fileName={lec.fileName || lec.title}
+                                mimeType={lec.mimeType}
+                                fileType={lec.fileType}
+                                sizeClass="size-8"
+                              />
                             </div>
                           )}
                           {isPlaying && (
@@ -3177,6 +3193,7 @@ export function InstructorClassWorkspace({
         {activeTab === "materials" && (
           <InstructorMaterialsTab
             materials={materialsList}
+            materialMimeTypes={materialMimeTypes}
             materialFolders={materialFolders}
             selectedMaterialFolder={selectedMaterialFolder}
             selectedMaterialId={selectedMaterialId}
