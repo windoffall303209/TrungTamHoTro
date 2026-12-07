@@ -33,6 +33,7 @@ import {
 
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const DOC_MIME = "application/msword";
+const PPTX_MIME = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
 
 export interface MaterialViewerItem {
   id: string;
@@ -47,6 +48,8 @@ export interface MaterialViewerItem {
   authorName?: string;
   downloadsCount?: number;
   kind?: "materials" | "lectures";
+  sourceUrl?: string;
+  youtubeId?: string;
 }
 
 export interface MaterialViewerClassContext {
@@ -111,13 +114,18 @@ export function resolveMaterialMimeType(
   if (ext === "pdf") return "application/pdf";
   if (ext === "docx") return DOCX_MIME;
   if (ext === "doc") return DOC_MIME;
+  if (ext === "pptx") return PPTX_MIME;
   if (ext === "txt") return "text/plain";
   if (ext === "png") return "image/png";
   if (ext === "jpg" || ext === "jpeg") return "image/jpeg";
   if (ext === "webp") return "image/webp";
   if (ext === "gif") return "image/gif";
   if (ext === "mp4") return "video/mp4";
+  if (ext === "webm") return "video/webm";
   if (ext === "mp3") return "audio/mpeg";
+  if (ext === "wav") return "audio/wav";
+  if (ext === "m4a") return "audio/mp4";
+  if (ext === "ogg") return "audio/ogg";
   return normalizedMime || "application/octet-stream";
 }
 
@@ -160,7 +168,10 @@ export function MaterialViewerPage({
   const [rightSidebarTab, setRightSidebarTab] = useState<"playlist" | "ai">("playlist");
   const resolvedMime = resolveMaterialMimeType(material.fileType, material.mimeType, material.title);
   const isMediaFile = resolvedMime.startsWith("video/") || resolvedMime.startsWith("audio/");
-  const canAskAiOnMaterial = isMaterialAiQaSupported(resolvedMime, material.title);
+  const canAskAiOnMaterial = isMaterialAiQaSupported(resolvedMime, material.title, {
+    sourceUrl: material.sourceUrl,
+    youtubeId: material.youtubeId,
+  });
   const activeBadge = resolveMaterialBadgeMeta(material.fileType, material.mimeType, material.title);
   const displaySize = formatDisplaySize(material.size, material.sizeBytes);
 
@@ -564,6 +575,9 @@ export function MaterialViewerPage({
                 materialTitle={material.title}
                 resolvedMimeType={resolvedMime}
                 sizeBytes={material.sizeBytes}
+                resourceKind={material.kind === "lectures" ? "lecture" : "material"}
+                sourceUrl={material.sourceUrl}
+                youtubeId={material.youtubeId}
               />
             ) : (
               <>

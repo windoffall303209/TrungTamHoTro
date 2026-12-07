@@ -14,6 +14,7 @@ import {
   Zap,
 } from "lucide-react";
 import { apiRequest } from "@/lib/api-client";
+import { getLectureYoutubeId } from "@/lib/lecture-links";
 import type {
   MaterialAiPresetKey,
   MaterialAiPresetPrompt,
@@ -24,15 +25,25 @@ import { useI18n } from "@/providers/i18n-provider";
 import { RichText } from "@/shared/ui/ui";
 
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const PPTX_MIME = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
 const SUPPORTED_MIMES = new Set([
   "application/pdf",
   DOCX_MIME,
+  PPTX_MIME,
   "text/plain",
   "text/markdown",
   "text/csv",
   "image/png",
   "image/jpeg",
   "image/webp",
+  "video/mp4",
+  "video/webm",
+  "audio/mpeg",
+  "audio/mp3",
+  "audio/wav",
+  "audio/mp4",
+  "audio/x-m4a",
+  "audio/ogg",
 ]);
 
 const DEFAULT_MATERIAL_PRESETS: readonly MaterialAiPresetPrompt[] = [
@@ -63,23 +74,58 @@ export interface MaterialAiTutorPanelProps {
   materialTitle: string;
   resolvedMimeType: string;
   sizeBytes?: number;
+  resourceKind?: "material" | "lecture";
+  sourceUrl?: string;
+  youtubeId?: string;
 }
 
-/** Kiểm tra nhanh phía client xem định dạng tệp tài liệu có hỗ trợ trích xuất hỏi đáp AI hay không. */
-export function isMaterialAiQaSupported(resolvedMimeType: string, title?: string): boolean {
+/** Kiểm tra nhanh phía client xem định dạng học liệu hoặc nguồn bài giảng (YouTube, PPTX, MP4/MP3, PDF, DOCX...) có hỗ trợ hỏi đáp AI hay không. */
+export function isMaterialAiQaSupported(
+  resolvedMimeType: string,
+  title?: string,
+  options?: { sourceUrl?: string; youtubeId?: string },
+): boolean {
   const normalizedMime = resolvedMimeType.trim().toLowerCase();
+  const hasValidYoutube = Boolean(
+    (options?.youtubeId && /^[A-Za-z0-9_-]{11}$/.test(options.youtubeId.trim())) ||
+      getLectureYoutubeId(options?.sourceUrl) ||
+      (normalizedMime === "text/uri-list" && getLectureYoutubeId(title)),
+  );
+  if (hasValidYoutube) return true;
   if (normalizedMime === "text/uri-list") return false;
   if (SUPPORTED_MIMES.has(normalizedMime)) return true;
-  const ext = title?.split(".").pop()?.trim().toLowerCase() ?? "";
-  return ["pdf", "docx", "txt", "md", "csv", "png", "jpg", "jpeg", "webp"].includes(ext);
+  const trimmedTitle = (title ?? "").trim();
+  const dotIdx = trimmedTitle.lastIndexOf(".");
+  const ext = dotIdx > 0 ? trimmedTitle.slice(dotIdx + 1).trim().toLowerCase() : "";
+  return [
+    "pdf",
+    "docx",
+    "pptx",
+    "txt",
+    "md",
+    "csv",
+    "png",
+    "jpg",
+    "jpeg",
+    "webp",
+    "mp4",
+    "webm",
+    "mp3",
+    "wav",
+    "m4a",
+    "ogg",
+  ].includes(ext);
 }
 
-/** Khung hỏi đáp AI đa lượt ngay bên cạnh trình xem tài liệu, hỗ trợ cây câu hỏi mẫu có cache CSDL và trích dẫn trang. */
+/** Khung hỏi đáp AI đa lượt ngay bên cạnh trình xem tài liệu hoặc bài giảng, hỗ trợ cây câu hỏi mẫu có cache CSDL và trích dẫn nguồn. */
 export function MaterialAiTutorPanel({
   materialId,
   materialTitle,
   resolvedMimeType,
   sizeBytes,
+  resourceKind = "material",
+  sourceUrl,
+  youtubeId,
 }: MaterialAiTutorPanelProps) {
   const { locale } = useI18n();
   const [tutorState, setTutorState] = useState<MaterialAiTutorState | null>(null);
@@ -92,8 +138,29 @@ export function MaterialAiTutorPanel({
   const [expandedCitations, setExpandedCitations] = useState<Record<string, boolean>>({});
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 
-  const clientFormatSupported = isMaterialAiQaSupported(resolvedMimeType, materialTitle);
-  const exceedsSizeLimit = typeof sizeBytes === "number" && sizeBytes > 12 * 1024 * 1024;
+  const normalizedMime = resolvedMimeType.trim().toLowerCase();
+  const isYoutubeSource = Boolean(
+    (youtubeId && /^[A-Za-z0-9_-]{11}$/.test(youtubeId.trim())) ||
+      getLectureYoutubeId(sourceUrl) ||
+      (normalizedMime === "text/uri-list" && getLectureYoutubeId(materialTitle)),
+  );
+  const trimmedTitle = materialTitle.trim();
+  const dotIdx = trimmedTitle.lastIndexOf(".");
+  const ext = dotIdx > 0 ? trimmedTitle.slice(dotIdx + 1).trim().toLowerCase() : "";
+  const isMediaSource =
+    isYoutubeSource ||
+    normalizedMime.startsWith("video/") ||
+    normalizedMime.startsWith("audio/") ||
+    /^(mp4|webm|mp3|wav|m4a|ogg)$/.test(ext);
+  const isSlideSource = normalizedMime === PPTX_MIME || ext === "pptx";
+  const isLecture = resourceKind === "lecture";
+
+  const clientFormatSupported = isMaterialAiQaSupported(resolvedMimeType, materialTitle, {
+    sourceUrl,
+    youtubeId,
+  });
+  const exceedsSizeLimit =
+    !isYoutubeSource && typeof sizeBytes === "number" && sizeBytes > 12 * 1024 * 1024;
   const apiLanguage = locale.startsWith("en") ? "EN" : "VI";
 
   /** Nạp lịch sử hội thoại và danh sách câu hỏi mẫu của tài liệu đang xem từ máy chủ. */
@@ -216,13 +283,16 @@ export function MaterialAiTutorPanel({
   };
 
   if (!clientFormatSupported || exceedsSizeLimit || tutorState?.supported === false) {
+    const isNonYoutubeExternalLink = normalizedMime === "text/uri-list" && !isYoutubeSource;
     const unsupportedMessage = exceedsSizeLimit
       ? "Tài liệu vượt quá giới hạn 12 MB cho phép trích xuất ngữ cảnh AI. Hãy chia nhỏ tệp để sử dụng."
       : tutorState?.unsupportedReason ||
-        "Hỏi đáp AI hiện hỗ trợ tài liệu PDF, Word (.docx), Văn bản (.txt) và Hình ảnh (PNG, JPG, WebP).";
+        (isNonYoutubeExternalLink
+          ? "Bài giảng liên kết ngoài hiện hỗ trợ hỏi đáp AI trực tiếp với video YouTube công khai; với liên kết Google Drive hoặc Facebook, hãy tải tệp bài giảng lên hệ thống để sử dụng."
+          : "Hỏi đáp AI hiện hỗ trợ bài giảng YouTube, slide PowerPoint (.pptx), video/âm thanh (.mp4, .webm, .mp3, .wav, .m4a), PDF, Word (.docx), Văn bản (.txt) và Hình ảnh (PNG, JPG, WebP).");
     return (
       <section
-        aria-label="Trợ lý AI học liệu"
+        aria-label={isLecture ? "Trợ lý AI bài giảng" : "Trợ lý AI học liệu"}
         className="flex flex-col items-center justify-center gap-3 rounded-xl border border-amber-200/80 bg-amber-50/50 p-5 text-center dark:border-amber-900/60 dark:bg-amber-950/20"
       >
         <span className="grid size-10 place-items-center rounded-2xl bg-amber-100 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300">
@@ -242,10 +312,10 @@ export function MaterialAiTutorPanel({
 
   return (
     <section
-      aria-label="Trợ lý AI học liệu"
+      aria-label={isLecture ? "Trợ lý AI bài giảng" : "Trợ lý AI học liệu"}
       className="flex h-[76dvh] min-h-[620px] flex-col overflow-hidden rounded-xl border border-indigo-200/90 bg-white dark:border-indigo-900/60 dark:bg-[#131520]"
     >
-      {/* Tiêu đề khung hỏi đáp tài liệu */}
+      {/* Tiêu đề khung hỏi đáp tài liệu / bài giảng */}
       <div className="border-b border-indigo-100 bg-gradient-to-r from-indigo-50/90 via-blue-50/60 to-white px-3.5 py-2.5 dark:border-indigo-950/80 dark:from-indigo-950/50 dark:via-slate-900 dark:to-[#131520]">
         <div className="flex items-center gap-2 min-w-0">
           <span className="grid size-7 shrink-0 place-items-center rounded-xl bg-indigo-600 text-white shadow-2xs">
@@ -253,10 +323,12 @@ export function MaterialAiTutorPanel({
           </span>
           <div className="min-w-0">
             <h4 className="truncate text-xs font-extrabold text-slate-900 dark:text-slate-100">
-              Trợ lý AI học liệu
+              {isLecture ? "Trợ lý AI bài giảng" : "Trợ lý AI học liệu"}
             </h4>
             <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-              Trả lời bám sát tài liệu & kèm trích dẫn trang
+              {isLecture
+                ? "Tóm tắt & giải đáp bám sát nội dung bài giảng"
+                : "Trả lời bám sát tài liệu & kèm trích dẫn trang"}
             </p>
           </div>
         </div>
@@ -265,7 +337,9 @@ export function MaterialAiTutorPanel({
       {loadingState ? (
         <div className="flex flex-1 items-center justify-center gap-2 p-6 text-xs font-semibold text-slate-500">
           <LoaderCircle size={16} className="animate-spin text-indigo-600" />
-          <span>Đang tải khung hỏi đáp tài liệu...</span>
+          <span>
+            {isLecture ? "Đang tải khung hỏi đáp bài giảng..." : "Đang tải khung hỏi đáp tài liệu..."}
+          </span>
         </div>
       ) : loadError ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2.5 p-5 text-center text-xs">
@@ -284,7 +358,9 @@ export function MaterialAiTutorPanel({
             {/* Bộ câu hỏi mẫu khởi đầu */}
             <div className="space-y-1.5">
               <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                Chọn nhanh câu hỏi mẫu cho tài liệu:
+                {isLecture
+                  ? "Chọn nhanh câu hỏi mẫu cho bài giảng:"
+                  : "Chọn nhanh câu hỏi mẫu cho tài liệu:"}
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {presets.map((preset) => {
@@ -320,10 +396,12 @@ export function MaterialAiTutorPanel({
               </div>
             </div>
 
-            {/* Lịch sử trao đổi trên tài liệu */}
+            {/* Lịch sử trao đổi trên tài liệu / bài giảng */}
             {turns.length === 0 && !asking ? (
               <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-3.5 text-center text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-400">
-                Chưa có câu hỏi nào cho tài liệu này. Hãy chọn một câu hỏi mẫu phía trên để xem tóm tắt nhanh hoặc đặt câu hỏi riêng bên dưới.
+                {isLecture
+                  ? "Chưa có câu hỏi nào cho bài giảng này. Hãy chọn một câu hỏi mẫu phía trên để xem tóm tắt nhanh hoặc đặt câu hỏi riêng bên dưới."
+                  : "Chưa có câu hỏi nào cho tài liệu này. Hãy chọn một câu hỏi mẫu phía trên để xem tóm tắt nhanh hoặc đặt câu hỏi riêng bên dưới."}
               </div>
             ) : (
               <div className="space-y-3 pt-1">
@@ -346,7 +424,7 @@ export function MaterialAiTutorPanel({
                           <div className="rounded-2xl rounded-tl-sm border border-slate-200 bg-slate-50/90 px-3 py-2.5 text-xs text-slate-800 dark:border-slate-800 dark:bg-slate-900/90 dark:text-slate-200">
                             <div className="mb-1 flex items-center justify-between gap-2">
                               <span className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                                Trợ lý tài liệu
+                                {isLecture ? "Trợ lý bài giảng" : "Trợ lý tài liệu"}
                               </span>
                               {turn.fromCache && (
                                 <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-100/80 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
@@ -377,7 +455,13 @@ export function MaterialAiTutorPanel({
                                         onClick={() => toggleCitationExcerpt(turn.id, cite.id)}
                                         className="inline-flex items-center gap-0.5 rounded-md border border-blue-200 bg-blue-50/80 px-1.5 py-0.5 text-[10px] font-bold text-blue-700 hover:bg-blue-100 dark:border-blue-900/70 dark:bg-blue-950/50 dark:text-blue-300 cursor-pointer"
                                       >
-                                        <span>Trang {cite.page}</span>
+                                        <span>
+                                          {isMediaSource
+                                            ? `Phân đoạn ${cite.page}`
+                                            : isSlideSource
+                                              ? `Slide ${cite.page}`
+                                              : `Trang ${cite.page}`}
+                                        </span>
                                         <ChevronRight
                                           size={10}
                                           className={`transition-transform ${isOpen ? "-rotate-90" : "rotate-90"}`}
@@ -396,7 +480,11 @@ export function MaterialAiTutorPanel({
                                       className="rounded-lg border-l-2 border-blue-500 bg-white px-2.5 py-1.5 text-[11px] leading-relaxed text-slate-600 dark:bg-slate-950 dark:text-slate-300"
                                     >
                                       <p className="mb-0.5 text-[10px] font-bold text-blue-700 dark:text-blue-400">
-                                        Trích đoạn Trang {cite.page}:
+                                        {isMediaSource
+                                          ? `Trích đoạn Phân đoạn ${cite.page}:`
+                                          : isSlideSource
+                                            ? `Trích đoạn Slide ${cite.page}:`
+                                            : `Trích đoạn Trang ${cite.page}:`}
                                       </p>
                                       <p className="line-clamp-5 whitespace-pre-wrap">{cite.text}</p>
                                     </blockquote>
@@ -472,7 +560,11 @@ export function MaterialAiTutorPanel({
                 {asking && (
                   <div className="flex items-center gap-2 rounded-xl border border-indigo-100 bg-indigo-50/50 px-3 py-2 text-xs text-indigo-700 dark:border-indigo-900/50 dark:bg-indigo-950/30 dark:text-indigo-300">
                     <LoaderCircle size={14} className="animate-spin shrink-0" />
-                    <span>Trợ lý AI đang đối chiếu nội dung tài liệu...</span>
+                    <span>
+                      {isLecture
+                        ? "Trợ lý AI đang phân tích nội dung bài giảng..."
+                        : "Trợ lý AI đang đối chiếu nội dung tài liệu..."}
+                    </span>
                   </div>
                 )}
               </div>
@@ -492,7 +584,7 @@ export function MaterialAiTutorPanel({
           <div className="border-t border-slate-200 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-slate-900/60">
             <form onSubmit={handleFormSubmit} className="flex items-end gap-2">
               <textarea
-                aria-label="Nhập câu hỏi về tài liệu"
+                aria-label={isLecture ? "Nhập câu hỏi về bài giảng" : "Nhập câu hỏi về tài liệu"}
                 rows={2}
                 maxLength={1000}
                 disabled={asking}
@@ -502,12 +594,16 @@ export function MaterialAiTutorPanel({
                   if (askError) setAskError(null);
                 }}
                 onKeyDown={handleInputKeyDown}
-                placeholder="Đặt câu hỏi riêng về nội dung trong tài liệu này..."
+                placeholder={
+                  isLecture
+                    ? "Đặt câu hỏi riêng về nội dung bài giảng này..."
+                    : "Đặt câu hỏi riêng về nội dung trong tài liệu này..."
+                }
                 className="min-w-0 flex-1 resize-none rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
               />
               <button
                 type="submit"
-                aria-label="Gửi câu hỏi về tài liệu"
+                aria-label={isLecture ? "Gửi câu hỏi về bài giảng" : "Gửi câu hỏi về tài liệu"}
                 disabled={asking || inputText.trim().length < 2}
                 className="inline-flex h-9 shrink-0 items-center justify-center gap-1 rounded-xl bg-indigo-600 px-3 text-xs font-bold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
               >

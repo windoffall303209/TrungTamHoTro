@@ -754,4 +754,70 @@ describe("AI provider configuration and image scanning", () => {
     ]);
     expect(result.followUpOptions).toHaveLength(3);
   });
+
+  it("truyền trực tiếp file_data.file_uri cho bài giảng YouTube công khai trong answerDirectDocumentFile", async () => {
+    const service = new AiProviderService(undefined, config);
+    const configured = await service.configure(
+      {
+        provider: "GEMINI",
+        model: "gemini-2.5-flash",
+        enabled: true,
+        isDefault: true,
+        apiKey: "gemini-youtube-lecture-key",
+      },
+      "usr-admin",
+    );
+    await service.configureTask("DOCUMENT_QA", { providerId: configured.id, model: "gemini-2.5-flash" }, "usr-admin");
+
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              finishReason: "STOP",
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      answer: "Bài giảng giải thích định nghĩa giới hạn dãy số và quy tắc kẹp.",
+                      insufficientContext: false,
+                      citations: [
+                        { page: 1, excerpt: "[01:20] Định nghĩa giới hạn hữu hạn của dãy số." },
+                        { page: 2, excerpt: "[06:45] Ví dụ áp dụng định lý kẹp cho dãy lượng giác." },
+                      ],
+                      followUpOptions: [
+                        { label: "Điều kiện áp dụng định lý kẹp", prompt: "Khi nào áp dụng được định lý kẹp ở phút 06:45?" },
+                        { label: "Ví dụ minh họa ở đầu video", prompt: "Phân tích lại ví dụ mở đầu ở phút 01:20." },
+                        { label: "Tóm tắt công thức giới hạn cơ bản", prompt: "Bài giảng nêu các giới hạn cơ bản nào?" },
+                      ],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const youtubeUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+    const result = await service.answerDirectDocumentFile({
+      youtubeUrl,
+      question: "Tóm tắt nội dung cốt lõi của bài giảng video này.",
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const sentBody = readJsonBody(fetchMock.mock.calls[0]) as {
+      contents?: Array<{ parts?: Array<{ file_data?: { mime_type?: string; file_uri?: string } }> }>;
+    };
+    expect(sentBody.contents?.[0]?.parts?.[0]?.file_data).toEqual({
+      mime_type: "video/mp4",
+      file_uri: youtubeUrl,
+    });
+    expect(result.citations).toHaveLength(2);
+    expect(result.citations[0]?.text).toContain("[01:20]");
+    expect(result.followUpOptions).toHaveLength(3);
+  });
 });

@@ -1,12 +1,14 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
   Optional,
 } from "@nestjs/common";
 import { createHash } from "node:crypto";
 import mammoth from "mammoth";
+import { fromBuffer as openZipFromBuffer, type Entry as ZipEntry, type ZipFile } from "yauzl";
 import type { PrismaService } from "../../../database/prisma.service.js";
 import { Prisma } from "../../../generated/prisma/client.js";
 import { stripHiddenDocxText } from "../../../infrastructure/docx-hidden-text.js";
@@ -49,8 +51,23 @@ export const DIRECT_MULTIMODAL_PDF_PAGE_THRESHOLD = 15;
 
 const MAX_MATERIAL_AI_BYTES = 12 * 1024 * 1024;
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const PPTX_MIME = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
 const OCR_MIMES = new Set(["application/pdf", "image/png", "image/jpeg", "image/webp"]);
 const TEXT_MIMES = new Set(["text/plain", "text/markdown", "text/csv"]);
+const DIRECT_MEDIA_MIMES = new Set([
+  "video/mp4",
+  "video/webm",
+  "audio/mpeg",
+  "audio/mp3",
+  "audio/wav",
+  "audio/mp4",
+  "audio/x-m4a",
+  "audio/ogg",
+]);
+const YOUTUBE_HOSTS = new Set(["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"]);
+const PPTX_ENTRY_LIMIT = 8 * 1024 * 1024;
+const PPTX_TOTAL_LIMIT = 32 * 1024 * 1024;
+const PPTX_ENTRY_COUNT_LIMIT = 2_048;
 const MATERIAL_PRESET_PATH_PATTERN =
   /^(OVERVIEW_SUMMARY|KEY_CONCEPTS|PRACTICAL_TAKEAWAYS|SELF_CHECK_QUESTIONS)((?:\.F[1-3]){0,19})$/;
 const MATERIAL_EXTRACTION_WARNING =
@@ -250,15 +267,252 @@ export function estimatePdfPageCount(buffer: Buffer): number {
   return Math.max(pageNodes, maxTreeCount);
 }
 
-// Suy ra phân loại trích xuất tài liệu (OCR cho PDF/Ảnh, đọc trực tiếp cho DOCX/TXT, hoặc không hỗ trợ).
+// Trích xuất và chuẩn hóa liên kết YouTube công khai (https://www.youtube.com/watch?v=ID) từ tags hoặc tên bài giảng.
+export function extractCanonicalYoutubeWatchUrl(
+  material: Pick<LearningMaterial, "mimeType" | "name" | "tags">,
+): string | null {
+  const tags = Array.isArray(material.tags) ? material.tags : [];
+  const candidates: string[] = [];
+
+  for (const tag of tags) {
+    if (typeof tag !== "string") continue;
+    if (tag.startsWith("lecture-url:")) {
+      candidates.push(tag.slice("lecture-url:".length).trim());
+    } else if (tag.startsWith("youtube:")) {
+      const rawId = tag.slice("youtube:".length).trim();
+      if (/^[A-Za-z0-9_-]{11}$/.test(rawId)) {
+        return `https://www.youtube.com/watch?v=${rawId}`;
+      }
+    }
+  }
+  if (material.mimeType === "text/uri-list" && material.name) {
+    candidates.push(material.name.trim());
+  }
+
+  for (const rawUrl of candidates) {
+    if (!rawUrl || rawUrl.length > 2_048) continue;
+    try {
+      const parsed = new URL(rawUrl);
+      if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port) {
+        continue;
+      }
+      const host = parsed.hostname.toLowerCase();
+      if (!YOUTUBE_HOSTS.has(host)) continue;
+      const videoId =
+        host === "youtu.be"
+          ? parsed.pathname.split("/")[1]
+          : parsed.pathname === "/watch"
+            ? parsed.searchParams.get("v")
+            : /^\/(?:embed|shorts|live|v)\//.test(parsed.pathname)
+              ? parsed.pathname.split("/")[2]
+              : null;
+      if (videoId && /^[A-Za-z0-9_-]{11}$/.test(videoId)) {
+        return `https://www.youtube.com/watch?v=${videoId}`;
+      }
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+
+// Giải mã thực thể XML chuẩn trong các nút văn bản <a:t> của slide PowerPoint (.pptx).
+function decodeXmlEntities(raw: string): string {
+  return raw
+    .replace(/&#x([0-9a-fA-F]+);/g, (_m, hex: string) => {
+      const cp = Number.parseInt(hex, 16);
+      return Number.isFinite(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : "";
+    })
+    .replace(/&#(\d+);/g, (_m, dec: string) => {
+      const cp = Number.parseInt(dec, 10);
+      return Number.isFinite(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : "";
+    })
+    .replace(/&quot;/g, "\"")
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
+}
+
+// Rút trích các đoạn văn bản từ nội dung XML của một slide hoặc trang ghi chú PowerPoint.
+function extractDrawingMlText(xml: string): string {
+  const paragraphs: string[] = [];
+  const pRegex = /<a:p\b[^>]*>([\s\S]*?)<\/a:p>/g;
+  let pMatch = pRegex.exec(xml);
+  while (pMatch) {
+    const inner = pMatch[1] ?? "";
+    const runs: string[] = [];
+    const tRegex = /<a:t\b[^>]*>([\s\S]*?)<\/a:t>/g;
+    let tMatch = tRegex.exec(inner);
+    while (tMatch) {
+      runs.push(decodeXmlEntities(tMatch[1] ?? ""));
+      tMatch = tRegex.exec(inner);
+    }
+    const line = runs.join("").replace(/\s+/g, " ").trim();
+    if (line) paragraphs.push(line);
+    pMatch = pRegex.exec(xml);
+  }
+  return paragraphs.join("\n").trim();
+}
+
+// Giải nén an toàn tệp bài giảng PowerPoint (.pptx), chặn zip bomb/macro/XXE và trả về văn bản theo từng Slide 1..N.
+export function extractPptxSlides(buffer: Buffer): Promise<DocumentPage[]> {
+  return new Promise((resolve, reject) => {
+    openZipFromBuffer(
+      buffer,
+      { lazyEntries: true, validateEntrySizes: false, strictFileNames: true },
+      (openError, opened: ZipFile | undefined) => {
+        let settled = false;
+        let entries = 0;
+        let declaredTotal = 0;
+        let actualTotal = 0;
+        const slideTexts = new Map<number, string>();
+        const noteTexts = new Map<number, string>();
+
+        // Đóng tệp nén đúng một lần và kết thúc Promise với danh sách slide hoặc lỗi xác thực.
+        const finish = (error?: Error): void => {
+          if (settled) return;
+          settled = true;
+          opened?.close();
+          if (error) {
+            reject(error);
+            return;
+          }
+          const slideNumbers = new Set<number>([...slideTexts.keys(), ...noteTexts.keys()]);
+          const sorted = [...slideNumbers].sort((a, b) => a - b).slice(0, 200);
+          const pages: DocumentPage[] = [];
+          for (const slideNo of sorted) {
+            const body = slideTexts.get(slideNo) ?? "";
+            const notes = noteTexts.get(slideNo) ?? "";
+            const combined = [body, notes ? `Ghi chú giảng viên:\n${notes}` : ""]
+              .filter(Boolean)
+              .join("\n\n")
+              .trim();
+            if (combined) {
+              pages.push({ page: slideNo, text: combined });
+            }
+          }
+          resolve(pages);
+        };
+
+        if (openError || !opened) {
+          finish(new BadRequestException("Tệp bài giảng PowerPoint (.pptx) không hợp lệ hoặc đã bị hỏng."));
+          return;
+        }
+
+        opened.on("error", () =>
+          finish(new BadRequestException("Tệp bài giảng PowerPoint (.pptx) không hợp lệ hoặc đã bị hỏng.")),
+        );
+        opened.on("entry", (entry: ZipEntry) => {
+          entries += 1;
+          declaredTotal += entry.uncompressedSize;
+          if (/(?:^|\/)vbaProject\.bin$/i.test(entry.fileName) || /(?:^|\/)activeX\//i.test(entry.fileName)) {
+            finish(new BadRequestException("Tệp PowerPoint chứa macro không được phép."));
+            return;
+          }
+          if (
+            entries > PPTX_ENTRY_COUNT_LIMIT ||
+            entry.uncompressedSize > PPTX_ENTRY_LIMIT ||
+            declaredTotal > PPTX_TOTAL_LIMIT
+          ) {
+            finish(new BadRequestException("Tệp PowerPoint có cấu trúc giải nén vượt giới hạn an toàn."));
+            return;
+          }
+          if (entry.fileName.endsWith("/") && entry.uncompressedSize === 0 && entry.compressedSize === 0) {
+            opened.readEntry();
+            return;
+          }
+
+          const slideMatch = entry.fileName.match(/^ppt\/slides\/slide(\d+)\.xml$/i);
+          const noteMatch = entry.fileName.match(/^ppt\/notesSlides\/notesSlide(\d+)\.xml$/i);
+          const isXmlEntry = /\.(?:xml|rels)$/i.test(entry.fileName);
+
+          if (!isXmlEntry) {
+            opened.readEntry();
+            return;
+          }
+
+          opened.openReadStream(entry, (streamError, stream) => {
+            if (streamError || !stream) {
+              finish(new BadRequestException("Tệp bài giảng PowerPoint (.pptx) không hợp lệ hoặc đã bị hỏng."));
+              return;
+            }
+            let entryActual = 0;
+            const chunks: Buffer[] = [];
+            stream.on("data", (chunk: Buffer) => {
+              entryActual += chunk.length;
+              actualTotal += chunk.length;
+              chunks.push(chunk);
+              if (
+                entryActual > PPTX_ENTRY_LIMIT ||
+                actualTotal > PPTX_TOTAL_LIMIT ||
+                entryActual > entry.uncompressedSize
+              ) {
+                stream.destroy();
+                finish(new BadRequestException("Tệp PowerPoint có cấu trúc giải nén vượt giới hạn an toàn."));
+              }
+            });
+            stream.on("error", () => {
+              stream.destroy();
+              finish(new BadRequestException("Tệp bài giảng PowerPoint (.pptx) không hợp lệ hoặc đã bị hỏng."));
+            });
+            stream.on("end", () => {
+              if (settled) return;
+              if (entryActual !== entry.uncompressedSize) {
+                finish(new BadRequestException("Tệp PowerPoint có cấu trúc giải nén vượt giới hạn an toàn."));
+                return;
+              }
+              const xml = Buffer.concat(chunks).toString("utf8");
+              if (/<!(?:DOCTYPE|ENTITY)/i.test(xml)) {
+                finish(new BadRequestException("Tệp PowerPoint chứa khai báo XML không an toàn."));
+                return;
+              }
+              if (slideMatch) {
+                const slideNo = Number(slideMatch[1]);
+                if (Number.isInteger(slideNo) && slideNo >= 1) {
+                  slideTexts.set(slideNo, extractDrawingMlText(xml));
+                }
+              } else if (noteMatch) {
+                const noteNo = Number(noteMatch[1]);
+                if (Number.isInteger(noteNo) && noteNo >= 1) {
+                  noteTexts.set(noteNo, extractDrawingMlText(xml));
+                }
+              }
+              opened.readEntry();
+            });
+          });
+        });
+        opened.on("end", () => finish());
+        opened.readEntry();
+      },
+    );
+  });
+}
+
+// Suy ra phân loại trích xuất học liệu/bài giảng (YouTube, Video/Audio, PPTX, OCR PDF/Ảnh, DOCX, TXT hoặc không hỗ trợ).
 function classifyMaterialExtractionMode(
   mimeType: string,
   fileName: string,
-): "OCR" | "DOCX" | "TEXT" | "UNSUPPORTED" {
+  material?: Pick<LearningMaterial, "mimeType" | "name" | "tags">,
+): "YOUTUBE" | "MEDIA" | "PPTX" | "OCR" | "DOCX" | "TEXT" | "UNSUPPORTED" {
+  if (material && extractCanonicalYoutubeWatchUrl(material)) {
+    return "YOUTUBE";
+  }
   const normalizedMime = mimeType.trim().toLowerCase();
-  const ext = fileName.split(".").pop()?.trim().toLowerCase() ?? "";
+  if (normalizedMime === "text/uri-list") return "UNSUPPORTED";
+  const dotIdx = fileName.lastIndexOf(".");
+  const ext = dotIdx > 0 ? fileName.slice(dotIdx + 1).trim().toLowerCase() : "";
+  if (
+    DIRECT_MEDIA_MIMES.has(normalizedMime) ||
+    (normalizedMime === "application/octet-stream" && /^(mp4|webm|mp3|wav|m4a|ogg)$/.test(ext))
+  ) {
+    return "MEDIA";
+  }
+  if (normalizedMime === PPTX_MIME || ext === "pptx") {
+    return "PPTX";
+  }
   if (OCR_MIMES.has(normalizedMime)) return "OCR";
-  if (normalizedMime === DOCX_MIME || (ext === "docx" && normalizedMime !== "text/uri-list")) {
+  if (normalizedMime === DOCX_MIME || ext === "docx") {
     return "DOCX";
   }
   if (
@@ -394,9 +648,15 @@ export class AiMaterialTutorService {
       };
     }
 
-    await this.learning.createMaterialAccess(materialId, role, "PREVIEW", actorId);
+    if (material.mimeType !== "text/uri-list") {
+      await this.learning.createMaterialAccess(materialId, role, "PREVIEW", actorId);
+    }
     const turns = await this.loadUserChatTurns(actorId, materialId, material.version);
-    await this.learning.createMaterialAccess(materialId, role, "PREVIEW", actorId);
+    if (material.mimeType !== "text/uri-list") {
+      await this.learning.createMaterialAccess(materialId, role, "PREVIEW", actorId);
+    } else {
+      await this.requireAccessibleMaterial(materialId, actorId, role);
+    }
 
     return {
       supported: true,
@@ -435,14 +695,19 @@ export class AiMaterialTutorService {
       );
     }
 
-    await this.learning.createMaterialAccess(materialId, role, "PREVIEW", actorId);
+    const isExternalLink = material.mimeType === "text/uri-list";
+    if (!isExternalLink) {
+      await this.learning.createMaterialAccess(materialId, role, "PREVIEW", actorId);
+    }
     const existingTurns = await this.loadUserChatTurns(actorId, materialId, material.version);
 
     // Nếu người dùng bấm lại đúng nút câu hỏi mẫu đã hỏi trên phiên bản tài liệu này thì trả lại ngay không ghi trùng.
     if (requestedPresetKey) {
       const existingPresetTurn = existingTurns.find((item) => item.presetKey === requestedPresetKey);
       if (existingPresetTurn) {
-        await this.learning.createMaterialAccess(materialId, role, "PREVIEW", actorId);
+        if (!isExternalLink) {
+          await this.learning.createMaterialAccess(materialId, role, "PREVIEW", actorId);
+        }
         return { turn: existingPresetTurn };
       }
     }
@@ -458,7 +723,9 @@ export class AiMaterialTutorService {
     if (latestMaterial.version !== material.version) {
       throw new ConflictException("Phiên bản tài liệu vừa được cập nhật. Vui lòng tải lại tài liệu trước khi hỏi tiếp.");
     }
-    await this.learning.createMaterialAccess(materialId, role, "PREVIEW", actorId);
+    if (latestMaterial.mimeType !== "text/uri-list") {
+      await this.learning.createMaterialAccess(materialId, role, "PREVIEW", actorId);
+    }
 
     const savedTurn = await this.persistUserChatTurn({
       ownerId: actorId,
@@ -475,19 +742,24 @@ export class AiMaterialTutorService {
     return { turn: savedTurn };
   }
 
-  /** Kiểm tra định dạng tệp và dung lượng tối đa 12 MB trước khi cho phép hỏi đáp AI trên tài liệu. */
+  /** Kiểm tra nguồn bài giảng (YouTube/tệp) và dung lượng tối đa 12 MB trước khi cho phép hỏi đáp AI. */
   private evaluateMaterialSupport(material: LearningMaterial): { supported: boolean; reason?: string } {
+    if (extractCanonicalYoutubeWatchUrl(material)) {
+      return { supported: true };
+    }
     if (material.mimeType === "text/uri-list") {
       return {
         supported: false,
-        reason: "Bài giảng dạng liên kết ngoài (YouTube, Google Drive...) chưa hỗ trợ trích xuất văn bản để hỏi đáp AI trực tiếp.",
+        reason:
+          "Bài giảng liên kết ngoài hiện hỗ trợ hỏi đáp AI trực tiếp với video YouTube công khai; với liên kết Google Drive hoặc Facebook, hãy tải tệp bài giảng lên hệ thống để sử dụng.",
       };
     }
-    const mode = classifyMaterialExtractionMode(material.mimeType, material.name);
+    const mode = classifyMaterialExtractionMode(material.mimeType, material.name, material);
     if (mode === "UNSUPPORTED") {
       return {
         supported: false,
-        reason: "Hỏi đáp AI hiện hỗ trợ tài liệu PDF, Word (.docx), Văn bản (.txt) và Hình ảnh (PNG, JPG, WebP).",
+        reason:
+          "Hỏi đáp AI hiện hỗ trợ bài giảng YouTube, slide PowerPoint (.pptx), video/âm thanh (.mp4, .webm, .mp3, .wav, .m4a), PDF, Word (.docx), Văn bản (.txt) và Hình ảnh (PNG, JPG, WebP).",
       };
     }
     if (material.sizeBytes > MAX_MATERIAL_AI_BYTES) {
@@ -890,7 +1162,7 @@ export class AiMaterialTutorService {
     };
   }
 
-  /** Sinh câu trả lời từ tài liệu; với PDF dài (>15 trang) hoặc khi trích xuất OCR nguyên văn gặp lỗi 503/409 thì chuyển thẳng sang đọc đa phương thức trực tiếp. */
+  /** Sinh câu trả lời từ học liệu hoặc bài giảng (YouTube, Video/Audio, PPTX, PDF dài >15 trang, DOCX, TXT, Ảnh) kèm cơ chế dự phòng đa phương thức. */
   private async generateMaterialAnswerWithFallback(
     material: LearningMaterial,
     actorId: string,
@@ -906,13 +1178,62 @@ export class AiMaterialTutorService {
     model?: string;
   }> {
     await this.ai.resolveTask("DOCUMENT_QA");
+    const canDirectFileQa = typeof this.ai.answerDirectDocumentFile === "function";
+    const youtubeUrl = extractCanonicalYoutubeWatchUrl(material);
+    if (youtubeUrl) {
+      if (!canDirectFileQa) {
+        throw new BadRequestException(
+          "Hỏi đáp trực tiếp trên video hoặc âm thanh bài giảng hiện cần cấu hình nhà cung cấp Gemini.",
+        );
+      }
+      return this.ai.answerDirectDocumentFile({
+        youtubeUrl,
+        question: query,
+        history,
+        language,
+      });
+    }
+
     const file = await this.loadMaterialBinary(material, actorId, role);
     const effectiveMime = (file.mimeType || material.mimeType || "").trim().toLowerCase();
     const effectiveName = file.fileName || material.name;
-    const mode = classifyMaterialExtractionMode(effectiveMime, effectiveName);
+    const mode = classifyMaterialExtractionMode(effectiveMime, effectiveName, material);
+
+    if (mode === "MEDIA") {
+      if (!canDirectFileQa) {
+        throw new BadRequestException(
+          "Hỏi đáp trực tiếp trên video hoặc âm thanh bài giảng hiện cần cấu hình nhà cung cấp Gemini.",
+        );
+      }
+      const dotIdx = effectiveName.lastIndexOf(".");
+      const ext = dotIdx > 0 ? effectiveName.slice(dotIdx + 1).trim().toLowerCase() : "";
+      const resolvedMediaMime = DIRECT_MEDIA_MIMES.has(effectiveMime)
+        ? effectiveMime
+        : ext === "webm"
+          ? "video/webm"
+          : ext === "mp3"
+            ? "audio/mpeg"
+            : ext === "wav"
+              ? "audio/wav"
+              : ext === "m4a"
+                ? "audio/mp4"
+                : ext === "ogg"
+                  ? "audio/ogg"
+                  : "video/mp4";
+      return this.ai.answerDirectDocumentFile({
+        file: {
+          name: effectiveName,
+          mimeType: resolvedMediaMime,
+          buffer: file.buffer,
+        },
+        question: query,
+        history,
+        language,
+      });
+    }
+
     const isPdf = effectiveMime === "application/pdf" || effectiveName.toLowerCase().endsWith(".pdf");
     const directMime = OCR_MIMES.has(effectiveMime) ? effectiveMime : "application/pdf";
-    const canDirectFileQa = typeof this.ai.answerDirectDocumentFile === "function";
     const estimatedPages = mode === "OCR" && isPdf ? estimatePdfPageCount(file.buffer) : 0;
 
     if (
@@ -997,11 +1318,11 @@ export class AiMaterialTutorService {
     return file;
   }
 
-  /** Trích xuất văn bản theo trang từ bộ đệm tệp đã nạp (OCR có cache cho PDF ngắn/Ảnh, đọc trực tiếp cho DOCX/TXT) và chọn đoạn liên quan. */
+  /** Trích xuất văn bản theo trang/slide từ bộ đệm tệp đã nạp (PPTX, DOCX, TXT hoặc OCR có cache cho PDF ngắn/Ảnh) và chọn đoạn liên quan. */
   private async extractChunksFromLoadedFile(
     material: LearningMaterial,
     file: { buffer: Buffer; mimeType: string; fileName: string },
-    mode: "OCR" | "DOCX" | "TEXT" | "UNSUPPORTED",
+    mode: "YOUTUBE" | "MEDIA" | "PPTX" | "OCR" | "DOCX" | "TEXT" | "UNSUPPORTED",
     actorId: string,
     query: string,
     history: Array<{ userPrompt: string; aiReply: string }>,
@@ -1009,7 +1330,9 @@ export class AiMaterialTutorService {
     const checksum = createHash("sha256").update(file.buffer).digest("hex");
     let pages: DocumentPage[];
 
-    if (mode === "DOCX") {
+    if (mode === "PPTX") {
+      pages = await extractPptxSlides(file.buffer);
+    } else if (mode === "DOCX") {
       await validateDocxArchive(file.buffer);
       let rawText = "";
       try {
@@ -1061,7 +1384,7 @@ export class AiMaterialTutorService {
       }
     } else {
       throw new BadRequestException(
-        "Hỏi đáp AI hiện hỗ trợ tài liệu PDF, Word (.docx), Văn bản (.txt) và Hình ảnh (PNG, JPG, WebP).",
+        "Hỏi đáp AI hiện hỗ trợ bài giảng YouTube, slide PowerPoint (.pptx), video/âm thanh (.mp4, .webm, .mp3, .wav, .m4a), PDF, Word (.docx), Văn bản (.txt) và Hình ảnh (PNG, JPG, WebP).",
       );
     }
 
@@ -1202,7 +1525,7 @@ export class AiMaterialTutorService {
       });
   }
 
-  /** Xác nhận quyền xem tài liệu và trạng thái không bị cách ly của người dùng hiện tại. */
+  /** Xác nhận quyền xem tài liệu/bài giảng và trạng thái không bị cách ly của người dùng hiện tại. */
   private async requireAccessibleMaterial(
     materialId: string,
     actorId: string,
@@ -1213,6 +1536,9 @@ export class AiMaterialTutorService {
     ).find((item) => item.id === materialId);
     if (!material || material.quarantinedAt) {
       throw new NotFoundException("Không tìm thấy tài liệu được phép sử dụng cho AI.");
+    }
+    if ((role === "SYSTEM_ADMIN" || role === "CENTER_MANAGER") && material.visibility === "HIDDEN") {
+      throw new ForbiddenException("Tài liệu đang ở trạng thái đã ẩn nên quản trị viên không thể xem hoặc tải xuống.");
     }
     return material;
   }

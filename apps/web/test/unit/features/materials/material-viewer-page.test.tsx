@@ -1,6 +1,11 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  LectureRightSidebar,
+  type LectureRightSidebarEntry,
+} from "../../../../src/features/materials/lecture-right-sidebar";
+import { isMaterialAiQaSupported } from "../../../../src/features/materials/material-ai-tutor-panel";
+import {
   MaterialViewerPage,
   resolveMaterialMimeType,
   type MaterialViewerItem,
@@ -342,5 +347,143 @@ describe("MaterialViewerPage", () => {
     // Tên tệp hiển thị đúng nguyên văn tên đã đặt và có lớp truncate để tự rút gọn thành "..." khi quá dài.
     const headingTitleSpan = screen.getAllByText(longNamedMaterial.title)[0]!;
     expect(headingTitleSpan).toHaveClass("truncate");
+  });
+
+  it("hỗ trợ Hỏi đáp AI trên cột phải trang Bài giảng (YouTube, PPTX, MP4) với nhãn trích dẫn Phân đoạn / Slide", async () => {
+    expect(
+      isMaterialAiQaSupported("text/uri-list", "Bài giảng Đạo hàm", {
+        sourceUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      }),
+    ).toBe(true);
+    expect(
+      isMaterialAiQaSupported("text/uri-list", "Bài giảng Drive", {
+        sourceUrl: "https://drive.google.com/file/d/1abc/view",
+      }),
+    ).toBe(false);
+    expect(
+      isMaterialAiQaSupported(
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "Slide-chuong-1.pptx",
+      ),
+    ).toBe(true);
+    expect(isMaterialAiQaSupported("video/mp4", "Bai-giang.mp4")).toBe(true);
+
+    const sampleLectures: LectureRightSidebarEntry[] = [
+      {
+        id: "lec-yt-demo",
+        title: "Bài giảng YouTube Hàm số",
+        platform: "YOUTUBE",
+        sourceUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        youtubeId: "dQw4w9WgXcQ",
+        mimeType: "text/uri-list",
+      },
+      {
+        id: "lec-pptx-demo",
+        title: "Slide Tổng kết Chương 1.pptx",
+        platform: "DIRECT",
+        fileType: "pptx",
+        mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      },
+    ];
+
+    mocks.apiRequest.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (path === "/materials/lec-yt-demo/ai-tutor" && (!init?.method || init.method === "GET")) {
+        return {
+          supported: true,
+          materialVersion: 1,
+          presets: [
+            {
+              key: "OVERVIEW_SUMMARY",
+              label: "Tóm tắt nội dung cốt lõi",
+              prompt: "Hãy tóm tắt các ý chính trong bài giảng này.",
+            },
+          ],
+          turns: [
+            {
+              id: "lec-turn-1",
+              materialId: "lec-yt-demo",
+              sourceVersion: 1,
+              presetKey: "OVERVIEW_SUMMARY",
+              userPrompt: "Hãy tóm tắt các ý chính trong bài giảng này.",
+              aiReply: "Bài giảng trình bày điều kiện đồng biến, nghịch biến của hàm số.",
+              insufficientContext: false,
+              citations: [
+                {
+                  id: "seg-1",
+                  page: 1,
+                  text: "[01:40] Định lý dấu đạo hàm trên một khoảng.",
+                },
+              ],
+              followUpPresets: [
+                {
+                  key: "OVERVIEW_SUMMARY.F1",
+                  label: "Ví dụ ở phút 01:40",
+                  prompt: "Giải thích rõ hơn ví dụ ở phút 01:40.",
+                },
+              ],
+              warning: "Đối chiếu nội dung bài giảng gốc",
+              fromCache: true,
+              createdAt: "2026-12-08T03:00:00.000Z",
+            },
+          ],
+        };
+      }
+      return {
+        supported: true,
+        materialVersion: 1,
+        presets: [],
+        turns: [
+          {
+            id: "pptx-turn-1",
+            materialId: "lec-pptx-demo",
+            sourceVersion: 1,
+            presetKey: "KEY_CONCEPTS",
+            userPrompt: "Khái niệm trọng tâm",
+            aiReply: "Slide 2 tổng hợp bảng đạo hàm cơ bản.",
+            insufficientContext: false,
+            citations: [{ id: "sl-2", page: 2, text: "Bảng công thức đạo hàm cơ bản." }],
+            followUpPresets: [],
+            warning: "Đối chiếu slide",
+            fromCache: false,
+            createdAt: "2026-12-08T03:05:00.000Z",
+          },
+        ],
+      };
+    });
+
+    const onChangeTab = vi.fn();
+    const { rerender } = render(
+      <LectureRightSidebar
+        activeTab="ai"
+        onChangeTab={onChangeTab}
+        activeLecture={sampleLectures[0]!}
+        playlist={sampleLectures}
+        folders={["Chương 1"]}
+        selectedFolder="__ALL__"
+        onSelectFolder={vi.fn()}
+        onSelectLecture={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("Trợ lý AI bài giảng")).toBeInTheDocument();
+    const segmentBtn = await screen.findByRole("button", { name: "Phân đoạn 1" });
+    fireEvent.click(segmentBtn);
+    expect(screen.getByText(/\[01:40\] Định lý dấu đạo hàm/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ví dụ ở phút 01:40" })).toBeInTheDocument();
+
+    // Chuyển sang bài giảng Slide PPTX hiển thị nhãn trích dẫn "Slide 2".
+    rerender(
+      <LectureRightSidebar
+        activeTab="ai"
+        onChangeTab={onChangeTab}
+        activeLecture={sampleLectures[1]!}
+        playlist={sampleLectures}
+        folders={["Chương 1"]}
+        selectedFolder="__ALL__"
+        onSelectFolder={vi.fn()}
+        onSelectLecture={vi.fn()}
+      />,
+    );
+    expect(await screen.findByRole("button", { name: "Slide 2" })).toBeInTheDocument();
   });
 });

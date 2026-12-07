@@ -876,6 +876,7 @@ export function InstructorMaterialsView() {
     folder: file.folder,
     visibility: file.visibility,
     kind: file.kind,
+    sourceUrl: file.sourceUrl,
   });
 
   return (

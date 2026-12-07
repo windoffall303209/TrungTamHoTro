@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   ServiceUnavailableException,
 } from "@nestjs/common";
+import JSZip from "jszip";
 import { describe, expect, it, vi } from "vitest";
 import type { PrismaService } from "../../src/database/prisma.service.js";
 import { AiDocumentAnswerStore } from "../../src/domains/learning/ai/ai-document-answer-store.js";
@@ -12,6 +13,8 @@ import {
   AiMaterialTutorService,
   SHARED_MATERIAL_PRESET_OWNER,
   estimatePdfPageCount,
+  extractCanonicalYoutubeWatchUrl,
+  extractPptxSlides,
 } from "../../src/domains/learning/ai/ai-material-tutor.service.js";
 import type { ContentMaterialService } from "../../src/domains/learning/content/content-material.service.js";
 import type { LearningMaterial } from "../../src/domains/learning/core/learning.types.js";
@@ -429,20 +432,21 @@ describe("AiMaterialTutorService - Hỏi đáp tài liệu đa lượt trên b�
     expect(txtResult.turn.insufficientContext).toBe(false);
     expect(txtResult.turn.citations).toHaveLength(1);
 
-    // Liên kết ngoài (YouTube/Drive) trả supported = false khi nạp state và chặn askMaterialTutor rõ ràng.
-    const youtubeLecture = buildMaterial({
-      id: "mat-yt",
-      name: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    // Liên kết ngoài Google Drive/Facebook trả supported = false và chặn askMaterialTutor rõ ràng.
+    const driveLecture = buildMaterial({
+      id: "mat-drive",
+      name: "Bài giảng lưu trên Drive",
       mimeType: "text/uri-list",
+      tags: ["LECTURE", "lecture-url:https://drive.google.com/file/d/1abcDEF/view"],
     });
-    learning.listMaterials.mockResolvedValueOnce([youtubeLecture]);
-    const ytState = await service.getMaterialTutorState(youtubeLecture.id, "learner-1", "LEARNER");
-    expect(ytState.supported).toBe(false);
-    expect(ytState.unsupportedReason).toContain("liên kết ngoài");
+    learning.listMaterials.mockResolvedValueOnce([driveLecture]);
+    const driveState = await service.getMaterialTutorState(driveLecture.id, "learner-1", "LEARNER");
+    expect(driveState.supported).toBe(false);
+    expect(driveState.unsupportedReason).toContain("Google Drive");
 
-    learning.listMaterials.mockResolvedValueOnce([youtubeLecture]);
+    learning.listMaterials.mockResolvedValueOnce([driveLecture]);
     await expect(
-      service.askMaterialTutor(youtubeLecture.id, "learner-1", "LEARNER", {
+      service.askMaterialTutor(driveLecture.id, "learner-1", "LEARNER", {
         presetKey: "OVERVIEW_SUMMARY",
       }),
     ).rejects.toThrow(BadRequestException);
@@ -556,5 +560,146 @@ describe("AiMaterialTutorService - Hỏi đáp tài liệu đa lượt trên b�
     expect(ai.extractDocumentPages).toHaveBeenCalledTimes(2);
     expect(ai.answerDirectDocumentFile).toHaveBeenCalledTimes(3);
     expect(fallback409.turn.insufficientContext).toBe(false);
+  });
+
+  it("hỗ trợ hỏi đáp bài giảng YouTube công khai (không cần tải tệp bytes), slide PowerPoint (.pptx) kèm ghi chú và video .mp4 tải lên", async () => {
+    const youtubeLecture = buildMaterial({
+      id: "lec-yt-1",
+      name: "Bài giảng Đạo hàm hàm hợp",
+      mimeType: "text/uri-list",
+      tags: ["LECTURE", "lecture-url:https://youtu.be/dQw4w9WgXcQ"],
+    });
+    expect(extractCanonicalYoutubeWatchUrl(youtubeLecture)).toBe(
+      "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    );
+
+    const zip = new JSZip();
+    zip.file(
+      "ppt/slides/slide1.xml",
+      '<?xml version="1.0" encoding="UTF-8"?><p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:p><a:r><a:t>Chương 1: Khái niệm Đạo hàm &amp; Tiếp tuyến</a:t></a:r></a:p></p:sld>',
+    );
+    zip.file(
+      "ppt/notesSlides/notesSlide1.xml",
+      '<?xml version="1.0" encoding="UTF-8"?><p:notes><a:p><a:r><a:t>Nhấn mạnh ý nghĩa hình học hệ số góc tiếp tuyến.</a:t></a:r></a:p></p:notes>',
+    );
+    zip.file(
+      "ppt/slides/slide2.xml",
+      '<?xml version="1.0" encoding="UTF-8"?><p:sld><a:p><a:r><a:t>Quy tắc tính đạo hàm hàm hợp (f(u))\' = f\'(u).u\'</a:t></a:r></a:p></p:sld>',
+    );
+    const pptxBuffer = await zip.generateAsync({ type: "nodebuffer" });
+    const extractedSlides = await extractPptxSlides(pptxBuffer);
+    expect(extractedSlides).toHaveLength(2);
+    expect(extractedSlides[0]?.page).toBe(1);
+    expect(extractedSlides[0]?.text).toContain("Khái niệm Đạo hàm & Tiếp tuyến");
+    expect(extractedSlides[0]?.text).toContain("Nhấn mạnh ý nghĩa hình học");
+    expect(extractedSlides[1]?.page).toBe(2);
+
+    const pptxLecture = buildMaterial({
+      id: "lec-pptx-1",
+      name: "Slide-dao-ham.pptx",
+      mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      sizeBytes: pptxBuffer.length,
+      tags: ["LECTURE"],
+    });
+
+    const mp4Buffer = Buffer.from("fake-mp4-video-bytes", "utf8");
+    const mp4Lecture = buildMaterial({
+      id: "lec-mp4-1",
+      name: "Video-giai-bai-tap.mp4",
+      mimeType: "video/mp4",
+      sizeBytes: mp4Buffer.length,
+      tags: ["LECTURE"],
+    });
+
+    const byId = new Map<string, LearningMaterial>([
+      [youtubeLecture.id, youtubeLecture],
+      [pptxLecture.id, pptxLecture],
+      [mp4Lecture.id, mp4Lecture],
+    ]);
+
+    const learning = {
+      listMaterials: vi.fn().mockImplementation((_role: string, _q?: string, _actor?: string, _p?: number, targetId?: string) => {
+        const hit = targetId ? byId.get(targetId) : undefined;
+        return Promise.resolve(hit ? [hit] : []);
+      }),
+      createMaterialAccess: vi.fn().mockImplementation((matId: string) => {
+        if (matId === youtubeLecture.id) {
+          return Promise.reject(new Error("Học liệu liên kết không có objectKey trên đĩa"));
+        }
+        return Promise.resolve({ url: `/materials/${matId}/download?expires=999999&signature=ok` });
+      }),
+      readMaterialDownload: vi.fn().mockImplementation((matId: string) =>
+        Promise.resolve(
+          matId === pptxLecture.id
+            ? { fileName: pptxLecture.name, mimeType: pptxLecture.mimeType, buffer: pptxBuffer }
+            : { fileName: mp4Lecture.name, mimeType: mp4Lecture.mimeType, buffer: mp4Buffer },
+        ),
+      ),
+    };
+
+    const ai = {
+      resolveTask: vi.fn().mockResolvedValue({ providerId: "ai-gemini", model: "gemini-2.5-flash" }),
+      extractDocumentPages: vi.fn(),
+      answerMaterialConversation: vi.fn().mockImplementation(
+        (input: { chunks: Array<{ id: string; page: number; text: string }> }) =>
+          Promise.resolve({
+            answer: "Slide trình bày ý nghĩa hình học của đạo hàm và công thức hàm hợp.",
+            insufficientContext: false,
+            citations: input.chunks.slice(0, 2),
+            followUpOptions: [
+              { label: "Ví dụ áp dụng công thức hàm hợp", prompt: "Cho ví dụ áp dụng quy tắc trên Slide 2." },
+              { label: "Ý nghĩa hệ số góc tiếp tuyến", prompt: "Giải thích rõ hơn ghi chú về hệ số góc tiếp tuyến." },
+              { label: "Các lỗi thường gặp khi đạo hàm", prompt: "Khi tính đạo hàm hàm hợp cần lưu ý điều gì?" },
+            ],
+            model: "gemini-2.5-flash",
+          }),
+      ),
+      answerDirectDocumentFile: vi.fn().mockResolvedValue({
+        answer: "Bài giảng video phân tích quy tắc đạo hàm hàm hợp ở phút [02:15].",
+        insufficientContext: false,
+        citations: [{ id: "direct-p1-1", page: 1, text: "[02:15] Công thức đạo hàm hàm hợp y' = f'(u).u'(x)." }],
+        followUpOptions: [
+          { label: "Giải thích ví dụ ở phút 02:15", prompt: "Phân tích kỹ hơn bước biến đổi ở phút 02:15." },
+          { label: "Tóm tắt bài tập mẫu trong video", prompt: "Video có đưa ra bài tập mẫu nào không?" },
+          { label: "Tổng hợp công thức cần nhớ", prompt: "Liệt kê các công thức xuất hiện trong bài giảng này." },
+        ],
+        model: "gemini-2.5-flash",
+      }),
+    };
+
+    const service = new AiMaterialTutorService(
+      learning as unknown as ContentMaterialService,
+      ai as unknown as AiProviderService,
+    );
+
+    // 1. Bài giảng YouTube: supported = true, gọi thẳng answerDirectDocumentFile với youtubeUrl chuẩn hóa, không đụng createMaterialAccess!
+    const ytState = await service.getMaterialTutorState(youtubeLecture.id, "learner-1", "LEARNER");
+    expect(ytState.supported).toBe(true);
+    const ytTurn = await service.askMaterialTutor(youtubeLecture.id, "learner-1", "LEARNER", {
+      presetKey: "OVERVIEW_SUMMARY",
+    });
+    expect(learning.createMaterialAccess).not.toHaveBeenCalled();
+    expect(ai.answerDirectDocumentFile).toHaveBeenCalledWith(
+      expect.objectContaining({
+        youtubeUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      }),
+    );
+    expect(ytTurn.turn.citations[0]?.text).toContain("[02:15]");
+    expect(ytTurn.turn.followUpPresets).toHaveLength(3);
+
+    // 2. Bài giảng Slide PPTX: giải nén XML từng slide mà không tốn OCR và trả về trích dẫn Slide.
+    const pptxTurn = await service.askMaterialTutor(pptxLecture.id, "learner-1", "LEARNER", {
+      presetKey: "KEY_CONCEPTS",
+    });
+    expect(ai.extractDocumentPages).not.toHaveBeenCalled();
+    expect(ai.answerMaterialConversation).toHaveBeenCalledTimes(1);
+    expect(pptxTurn.turn.citations.some((cite) => cite.page === 1 || cite.page === 2)).toBe(true);
+
+    // 3. Bài giảng Video MP4 tải lên: chuyển thẳng sang answerDirectDocumentFile với mimeType video/mp4.
+    const mp4Turn = await service.askMaterialTutor(mp4Lecture.id, "learner-1", "LEARNER", {
+      presetKey: "PRACTICAL_TAKEAWAYS",
+    });
+    expect(ai.answerDirectDocumentFile).toHaveBeenCalledTimes(2);
+    expect(mp4Turn.turn.insufficientContext).toBe(false);
   });
 });

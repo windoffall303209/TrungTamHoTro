@@ -9,8 +9,17 @@ import { ClassFeedView } from "@/features/class-feed/class-feed-view";
 import { useI18n } from "@/providers/i18n-provider";
 import { ClassSchedulePanel } from "@/features/class-detail/class-schedule-panel";
 import { LectureSidebarNavigation } from "@/features/class-detail/lecture-sidebar-navigation";
-import { MaterialViewerPage, type MaterialViewerItem } from "@/features/materials/material-viewer-page";
-import { ResourceSourceIcon } from "@/shared/ui/resource-source-icon";
+import { LectureRightSidebar } from "@/features/materials/lecture-right-sidebar";
+import { isMaterialAiQaSupported } from "@/features/materials/material-ai-tutor-panel";
+import {
+  MaterialViewerPage,
+  resolveMaterialMimeType,
+  type MaterialViewerItem,
+} from "@/features/materials/material-viewer-page";
+import {
+  detectResourceIconKind,
+  getResourceShortBadge,
+} from "@/shared/ui/resource-source-icon";
 import { ExamTakingModal, type ExamTakingData } from "@/roles/learner/class/exam-taking-modal";
 import {
   ArrowLeft,
@@ -274,6 +283,7 @@ export function InstructorClassWorkspace({
   const [lectures, setLectures] = useState<LectureItem[]>([]);
 
   const [selectedLectureForPage, setSelectedLectureForPage] = useState<LectureItem | null>(null);
+  const [lectureRightSidebarTab, setLectureRightSidebarTab] = useState<"playlist" | "ai">("playlist");
   const [selectedLectureId, setSelectedLectureId] = useState<string>("");
   const [selectedLectureFolder, setSelectedLectureFolder] = useState<string>("__ALL__");
 
@@ -2286,6 +2296,35 @@ export function InstructorClassWorkspace({
     const lecturePlaylist = lectures.filter(
       (l) => selectedLectureFolder === "__ALL__" || l.folder === selectedLectureFolder
     );
+    const resolvedLectureMime = resolveMaterialMimeType(
+      selectedLectureForPage.fileType,
+      selectedLectureForPage.mimeType ?? (selectedLectureForPage.sourceUrl ? "text/uri-list" : undefined),
+      selectedLectureForPage.fileName || selectedLectureForPage.title,
+    );
+    const canAskAiOnLecture = isMaterialAiQaSupported(
+      resolvedLectureMime,
+      selectedLectureForPage.fileName || selectedLectureForPage.title,
+      {
+        sourceUrl: selectedLectureForPage.sourceUrl,
+        youtubeId: selectedLectureForPage.youtubeId,
+      },
+    );
+    const lectureBadge = getResourceShortBadge(
+      detectResourceIconKind({
+        platform: selectedLectureForPage.platform,
+        sourceUrl: selectedLectureForPage.sourceUrl,
+        youtubeId: selectedLectureForPage.youtubeId,
+        fileName: selectedLectureForPage.fileName || selectedLectureForPage.title,
+        mimeType: selectedLectureForPage.mimeType,
+        fileType: selectedLectureForPage.fileType,
+      }),
+      selectedLectureForPage.fileName || selectedLectureForPage.title,
+      selectedLectureForPage.fileType,
+    );
+    const parsedLectureDate = new Date(selectedLectureForPage.uploadedAt);
+    const formattedLectureDate = Number.isNaN(parsedLectureDate.getTime())
+      ? selectedLectureForPage.uploadedAt
+      : parsedLectureDate.toLocaleDateString(locale);
 
     return (
       <div className="w-full px-5 sm:px-6 lg:px-8 py-5">
@@ -2354,38 +2393,74 @@ export function InstructorClassWorkspace({
           {/* CỘT 2: Ở GIỮA - NỘI DUNG BÀI GIẢNG / PHIẾU BÀI TẬP & BÀI TẬP ĐÍNH KÈM */}
           <main className="flex-1 min-w-0 space-y-4">
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-xs space-y-4">
-              {/* Header: Nút quay lại + Tên bài giảng + Nút chức năng Giảng viên (Chỉnh sửa, Xóa) */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 gap-3">
-                <button
-                  type="button"
-                  onClick={() => setSelectedLectureForPage(null)}
-                  className="inline-flex items-center gap-2 text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 hover:text-blue-600 transition-colors cursor-pointer min-w-0"
-                >
-                  <ArrowLeft size={18} className="shrink-0 text-slate-500" />
-                  <span className="truncate">{selectedLectureForPage.title}</span>
-                </button>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-xs text-slate-400 font-medium mr-2">
-                    {selectedLectureForPage.uploadedAt}
+              {/* Header: Nút quay lại + Tên bài giảng (truncate ...) + Hàng nút thao tác dạng icon-only */}
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 gap-3">
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedLectureForPage(null)}
+                    title={selectedLectureForPage.title}
+                    className="inline-flex items-center gap-2 text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 hover:text-blue-600 transition-colors cursor-pointer min-w-0 max-w-full"
+                  >
+                    <ArrowLeft size={18} className="shrink-0 text-slate-500" />
+                    <span className="min-w-0 truncate">{selectedLectureForPage.title}</span>
+                  </button>
+                  <span
+                    className={`shrink-0 px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase ${lectureBadge.badgeClass}`}
+                  >
+                    {lectureBadge.label}
                   </span>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {canAskAiOnLecture && (
+                    <button
+                      type="button"
+                      aria-label="Hỏi đáp AI"
+                      aria-pressed={lectureRightSidebarTab === "ai"}
+                      title={lectureRightSidebarTab === "ai" ? "Đang mở Hỏi đáp AI" : "Hỏi đáp AI"}
+                      onClick={() =>
+                        setLectureRightSidebarTab((prev) => (prev === "ai" ? "playlist" : "ai"))
+                      }
+                      className={`inline-flex size-9 items-center justify-center rounded-xl shadow-xs transition-colors cursor-pointer ${
+                        lectureRightSidebarTab === "ai"
+                          ? "bg-indigo-600 text-white hover:bg-indigo-700"
+                          : "border border-indigo-200 dark:border-indigo-800/80 bg-indigo-50/70 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/70"
+                      }`}
+                    >
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="size-4 shrink-0"
+                      >
+                        <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
+                      </svg>
+                    </button>
+                  )}
                   {canManageClassContent && (
                     <>
                       <button
                         type="button"
+                        aria-label="Chỉnh sửa"
+                        title="Chỉnh sửa"
                         onClick={() => handleOpenEditLecture(selectedLectureForPage)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/60 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 text-xs font-bold hover:bg-blue-100 dark:hover:bg-blue-900/80 cursor-pointer transition-colors"
+                        className="inline-flex size-9 items-center justify-center rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/60 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/80 cursor-pointer transition-colors"
                       >
-                        <Edit3 size={13} />
-                        <span>Chỉnh sửa</span>
+                        <Edit3 size={16} />
                       </button>
                       <button
                         type="button"
+                        aria-label="Xóa"
+                        title="Xóa"
                         onClick={() => handleDeleteLecture(selectedLectureForPage.id, selectedLectureForPage.title)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/60 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-xs font-bold hover:bg-rose-100 dark:hover:bg-rose-900/80 cursor-pointer transition-colors"
+                        className="inline-flex size-9 items-center justify-center rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/60 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/80 cursor-pointer transition-colors"
                       >
-                        <Trash2 size={13} />
-                        <span>Xóa</span>
+                        <Trash2 size={16} />
                       </button>
                     </>
                   )}
@@ -2420,11 +2495,21 @@ export function InstructorClassWorkspace({
                 </div>
               )}
 
-              {/* Trạng thái hiển thị bài giảng */}
-              <div className="flex items-center justify-between pt-2 text-xs text-slate-600 dark:text-slate-400">
-                <span className="font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  Trạng thái hiển thị
-                </span>
+              {/* Trạng thái hiển thị & ngày đăng bài giảng */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs text-slate-600 dark:text-slate-400">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <span className="font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Trạng thái hiển thị
+                  </span>
+                  {formattedLectureDate && (
+                    <span>
+                      Ngày đăng:{" "}
+                      <strong className="text-slate-900 dark:text-slate-100">
+                        {formattedLectureDate}
+                      </strong>
+                    </span>
+                  )}
+                </div>
                 <span
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold ${
                     selectedLectureForPage.visibility === "HIDDEN"
@@ -2482,102 +2567,17 @@ export function InstructorClassWorkspace({
             </div>
           </main>
 
-          {/* CỘT 3: CỘT PHẢI - THƯ MỤC & PLAYLIST BÀI GIẢNG (CHUẨN ẢNH 2) */}
-          <aside className="w-full lg:w-80 shrink-0 space-y-4">
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-xs space-y-3">
-              {/* Bên trên: Thư mục */}
-              <div className="space-y-1.5 pb-3 border-b border-slate-100 dark:border-slate-800">
-                <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
-                  <Folder size={15} className="text-blue-600 fill-blue-500/20" />
-                  <span>Thư mục bài giảng</span>
-                </div>
-                <select
-                  value={selectedLectureFolder}
-                  onChange={(e) => setSelectedLectureFolder(e.target.value)}
-                  className="w-full py-2 px-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer"
-                >
-                  <option value="__ALL__">Tất cả bài giảng</option>
-                  {lectureFolders.map((f) => (
-                    <option key={f} value={f}>
-                      {f}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Bên dưới: Các bài giảng của thư mục đã chọn (Playlist) */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
-                  <span className="font-bold text-slate-800 dark:text-slate-200 truncate">
-                    {selectedLectureFolder === "__ALL__" ? "Tất cả bài giảng" : selectedLectureFolder}
-                  </span>
-                  <span>{lecturePlaylist.length} bài giảng</span>
-                </div>
-
-                <div className="space-y-2 max-h-[520px] overflow-y-auto pr-0.5">
-                  {lecturePlaylist.map((lec) => {
-                    const isPlaying = lec.id === selectedLectureForPage.id;
-                    const ytId = lec.youtubeId || getLectureYoutubeId(lec.sourceUrl);
-                    return (
-                      <div
-                        key={lec.id}
-                        onClick={() => setSelectedLectureForPage(lec)}
-                        className={`flex items-center gap-3 p-2.5 rounded-xl border transition-all cursor-pointer ${
-                          isPlaying
-                            ? "bg-blue-50/80 dark:bg-blue-950/40 border-blue-500 dark:border-blue-400 shadow-2xs"
-                            : "bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:border-blue-300 dark:hover:border-slate-700"
-                        }`}
-                      >
-                        {/* Thumbnail */}
-                        <div className="relative w-20 h-12 rounded-lg overflow-hidden bg-slate-900 shrink-0 border border-slate-200 dark:border-slate-800">
-                          {ytId ? (
-                            <img
-                              src={`https://img.youtube.com/vi/${ytId}/mqdefault.jpg`}
-                              alt={lec.title}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center bg-slate-100 dark:bg-slate-800">
-                              <ResourceSourceIcon
-                                platform={lec.platform}
-                                sourceUrl={lec.sourceUrl}
-                                youtubeId={ytId ?? undefined}
-                                fileName={lec.fileName || lec.title}
-                                mimeType={lec.mimeType}
-                                fileType={lec.fileType}
-                                sizeClass="size-8"
-                              />
-                            </div>
-                          )}
-                          {isPlaying && (
-                            <div className="absolute inset-0 bg-blue-600/40 grid place-items-center">
-                              <Play size={14} className="text-white fill-white animate-pulse" />
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Thông tin bài giảng */}
-                        <div className="min-w-0 flex-1 space-y-0.5">
-                          <strong
-                            className={`text-xs font-bold block truncate ${
-                              isPlaying
-                                ? "text-blue-700 dark:text-blue-400"
-                                : "text-slate-900 dark:text-slate-100"
-                            }`}
-                          >
-                            {lec.title}
-                          </strong>
-                          <p className="text-[10px] text-slate-400 truncate">
-                            {lec.fileType === "mp4" ? "Video bài giảng" : "Tài liệu học tập"}
-                          </p>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          </aside>
+          {/* CỘT 3: CỘT PHẢI - CHUYỂN ĐỔI DANH SÁCH BÀI GIẢNG & HỎI ĐÁP AI ĐA LƯỢT */}
+          <LectureRightSidebar
+            activeTab={lectureRightSidebarTab}
+            onChangeTab={setLectureRightSidebarTab}
+            activeLecture={selectedLectureForPage}
+            playlist={lecturePlaylist}
+            folders={lectureFolders}
+            selectedFolder={selectedLectureFolder}
+            onSelectFolder={setSelectedLectureFolder}
+            onSelectLecture={setSelectedLectureForPage}
+          />
         </div>
       </div>
     );
