@@ -1,6 +1,5 @@
 "use client";
-import { useMaterialSearch } from "@/components/material-search";
-import { hasPermission } from "@/lib/access-control";
+import { useMaterialSearch } from "@/features/materials/material-search";
 import { persistentAiRequestId } from "@/lib/ai-request-key";
 import { ApiError, apiRequest } from "@/lib/api-client";
 import { eligibleExamQuestions } from "@/lib/exam-question-selection";
@@ -71,9 +70,9 @@ export function useExamsModel() {
 
   const learner = session.roleCode === "LEARNER";
 
-  const canReview =
-    ["SYSTEM_ADMIN", "CENTER_MANAGER"].includes(session.roleCode) &&
-    hasPermission(session, "class:manage");
+  const canReview = ["CENTER_MANAGER", "SYSTEM_ADMIN"].includes(
+    session.roleCode,
+  );
 
   const [items, setItems] = useState<LearnerExam[]>([]);
 
@@ -105,6 +104,13 @@ export function useExamsModel() {
   const [attemptQuestions, setAttemptQuestions] = useState<Question[]>([]);
 
   const [attempt, setAttempt] = useState<ExamAttempt | null>(null);
+  const answerQueue = useRef<Promise<void>>(Promise.resolve());
+  const answerVersions = useRef(new Map<string, number>());
+  const confirmedAnswers = useRef(new Map<string, string[]>());
+  const pendingAnswers = useRef(0);
+  const answerSaveFailed = useRef(false);
+  const submittingAttempt = useRef(false);
+  const currentAttemptId = useRef<string | null>(null);
 
   const [answerDrafts, setAnswerDrafts] = useState<Record<string, string>>({});
 
@@ -158,12 +164,6 @@ export function useExamsModel() {
 
   const [saving, setSaving] = useState(false);
 
-  const [reviewingId, setReviewingId] = useState<string | null>(null);
-
-  const [returnTarget, setReturnTarget] = useState<LearnerExam | null>(null);
-
-  const [returnNote, setReturnNote] = useState("");
-
   const [previewExam, setPreviewExam] = useState<LearnerExam | null>(null);
 
   const [previewQuestions, setPreviewQuestions] = useState<Question[]>([]);
@@ -179,6 +179,7 @@ export function useExamsModel() {
   const [savingQuestion, setSavingQuestion] = useState(false);
 
   const [previewLoading, setPreviewLoading] = useState(false);
+  const previewSequence = useRef(0);
 
   const [form, setForm] = useState(blank);
 
@@ -429,10 +430,13 @@ export function useExamsModel() {
       !classes.length
     )
       return;
-    const raw = sessionStorage.getItem("wind-scan-question-ids");
-    if (!raw) return;
     try {
-      const ids = JSON.parse(raw) as string[];
+      const raw = sessionStorage.getItem("wind-scan-question-ids");
+      if (!raw) return;
+      const ids: unknown = JSON.parse(raw);
+      if (!Array.isArray(ids) || !ids.every((id) => typeof id === "string")) {
+        throw new Error("Danh sách câu hỏi quét không hợp lệ.");
+      }
       const selectedQuestions = questions.filter((question) =>
         ids.includes(question.id),
       );
@@ -451,8 +455,15 @@ export function useExamsModel() {
           "info",
         );
       }
+    } catch (error) {
+      console.warn("Không thể khôi phục câu hỏi vừa quét:", error);
+      notify("Không thể khôi phục danh sách câu hỏi vừa quét.", "error");
     } finally {
-      sessionStorage.removeItem("wind-scan-question-ids");
+      try {
+        sessionStorage.removeItem("wind-scan-question-ids");
+      } catch (error) {
+        console.warn("Không thể xóa danh sách câu hỏi quét đã lưu:", error);
+      }
     }
   }, [classes, notify, questions, searchParams]);
 
@@ -463,7 +474,7 @@ export function useExamsModel() {
     manualSubmitting.current = true;
     setSaving(true);
     try {
-      await apiRequest(
+      await apiRequest<Exam>(
         editingExam
           ? `/instructor/exams/${editingExam.id}`
           : "/instructor/exams",
@@ -482,7 +493,7 @@ export function useExamsModel() {
           }),
         },
       );
-      notify(editingExam ? "Đã cập nhật đề nháp." : "Đã tạo đề thi bản nháp.");
+      notify(editingExam ? "Đã cập nhật đề thi." : "Đã tạo và phát hành đề thi.");
       editorDrafts.current.delete(editorKey);
       removeSessionDraft(editorKey);
       setOpen(false);
@@ -507,9 +518,14 @@ export function useExamsModel() {
       notify("Tổng số câu AI phải từ 1 đến 50.", "error");
       return;
     }
-    if (!aiConfig.providerId) {
+    const effectiveProviderId =
+      aiConfig.providerId ||
+      examAiProviders.find((p) => p.isDefault)?.id ||
+      examAiProviders[0]?.id ||
+      "";
+    if (!effectiveProviderId && examAiProviders.length === 0) {
       notify(
-        "Quản trị viên cần cấu hình AI sinh đề trong Cấu hình hệ thống.",
+        "Chưa có AI Provider nào hoạt động. Quản trị viên cần kích hoạt AI Provider trong Cài đặt hệ thống.",
         "error",
       );
       return;
@@ -547,12 +563,13 @@ export function useExamsModel() {
           body: JSON.stringify({ ...payload, clientRequestId: requestId }),
         },
       );
+      const publishedExam = result.exam;
       const sourceLabel =
         result.context.mode === "COURSE_MATERIALS"
           ? `${result.context.materialNames.length} tệp trong môn học`
           : `${result.context.sources.length || "các"} nguồn web`;
       notify(
-        `Đã tạo đề nháp ${result.generatedQuestionCount} câu từ ${sourceLabel}. Hãy duyệt các câu AI rồi mới gửi duyệt đề.`,
+        `Đã tạo và phát hành đề ${publishedExam.title} gồm ${result.generatedQuestionCount} câu từ ${sourceLabel}.`,
       );
       setOpen(false);
       setForm(blank);
@@ -564,7 +581,7 @@ export function useExamsModel() {
         model: current.model,
       }));
       await load();
-      await preview(result.exam);
+      await preview(publishedExam);
     } catch (error) {
       notify(
         error instanceof Error ? error.message : "Không tạo được đề bằng AI.",
@@ -577,15 +594,15 @@ export function useExamsModel() {
   };
 
   /** Loại cache hết hạn trước khi phục hồi để thống nhất thời hạn với storage của tab. */
-  const restoreEditorDraft = (key: string) => {
+  const restoreEditorDraft = useCallback((key: string) => {
     const cached = editorDrafts.current.get(key);
     if (cached && Date.now() >= cached.savedAt && Date.now() - cached.savedAt < DRAFT_MAX_AGE) return cached;
     editorDrafts.current.delete(key);
     return readSessionDraft(key, isExamEditorDraft);
-  };
+  }, []);
 
   /** Mở hộp tạo đề ở chế độ thường hoặc AI và giữ provider đã chọn. */
-  const openCreate = (mode: "MANUAL" | "AI") => {
+  const openCreate = useCallback((mode: "MANUAL" | "AI") => {
     const key = `${session.user.id}:${session.roleCode}:${mode}`;
     const draft =
       restoreEditorDraft(key);
@@ -601,10 +618,18 @@ export function useExamsModel() {
     setCreateMode(mode);
     setQuestionQuery("");
     setOpen(true);
-  };
+  }, [aiConfig.model, aiConfig.providerId, restoreEditorDraft, session.roleCode, session.user.id]);
+
+  const openedFromLink = useRef(false);
+  /** Mở trình soạn đề hiện có khi chuyển đến từ Ngân hàng câu hỏi. */
+  useEffect(() => {
+    if (searchParams.get("create") !== "manual" || !instructor || openedFromLink.current) return;
+    openedFromLink.current = true;
+    openCreate("MANUAL");
+  }, [instructor, openCreate, searchParams]);
 
   /** Nạp toàn bộ cấu hình đề nháp vào biểu mẫu chỉnh sửa. */
-  const openEdit = (item: LearnerExam) => {
+  const openEdit = useCallback((item: LearnerExam) => {
     const key = `${session.user.id}:${session.roleCode}:${item.id}:${item.version}`;
     const draft =
       restoreEditorDraft(key);
@@ -629,40 +654,13 @@ export function useExamsModel() {
       },
     );
     setOpen(true);
-  };
+  }, [restoreEditorDraft, session.user.id, session.roleCode]);
 
-  /** Đưa một câu AI nháp vào vòng phê duyệt và cập nhật trạng thái ngay trong bản xem đề. */
-  const submitGeneratedQuestion = async (questionId: string) => {
-    try {
-      const updated = await apiRequest<Question>(
-        `/instructor/question-bank/questions/${questionId}/publish`,
-        { method: "POST", roleCode: session.roleCode },
-      );
-      setPreviewQuestions((current) =>
-        current.map((question) =>
-          question.id === questionId ? updated : question,
-        ),
-      );
-      notify(
-        updated.status === "PUBLISHED"
-          ? "Câu hỏi đã được duyệt tự động."
-          : "Câu hỏi đã được gửi vào hàng chờ duyệt.",
-      );
-    } catch (error) {
-      notify(
-        error instanceof Error
-          ? error.message
-          : "Không gửi duyệt được câu hỏi.",
-        "error",
-      );
-    }
-  };
-
-  /** Gửi đề vào quy trình duyệt hoặc tự xuất bản tùy cấu hình phê duyệt của hệ thống. */
+  /** Giữ thao tác phát hành cũ cho dữ liệu tồn tại trước khi chuyển sang phát hành tự động. */
   const publish = async (item: Exam) => {
     setPublishing(true);
     try {
-      const updated = await apiRequest<Exam>(
+      await apiRequest<Exam>(
         `/instructor/exams/${item.id}/publish`,
         {
           method: "POST",
@@ -673,17 +671,13 @@ export function useExamsModel() {
           }),
         },
       );
-      notify(
-        updated.status === "PUBLISHED"
-          ? "Đề đã được tự động phê duyệt và phát hành."
-          : "Đã gửi đề sang hàng chờ phê duyệt.",
-      );
+      notify("Đề thi đã được phát hành thành công và sẵn sàng cho học viên.");
       setConfirmExam(null);
-      setPreviewExam(null);
+      closePreview();
       await load();
     } catch (error) {
       notify(
-        error instanceof Error ? error.message : "Không gửi duyệt được.",
+        error instanceof Error ? error.message : "Không phát hành được đề thi.",
         "error",
       );
     } finally {
@@ -733,14 +727,21 @@ export function useExamsModel() {
     }
   };
 
+<<<<<<< HEAD
   /** Nạp bản xem đề theo thứ tự tác giả cùng lịch sử phê duyệt để giảng viên thấy lý do trả lại. */
   const preview = async (item: LearnerExam) => {
+=======
+  /** Nạp bản xem đề theo thứ tự tác giả để giảng viên không bị ảnh hưởng bởi xáo trộn. */
+  const preview = useCallback(async (item: LearnerExam) => {
+    const sequence = ++previewSequence.current;
+>>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
     setPreviewExam(item);
     setPreviewQuestions([]);
     setPreviewApprovals([]);
     setPreviewLoading(true);
     const prefix = instructor ? "/instructor" : "/manager";
     try {
+<<<<<<< HEAD
       const [questions, approvals] = await Promise.all([
         apiRequest<Question[]>(`${prefix}/exams/${item.id}/preview`, {
           roleCode: session.roleCode,
@@ -751,7 +752,15 @@ export function useExamsModel() {
       ]);
       setPreviewQuestions(questions);
       setPreviewApprovals(approvals);
+=======
+      const questions = await apiRequest<Question[]>(
+        `${instructor ? "/instructor" : "/manager"}/exams/${item.id}/preview`,
+        { roleCode: session.roleCode },
+      );
+      if (sequence === previewSequence.current) setPreviewQuestions(questions);
+>>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
     } catch (error) {
+      if (sequence !== previewSequence.current) return;
       setPreviewExam(null);
       notify(
         error instanceof Error
@@ -760,41 +769,32 @@ export function useExamsModel() {
         "error",
       );
     } finally {
-      setPreviewLoading(false);
+      if (sequence === previewSequence.current) setPreviewLoading(false);
     }
-  };
+  }, [instructor, session.roleCode, notify]);
 
-  /** Gửi quyết định duyệt hoặc trả lại đề cùng ghi chú của người kiểm duyệt. */
-  const review = async (
-    item: LearnerExam,
-    decision: "APPROVE" | "RETURN",
-    reviewNote?: string,
-  ) => {
-    setReviewingId(item.id);
-    try {
-      await apiRequest(`/manager/exams/${item.id}/approve`, {
-        method: "POST",
-        roleCode: session.roleCode,
-        body: JSON.stringify({ decision, reviewNote }),
-      });
-      notify(
-        decision === "APPROVE"
-          ? "Đã phê duyệt và phát hành đề."
-          : "Đã trả đề về bản nháp cho giảng viên.",
-      );
-      setReturnTarget(null);
-      setReturnNote("");
-      await load();
-    } catch (error) {
-      notify(
-        error instanceof Error
-          ? error.message
-          : "Không cập nhật được trạng thái phê duyệt.",
-        "error",
-      );
-    } finally {
-      setReviewingId(null);
+  // Open the selected class exercise after the page containing that exam arrives.
+  const handledAction = useRef("");
+  useEffect(() => {
+    const action = searchParams.get("action");
+    if (!instructor || !requestedExamId || (action !== "edit" && action !== "preview")) {
+      handledAction.current = "";
+      return;
     }
+    const target = items.find(item => item.id === requestedExamId && item.classId === requestedClassId);
+    const key = listKey + ":" + action;
+    if (!target || loading || handledAction.current === key) return;
+    handledAction.current = key;
+    if (action === "edit") openEdit(target);
+    else void preview(target);
+  }, [searchParams, instructor, requestedExamId, requestedClassId, items, loading, listKey, openEdit, preview]);
+
+  /** Đóng bản xem trước và vô hiệu hóa phản hồi từ các lượt tải cũ. */
+  const closePreview = () => {
+    previewSequence.current += 1;
+    setPreviewExam(null);
+    setPreviewQuestions([]);
+    setPreviewLoading(false);
   };
 
   /** Bắt đầu lượt thi, nhận snapshot câu hỏi đã xáo trộn và khởi tạo đồng hồ đếm ngược. */
@@ -813,11 +813,22 @@ export function useExamsModel() {
         `/learner/exams/${item.id}/questions`,
         { roleCode: session.roleCode },
       );
+<<<<<<< HEAD
       pendingAnswers.current.clear();
       textSaveTimers.current.forEach((timer) => window.clearTimeout(timer));
       textSaveTimers.current.clear();
       finalFlushDone.current = false;
       setUnsavedQuestionIds([]);
+=======
+      const deadline = Math.min(
+        new Date(data.startedAt).getTime() + item.durationMinutes * 60_000,
+        new Date(item.closeAt).getTime(),
+      );
+      currentAttemptId.current = data.id;
+      answerVersions.current.clear();
+      confirmedAnswers.current = new Map(Object.entries(data.answers));
+      answerSaveFailed.current = false;
+>>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
       setAutosaveStatus("IDLE");
       setAttempt(data);
       setActiveExam(item);
@@ -851,6 +862,7 @@ export function useExamsModel() {
     }
   };
 
+<<<<<<< HEAD
   /** Gửi lần lượt các đáp án chưa lưu; lỗi mạng thì giữ lại để tự lưu sau, lỗi nghiệp vụ thì báo và bỏ. */
   const flushAnswers = useCallback(
     async (attemptId: string) => {
@@ -923,6 +935,79 @@ export function useExamsModel() {
     );
     pendingAnswers.current.set(questionId, answers);
     await flushAnswers(attempt.id);
+=======
+  /** Lưu tức thời đáp án khách quan của một câu vào lượt thi đang hoạt động. */
+  const answer = async (questionId: string, answers: string[]) => {
+    if (!attempt || submittingAttempt.current) return;
+    const attemptId = attempt.id;
+    const version = (answerVersions.current.get(questionId) ?? 0) + 1;
+    answerVersions.current.set(questionId, version);
+    setAttempt((current) => current?.id === attemptId ? {
+      ...current,
+      answers: { ...current.answers, [questionId]: answers },
+    } : current);
+    /** Gói thao tác lưu để cơ chế retry có thể gọi lại cùng payload một cách nhất quán. */
+    const request = () =>
+      apiRequest<ExamAttempt>(`/learner/exam-attempts/${attemptId}/answers`, {
+        method: "PATCH",
+        roleCode: session.roleCode,
+        body: JSON.stringify({ questionId, answers }),
+      });
+    if (pendingAnswers.current === 0) answerSaveFailed.current = false;
+    pendingAnswers.current += 1;
+    setAutosaveStatus("SAVING");
+    /** Tuần tự hóa các lần lưu để phản hồi cũ không ghi đè đáp án mới. */
+    const save = async () => {
+      try {
+        let data: ExamAttempt;
+        try {
+          data = await request();
+        } catch {
+          await new Promise((resolve) => window.setTimeout(resolve, 500));
+          data = await request();
+        }
+        if (currentAttemptId.current === attemptId) {
+          const savedAnswer = data.answers[questionId];
+          if (savedAnswer === undefined) confirmedAnswers.current.delete(questionId);
+          else confirmedAnswers.current.set(questionId, savedAnswer);
+        }
+        setAttempt((current) => {
+          if (current?.id !== attemptId || current.status !== "IN_PROGRESS") return current;
+          const mergedAnswers = { ...data.answers, ...current.answers };
+          if (answerVersions.current.get(questionId) === version) {
+            const savedAnswer = data.answers[questionId];
+            if (savedAnswer !== undefined) mergedAnswers[questionId] = savedAnswer;
+            else delete mergedAnswers[questionId];
+          }
+          return { ...data, answers: mergedAnswers };
+        });
+      } catch (error) {
+        answerSaveFailed.current = true;
+        setAttempt((current) => {
+          if (current?.id !== attemptId || answerVersions.current.get(questionId) !== version) return current;
+          const restoredAnswers = { ...current.answers };
+          const savedAnswer = confirmedAnswers.current.get(questionId);
+          if (savedAnswer === undefined) delete restoredAnswers[questionId];
+          else restoredAnswers[questionId] = savedAnswer;
+          return { ...current, answers: restoredAnswers };
+        });
+        notify(
+          error instanceof Error
+            ? error.message
+            : "Không lưu được câu trả lời sau hai lần thử.",
+          "error",
+        );
+      } finally {
+        pendingAnswers.current -= 1;
+        if (currentAttemptId.current === attemptId) {
+          setAutosaveStatus(pendingAnswers.current > 0 ? "SAVING" : answerSaveFailed.current ? "ERROR" : "SAVED");
+        }
+      }
+    };
+    const task = answerQueue.current.then(save);
+    answerQueue.current = task;
+    await task;
+>>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
   };
 
   /** Đưa mọi bài tự luận đang gõ dở vào hàng chờ lưu, dùng trước khi nộp hoặc sắp hết giờ. */
@@ -966,6 +1051,7 @@ export function useExamsModel() {
   /** Nộp lượt thi thủ công hoặc tự động khi hết giờ; lưu nốt bài đang gõ và có khóa chống gửi lặp. */
   const submit = useCallback(
     async (automatic = false) => {
+<<<<<<< HEAD
       if (!attempt || attempt.status !== "IN_PROGRESS" || submitting.current)
         return;
       submitting.current = true;
@@ -984,13 +1070,24 @@ export function useExamsModel() {
             return;
           }
         }
+=======
+      if (!attempt || attempt.status !== "IN_PROGRESS" || submittingAttempt.current) return;
+      submittingAttempt.current = true;
+      try {
+        // Đợi các lần autosave trước khi khóa bài và tính điểm ở server.
+        await answerQueue.current;
+>>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
         const data = await apiRequest<ExamAttempt>(
           `/learner/exam-attempts/${attempt.id}/submit`,
           { method: "POST", roleCode: session.roleCode },
         );
+<<<<<<< HEAD
         pendingAnswers.current.clear();
         setUnsavedQuestionIds([]);
         setAttempt(data);
+=======
+        setAttempt((current) => current?.id === attempt.id ? data : current);
+>>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
         setRemainingSeconds(0);
         notify(
           `${automatic ? "Hết giờ, hệ thống đã tự nộp bài" : "Đã nộp bài"}. Điểm hiện tại: ${data.score ?? 0}.`,
@@ -1002,7 +1099,11 @@ export function useExamsModel() {
           "error",
         );
       } finally {
+<<<<<<< HEAD
         submitting.current = false;
+=======
+        submittingAttempt.current = false;
+>>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
       }
     },
     [attempt, flushAnswers, load, notify, queueTextDrafts, session.roleCode],
@@ -1040,7 +1141,47 @@ export function useExamsModel() {
     }
   };
 
+<<<<<<< HEAD
   // Đếm ngược theo giờ máy chủ; còn 3 giây thì lưu nốt bài đang gõ, hết giờ thì tự nộp.
+=======
+  /** Ẩn hoặc hiện đề thi đối với học viên theo expectedVersion. */
+  const toggleExamVisibility = async (item: LearnerExam) => {
+    try {
+      const updated = await apiRequest<{ hidden: boolean; version: number }>(
+        `/instructor/exams/${encodeURIComponent(item.id)}/visibility`,
+        {
+          method: "PATCH",
+          roleCode: session.roleCode,
+          body: JSON.stringify({ hidden: !item.hidden, expectedVersion: item.version }),
+        },
+      );
+      setItems((current) =>
+        current.map((entry) => (entry.id === item.id ? { ...entry, ...updated } : entry)),
+      );
+      notify(updated.hidden ? "Đã ẩn đề thi." : "Đã hiện đề thi.");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Không cập nhật được trạng thái hiển thị.", "error");
+    }
+  };
+
+  /** Xóa đề thi khỏi hệ thống sau khi giảng viên xác nhận. */
+  const deleteExam = async (item: LearnerExam) => {
+    if (!window.confirm(t(`Xóa "${item.title}" cùng các bài làm và điểm liên quan?`))) return;
+    try {
+      await apiRequest(`/instructor/exams/${encodeURIComponent(item.id)}`, {
+        method: "DELETE",
+        roleCode: session.roleCode,
+        body: JSON.stringify({ expectedVersion: item.version }),
+      });
+      setItems((current) => current.filter((entry) => entry.id !== item.id));
+      notify("Đã xóa đề thi.");
+      await load();
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Không thể xóa đề thi.", "error");
+    }
+  };
+
+>>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
   useEffect(() => {
     if (!attempt || attempt.status !== "IN_PROGRESS" || !activeExam) return;
     const deadline = attemptDeadlineMs(attempt, activeExam);
@@ -1105,21 +1246,15 @@ export function useExamsModel() {
     loadError,
     reload: load,
     open,
-    setOpen,
     closeEditor,
     discardEditor,
     editingExam,
-    setEditingExam,
     createMode,
     setCreateMode,
     saving,
-    reviewingId,
-    returnTarget,
-    setReturnTarget,
-    returnNote,
-    setReturnNote,
     previewExam,
     setPreviewExam,
+    closePreview,
     previewQuestions,
     setPreviewQuestions,
     previewApprovals,
@@ -1147,11 +1282,11 @@ export function useExamsModel() {
     generateAiExam,
     openCreate,
     openEdit,
-    submitGeneratedQuestion,
     publish,
     savePreviewQuestion,
     preview,
-    review,
+    toggleExamVisibility,
+    deleteExam,
     start,
     answer,
     saveTextAnswer,

@@ -1,33 +1,10 @@
 "use client";
 
-import { activeLocale } from "@/i18n/runtime";
+import { InstructorMaterialsView } from "@/roles/instructor/materials/instructor-materials-view";
 
-import { BookOpen, Download, Eye, FileText, FolderOpen, History, Layers3, Library, Plus, Search, Trash2, UploadCloud, UserCog } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
-import { AccessDenied } from "@/components/access-denied";
-import { MaterialAiDialog } from "@/components/material-ai-dialog";
-import { LearnerStudyDialog } from "@/components/learner-study-dialog";
-import { PageHeader } from "@/components/page-header";
-import { SectionState } from "@/components/section-state";
-import { SearchableSelect } from "@/components/searchable-select";
-import { Button, Field, inputClass, Modal, Pagination, StatusBadge } from "@/components/ui";
-import { apiRequest, downloadApiFile, previewApiFile } from "@/lib/api-client";
-import type { Course, LearningClass, Material, MaterialReview, MaterialVersionSnapshot } from "@/lib/learning-types";
-import { useApp } from "@/providers/app-provider";
-import { hasPermission } from "@/lib/access-control";
-
-// Mục thư viện chung ở thanh bên: học liệu dùng chung của mọi môn, không lọc theo môn hay lớp.
-const SHARED_LIBRARY = "__shared__";
-const REVIEW_LABELS: Record<MaterialReview["action"], string> = { APPROVE: "Duyệt và phát hành", REVOKE: "Thu hồi", HIDE: "Ẩn học liệu", REQUEST_CHANGES: "Yêu cầu chỉnh sửa" };
-
-/** Học liệu nháp luôn nằm trong hàng chờ quản lý duyệt nên hiển thị là chờ phê duyệt. */
-function materialStatus(visibility: Material["visibility"]): string {
-  return visibility === "DRAFT" ? "PENDING_REVIEW" : visibility;
-}
-
-/** Điều phối tạo, phiên bản hóa, duyệt, xem trước và tải xuống học liệu. */
+// Trang Kho học liệu phân cấp theo Khối -> Môn -> Lớp chuẩn hóa mới.
 export default function MaterialsPage() {
+<<<<<<< HEAD
   const { session, notify } = useApp();
   const searchParams = useSearchParams();
   const allowed = ["SYSTEM_ADMIN", "CENTER_MANAGER", "INSTRUCTOR", "LEARNER"].includes(session.roleCode);
@@ -466,4 +443,7 @@ export default function MaterialsPage() {
       </Modal>
     </div>
   );
+=======
+  return <InstructorMaterialsView />;
+>>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
 }

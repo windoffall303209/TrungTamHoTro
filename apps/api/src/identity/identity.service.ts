@@ -6,8 +6,9 @@ import {
   NotFoundException,
   Optional,
 } from "@nestjs/common";
-import { createHash, randomBytes, randomUUID, scryptSync } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { Prisma } from "../generated/prisma/client.js";
+import { isPrismaUniqueConstraintError } from "../infrastructure/prisma-errors.js";
 import {
   DEFAULT_ROLE_PERMISSIONS,
   type PermissionCode,
@@ -22,7 +23,6 @@ import type {
 } from "./identity.dto.js";
 import { hashPassword } from "../auth/password.js";
 import type {
-  IdentityAuditEvent,
   IdentityChangeImpact,
   IdentityRole,
   IdentityUser,
@@ -30,13 +30,6 @@ import type {
 
 /** Lấy thời điểm hiện tại theo định dạng ISO để lưu và trả về nhất quán. */
 const now = (): string => new Date().toISOString();
-/** Nhận diện lỗi ràng buộc duy nhất của Prisma để chuyển thành thông báo nghiệp vụ. */
-const isUniqueConstraintError = (error: unknown): boolean =>
-  typeof error === "object" &&
-  error !== null &&
-  "code" in error &&
-  error.code === "P2002";
-
 type UserWithRoles = Prisma.UserGetPayload<{
   include: { roles: { include: { role: true } } };
 }>;
@@ -125,25 +118,91 @@ export class IdentityService {
     },
   ];
 
-  private readonly auditEvents: IdentityAuditEvent[] = [];
 
   constructor(@Optional() private readonly prisma?: PrismaService) {}
 
+  /** Quyền cốt lõi SYSTEM_ADMIN luôn phải giữ để không tự khóa vĩnh viễn trang phân quyền/quản trị. */
+  private static readonly ADMIN_CORE_PERMISSIONS = ["role:view", "role:update", "user:view", "user:update", "user:suspend", "system:configure"] as const;
+  /** Quyền tối cao không được cấp cho vai trò ngoài SYSTEM_ADMIN. */
+  private static readonly ADMIN_ONLY_PERMISSIONS = ["role:update", "system:configure"] as const;
+
+  /**
+   * Kiểm tra chung trước khi đổi trạng thái/vai trò: đổi trạng thái khóa/mở cần user:suspend, không được tự khóa hay
+   * tự đổi vai trò, và tài khoản chưa xác minh email không được chuyển thẳng sang ACTIVE (bỏ qua OTP/đổi mật khẩu đầu).
+   */
+  private assertStatusAndSelfChange(
+    target: { userId: string; status: string; emailVerifiedAt: Date | string | null | undefined; roleCodes: RoleCode[] },
+    input: Pick<UpdateUserDto, "status">,
+    nextRoleCodes: RoleCode[] | undefined,
+    actor: { actorId: string; permissions: readonly string[] },
+  ): void {
+    const changesStatus = Boolean(input.status && input.status !== target.status);
+    if (changesStatus && !actor.permissions.includes("user:suspend"))
+      throw new ForbiddenException("Cần quyền user:suspend để khóa hoặc mở khóa tài khoản.");
+    if (target.userId === actor.actorId && (changesStatus || (nextRoleCodes && !this.sameRoleSet(nextRoleCodes, target.roleCodes))))
+      throw new ForbiddenException("Không thể tự khóa hoặc tự đổi vai trò của chính mình.");
+    if (input.status === "ACTIVE" && target.status !== "ACTIVE" && !target.emailVerifiedAt)
+      throw new BadRequestException("Tài khoản chưa xác minh email nên chưa thể kích hoạt.");
+  }
+
+  /** Thao tác có gỡ quyền của một quản trị viên đang hoạt động hay không (xét đủ tập vai trò, không chỉ roles[0]). */
+  private removesActiveAdmin(currentRoleCodes: RoleCode[], currentStatus: string, input: Pick<UpdateUserDto, "status">, nextRoleCodes: RoleCode[] | undefined): boolean {
+    if (!currentRoleCodes.includes("SYSTEM_ADMIN") || currentStatus !== "ACTIVE") return false;
+    return Boolean((input.status && input.status !== "ACTIVE") || (nextRoleCodes && !nextRoleCodes.includes("SYSTEM_ADMIN")));
+  }
+
+  /** Giới hạn quản lý trung tâm thao tác và cấp vai trò cho giáo viên, học sinh. */
+  private assertUserChangeScope(currentRoleCodes: RoleCode[], nextRoleCodes: RoleCode[], actorRoleCode: RoleCode): void {
+    if (!["SYSTEM_ADMIN", "CENTER_MANAGER"].includes(actorRoleCode))
+      throw new ForbiddenException("Vai trò hiện tại không được chỉnh sửa tài khoản.");
+    if (actorRoleCode === "CENTER_MANAGER" &&
+      [...currentRoleCodes, ...nextRoleCodes].some((code) => code !== "INSTRUCTOR" && code !== "LEARNER"))
+      throw new ForbiddenException("Quản lý trung tâm chỉ được chỉnh sửa và cấp vai trò Giáo viên hoặc Học sinh.");
+  }
+
   /** Tìm kiếm người dùng ở DB hoặc fallback in-memory, rồi trả bản sao/view model an toàn. */
-  async listUsersPage(input: UserListQueryDto): Promise<{ items: IdentityUser[]; total: number; active: number; locked: number; page: number; pageSize: number }> {
+  async listUsersPage(input: UserListQueryDto, actorRoleCode: RoleCode): Promise<{ items: IdentityUser[]; total: number; active: number; locked: number; page: number; pageSize: number }> {
     const { page, pageSize } = input;
     if (!Number.isInteger(page) || page < 1 || page > 10000 || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 50 || (input.query?.length ?? 0) > 200) throw new BadRequestException("Tham số phân trang không hợp lệ.");
     const prisma = this.database();
     if (!prisma) {
-      const all = await this.listUsers(input.query);
+      let all = await this.listUsers(input.query);
+      if (input.roleCode) {
+        all = all.filter((u) => u.roleCodes?.includes(input.roleCode!) || u.roleCode === input.roleCode);
+      }
+      if (input.status) {
+        all = all.filter((u) => u.status === input.status);
+      }
+      if (actorRoleCode !== "SYSTEM_ADMIN") all = all.filter((u) => !(u.roleCodes ?? [u.roleCode]).includes("SYSTEM_ADMIN"));
       return { items: all.slice((page - 1) * pageSize, page * pageSize), total: all.length, active: all.filter((user) => user.status === "ACTIVE").length, locked: all.filter((user) => user.status === "LOCKED").length, page, pageSize };
     }
     const query = input.query?.trim();
-    const where: Prisma.UserWhereInput = query ? { OR: [{ username: { contains: query, mode: "insensitive" } }, { displayName: { contains: query, mode: "insensitive" } }, { email: { contains: query, mode: "insensitive" } }] } : {};
-    const [rows, total, active, locked] = await prisma.$transaction([
+    const where: Prisma.UserWhereInput = {};
+    if (query) {
+      where.OR = [
+        { username: { contains: query, mode: "insensitive" } },
+        { displayName: { contains: query, mode: "insensitive" } },
+        { email: { contains: query, mode: "insensitive" } },
+      ];
+    }
+    if (input.roleCode) {
+      where.roles = {
+        some: {
+          role: {
+            code: input.roleCode,
+          },
+        },
+      };
+    }
+    if (input.status) {
+      where.status = input.status;
+    }
+    // Quản lý trung tâm không cần và không được thấy danh sách/email tài khoản quản trị hệ thống.
+    if (actorRoleCode !== "SYSTEM_ADMIN") where.NOT = { roles: { some: { role: { code: "SYSTEM_ADMIN" } } } };
+    const [rows, total, active, locked] = await Promise.all([
       prisma.user.findMany({ where, skip: (page - 1) * pageSize, take: pageSize, include: { roles: { include: { role: true } } }, orderBy: [{ createdAt: "desc" }, { id: "asc" }] }),
       prisma.user.count({ where }), prisma.user.count({ where: { ...where, status: "ACTIVE" } }), prisma.user.count({ where: { ...where, status: "LOCKED" } }),
-    ], { isolationLevel: "RepeatableRead" });
+    ]);
     return { items: rows.map((row) => this.mapUser(row)), total, active, locked, page, pageSize };
   }
 
@@ -183,14 +242,14 @@ export class IdentityService {
   /** Tạo tài khoản chưa xác thực bằng mật khẩu tạm; chỉ vai trò Quản trị hệ thống được cấp vai trò quản trị. */
   async createUser(
     input: CreateUserDto,
-    actorId: string,
     actorRoleCode: RoleCode,
+    actorId?: string,
   ): Promise<IdentityUser> {
     const normalizedUsername = input.username.trim().toLowerCase();
     const roleCodes = [...new Set(input.roleCodes?.length ? input.roleCodes : [input.roleCode])];
-    if (actorRoleCode !== "SYSTEM_ADMIN" && roleCodes.includes("SYSTEM_ADMIN"))
+    if (actorRoleCode !== "SYSTEM_ADMIN" && roleCodes.some((code) => code !== "INSTRUCTOR" && code !== "LEARNER"))
       throw new ForbiddenException(
-        "Chỉ quản trị hệ thống mới được tạo tài khoản có vai trò Quản trị hệ thống.",
+        "Quản lý trung tâm chỉ được tạo tài khoản Giáo viên hoặc Học sinh.",
       );
     const prisma = this.database();
     if (prisma) {
@@ -218,18 +277,24 @@ export class IdentityService {
             },
             include: { roles: { include: { role: true } } },
           });
-          await this.writeDatabaseAudit(
-            transaction,
-            actorId,
-            "USER_CREATED",
-            user.id,
-            `Tạo tài khoản ${user.username}`,
-          );
+          await transaction.auditLog.create({
+            data: {
+              actorId: actorId ?? null,
+              action: "USER_CREATED",
+              entityType: "user",
+              entityId: user.id,
+              context: {
+                username: user.username,
+                roleCodes,
+                status: user.status,
+              },
+            },
+          });
           return user;
         });
         return this.mapUser(row);
       } catch (error) {
-        if (isUniqueConstraintError(error))
+        if (isPrismaUniqueConstraintError(error))
           throw new ConflictException(
             "Tên tài khoản đã được sử dụng. Hãy chọn tên khác.",
           );
@@ -255,7 +320,6 @@ export class IdentityService {
       updatedAt: timestamp,
     };
     this.users.unshift(user);
-    this.audit(actorId, "USER_CREATED", user.id, `Tạo tài khoản ${user.username}`);
     return { ...user };
   }
 
@@ -263,11 +327,14 @@ export class IdentityService {
   async previewUserChange(
     userId: string,
     target: Pick<UpdateUserDto, "roleCode" | "roleCodes" | "status">,
+    actorRoleCode: RoleCode,
   ): Promise<IdentityChangeImpact> {
     const prisma = this.database();
     if (!prisma) {
       const user = this.users.find((item) => item.id === userId);
       if (!user) throw new NotFoundException("Không tìm thấy tài khoản.");
+      const nextRoleCodes = target.roleCodes?.length ? target.roleCodes : target.roleCode ? [target.roleCode] : [user.roleCode];
+      this.assertUserChangeScope(user.roleCodes ?? [user.roleCode], nextRoleCodes, actorRoleCode);
       const nextRoleCode = target.roleCodes?.[0] ?? target.roleCode ?? user.roleCode;
       const nextStatus = target.status ?? user.status;
       const token = createHash("sha256")
@@ -287,21 +354,27 @@ export class IdentityService {
           regrades: 0,
           interventions: 0,
           supportTickets: 0,
-          moderationReports: 0,
           upcomingSessions: 0,
         },
       };
     }
-    return prisma.$transaction((transaction) =>
-      this.buildDatabaseImpact(transaction, userId, target),
-    );
+    return prisma.$transaction(async (transaction) => {
+      const user = await transaction.user.findUnique({ where: { id: userId }, include: { roles: { include: { role: true } } } });
+      if (!user) throw new NotFoundException("Không tìm thấy tài khoản.");
+      const currentRoleCodes = user.roles.map(({ role }) => role.code as RoleCode);
+      const nextRoleCodes = target.roleCodes?.length ? target.roleCodes : target.roleCode ? [target.roleCode] : currentRoleCodes;
+      this.assertUserChangeScope(currentRoleCodes, nextRoleCodes, actorRoleCode);
+      return this.buildDatabaseImpact(transaction, userId, target);
+    });
   }
 
   /** Cập nhật user/vai trò, bàn giao việc đang mở và thu hồi mọi phiên trong cùng transaction. */
   async updateUser(
     userId: string,
     input: UpdateUserDto,
-    actorId = "usr-admin",
+    actorId: string,
+    actorRoleCode: RoleCode,
+    actorPermissions: readonly string[],
   ): Promise<IdentityUser> {
     const prisma = this.database();
     if (prisma) {
@@ -314,12 +387,16 @@ export class IdentityService {
         // Chỉ tài khoản chưa từng xác thực (chưa có email) mới về Chưa xác thực, ví dụ khi được mở khóa.
         if (input.status === "PENDING" && current.email)
           throw new BadRequestException("Tài khoản đã xác thực email nên không thể chuyển về trạng thái Chưa xác thực.");
-        const currentRole = this.getRoleCode(current);
         const nextRoleCodes = input.roleCodes?.length
           ? [...new Set(input.roleCodes)]
           : input.roleCode
             ? [input.roleCode]
             : undefined;
+        this.assertUserChangeScope(
+          current.roles.map(({ role }) => role.code as RoleCode),
+          nextRoleCodes ?? current.roles.map(({ role }) => role.code as RoleCode),
+          actorRoleCode,
+        );
         const changesAccess = Boolean(
           (nextRoleCodes &&
             !this.sameRoleSet(
@@ -342,25 +419,26 @@ export class IdentityService {
           throw new BadRequestException(
             "Cần chọn người nhận bàn giao và ghi lý do trước khi đổi quyền tài khoản.",
           );
-        const removesActiveAdmin =
-          currentRole === "SYSTEM_ADMIN" &&
-          current.status === "ACTIVE" &&
-          Boolean(
-            (input.status && input.status !== "ACTIVE") ||
-              (input.roleCode && input.roleCode !== "SYSTEM_ADMIN"),
-          );
-        if (removesActiveAdmin) {
-          const activeAdmins = await transaction.user.count({
-            where: {
-              status: "ACTIVE",
-              roles: { some: { role: { code: "SYSTEM_ADMIN" } } },
-            },
-          });
-          if (activeAdmins === 1)
+        const currentRoleCodes = current.roles.map(({ role }) => role.code as RoleCode);
+        if (this.removesActiveAdmin(currentRoleCodes, current.status, input, nextRoleCodes)) {
+          // Khóa các dòng admin đang hoạt động để hai thao tác song song không cùng gỡ hai admin cuối.
+          const activeAdmins = await transaction.$queryRaw<Array<{ id: string }>>`
+            SELECT u.id FROM users u
+            JOIN user_roles ur ON ur.user_id = u.id
+            JOIN roles r ON r.id = ur.role_id
+            WHERE r.code = 'SYSTEM_ADMIN' AND u.status = 'ACTIVE'
+            FOR UPDATE OF u`;
+          if (activeAdmins.length <= 1)
             throw new BadRequestException(
               "Không thể khóa hoặc hạ quyền quản trị viên hoạt động cuối cùng.",
             );
         }
+        this.assertStatusAndSelfChange(
+          { userId, status: current.status, emailVerifiedAt: current.emailVerifiedAt, roleCodes: currentRoleCodes },
+          input,
+          nextRoleCodes,
+          { actorId, permissions: actorPermissions },
+        );
 
         const nextRoles = nextRoleCodes
           ? await transaction.role.findMany({
@@ -374,7 +452,6 @@ export class IdentityService {
             transaction,
             userId,
             input.handoffUserId,
-            input.handoffReason!.trim(),
             actorId,
             impact,
           );
@@ -387,7 +464,6 @@ export class IdentityService {
         await transaction.user.update({
           where: { id: userId },
           data: {
-            displayName: input.displayName?.trim(),
             status: input.status,
           },
         });
@@ -405,68 +481,68 @@ export class IdentityService {
             data: { consumedAt: new Date() },
           });
         }
-        await this.writeDatabaseAudit(
-          transaction,
-          actorId,
-          "USER_UPDATED",
-          userId,
-          `${currentRole}/${current.status} → ${this.getRoleCode(updated)}/${updated.status}`,
-        );
+        await transaction.auditLog.create({
+          data: {
+            actorId,
+            action: "USER_UPDATED",
+            entityType: "user",
+            entityId: userId,
+            context: {
+              previousStatus: current.status,
+              status: updated.status,
+              previousRoles: current.roles.map(({ role }) => role.code),
+              roleCodes: updated.roles.map(({ role }) => role.code),
+              handoffUserId: input.handoffUserId ?? null,
+              handoffReason: input.handoffReason?.trim() ?? null,
+            },
+          },
+        });
         return this.mapUser(updated);
       });
     }
 
     const user = this.users.find((item) => item.id === userId);
     if (!user) throw new NotFoundException("Không tìm thấy tài khoản.");
+    const memoryRoleCodes = input.roleCodes?.length ? [...new Set(input.roleCodes)] : input.roleCode ? [input.roleCode] : user.roleCodes ?? [user.roleCode];
+    this.assertUserChangeScope(user.roleCodes ?? [user.roleCode], memoryRoleCodes, actorRoleCode);
     if (input.status === "PENDING" && user.email)
       throw new BadRequestException("Tài khoản đã xác thực email nên không thể chuyển về trạng thái Chưa xác thực.");
-    const removesActiveAdmin =
-      user.roleCode === "SYSTEM_ADMIN" &&
-      user.status === "ACTIVE" &&
-      Boolean(
-        (input.status && input.status !== "ACTIVE") ||
-          (input.roleCode && input.roleCode !== "SYSTEM_ADMIN"),
-      );
-    if (removesActiveAdmin) {
+    const userRoleCodes = user.roleCodes ?? [user.roleCode];
+    const memoryNextRoleCodes = input.roleCodes?.length ? memoryRoleCodes : input.roleCode ? memoryRoleCodes : undefined;
+    if (this.removesActiveAdmin(userRoleCodes, user.status, input, memoryNextRoleCodes)) {
       const activeAdmins = this.users.filter(
-        (item) => item.roleCode === "SYSTEM_ADMIN" && item.status === "ACTIVE",
+        (item) => (item.roleCodes ?? [item.roleCode]).includes("SYSTEM_ADMIN") && item.status === "ACTIVE",
       );
-      if (activeAdmins.length === 1)
+      if (activeAdmins.length <= 1)
         throw new BadRequestException(
           "Không thể khóa hoặc hạ quyền quản trị viên hoạt động cuối cùng.",
         );
     }
+    this.assertStatusAndSelfChange(
+      // Kho nhớ demo không lưu emailVerifiedAt: coi tài khoản có email và không chờ xác minh là đã xác minh.
+      { userId, status: user.status, emailVerifiedAt: user.email && user.status !== "PENDING_VERIFICATION" ? user.createdAt : null, roleCodes: userRoleCodes },
+      input,
+      memoryNextRoleCodes,
+      { actorId, permissions: actorPermissions },
+    );
     const fallbackChangesAccess = Boolean(
-      (input.roleCode && input.roleCode !== user.roleCode) ||
+      !this.sameRoleSet(memoryRoleCodes, user.roleCodes ?? [user.roleCode]) ||
         (input.status && input.status !== user.status),
     );
     if (fallbackChangesAccess) {
-      const impact = await this.previewUserChange(userId, input);
+      const impact = await this.previewUserChange(userId, input, actorRoleCode);
       if (input.impactToken !== impact.token)
         throw new ConflictException(
           "Ảnh hưởng công việc đã thay đổi hoặc chưa được xác nhận. Hãy xem trước lại.",
         );
     }
 
-    const before = `${user.roleCode}/${user.status}`;
-    if (input.displayName) user.displayName = input.displayName.trim();
-    const memoryRoleCodes = input.roleCodes?.length
-      ? [...new Set(input.roleCodes)]
-      : input.roleCode
-        ? [input.roleCode]
-        : undefined;
-    if (memoryRoleCodes) {
+    if (memoryRoleCodes.length) {
       user.roleCodes = memoryRoleCodes;
       user.roleCode = memoryRoleCodes[0]!;
     }
     if (input.status) user.status = input.status;
     user.updatedAt = now();
-    this.audit(
-      actorId,
-      "USER_UPDATED",
-      user.id,
-      `${before} → ${user.roleCode}/${user.status}`,
-    );
     return { ...user };
   }
 
@@ -489,8 +565,11 @@ export class IdentityService {
   /** Thay thế tập quyền nguyên tử, giữ quyền tự quản trị bắt buộc và tăng version để theo dõi thay đổi. */
   async updateRolePermissions(
     input: UpdateRolePermissionsDto,
-    actorId = "usr-admin",
+    actorId: string,
+    actorRoleCode: RoleCode,
   ): Promise<IdentityRole> {
+    if (actorRoleCode !== "SYSTEM_ADMIN")
+      throw new ForbiddenException("Chỉ quản trị hệ thống được thay đổi ma trận quyền.");
     if (
       input.roleCode === "SYSTEM_ADMIN" &&
       !input.permissions.includes("role:update")
@@ -499,6 +578,10 @@ export class IdentityService {
         "Vai trò quản trị phải giữ quyền role:update.",
       );
     }
+    if (input.roleCode === "SYSTEM_ADMIN" && IdentityService.ADMIN_CORE_PERMISSIONS.some((code) => !input.permissions.includes(code)))
+      throw new BadRequestException("Vai trò quản trị phải giữ các quyền cốt lõi role:view, role:update, user:view, user:update, user:suspend và system:configure.");
+    if (input.roleCode !== "SYSTEM_ADMIN" && IdentityService.ADMIN_ONLY_PERMISSIONS.some((code) => input.permissions.includes(code)))
+      throw new BadRequestException("Không được cấp quyền role:update hoặc system:configure cho vai trò ngoài quản trị hệ thống.");
     const prisma = this.database();
     if (prisma) {
       return prisma.$transaction(async (transaction) => {
@@ -531,16 +614,22 @@ export class IdentityService {
           where: { id: role.id },
           data: { version: { increment: 1 } },
         });
-        await this.writeDatabaseAudit(
-          transaction,
-          actorId,
-          "ROLE_PERMISSIONS_UPDATED",
-          role.code,
-          `Cập nhật ${permissionRows.length} quyền, phiên bản ${role.version + 1}`,
-        );
         const updated = await transaction.role.findUniqueOrThrow({
           where: { id: role.id },
           include: { permissions: { include: { permission: true } } },
+        });
+        await transaction.auditLog.create({
+          data: {
+            actorId,
+            action: "ROLE_PERMISSIONS_UPDATED",
+            entityType: "role",
+            entityId: role.id,
+            context: {
+              roleCode: role.code,
+              version: updated.version,
+              permissions: uniquePermissions,
+            },
+          },
         });
         return this.mapRole(updated);
       });
@@ -550,39 +639,9 @@ export class IdentityService {
     if (!role) throw new NotFoundException("Không tìm thấy vai trò.");
     role.permissions = [...new Set(input.permissions)];
     role.version += 1;
-    this.audit(
-      actorId,
-      "ROLE_PERMISSIONS_UPDATED",
-      role.code,
-      `Cập nhật ${role.permissions.length} quyền, phiên bản ${role.version}`,
-    );
     return { ...role, permissions: [...role.permissions] };
   }
 
-  /** Đọc 200 sự kiện danh tính gần nhất và chuẩn hóa context JSON thành nội dung hiển thị. */
-  async listAuditEvents(): Promise<IdentityAuditEvent[]> {
-    const prisma = this.database();
-    if (prisma) {
-      const rows = await prisma.auditLog.findMany({
-        where: { entityType: "identity" },
-        orderBy: { createdAt: "desc" },
-        take: 200,
-      });
-      return rows.map((row) => {
-        const context = this.asRecord(row.context);
-        return {
-          id: row.id.toString(),
-          actorId: row.actorId ?? "system",
-          action: row.action,
-          targetId: row.entityId ?? "unknown",
-          summary:
-            typeof context.summary === "string" ? context.summary : row.action,
-          createdAt: row.createdAt.toISOString(),
-        };
-      });
-    }
-    return this.auditEvents.map((event) => ({ ...event }));
-  }
 
   /** Chỉ chọn Prisma khi ứng dụng được cấu hình kết nối DB; nếu không dùng kho nhớ demo. */
   private database(): PrismaService | undefined {
@@ -609,47 +668,32 @@ export class IdentityService {
         : currentRoleCodes;
     const nextRoleCode = nextRoleCodes[0] ?? currentRoleCode;
     const nextStatus = target.status ?? user.status;
-    const [
-      assignments,
-      regrades,
-      interventions,
-      supportTickets,
-      moderationReports,
-      upcomingSessions,
-      activeSessions,
-    ] = await Promise.all([
-      transaction.classInstructor.findMany({
-        where: {
-          instructorId: userId,
-          class: { status: { in: ["DRAFT", "ACTIVE"] } },
-        },
-        include: {
-          class: { select: { id: true, code: true, name: true, status: true } },
-        },
-        orderBy: { class: { code: "asc" } },
-      }),
-      transaction.regradeRequest.count({
-        where: { assignedToId: userId, status: { in: ["OPEN", "IN_REVIEW"] } },
-      }),
-      transaction.progressIntervention.count({
-        where: { ownerId: userId, status: { in: ["OPEN", "IN_PROGRESS"] } },
-      }),
-      transaction.supportTicket.count({
-        where: { assigneeId: userId, status: { in: ["OPEN", "IN_PROGRESS"] } },
-      }),
-      transaction.contentReport.count({
-        where: {
-          assignedToId: userId,
-          status: { in: ["OPEN", "IN_REVIEW", "ESCALATED"] },
-        },
-      }),
-      transaction.liveSession.count({
-        where: { hostId: userId, status: { in: ["SCHEDULED", "LIVE"] } },
-      }),
-      transaction.authSession.count({
-        where: { userId, revokedAt: null, expiresAt: { gt: new Date() } },
-      }),
-    ]);
+    // Prisma dùng một kết nối cho transaction; đọc lần lượt để tránh truy vấn chồng nhau.
+    const assignments = await transaction.classInstructor.findMany({
+      where: {
+        instructorId: userId,
+        class: { status: { in: ["DRAFT", "ACTIVE"] } },
+      },
+      include: {
+        class: { select: { id: true, code: true, name: true, status: true } },
+      },
+      orderBy: { class: { code: "asc" } },
+    });
+    const regrades = await transaction.regradeRequest.count({
+      where: { assignedToId: userId, status: { in: ["OPEN", "IN_REVIEW"] } },
+    });
+    const interventions = await transaction.progressIntervention.count({
+      where: { ownerId: userId, status: { in: ["OPEN", "IN_PROGRESS"] } },
+    });
+    const supportTickets = await transaction.supportTicket.count({
+      where: { assigneeId: userId, status: { in: ["OPEN", "IN_PROGRESS"] } },
+    });
+    const upcomingSessions = await transaction.liveSession.count({
+      where: { hostId: userId, status: { in: ["SCHEDULED", "LIVE"] } },
+    });
+    const activeSessions = await transaction.authSession.count({
+      where: { userId, revokedAt: null, expiresAt: { gt: new Date() } },
+    });
     const classes = assignments.map((item) => ({
       id: item.class.id,
       code: item.class.code,
@@ -661,7 +705,6 @@ export class IdentityService {
       regrades,
       interventions,
       supportTickets,
-      moderationReports,
       upcomingSessions,
     };
     const changesAccess =
@@ -703,7 +746,6 @@ export class IdentityService {
     transaction: Prisma.TransactionClient,
     fromUserId: string,
     toUserId: string,
-    reason: string,
     actorId: string,
     impact: IdentityChangeImpact,
   ): Promise<void> {
@@ -726,7 +768,7 @@ export class IdentityService {
       impact.openWork.interventions +
       impact.openWork.upcomingSessions;
     const operationalWork =
-      impact.openWork.supportTickets + impact.openWork.moderationReports;
+      impact.openWork.supportTickets;
     if (teachingWork && targetRole !== "INSTRUCTOR")
       throw new BadRequestException(
         "Công việc giảng dạy phải bàn giao cho một giảng viên đang hoạt động.",
@@ -789,73 +831,29 @@ export class IdentityService {
           },
         },
       });
-      await transaction.classInstructorHistory.createMany({
-        data: [
-          {
-            id: `class-instructor-history-${randomUUID()}`,
-            classId: classItem.id,
-            instructorId: fromUserId,
-            role: classItem.assignmentRole,
-            action: "REMOVED",
-            reason,
-            actorId,
-          },
-          {
-            id: `class-instructor-history-${randomUUID()}`,
-            classId: classItem.id,
-            instructorId: toUserId,
-            role: classItem.assignmentRole,
-            action: "ASSIGNED",
-            reason,
-            actorId,
-          },
-        ],
-      });
     }
-    await Promise.all([
-      transaction.regradeRequest.updateMany({
-        where: {
-          assignedToId: fromUserId,
-          status: { in: ["OPEN", "IN_REVIEW"] },
-        },
-        data: { assignedToId: toUserId },
-      }),
-      transaction.progressIntervention.updateMany({
-        where: { ownerId: fromUserId, status: { in: ["OPEN", "IN_PROGRESS"] } },
-        data: { ownerId: toUserId },
-      }),
-      transaction.liveSession.updateMany({
-        where: { hostId: fromUserId, status: { in: ["SCHEDULED", "LIVE"] } },
-        data: { hostId: toUserId },
-      }),
-      transaction.supportTicket.updateMany({
-        where: {
-          assigneeId: fromUserId,
-          status: { in: ["OPEN", "IN_PROGRESS"] },
-        },
-        data: { assigneeId: toUserId },
-      }),
-      transaction.contentReport.updateMany({
-        where: {
-          assignedToId: fromUserId,
-          status: { in: ["OPEN", "IN_REVIEW", "ESCALATED"] },
-        },
-        data: { assignedToId: toUserId },
-      }),
-    ]);
-    await transaction.auditLog.create({
-      data: {
-        actorId,
-        action: "IDENTITY_WORK_HANDOFF",
-        entityType: "identity",
-        entityId: fromUserId,
-        context: {
-          toUserId,
-          reason,
-          classes: impact.classes.map((item) => item.id),
-          openWork: impact.openWork,
-        },
+    // Mọi cập nhật thuộc cùng transaction, phải chờ truy vấn trước hoàn tất.
+    await transaction.regradeRequest.updateMany({
+      where: {
+        assignedToId: fromUserId,
+        status: { in: ["OPEN", "IN_REVIEW"] },
       },
+      data: { assignedToId: toUserId },
+    });
+    await transaction.progressIntervention.updateMany({
+      where: { ownerId: fromUserId, status: { in: ["OPEN", "IN_PROGRESS"] } },
+      data: { ownerId: toUserId },
+    });
+    await transaction.liveSession.updateMany({
+      where: { hostId: fromUserId, status: { in: ["SCHEDULED", "LIVE"] } },
+      data: { hostId: toUserId },
+    });
+    await transaction.supportTicket.updateMany({
+      where: {
+        assigneeId: fromUserId,
+        status: { in: ["OPEN", "IN_PROGRESS"] },
+      },
+      data: { assigneeId: toUserId },
     });
   }
 
@@ -909,53 +907,4 @@ export class IdentityService {
     };
   }
 
-  /** Tạo hash ngẫu nhiên không thể đăng nhập cho tài khoản quản trị tạo mà chưa đặt mật khẩu. */
-  private createDisabledPasswordHash(): string {
-    const salt = randomBytes(16).toString("hex");
-    const hash = scryptSync(randomBytes(32), salt, 64).toString("hex");
-    return `scrypt:${salt}:${hash}`;
-  }
-
-  /** Ghi audit vào cùng transaction nghiệp vụ để thay đổi và dấu vết luôn nhất quán. */
-  private async writeDatabaseAudit(
-    transaction: Prisma.TransactionClient,
-    actorId: string,
-    action: string,
-    targetId: string,
-    summary: string,
-  ): Promise<void> {
-    await transaction.auditLog.create({
-      data: {
-        actorId,
-        action,
-        entityType: "identity",
-        entityId: targetId,
-        context: { summary },
-      },
-    });
-  }
-
-  /** Thu hẹp Prisma JSON thành object trước khi đọc trường summary. */
-  private asRecord(value: Prisma.JsonValue | null): Record<string, unknown> {
-    return typeof value === "object" && value !== null && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : {};
-  }
-
-  /** Thêm sự kiện audit vào đầu danh sách fallback in-memory. */
-  private audit(
-    actorId: string,
-    action: string,
-    targetId: string,
-    summary: string,
-  ): void {
-    this.auditEvents.unshift({
-      id: randomUUID(),
-      actorId,
-      action,
-      targetId,
-      summary,
-      createdAt: now(),
-    });
-  }
 }

@@ -1,10 +1,11 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { ApiError, apiRequest } from "@/lib/api-client";
-import { clearSessionDrafts } from "@/lib/session-drafts";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
+import { ApiError, apiRequest, resetCsrfToken } from "@/lib/api-client";
+import { clearSessionDrafts, clearUserLocalData } from "@/lib/session-drafts";
 import type { RoleCode, SessionData } from "@/lib/app-types";
-import { isSupportedLocale } from "@/i18n/catalog";
+import { isSupportedLocale, LOCALE_STORAGE_KEY } from "@/i18n/catalog";
 import { useI18n } from "@/providers/i18n-provider";
 
 const emptySession: SessionData = {
@@ -20,7 +21,7 @@ interface AppContextValue {
   authLoading: boolean;
   authError: string;
   login: (input: LoginInput) => Promise<{ requiresMfa: boolean; challengeToken?: string; accountSetup?: AccountSetupStart }>;
-  completeMfa: (challengeToken: string, value: string, rememberMe: boolean, recovery?: boolean) => Promise<void>;
+  completeMfa: (challengeToken: string, value: string, rememberMe: boolean, method?: "totp" | "recovery") => Promise<void>;
   logout: () => Promise<void>;
   setRole: (role: RoleCode) => Promise<void>;
   refreshSession: () => Promise<boolean>;
@@ -36,12 +37,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState("");
   const [toast, setToast] = useState<ToastState | null>(null);
+  const toastSequence = useRef(0);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (toastTimer.current !== null) clearTimeout(toastTimer.current);
+  }, []);
 
   /** Nhận phiên hợp lệ và áp tùy chọn ngôn ngữ đã lưu trong hồ sơ người dùng. */
   const adoptSession = useCallback((nextSession: SessionData) => {
     setAuthError("");
     setSession(nextSession);
-    if (isSupportedLocale(nextSession.user.locale)) setLocale(nextSession.user.locale);
+    let storedLocale: string | null = null;
+    if (typeof window !== "undefined") {
+      try {
+        storedLocale = window.localStorage.getItem(LOCALE_STORAGE_KEY);
+      } catch {
+        // Ưu tiên ngôn ngữ từ hồ sơ khi trình duyệt không cho đọc cấu hình cục bộ.
+      }
+    }
+    if (isSupportedLocale(storedLocale)) {
+      setLocale(storedLocale);
+    } else if (isSupportedLocale(nextSession.user.locale)) {
+      setLocale(nextSession.user.locale);
+    }
   }, [setLocale]);
 
   /** Chỉ hủy phiên khi server xác nhận hết quyền; lỗi mạng và giới hạn tần suất cho phép thử lại. */
@@ -60,7 +79,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => { window.queueMicrotask(() => void refreshSession()); }, [refreshSession]);
   useEffect(() => {
     /** Xóa session cục bộ khi API phát tín hiệu phiên hết hạn từ tab hiện tại hoặc tab khác. */
-    const clearExpiredSession = () => setSession(emptySession);
+    /** Dọn token CSRF và dữ liệu cục bộ theo tài khoản khi máy chủ báo phiên đã hết hạn. */
+    const clearExpiredSession = () => {
+      resetCsrfToken();
+      clearSessionDrafts();
+      clearUserLocalData();
+      setSession(emptySession);
+    };
     window.addEventListener("wind-edu:unauthorized", clearExpiredSession);
     return () => window.removeEventListener("wind-edu:unauthorized", clearExpiredSession);
   }, []);
@@ -73,15 +98,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     adoptSession(result);
     return { requiresMfa: false };
   }, [adoptSession]);
-  /** Hoàn tất MFA bằng TOTP hoặc recovery code và lưu phiên trả về. */
-  const completeMfa = useCallback(async (challengeToken: string, value: string, rememberMe: boolean, recovery = false) => {
-    const path = recovery ? "/auth/mfa/recovery" : "/auth/mfa/verify";
-    const body = recovery ? { challengeToken, recoveryCode: value, rememberMe } : { challengeToken, code: value, rememberMe };
+  /** Hoàn tất MFA bằng mã TOTP hoặc một mã khôi phục dùng một lần rồi lưu phiên trả về. */
+  const completeMfa = useCallback(async (challengeToken: string, value: string, rememberMe: boolean, method: "totp" | "recovery" = "totp") => {
+    const path = method === "recovery" ? "/auth/mfa/recovery" : "/auth/mfa/verify";
+    const body = method === "recovery" ? { challengeToken, recoveryCode: value, rememberMe } : { challengeToken, code: value, rememberMe };
     adoptSession(await apiRequest<SessionData>(path, { method: "POST", body: JSON.stringify(body) }));
   }, [adoptSession]);
   /** Thu hồi phiên server và luôn xóa state client kể cả request thất bại. */
   const logout = useCallback(async () => {
-    try { await apiRequest<void>("/auth/logout", { method: "POST" }); } finally { clearSessionDrafts(); setSession(emptySession); }
+    try { await apiRequest<void>("/auth/logout", { method: "POST" }); } finally { resetCsrfToken(); clearSessionDrafts(); clearUserLocalData(); setSession(emptySession); }
   }, []);
   /** Yêu cầu server ánh xạ lại phiên theo vai trò được người dùng chọn. */
   const setRole = useCallback(async (role: RoleCode) => {
@@ -89,13 +114,70 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [adoptSession]);
   /** Hiển thị toast có id để timer cũ không đóng nhầm thông báo mới. */
   const notify = useCallback((message: string, tone: ToastState["tone"] = "success") => {
-    const next = { id: Date.now(), message, tone };
+    if (toastTimer.current !== null) clearTimeout(toastTimer.current);
+    const next = { id: ++toastSequence.current, message, tone };
     setToast(next);
-    window.setTimeout(() => setToast((current) => current?.id === next.id ? null : current), 3600);
+    toastTimer.current = setTimeout(() => {
+      toastTimer.current = null;
+      setToast((current) => current?.id === next.id ? null : current);
+    }, 3600);
   }, []);
 
   const value = useMemo(() => ({ session, authenticated: Boolean(session.sessionId), authLoading, authError, login, completeMfa, logout, setRole, refreshSession, notify }), [authError, authLoading, completeMfa, login, logout, notify, refreshSession, session, setRole]);
-  return <AppContext.Provider value={value}>{children}{toast ? <div aria-live={toast.tone === "error" ? "assertive" : "polite"} className={`fixed bottom-5 left-5 right-5 z-[80] max-w-sm animate-toast rounded-xl px-4 py-3 text-sm font-semibold shadow-xl sm:left-auto ${toast.tone === "error" ? "bg-[var(--danger-fill)] text-[var(--status-on-fill)]" : toast.tone === "info" ? "bg-[var(--action)] text-[var(--action-ink)]" : "bg-[var(--success-fill)] text-[var(--status-on-fill)]"}`} role={toast.tone === "error" ? "alert" : "status"}>{toast.message}</div> : null}</AppContext.Provider>;
+  return (
+    <AppContext.Provider value={value}>
+      {children}
+      {toast ? (
+        <aside
+          aria-live={toast.tone === "error" ? "assertive" : "polite"}
+          className="fixed top-5 right-5 z-[100000] w-[min(24rem,calc(100vw-2rem))] animate-slide-in-down rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-[#181922]/95 backdrop-blur-md p-4 shadow-2xl transition-all"
+          role={toast.tone === "error" ? "alert" : "status"}
+        >
+          <div className="flex items-start gap-3">
+            <div
+              className={`size-8 rounded-xl grid place-items-center shrink-0 ${
+                toast.tone === "error"
+                  ? "bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400"
+                  : toast.tone === "info"
+                    ? "bg-sky-100 text-sky-600 dark:bg-sky-950/60 dark:text-sky-400"
+                    : "bg-emerald-100 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400"
+              }`}
+            >
+              {toast.tone === "error" ? (
+                <AlertCircle size={18} />
+              ) : toast.tone === "info" ? (
+                <Info size={18} />
+              ) : (
+                <CheckCircle2 size={18} />
+              )}
+            </div>
+
+            <div className="flex-1 min-w-0 pt-0.5">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                {toast.tone === "error"
+                  ? "Cảnh báo / Lỗi"
+                  : toast.tone === "info"
+                    ? "Thông báo"
+                    : "Thành công"}
+              </p>
+              <p className="mt-0.5 text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 leading-snug">
+                {toast.message}
+              </p>
+            </div>
+
+            <button
+              aria-label="Đóng thông báo"
+              className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
+              onClick={() => setToast(null)}
+              type="button"
+            >
+              <X size={15} />
+            </button>
+          </div>
+        </aside>
+      ) : null}
+    </AppContext.Provider>
+  );
 }
 
 /** Truy cập AppContext và báo lỗi sớm nếu component nằm ngoài provider. */

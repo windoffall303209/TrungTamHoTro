@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 "use client";
 
 import { Check, CheckCircle2, CirclePlus, FileQuestion, ImagePlus, Pencil, Plus, Search, Trash2, Undo2, Upload } from "lucide-react";
@@ -262,3 +263,6 @@ export default function QuestionsPage() {
     </div>
   );
 }
+=======
+export { default } from "@/features/questions/questions-screen";
+>>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5

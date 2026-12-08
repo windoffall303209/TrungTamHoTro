@@ -56,6 +56,7 @@ function localizeElement(element: Element, locale: SupportedLocale): void {
 
 /** Áp locale lên toàn bộ cây DOM hiện hữu trong một lượt duyệt. */
 function localizeTree(root: Node, locale: SupportedLocale): void {
+  if (shouldSkip(root)) return;
   if (root instanceof Text) localizeTextNode(root, locale);
   if (root instanceof Element) localizeElement(root, locale);
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
@@ -72,7 +73,12 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = useState<SupportedLocale>(DEFAULT_LOCALE);
 
   useEffect(() => {
-    const stored = window.localStorage.getItem(LOCALE_STORAGE_KEY);
+    let stored: string | null;
+    try {
+      stored = window.localStorage.getItem(LOCALE_STORAGE_KEY);
+    } catch {
+      return;
+    }
     if (!isSupportedLocale(stored)) return;
 
     const frame = window.requestAnimationFrame(() => setLocaleState(stored));
@@ -84,6 +90,9 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.dataset.locale = locale;
     document.title = locale === "en-US" ? "Wind EDU | Bilingual Teaching Center" : "Wind EDU | Trung tâm hỗ trợ giảng dạy";
     localizeTree(document.body, locale);
+    // Văn bản gốc của giao diện là tiếng Việt: sau lượt khôi phục ở trên, vi-VN không cần theo dõi mọi thay đổi DOM.
+    // Chỉ bật MutationObserver + TreeWalker toàn trang khi thực sự cần dịch sang tiếng Anh.
+    if (locale === "vi-VN") return;
     const observer = new MutationObserver((mutations) => {
       for (const mutation of mutations) {
         if (mutation.type === "characterData") localizeTextNode(mutation.target as Text, locale);
@@ -97,7 +106,11 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
 
   /** Lưu locale hợp lệ và cập nhật UI ngay trong cùng phiên. */
   const setLocale = useCallback((nextLocale: SupportedLocale) => {
-    window.localStorage.setItem(LOCALE_STORAGE_KEY, nextLocale);
+    try {
+      window.localStorage.setItem(LOCALE_STORAGE_KEY, nextLocale);
+    } catch {
+      // Keep the language switch usable when persistent browser storage is disabled.
+    }
     document.cookie = `wind-edu-locale=${nextLocale}; Path=/; Max-Age=31536000; SameSite=Lax`;
     setLocaleState(nextLocale);
   }, []);
@@ -113,9 +126,20 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 
-/** Truy cập i18n context và báo lỗi cấu hình rõ ràng khi provider bị thiếu. */
+const defaultI18nValue: I18nContextValue = {
+  locale: "vi-VN",
+  setLocale: () => {},
+  t: (text: string) => text,
+  formatDateTime: (input) =>
+    new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short" }).format(
+      new Date(input),
+    ),
+  formatNumber: (input) => new Intl.NumberFormat("vi-VN").format(input),
+};
+
+// Truy cập i18n context và trả fallback an toàn khi render ngoài provider.
 export function useI18n(): I18nContextValue {
   const value = useContext(I18nContext);
-  if (!value) throw new Error("useI18n must be used inside I18nProvider");
-  return value;
+  return value ?? defaultI18nValue;
 }
+

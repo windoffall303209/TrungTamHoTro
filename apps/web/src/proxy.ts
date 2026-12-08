@@ -15,6 +15,7 @@ export function proxy(request: NextRequest) {
     `img-src 'self' ${apiOrigin} https: data: blob:`,
     "font-src 'self' data:",
     `media-src 'self' ${apiOrigin} https: blob:`,
+    "frame-src 'self' blob: https://www.youtube.com https://www.facebook.com https://drive.google.com",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -27,6 +28,8 @@ export function proxy(request: NextRequest) {
   response.headers.set("Content-Security-Policy", policy);
   // Không cho bộ nhớ đệm dùng chung tái sử dụng HTML có nonce giữa các yêu cầu.
   response.headers.set("Cache-Control", "private, no-store");
+  // Trang mang token trong URL (đặt lại mật khẩu, xác minh email/tài khoản) không gửi Referer ra tài nguyên ngoài.
+  if (/^\/(?:reset-password|verify-email|verify-account)(?:\/|$)/.test(request.nextUrl.pathname)) response.headers.set("Referrer-Policy", "no-referrer");
   return response;
 }
 

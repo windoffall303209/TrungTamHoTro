@@ -10,7 +10,7 @@ export type PermissionCode =
   | "session:manage" | "report:view" | "support:create" | "support:manage"
   | "system:configure";
 
-export interface SessionUser {
+interface SessionUser {
   id: string;
   username: string;
   name: string;
@@ -41,6 +41,7 @@ export interface AccountProfile {
   status: "PENDING" | "PENDING_VERIFICATION" | "ACTIVE" | "INACTIVE" | "LOCKED";
   emailVerifiedAt: string | null;
   mfaEnabled: boolean;
+  mfaRecoveryCodesRemaining: number;
   hasPassword: boolean;
   createdAt: string;
 }
