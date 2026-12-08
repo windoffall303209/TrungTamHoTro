@@ -195,6 +195,11 @@ export function MaterialAiTutorPanel({
   const turns = tutorState?.turns ?? [];
   const lastTurnId = turns[turns.length - 1]?.id ?? null;
   const presets = tutorState?.presets.length ? tutorState.presets : DEFAULT_MATERIAL_PRESETS;
+  const quota = tutorState?.quota;
+  const isItemQuotaExhausted = quota ? quota.remainingInItem <= 0 : false;
+  const isDailyQuotaExhausted = quota ? quota.remainingToday <= 0 : false;
+  const isQuotaExhausted = isItemQuotaExhausted || isDailyQuotaExhausted;
+  const isQuotaLow = quota ? !isQuotaExhausted && (quota.remainingInItem <= 2 || quota.remainingToday <= 3) : false;
 
   // Tự động cuộn xuống câu trả lời và cụm câu hỏi mẫu nối tiếp mới nhất.
   useEffect(() => {
@@ -212,6 +217,18 @@ export function MaterialAiTutorPanel({
   // Gửi câu hỏi mẫu (gốc hoặc nối tiếp) hoặc câu hỏi tự nhập tới API hỏi đáp tài liệu.
   const sendQuestion = async (options: { presetKey?: MaterialAiPresetKey; message?: string }) => {
     if (asking) return;
+    if (isQuotaExhausted) {
+      setAskError(
+        isItemQuotaExhausted
+          ? isLecture
+            ? "Bạn đã dùng hết hạn mức lượt hỏi đáp AI cho bài giảng này."
+            : "Bạn đã dùng hết hạn mức lượt hỏi đáp AI cho tài liệu này."
+          : isLecture
+            ? "Bạn đã dùng hết hạn mức hỏi đáp AI bài giảng trong ngày hôm nay."
+            : "Bạn đã dùng hết hạn mức hỏi đáp AI tài liệu trong ngày hôm nay.",
+      );
+      return;
+    }
     if (!options.presetKey) {
       const trimmed = (options.message ?? "").trim();
       if (trimmed.length < 2) {
@@ -251,6 +268,7 @@ export function MaterialAiTutorPanel({
           materialVersion: response.turn.sourceVersion,
           presets: prev?.presets.length ? prev.presets : [...DEFAULT_MATERIAL_PRESETS],
           turns: duplicated ? currentTurns : [...currentTurns, response.turn],
+          quota: response.quota ?? prev?.quota,
         };
       });
     } catch (error) {
@@ -276,7 +294,7 @@ export function MaterialAiTutorPanel({
   const handleInputKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
-      if (!asking && inputText.trim().length >= 2) {
+      if (!asking && !isQuotaExhausted && inputText.trim().length >= 2) {
         void sendQuestion({ message: inputText });
       }
     }
@@ -317,20 +335,36 @@ export function MaterialAiTutorPanel({
     >
       {/* Tiêu đề khung hỏi đáp tài liệu / bài giảng */}
       <div className="border-b border-indigo-100 bg-gradient-to-r from-indigo-50/90 via-blue-50/60 to-white px-3.5 py-2.5 dark:border-indigo-950/80 dark:from-indigo-950/50 dark:via-slate-900 dark:to-[#131520]">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="grid size-7 shrink-0 place-items-center rounded-xl bg-indigo-600 text-white shadow-2xs">
-            <Sparkles size={14} />
-          </span>
-          <div className="min-w-0">
-            <h4 className="truncate text-xs font-extrabold text-slate-900 dark:text-slate-100">
-              {isLecture ? "Trợ lý AI bài giảng" : "Trợ lý AI học liệu"}
-            </h4>
-            <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-              {isLecture
-                ? "Tóm tắt & giải đáp bám sát nội dung bài giảng"
-                : "Trả lời bám sát tài liệu & kèm trích dẫn trang"}
-            </p>
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="grid size-7 shrink-0 place-items-center rounded-xl bg-indigo-600 text-white shadow-2xs">
+              <Sparkles size={14} />
+            </span>
+            <div className="min-w-0">
+              <h4 className="truncate text-xs font-extrabold text-slate-900 dark:text-slate-100">
+                {isLecture ? "Trợ lý AI bài giảng" : "Trợ lý AI học liệu"}
+              </h4>
+              <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                {isLecture
+                  ? "Tóm tắt & giải đáp bám sát nội dung bài giảng"
+                  : "Trả lời bám sát tài liệu & kèm trích dẫn trang"}
+              </p>
+            </div>
           </div>
+          {quota ? (
+            <span
+              title={`Hôm nay còn ${quota.remainingToday}/${quota.maxPerDay} lượt`}
+              className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold tabular-nums ${
+                isQuotaExhausted
+                  ? "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900/70 dark:bg-rose-950/50 dark:text-rose-300"
+                  : isQuotaLow
+                    ? "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/70 dark:bg-amber-950/50 dark:text-amber-300"
+                    : "border-indigo-200/80 bg-white/90 text-indigo-700 dark:border-indigo-900/70 dark:bg-slate-900/80 dark:text-indigo-300"
+              }`}
+            >
+              {`Còn ${quota.remainingInItem}/${quota.maxPerItem} lượt`}
+            </span>
+          ) : null}
         </div>
       </div>
 
@@ -366,7 +400,7 @@ export function MaterialAiTutorPanel({
                 {presets.map((preset) => {
                   const alreadyUsed = turns.some((turn) => turn.presetKey === preset.key);
                   const isPendingThis = asking && pendingPresetKey === preset.key;
-                  const disabled = asking || alreadyUsed;
+                  const disabled = asking || alreadyUsed || isQuotaExhausted;
                   return (
                     <button
                       key={preset.key}
@@ -519,7 +553,7 @@ export function MaterialAiTutorPanel({
                                 {followUps.map((followUp) => {
                                   const alreadyUsed = turns.some((item) => item.presetKey === followUp.key);
                                   const isPendingThis = asking && pendingPresetKey === followUp.key;
-                                  const disabled = asking || alreadyUsed;
+                                  const disabled = asking || alreadyUsed || isQuotaExhausted;
                                   return (
                                     <button
                                       key={followUp.key}
@@ -571,6 +605,21 @@ export function MaterialAiTutorPanel({
             )}
           </div>
 
+          {isQuotaExhausted && !askError ? (
+            <div
+              role="status"
+              className="mx-3 mb-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-800 dark:border-amber-900/70 dark:bg-amber-950/40 dark:text-amber-300"
+            >
+              {isItemQuotaExhausted
+                ? isLecture
+                  ? "Bạn đã dùng hết hạn mức lượt hỏi đáp AI cho bài giảng này."
+                  : "Bạn đã dùng hết hạn mức lượt hỏi đáp AI cho tài liệu này."
+                : isLecture
+                  ? "Bạn đã dùng hết hạn mức hỏi đáp AI bài giảng trong ngày hôm nay."
+                  : "Bạn đã dùng hết hạn mức hỏi đáp AI tài liệu trong ngày hôm nay."}
+            </div>
+          ) : null}
+
           {askError && (
             <div
               role="alert"
@@ -587,7 +636,7 @@ export function MaterialAiTutorPanel({
                 aria-label={isLecture ? "Nhập câu hỏi về bài giảng" : "Nhập câu hỏi về tài liệu"}
                 rows={2}
                 maxLength={1000}
-                disabled={asking}
+                disabled={asking || isQuotaExhausted}
                 value={inputText}
                 onChange={(event) => {
                   setInputText(event.target.value);
@@ -604,7 +653,7 @@ export function MaterialAiTutorPanel({
               <button
                 type="submit"
                 aria-label={isLecture ? "Gửi câu hỏi về bài giảng" : "Gửi câu hỏi về tài liệu"}
-                disabled={asking || inputText.trim().length < 2}
+                disabled={asking || isQuotaExhausted || inputText.trim().length < 2}
                 className="inline-flex h-9 shrink-0 items-center justify-center gap-1 rounded-xl bg-indigo-600 px-3 text-xs font-bold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
               >
                 <Send size={13} />

@@ -22,7 +22,10 @@ function makeSettings(centerName: string): Settings {
     maxFileSizeMb: 10, storageQuotaMb: 100, allowedMimeTypes: [],
     notificationSender: "support@example.com", maintenanceMode: false,
     learnerEmailNotificationsEnabled: false,
-    aiTutorMaxPerQuestion: 3, aiTutorMaxPerExam: 15, version: 1,
+    aiTutorMaxPerQuestion: 3, aiTutorMaxPerExam: 15,
+    aiMaterialQaMaxPerMaterial: 15, aiMaterialQaMaxPerDay: 50,
+    aiLectureQaMaxPerLecture: 15, aiLectureQaMaxPerDay: 50,
+    version: 1,
     updatedAt: "2026-10-31T00:00:00Z", updatedBy: "admin",
   };
 }
@@ -150,5 +153,61 @@ describe("useSettingsModel request lifecycle", () => {
     hook.unmount();
     await act(async () => modelRequests.get("/system/ai-providers/first/models")!.reject(new Error("Unmounted editor")));
     expect(mocks.notify).not.toHaveBeenCalled();
+  });
+
+  it("kiểm tra ràng buộc và gửi đầy đủ 6 hạn mức hỏi đáp AI khi gọi saveAiTutorQuota", async () => {
+    const { result } = renderHook(() => useSettingsModel());
+    await waitFor(() => expect(settingsReads).toBe(1));
+    await act(async () => initial.resolve(makeSettings("Wind EDU")));
+    await waitFor(() => expect(result.current.settings).not.toBeNull());
+
+    // Giá trị vi phạm: hạn mức ngày < hạn mức trên 1 bài giảng -> chặn phía client trước khi gọi API.
+    act(() => {
+      result.current.setSettings({
+        ...result.current.settings!,
+        aiLectureQaMaxPerLecture: 40,
+        aiLectureQaMaxPerDay: 20,
+      });
+    });
+    await act(async () => {
+      await result.current.saveAiTutorQuota();
+    });
+    expect(mocks.notify).toHaveBeenCalledWith(
+      "Giới hạn hỏi đáp AI bài giảng mỗi ngày không được nhỏ hơn giới hạn của một bài giảng.",
+      "error",
+    );
+
+    // Giá trị hợp lệ -> gửi PATCH đầy đủ 6 hạn mức lên máy chủ.
+    const validSettings: Settings = {
+      ...result.current.settings!,
+      aiTutorMaxPerQuestion: 4,
+      aiTutorMaxPerExam: 20,
+      aiMaterialQaMaxPerMaterial: 25,
+      aiMaterialQaMaxPerDay: 80,
+      aiLectureQaMaxPerLecture: 18,
+      aiLectureQaMaxPerDay: 60,
+    };
+    mocks.request.mockImplementationOnce(() => Promise.resolve(validSettings));
+    act(() => {
+      result.current.setSettings(validSettings);
+    });
+    await act(async () => {
+      await result.current.saveAiTutorQuota();
+    });
+    expect(mocks.request).toHaveBeenCalledWith(
+      "/system/settings",
+      expect.objectContaining({
+        method: "PATCH",
+        body: JSON.stringify({
+          aiTutorMaxPerQuestion: 4,
+          aiTutorMaxPerExam: 20,
+          aiMaterialQaMaxPerMaterial: 25,
+          aiMaterialQaMaxPerDay: 80,
+          aiLectureQaMaxPerLecture: 18,
+          aiLectureQaMaxPerDay: 60,
+        }),
+      }),
+    );
+    expect(mocks.notify).toHaveBeenCalledWith("Đã lưu hạn mức hỏi đáp AI.");
   });
 });

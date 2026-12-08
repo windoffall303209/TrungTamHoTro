@@ -820,4 +820,43 @@ describe("AI provider configuration and image scanning", () => {
     expect(result.citations[0]?.text).toContain("[01:20]");
     expect(result.followUpOptions).toHaveLength(3);
   });
+
+  it("ưu tiên cấu hình model LECTURE_QA độc lập và tự kế thừa DOCUMENT_QA khi chưa gán riêng", async () => {
+    const service = new AiProviderService(undefined, config);
+    const gemini = await service.configure(
+      {
+        provider: "GEMINI",
+        model: "gemini-2.5-flash",
+        enabled: true,
+        isDefault: true,
+        apiKey: "gemini-lecture-routing-key",
+      },
+      "usr-admin",
+    );
+
+    await service.configureTask(
+      "DOCUMENT_QA",
+      { providerId: gemini.id, model: "gemini-2.5-flash" },
+      "usr-admin",
+    );
+    await expect(service.resolveLectureQaTask()).resolves.toEqual({
+      providerId: gemini.id,
+      model: "gemini-2.5-flash",
+    });
+
+    await service.configureTask(
+      "LECTURE_QA",
+      { providerId: gemini.id, model: "gemini-2.5-pro" },
+      "usr-admin",
+    );
+    await expect(service.resolveLectureQaTask()).resolves.toEqual({
+      providerId: gemini.id,
+      model: "gemini-2.5-pro",
+    });
+    const configs = await service.getTaskConfigs();
+    expect(configs.LECTURE_QA).toEqual({
+      providerId: gemini.id,
+      model: "gemini-2.5-pro",
+    });
+  });
 });

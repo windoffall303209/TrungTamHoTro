@@ -31,6 +31,7 @@ export type {
   MaterialAiCitationView,
   MaterialAiPresetKey,
   MaterialAiPresetPrompt,
+  MaterialAiQuotaSnapshot,
   MaterialAiRootPresetKey,
   MaterialAiTutorAskResult,
   MaterialAiTutorState,

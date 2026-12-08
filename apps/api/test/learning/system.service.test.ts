@@ -128,4 +128,57 @@ describe("SystemService", () => {
       queueDepth: 0,
     });
   });
+
+  it("xác thực khoảng hợp lệ và ràng buộc liên trường cho hạn mức hỏi đáp AI tài liệu và bài giảng", async () => {
+    const service = new SystemService();
+    const defaults = await service.getSettings();
+    expect(defaults).toMatchObject({
+      aiMaterialQaMaxPerMaterial: 15,
+      aiMaterialQaMaxPerDay: 50,
+      aiLectureQaMaxPerLecture: 15,
+      aiLectureQaMaxPerDay: 50,
+    });
+
+    await expect(
+      service.updateSettings({ aiMaterialQaMaxPerMaterial: 0 }, "usr-admin"),
+    ).rejects.toThrow("mỗi tài liệu");
+    await expect(
+      service.updateSettings({ aiMaterialQaMaxPerDay: 501 }, "usr-admin"),
+    ).rejects.toThrow("tài liệu mỗi ngày");
+    await expect(
+      service.updateSettings(
+        { aiMaterialQaMaxPerMaterial: 30, aiMaterialQaMaxPerDay: 20 },
+        "usr-admin",
+      ),
+    ).rejects.toThrow("nhỏ hơn giới hạn của một tài liệu");
+
+    await expect(
+      service.updateSettings({ aiLectureQaMaxPerLecture: 101 }, "usr-admin"),
+    ).rejects.toThrow("mỗi bài giảng");
+    await expect(
+      service.updateSettings({ aiLectureQaMaxPerDay: 0 }, "usr-admin"),
+    ).rejects.toThrow("bài giảng mỗi ngày");
+    await expect(
+      service.updateSettings(
+        { aiLectureQaMaxPerLecture: 25, aiLectureQaMaxPerDay: 10 },
+        "usr-admin",
+      ),
+    ).rejects.toThrow("nhỏ hơn giới hạn của một bài giảng");
+
+    const updated = await service.updateSettings(
+      {
+        aiMaterialQaMaxPerMaterial: 20,
+        aiMaterialQaMaxPerDay: 80,
+        aiLectureQaMaxPerLecture: 12,
+        aiLectureQaMaxPerDay: 40,
+      },
+      "usr-admin",
+    );
+    expect(updated).toMatchObject({
+      aiMaterialQaMaxPerMaterial: 20,
+      aiMaterialQaMaxPerDay: 80,
+      aiLectureQaMaxPerLecture: 12,
+      aiLectureQaMaxPerDay: 40,
+    });
+  });
 });

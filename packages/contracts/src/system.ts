@@ -12,6 +12,10 @@ export interface SystemSettings {
   learnerEmailNotificationsEnabled: boolean;
   aiTutorMaxPerQuestion: number;
   aiTutorMaxPerExam: number;
+  aiMaterialQaMaxPerMaterial: number;
+  aiMaterialQaMaxPerDay: number;
+  aiLectureQaMaxPerLecture: number;
+  aiLectureQaMaxPerDay: number;
   version: number;
   updatedBy: string;
   updatedAt: IsoDateTimeString;
@@ -182,6 +186,7 @@ export interface AiCallMetric {
     | "GENERATE_EXAM"
     | "DOCUMENT_CONTEXT"
     | "DOCUMENT_QA"
+    | "LECTURE_QA"
     | "STUDY_GUIDE"
     | "GRADING_ASSIST"
     | "TUTOR_ASSIST"

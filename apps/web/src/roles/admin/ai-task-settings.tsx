@@ -22,13 +22,14 @@ import {
   ScanLine,
   Sparkles,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 
 type Task =
   | "SCAN_IMAGE"
   | "GENERATE_EXAM"
   | "DOCUMENT_CONTEXT"
   | "DOCUMENT_QA"
+  | "LECTURE_QA"
   | "GRADING_ASSIST"
   | "TUTOR_ASSIST";
 
@@ -50,7 +51,29 @@ interface TaskDefinition {
   label: string;
   scopeBadge: string;
   description: string;
-  icon: typeof ScanLine;
+  icon: ComponentType<{ size?: number }>;
+}
+
+/** Biểu tượng màn hình bài giảng nội tuyến giúp tránh phát sinh chunk icon mới khi HMR. */
+function LectureQaIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect width="20" height="14" x="2" y="3" rx="2" />
+      <polygon points="10 7.5 15 10 10 12.5 10 7.5" />
+      <path d="M8 21h8" />
+      <path d="M12 17v4" />
+    </svg>
+  );
 }
 
 const EXAM_AND_TUTOR_TASKS: ReadonlyArray<TaskDefinition> = [
@@ -75,7 +98,7 @@ const EXAM_AND_TUTOR_TASKS: ReadonlyArray<TaskDefinition> = [
     label: "Gia sư dẫn dắt bài tập",
     scopeBadge: "Hỏi đáp Socratic",
     description:
-      "Dẫn dắt tư duy từng bước theo câu hỏi trong đề được giảng viên bật hỏi đáp AI, không tiết lộ đáp án đúng. Nếu để trống sẽ kế thừa model Hỏi đáp tài liệu hoặc provider mặc định.",
+      "Dẫn dắt tư duy từng bước theo câu hỏi và cây gợi ý nối tiếp trong đề được giảng viên bật hỏi đáp AI, không tiết lộ đáp án đúng. Nếu để trống sẽ kế thừa model Hỏi đáp tài liệu hoặc provider mặc định.",
     icon: GraduationCap,
   },
 ];
@@ -94,8 +117,16 @@ const DOCUMENT_AND_GRADING_TASKS: ReadonlyArray<TaskDefinition> = [
     label: "Hỏi đáp tài liệu",
     scopeBadge: "Trợ lý học liệu",
     description:
-      "Trả lời câu hỏi chuyên môn của giảng viên và học viên dựa trên ngữ cảnh trích dẫn từ kho học liệu.",
+      "Trả lời câu hỏi và tạo cây gợi ý nối tiếp có cache CSDL dựa trên tài liệu PDF, DOCX, văn bản và hình ảnh trong kho học liệu.",
     icon: BookOpen,
+  },
+  {
+    task: "LECTURE_QA",
+    label: "Hỏi đáp bài giảng",
+    scopeBadge: "Video, Slide & Bài giảng",
+    description:
+      "Trả lời câu hỏi và tạo cây gợi ý nối tiếp trên bài giảng YouTube, slide PowerPoint (.pptx), video/âm thanh và tài liệu bài giảng. Video/âm thanh cần Gemini; nếu để trống sẽ kế thừa model Hỏi đáp tài liệu.",
+    icon: LectureQaIcon,
   },
   {
     task: "GRADING_ASSIST",
@@ -117,6 +148,7 @@ function filterEligibleProviders(providers: Provider[], task: Task): Provider[] 
         ? item.provider === "GEMINI"
         : task === "SCAN_IMAGE" ||
           task === "DOCUMENT_QA" ||
+          task === "LECTURE_QA" ||
           task === "GRADING_ASSIST" ||
           task === "TUTOR_ASSIST" ||
           ["GEMINI", "OPENAI", "CUSTOM"].includes(item.provider)),

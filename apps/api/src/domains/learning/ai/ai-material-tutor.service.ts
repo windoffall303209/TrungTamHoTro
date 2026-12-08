@@ -25,6 +25,8 @@ import {
   type ExamLanguage,
   type RawTutorFollowUpOption,
 } from "../../system/ai/ai-provider.service.js";
+import { SystemService } from "../../system/core/system.service.js";
+import { defaultSettings } from "../../system/core/system.shared.js";
 import { ContentMaterialService } from "../content/content-material.service.js";
 import { id } from "../core/learning.shared.js";
 import type {
@@ -32,6 +34,7 @@ import type {
   MaterialAiCitationView,
   MaterialAiPresetKey,
   MaterialAiPresetPrompt,
+  MaterialAiQuotaSnapshot,
   MaterialAiRootPresetKey,
   MaterialAiTutorAskResult,
   MaterialAiTutorState,
@@ -115,6 +118,36 @@ interface MemoryMaterialPresetNode {
 
 interface MemoryMaterialChatTurn extends MaterialAiTutorTurn {
   ownerId: string;
+  isLecture: boolean;
+}
+
+// Xác định một bản ghi học liệu thuộc loại Bài giảng (video/audio/liên kết bài giảng/tag bài giảng) hay Tài liệu thường.
+export function isLectureMaterialRecord(
+  material: Pick<LearningMaterial, "mimeType" | "tags">,
+): boolean {
+  const mime = (material.mimeType || "").trim().toLowerCase();
+  if (mime === "text/uri-list" || mime.startsWith("video/") || mime.startsWith("audio/")) {
+    return true;
+  }
+  const tags = Array.isArray(material.tags) ? material.tags : [];
+  return tags.some((tag) => typeof tag === "string" && /lecture|video|bài giảng/i.test(tag));
+}
+
+// Tổng hợp số liệu hạn mức còn lại trên từng tài liệu/bài giảng và theo ngày cho người dùng hiện tại.
+function buildMaterialQuotaSnapshot(
+  usedInItem: number,
+  maxPerItem: number,
+  usedToday: number,
+  maxPerDay: number,
+): MaterialAiQuotaSnapshot {
+  return {
+    usedInItem,
+    maxPerItem,
+    remainingInItem: Math.max(0, maxPerItem - usedInItem),
+    usedToday,
+    maxPerDay,
+    remainingToday: Math.max(0, maxPerDay - usedToday),
+  };
 }
 
 interface ParsedMaterialPresetChain {
@@ -626,17 +659,20 @@ export class AiMaterialTutorService {
     private readonly ai: AiProviderService,
     @Optional() private readonly prisma?: PrismaService,
     @Optional() extractions?: AiDocumentExtractionStore,
+    @Optional() private readonly system?: SystemService,
   ) {
     this.extractions = extractions ?? new AiDocumentExtractionStore(prisma);
   }
 
-  /** Đọc trạng thái hỗ trợ AI, bộ câu hỏi mẫu gốc và lịch sử hội thoại theo phiên bản hiện tại của tài liệu. */
+  /** Đọc trạng thái hỗ trợ AI, hạn mức còn lại, bộ câu hỏi mẫu gốc và lịch sử hội thoại theo phiên bản hiện tại của tài liệu/bài giảng. */
   async getMaterialTutorState(
     materialId: string,
     actorId: string,
     role: string,
   ): Promise<MaterialAiTutorState> {
     const material = await this.requireAccessibleMaterial(materialId, actorId, role);
+    const isLecture = isLectureMaterialRecord(material);
+    const limits = await this.resolveQuotaLimits(isLecture);
     const support = this.evaluateMaterialSupport(material);
     if (!support.supported) {
       return {
@@ -645,6 +681,7 @@ export class AiMaterialTutorService {
         materialVersion: material.version,
         presets: [],
         turns: [],
+        quota: buildMaterialQuotaSnapshot(0, limits.maxPerItem, 0, limits.maxPerDay),
       };
     }
 
@@ -652,6 +689,7 @@ export class AiMaterialTutorService {
       await this.learning.createMaterialAccess(materialId, role, "PREVIEW", actorId);
     }
     const turns = await this.loadUserChatTurns(actorId, materialId, material.version);
+    const usedToday = await this.countUserDailyTurns(actorId, isLecture);
     if (material.mimeType !== "text/uri-list") {
       await this.learning.createMaterialAccess(materialId, role, "PREVIEW", actorId);
     } else {
@@ -663,10 +701,11 @@ export class AiMaterialTutorService {
       materialVersion: material.version,
       presets: [...MATERIAL_AI_PRESETS],
       turns,
+      quota: buildMaterialQuotaSnapshot(turns.length, limits.maxPerItem, usedToday, limits.maxPerDay),
     };
   }
 
-  /** Xử lý lượt hỏi câu hỏi mẫu (gốc hoặc nối tiếp) có cache DB dùng chung hoặc câu hỏi tự nhập của người học/giảng viên. */
+  /** Xử lý lượt hỏi câu hỏi mẫu (gốc hoặc nối tiếp) có cache DB dùng chung hoặc câu hỏi tự nhập kèm kiểm soát hạn mức 2 tầng. */
   async askMaterialTutor(
     materialId: string,
     actorId: string,
@@ -695,11 +734,15 @@ export class AiMaterialTutorService {
       );
     }
 
+    const isLecture = isLectureMaterialRecord(material);
+    const limits = await this.resolveQuotaLimits(isLecture);
+
     const isExternalLink = material.mimeType === "text/uri-list";
     if (!isExternalLink) {
       await this.learning.createMaterialAccess(materialId, role, "PREVIEW", actorId);
     }
     const existingTurns = await this.loadUserChatTurns(actorId, materialId, material.version);
+    const usedToday = await this.countUserDailyTurns(actorId, isLecture);
 
     // Nếu người dùng bấm lại đúng nút câu hỏi mẫu đã hỏi trên phiên bản tài liệu này thì trả lại ngay không ghi trùng.
     if (requestedPresetKey) {
@@ -708,8 +751,26 @@ export class AiMaterialTutorService {
         if (!isExternalLink) {
           await this.learning.createMaterialAccess(materialId, role, "PREVIEW", actorId);
         }
-        return { turn: existingPresetTurn };
+        return {
+          turn: existingPresetTurn,
+          quota: buildMaterialQuotaSnapshot(existingTurns.length, limits.maxPerItem, usedToday, limits.maxPerDay),
+        };
       }
+    }
+
+    if (existingTurns.length >= limits.maxPerItem) {
+      throw new ForbiddenException(
+        isLecture
+          ? `Bạn đã dùng hết hạn mức ${limits.maxPerItem} lượt hỏi đáp AI cho bài giảng này.`
+          : `Bạn đã dùng hết hạn mức ${limits.maxPerItem} lượt hỏi đáp AI cho tài liệu này.`,
+      );
+    }
+    if (usedToday >= limits.maxPerDay) {
+      throw new ForbiddenException(
+        isLecture
+          ? `Bạn đã dùng hết hạn mức ${limits.maxPerDay} lượt hỏi đáp AI bài giảng trong ngày hôm nay.`
+          : `Bạn đã dùng hết hạn mức ${limits.maxPerDay} lượt hỏi đáp AI tài liệu trong ngày hôm nay.`,
+      );
     }
 
     const language: ExamLanguage = input.language ?? "VI";
@@ -731,6 +792,7 @@ export class AiMaterialTutorService {
       ownerId: actorId,
       materialId: material.id,
       sourceVersion: material.version,
+      isLecture,
       presetKey: requestedPresetKey ?? null,
       userPrompt: resolved.userPrompt,
       payload: resolved.payload,
@@ -739,7 +801,15 @@ export class AiMaterialTutorService {
       language,
     });
 
-    return { turn: savedTurn };
+    return {
+      turn: savedTurn,
+      quota: buildMaterialQuotaSnapshot(
+        existingTurns.length + 1,
+        limits.maxPerItem,
+        usedToday + 1,
+        limits.maxPerDay,
+      ),
+    };
   }
 
   /** Kiểm tra nguồn bài giảng (YouTube/tệp) và dung lượng tối đa 12 MB trước khi cho phép hỏi đáp AI. */
@@ -1177,7 +1247,14 @@ export class AiMaterialTutorService {
     followUpOptions: RawTutorFollowUpOption[];
     model?: string;
   }> {
-    await this.ai.resolveTask("DOCUMENT_QA");
+    const targetTask: "DOCUMENT_QA" | "LECTURE_QA" = isLectureMaterialRecord(material)
+      ? "LECTURE_QA"
+      : "DOCUMENT_QA";
+    if (targetTask === "LECTURE_QA" && typeof this.ai.resolveLectureQaTask === "function") {
+      await this.ai.resolveLectureQaTask();
+    } else {
+      await this.ai.resolveTask("DOCUMENT_QA");
+    }
     const canDirectFileQa = typeof this.ai.answerDirectDocumentFile === "function";
     const youtubeUrl = extractCanonicalYoutubeWatchUrl(material);
     if (youtubeUrl) {
@@ -1191,6 +1268,7 @@ export class AiMaterialTutorService {
         question: query,
         history,
         language,
+        task: targetTask,
       });
     }
 
@@ -1229,6 +1307,7 @@ export class AiMaterialTutorService {
         question: query,
         history,
         language,
+        task: targetTask,
       });
     }
 
@@ -1252,6 +1331,7 @@ export class AiMaterialTutorService {
         history,
         maxPageHint: estimatedPages,
         language,
+        task: targetTask,
       });
     }
 
@@ -1269,6 +1349,7 @@ export class AiMaterialTutorService {
         chunks,
         history,
         language,
+        task: targetTask,
       });
     } catch (error) {
       const status =
@@ -1292,6 +1373,7 @@ export class AiMaterialTutorService {
         history,
         ...(estimatedPages > 0 ? { maxPageHint: estimatedPages } : {}),
         language,
+        task: targetTask,
       });
     }
   }
@@ -1399,11 +1481,12 @@ export class AiMaterialTutorService {
     return selectMaterialQaChunks(query, history, allChunks);
   }
 
-  /** Lưu lượt hội thoại hỏi đáp tài liệu của người dùng hiện tại vào ai_document_answers (entryKind = CHAT_TURN). */
+  /** Lưu lượt hội thoại hỏi đáp tài liệu/bài giảng của người dùng hiện tại vào ai_document_answers (entryKind = CHAT_TURN). */
   private async persistUserChatTurn(params: {
     ownerId: string;
     materialId: string;
     sourceVersion: number;
+    isLecture: boolean;
     presetKey: MaterialAiPresetKey | null;
     userPrompt: string;
     payload: StoredMaterialAnswerPayload;
@@ -1453,6 +1536,7 @@ export class AiMaterialTutorService {
     const memTurn: MemoryMaterialChatTurn = {
       id: turnId,
       ownerId: params.ownerId,
+      isLecture: params.isLecture,
       materialId: params.materialId,
       sourceVersion: params.sourceVersion,
       presetKey: params.presetKey,
@@ -1466,8 +1550,9 @@ export class AiMaterialTutorService {
       createdAt: new Date().toISOString(),
     };
     this.memoryChatTurns.push(memTurn);
-    const { ownerId: _ignored, ...publicTurn } = memTurn;
+    const { ownerId: _ignored, isLecture: _ignoredLecture, ...publicTurn } = memTurn;
     void _ignored;
+    void _ignoredLecture;
     return publicTurn;
   }
 
@@ -1519,10 +1604,91 @@ export class AiMaterialTutorService {
           item.materialId === materialId &&
           item.sourceVersion === sourceVersion,
       )
-      .map(({ ownerId: _unused, ...turn }) => {
+      .map(({ ownerId: _unused, isLecture: _unusedLecture, ...turn }) => {
         void _unused;
+        void _unusedLecture;
         return structuredClone(turn);
       });
+  }
+
+  /** Đọc hạn mức hỏi đáp AI hiện hành do quản trị viên cấu hình cho Tài liệu hoặc Bài giảng. */
+  private async resolveQuotaLimits(
+    isLecture: boolean,
+  ): Promise<{ maxPerItem: number; maxPerDay: number }> {
+    const settings = this.system ? await this.system.getSettings() : defaultSettings();
+    return isLecture
+      ? {
+          maxPerItem: settings.aiLectureQaMaxPerLecture,
+          maxPerDay: settings.aiLectureQaMaxPerDay,
+        }
+      : {
+          maxPerItem: settings.aiMaterialQaMaxPerMaterial,
+          maxPerDay: settings.aiMaterialQaMaxPerDay,
+        };
+  }
+
+  /** Đếm số lượt hỏi đáp AI (Tài liệu hoặc Bài giảng) người dùng đã thực hiện trong ngày hôm nay để áp dụng hạn mức ngày. */
+  private async countUserDailyTurns(ownerId: string, isLecture: boolean): Promise<number> {
+    const dayStart = new Date();
+    dayStart.setHours(0, 0, 0, 0);
+    const db = this.database();
+    if (db) {
+      const rows = await db.aiDocumentAnswer.findMany({
+        where: {
+          ownerId,
+          entryKind: "CHAT_TURN",
+          state: "READY",
+          createdAt: { gte: dayStart },
+        },
+        select: { materialId: true },
+        take: 1_000,
+      });
+      if (!rows.length) return 0;
+      const materialDelegate = (
+        db as unknown as {
+          material?: {
+            findMany?: (args: {
+              where: { id: { in: string[] } };
+              select: { id: true; mimeType: true; tags: true };
+            }) => Promise<Array<{ id: string; mimeType: string; tags: unknown }>>;
+          };
+        }
+      ).material;
+      if (!materialDelegate || typeof materialDelegate.findMany !== "function") {
+        return rows.length;
+      }
+      const distinctIds = [
+        ...new Set(
+          rows
+            .map((row) => row.materialId)
+            .filter((value): value is string => typeof value === "string" && Boolean(value)),
+        ),
+      ];
+      if (!distinctIds.length) return 0;
+      const materials = await materialDelegate.findMany({
+        where: { id: { in: distinctIds } },
+        select: { id: true, mimeType: true, tags: true },
+      });
+      const lectureFlagById = new Map<string, boolean>();
+      for (const item of materials) {
+        const parsedTags = Array.isArray(item.tags)
+          ? item.tags.filter((tag): tag is string => typeof tag === "string")
+          : [];
+        lectureFlagById.set(
+          item.id,
+          isLectureMaterialRecord({ mimeType: item.mimeType, tags: parsedTags }),
+        );
+      }
+      return rows.filter((row) => Boolean(row.materialId && lectureFlagById.get(row.materialId) === isLecture)).length;
+    }
+
+    const dayStartMs = dayStart.getTime();
+    return this.memoryChatTurns.filter(
+      (item) =>
+        item.ownerId === ownerId &&
+        item.isLecture === isLecture &&
+        Date.parse(item.createdAt) >= dayStartMs,
+    ).length;
   }
 
   /** Xác nhận quyền xem tài liệu/bài giảng và trạng thái không bị cách ly của người dùng hiện tại. */

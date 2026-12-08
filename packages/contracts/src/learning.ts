@@ -177,6 +177,16 @@ export interface MaterialAiTutorTurn {
   createdAt: IsoDateTimeString;
 }
 
+/** Thống kê hạn mức hỏi đáp AI còn lại trên tài liệu hoặc bài giảng hiện tại và trong ngày. */
+export interface MaterialAiQuotaSnapshot {
+  usedInItem: number;
+  maxPerItem: number;
+  remainingInItem: number;
+  usedToday: number;
+  maxPerDay: number;
+  remainingToday: number;
+}
+
 /** Trạng thái hội thoại hỏi đáp AI, khả năng hỗ trợ định dạng và các câu hỏi mẫu của tài liệu đang mở. */
 export interface MaterialAiTutorState {
   supported: boolean;
@@ -184,11 +194,13 @@ export interface MaterialAiTutorState {
   materialVersion: number;
   presets: MaterialAiPresetPrompt[];
   turns: MaterialAiTutorTurn[];
+  quota?: MaterialAiQuotaSnapshot;
 }
 
 /** Kết quả trả về ngay sau một lượt hỏi đáp AI trên tài liệu. */
 export interface MaterialAiTutorAskResult {
   turn: MaterialAiTutorTurn;
+  quota?: MaterialAiQuotaSnapshot;
 }
 
 export interface ForumTopic {

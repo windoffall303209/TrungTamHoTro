@@ -19,6 +19,7 @@ import {
 import type { ContentMaterialService } from "../../src/domains/learning/content/content-material.service.js";
 import type { LearningMaterial } from "../../src/domains/learning/core/learning.types.js";
 import type { AiProviderService } from "../../src/domains/system/ai/ai-provider.service.js";
+import { SystemService } from "../../src/domains/system/core/system.service.js";
 
 interface SimulatedAnswerRow {
   id: string;
@@ -701,5 +702,130 @@ describe("AiMaterialTutorService - Hỏi đáp tài liệu đa lượt trên b�
     });
     expect(ai.answerDirectDocumentFile).toHaveBeenCalledTimes(2);
     expect(mp4Turn.turn.insufficientContext).toBe(false);
+  });
+
+  it("định tuyến riêng tác vụ LECTURE_QA cho bài giảng và áp dụng hạn mức hỏi đáp AI theo từng mục và theo ngày", async () => {
+    const system = new SystemService();
+    await system.updateSettings(
+      {
+        aiMaterialQaMaxPerMaterial: 1,
+        aiMaterialQaMaxPerDay: 2,
+        aiLectureQaMaxPerLecture: 2,
+        aiLectureQaMaxPerDay: 2,
+      },
+      "usr-admin",
+    );
+
+    const materialA = buildMaterial({
+      id: "mat-quota-a",
+      classId: "cls-quota",
+      name: "Tai-lieu-A.txt",
+      mimeType: "text/plain",
+      sizeBytes: 128,
+      tags: ["MATERIAL"],
+    });
+    const lectureA = buildMaterial({
+      id: "lec-quota-a",
+      classId: "cls-quota",
+      name: "Bai-giang-A.txt",
+      mimeType: "text/plain",
+      sizeBytes: 128,
+      tags: ["LECTURE"],
+    });
+    const lectureB = buildMaterial({
+      id: "lec-quota-b",
+      classId: "cls-quota",
+      name: "Bai-giang-B.txt",
+      mimeType: "text/plain",
+      sizeBytes: 128,
+      tags: ["LECTURE"],
+    });
+
+    const byId = new Map<string, LearningMaterial>([
+      [materialA.id, materialA],
+      [lectureA.id, lectureA],
+      [lectureB.id, lectureB],
+    ]);
+
+    const learning = {
+      listMaterials: vi
+        .fn()
+        .mockImplementation((_role: string, _q?: string, _actor?: string, _p?: number, targetId?: string) => {
+          const found = targetId ? byId.get(targetId) : undefined;
+          return Promise.resolve(found ? [found] : []);
+        }),
+      createMaterialAccess: vi
+        .fn()
+        .mockResolvedValue({ url: "/materials/preview?expires=9999999999&signature=sig" }),
+      readMaterialDownload: vi.fn().mockImplementation((id: string) =>
+        Promise.resolve({
+          buffer: Buffer.from(`Nội dung học tập của ${id}: định lý cơ bản và ví dụ minh họa.`, "utf8"),
+          mimeType: "text/plain",
+          fileName: byId.get(id)?.name ?? "file.txt",
+        }),
+      ),
+    } as unknown as ContentMaterialService;
+
+    const resolveTaskMock = vi.fn().mockResolvedValue({ providerId: "prov-doc", model: "doc-model" });
+    const resolveLectureQaTaskMock = vi.fn().mockResolvedValue({ providerId: "prov-lec", model: "lec-model" });
+    const answerMaterialConversationMock = vi.fn().mockResolvedValue({
+      answer: "Câu trả lời bám sát nội dung.",
+      insufficientContext: false,
+      citations: [{ id: "c1", page: 1, text: "Định lý cơ bản và ví dụ minh họa." }],
+      followUpOptions: [],
+      model: "mock-model",
+    });
+    const ai = {
+      resolveTask: resolveTaskMock,
+      resolveLectureQaTask: resolveLectureQaTaskMock,
+      answerMaterialConversation: answerMaterialConversationMock,
+    } as unknown as AiProviderService;
+
+    const service = new AiMaterialTutorService(learning, ai, undefined, undefined, system);
+
+    // 1. Tài liệu: giới hạn 1 lượt/tài liệu -> lượt 1 thành công và trả quota còn 0/1, lượt 2 bị chặn ForbiddenException.
+    const matState = await service.getMaterialTutorState(materialA.id, "learner-quota", "LEARNER");
+    expect(matState.quota).toEqual({
+      usedInItem: 0,
+      maxPerItem: 1,
+      remainingInItem: 1,
+      usedToday: 0,
+      maxPerDay: 2,
+      remainingToday: 2,
+    });
+    const matTurn1 = await service.askMaterialTutor(materialA.id, "learner-quota", "LEARNER", {
+      message: "Tóm tắt ngắn gọn tài liệu A giúp tôi.",
+    });
+    expect(resolveTaskMock).toHaveBeenCalledWith("DOCUMENT_QA");
+    expect(answerMaterialConversationMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ task: "DOCUMENT_QA" }),
+    );
+    expect(matTurn1.quota?.remainingInItem).toBe(0);
+    await expect(
+      service.askMaterialTutor(materialA.id, "learner-quota", "LEARNER", {
+        message: "Hỏi thêm lượt thứ 2 trên cùng tài liệu A.",
+      }),
+    ).rejects.toThrow(ForbiddenException);
+
+    // 2. Bài giảng: gọi resolveLectureQaTask + task "LECTURE_QA", tách biệt quota ngày với tài liệu (2 lượt/ngày).
+    await service.askMaterialTutor(lectureA.id, "learner-quota", "LEARNER", {
+      message: "Tóm tắt bài giảng A.",
+    });
+    expect(resolveLectureQaTaskMock).toHaveBeenCalled();
+    expect(answerMaterialConversationMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ task: "LECTURE_QA" }),
+    );
+    const lecTurn2 = await service.askMaterialTutor(lectureB.id, "learner-quota", "LEARNER", {
+      message: "Tóm tắt bài giảng B.",
+    });
+    expect(lecTurn2.quota?.usedToday).toBe(2);
+    expect(lecTurn2.quota?.remainingToday).toBe(0);
+
+    // Lượt bài giảng thứ 3 trong ngày (trên bài giảng B vẫn còn hạn mức riêng 1/2) bị chặn bởi hạn mức ngày.
+    await expect(
+      service.askMaterialTutor(lectureB.id, "learner-quota", "LEARNER", {
+        message: "Hỏi thêm một câu nữa cho bài giảng B.",
+      }),
+    ).rejects.toThrow("trong ngày hôm nay");
   });
 });
