@@ -19,7 +19,6 @@ export function mapTopic(
     isLocked: row.isLocked,
     status: row.status === "PUBLISHED" ? "VISIBLE" : "HIDDEN",
     createdAt: row.createdAt.toISOString(),
-    editedAt: row.editedAt?.toISOString(),
   };
 }
 
@@ -51,50 +50,6 @@ export function mapPost(
   };
 }
 
-<<<<<<< HEAD:apps/api/src/learning/operations/learning-engagement-mapping.ts
-/** Ánh xạ báo cáo nội dung và lịch sử moderation action tùy relation. */
-export function mapReport(
-  row:
-    | Prisma.ContentReportGetPayload<Record<string, never>>
-    | ContentReportWithActions,
-): ContentReport {
-  if (row.targetType !== "TOPIC" && row.targetType !== "POST")
-    throw new BadRequestException("Loại nội dung báo cáo không hợp lệ.");
-  return {
-    id: row.id,
-    targetType: row.targetType,
-    targetId: row.targetId,
-    reporterId: row.reporterId,
-    targetAuthorId: row.targetAuthorId ?? undefined,
-    reason: row.reason,
-    details: row.details,
-    status: row.status,
-    resolution: row.resolution ?? undefined,
-    assignedToId: row.assignedToId ?? undefined,
-    escalationLevel: row.escalationLevel,
-    resolvedAt: row.resolvedAt?.toISOString(),
-    appealReason: row.appealReason ?? undefined,
-    appealedAt: row.appealedAt?.toISOString(),
-    createdAt: row.createdAt.toISOString(),
-    updatedAt: row.updatedAt.toISOString(),
-    actions:
-      "actions" in row
-        ? row.actions.map((action) => ({
-            id: action.id,
-            reportId: action.reportId,
-            actorId: action.actorId,
-            action: action.action as ModerationActionRecord["action"],
-            reason: action.reason,
-            previousStatus: action.previousStatus,
-            nextStatus: action.nextStatus,
-            createdAt: action.createdAt.toISOString(),
-          }))
-        : [],
-  };
-}
-
-=======
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5:apps/api/src/domains/learning/operations/engagement/learning-engagement-mapping.ts
 /** Ánh xạ biện pháp can thiệp tiến độ sang kiểu ngày ISO. */
 export function mapProgressIntervention(
   serviceContext: LearningServiceContext,

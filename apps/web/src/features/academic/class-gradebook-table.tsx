@@ -1,11 +1,22 @@
 "use client";
 
-import type { GradebookAssessmentColumn, GradebookRow } from "@/lib/learning-types";
+import type {
+  GradebookAssessmentCell,
+  GradebookAssessmentColumn,
+  GradebookResponse,
+  GradebookRow,
+} from "@/lib/learning-types";
 import { getScoreColorClass } from "@/roles/instructor/class/instructor-class-workspace.helpers";
 import { UserAvatar } from "@/shared/ui/user-avatar";
 
+export interface GradebookCellSelection {
+  row: GradebookRow;
+  assessment: GradebookAssessmentColumn;
+  cell: GradebookAssessmentCell;
+}
+
 /** Gom danh sách cột bài kiểm tra từ dữ liệu bảng điểm để hiển thị cố định 20/15/65 (tối đa 7 cột nhìn thấy). */
-function resolveAssessmentColumns(rows: GradebookRow[]): GradebookAssessmentColumn[] {
+export function resolveAssessmentColumns(rows: GradebookRow[]): GradebookAssessmentColumn[] {
   const columns: GradebookAssessmentColumn[] = [];
   const seen = new Set<string>();
   for (const row of rows) {
@@ -16,6 +27,24 @@ function resolveAssessmentColumns(rows: GradebookRow[]): GradebookAssessmentColu
     }
   }
   return columns;
+}
+
+/** Chuẩn hóa cả payload sổ điểm gọn mới ({ assessments, rows }) lẫn dạng mảng cũ (GradebookRow[]) thành một cấu trúc đồng nhất. */
+export function normalizeGradebookResponse(
+  payload: GradebookResponse | GradebookRow[],
+): GradebookResponse {
+  if (Array.isArray(payload)) {
+    return {
+      assessments: resolveAssessmentColumns(payload),
+      rows: payload,
+    };
+  }
+  const rows = Array.isArray(payload?.rows) ? payload.rows : [];
+  const assessments =
+    Array.isArray(payload?.assessments) && payload.assessments.length > 0
+      ? payload.assessments
+      : resolveAssessmentColumns(rows);
+  return { assessments, rows };
 }
 
 /** Tính điểm trung bình thang 10 cho cột Trung bình cố định 15%. */
@@ -29,14 +58,21 @@ function computeRowAverage(row: GradebookRow): number | null {
 /** Bảng điểm chia 2 phần cố định trái (Học sinh 20%, Trung bình 15%) và vùng bài kiểm tra 65% kéo ngang nếu > 7 bài. */
 export function ClassGradebookTable({
   rows,
+  assessments: assessmentsProp,
   loading = false,
   emptyMessage = "Chưa có dữ liệu bảng điểm.",
+  onSelectCell,
 }: {
   rows: GradebookRow[];
+  assessments?: GradebookAssessmentColumn[];
   loading?: boolean;
   emptyMessage?: string;
+  onSelectCell?: (selection: GradebookCellSelection) => void;
 }) {
-  const assessments = resolveAssessmentColumns(rows);
+  const assessments =
+    assessmentsProp && assessmentsProp.length > 0
+      ? assessmentsProp
+      : resolveAssessmentColumns(rows);
   const hasStructuredAssessments = assessments.length > 0;
   const totalAssessments = assessments.length;
   const visibleSlots = Math.min(Math.max(1, totalAssessments), 7);
@@ -194,22 +230,42 @@ export function ClassGradebookTable({
                         );
                       }
                       if (cell.status === "GRADED" && typeof cell.score === "number") {
+                        const clickable = Boolean(
+                          onSelectCell && (cell.submissionId || cell.attemptId),
+                        );
+                        const scoreTitle = [
+                          (cell.attemptCount ?? 0) > 1
+                            ? `Điểm cao nhất trong ${cell.attemptCount} lần làm bài`
+                            : "",
+                          clickable ? "Nhấn để xem chi tiết bài làm" : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" · ");
                         return (
                           <td
                             key={col.id}
                             className="px-2.5 py-3 text-center border-r last:border-r-0 border-slate-100 dark:border-slate-800/60"
                             style={assessmentColStyle}
-                            title={
-                              (cell.attemptCount ?? 0) > 1
-                                ? `Điểm cao nhất trong ${cell.attemptCount} lần làm bài`
-                                : undefined
-                            }
+                            title={scoreTitle || undefined}
                           >
-                            <span
-                              className={`inline-flex rounded-full px-2 py-0.5 border font-bold tabular-nums ${getScoreColorClass(cell.score, cell.maxScore)}`}
-                            >
-                              {cell.score}
-                            </span>
+                            {clickable ? (
+                              <button
+                                type="button"
+                                aria-label={`Xem chi tiết ${col.title} của ${row.learnerName}`}
+                                onClick={() =>
+                                  onSelectCell?.({ row, assessment: col, cell })
+                                }
+                                className={`inline-flex rounded-full px-2.5 py-0.5 border font-bold tabular-nums transition-all cursor-pointer hover:scale-105 hover:ring-2 hover:ring-blue-400/60 ${getScoreColorClass(cell.score, cell.maxScore ?? col.maxScore)}`}
+                              >
+                                {cell.score}
+                              </button>
+                            ) : (
+                              <span
+                                className={`inline-flex rounded-full px-2 py-0.5 border font-bold tabular-nums ${getScoreColorClass(cell.score, cell.maxScore ?? col.maxScore)}`}
+                              >
+                                {cell.score}
+                              </span>
+                            )}
                             {(cell.attemptCount ?? 0) > 1 && (
                               <span className="mt-0.5 block text-[9px] font-medium text-slate-400">
                                 Cao nhất ({cell.attemptCount} lượt)
@@ -219,15 +275,32 @@ export function ClassGradebookTable({
                         );
                       }
                       if (cell.status === "AWAITING_GRADE") {
+                        const clickable = Boolean(
+                          onSelectCell && (cell.submissionId || cell.attemptId),
+                        );
                         return (
                           <td
                             key={col.id}
                             className="px-2.5 py-3 text-center border-r last:border-r-0 border-slate-100 dark:border-slate-800/60"
                             style={assessmentColStyle}
+                            title={clickable ? "Nhấn để chấm bài đang chờ chấm" : undefined}
                           >
-                            <span className="inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
-                              Chờ chấm
-                            </span>
+                            {clickable ? (
+                              <button
+                                type="button"
+                                aria-label={`Chấm bài ${col.title} của ${row.learnerName}`}
+                                onClick={() =>
+                                  onSelectCell?.({ row, assessment: col, cell })
+                                }
+                                className="inline-flex rounded-full bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold text-amber-700 ring-1 ring-amber-200/80 transition-all cursor-pointer hover:bg-amber-100 hover:ring-2 hover:ring-amber-400 dark:bg-amber-950/50 dark:text-amber-300 dark:ring-amber-800"
+                              >
+                                Chờ chấm
+                              </button>
+                            ) : (
+                              <span className="inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
+                                Chờ chấm
+                              </span>
+                            )}
                           </td>
                         );
                       }

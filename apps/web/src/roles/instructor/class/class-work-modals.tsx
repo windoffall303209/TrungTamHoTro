@@ -19,9 +19,11 @@ import {
 import { QuestionImage } from "@/features/questions/question-image";
 import { toLocalDateTimeInput } from "@/features/exams/exams.shared";
 import { apiRequest } from "@/lib/api-client";
+import { localDateTimeToIso, parseLocalDateTimeInput } from "@/lib/date-time";
 import type { RoleCode } from "@/lib/app-types";
 import type { Assignment, Exam, ExamAttempt, Material, Question } from "@/lib/learning-types";
 import { useApp } from "@/providers/app-provider";
+import { ScoreStepperInput } from "@/shared/ui/score-stepper-input";
 import { RichText } from "@/shared/ui/ui";
 import type { ClassQuestion } from "./instructor-class-workspace.helpers";
 
@@ -130,6 +132,24 @@ export function ClassExamPreviewModal({
               >
                 {exam.hidden ? <EyeOff size={11} /> : <Eye size={11} />}
                 <span>{exam.hidden ? "Đã ẩn với học sinh" : "Đang hiển thị"}</span>
+              </span>
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                  exam.aiTutorEnabled
+                    ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300"
+                    : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+                }`}
+              >
+                <span>{exam.aiTutorEnabled ? "Hỏi đáp AI: Đang bật" : "Hỏi đáp AI: Đang tắt"}</span>
+              </span>
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                  exam.showAnswersAfterSubmit
+                    ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                    : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+                }`}
+              >
+                <span>{exam.showAnswersAfterSubmit ? "Xem đáp án: Cho phép" : "Xem đáp án: Đang tắt"}</span>
               </span>
             </div>
             <h2 id="class-exam-preview-title" className="mt-1.5 text-lg font-extrabold text-slate-900 dark:text-white">
@@ -422,7 +442,11 @@ export function ClassAssignmentPreviewModal({
                 {assignment.rubric.map((criterion) => (
                   <div key={criterion.id} className="flex items-center justify-between gap-4 py-2 text-xs">
                     <div>
-                      <p className="font-bold text-slate-800 dark:text-slate-200">{criterion.title}</p>
+                      <p className="font-bold text-slate-800 dark:text-slate-200">
+                        {criterion.title === "Mức độ hoàn thành" || criterion.title === "Nội dung"
+                          ? "Phần tự luận"
+                          : criterion.title}
+                      </p>
                       {criterion.description && (
                         <p className="text-slate-500 dark:text-slate-400">{criterion.description}</p>
                       )}
@@ -668,21 +692,32 @@ export function ClassAssignmentTrialModal({
                   </div>
 
                   <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 p-4">
-                    <label htmlFor="essay-trial-files" className="mb-2 block text-xs font-bold text-slate-800 dark:text-slate-100">
+                    <span className="mb-2 block text-xs font-bold text-slate-800 dark:text-slate-100">
                       Tệp đính kèm
-                    </label>
-                    <input
-                      id="essay-trial-files"
-                      type="file"
-                      multiple
-                      accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.txt"
-                      onChange={(event) => {
-                        const picked = Array.from(event.target.files ?? []);
-                        if (picked.length) setFiles((prev) => [...prev, ...picked].slice(0, 5));
-                        event.target.value = "";
-                      }}
-                      className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-sky-100 file:px-3 file:py-1.5 file:font-semibold file:text-sky-800 dark:text-slate-300"
-                    />
+                    </span>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <label
+                        htmlFor="essay-trial-files"
+                        className="inline-flex items-center gap-2 rounded-lg bg-sky-100 px-3 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-200 dark:bg-sky-950/60 dark:text-sky-200 cursor-pointer"
+                      >
+                        <span>Chọn tệp</span>
+                        <input
+                          id="essay-trial-files"
+                          type="file"
+                          multiple
+                          accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.txt"
+                          onChange={(event) => {
+                            const picked = Array.from(event.target.files ?? []);
+                            if (picked.length) setFiles((prev) => [...prev, ...picked].slice(0, 5));
+                            event.target.value = "";
+                          }}
+                          className="sr-only"
+                        />
+                      </label>
+                      <span className="text-xs text-slate-500 dark:text-slate-400">
+                        {files.length === 0 ? "Chưa có tệp nào được chọn" : `Đã chọn ${files.length} tệp`}
+                      </span>
+                    </div>
                     {files.map((file, index) => (
                       <div key={`${file.name}-${index}`} className="mt-2 flex items-center justify-between text-xs text-slate-600 dark:text-slate-300">
                         <span className="truncate">{file.name}</span>
@@ -781,7 +816,10 @@ export function ClassExamEditModal({
   const [closeAt, setCloseAt] = useState("");
   const [attemptLimit, setAttemptLimit] = useState(1);
   const [shuffleQuestions, setShuffleQuestions] = useState(false);
+  const [aiTutorEnabled, setAiTutorEnabled] = useState(false);
+  const [showAnswersAfterSubmit, setShowAnswersAfterSubmit] = useState(false);
   const [hidden, setHidden] = useState(false);
+  const [balanceTargetScore, setBalanceTargetScore] = useState(10);
   const [questions, setQuestions] = useState<EditableExamQuestion[]>([]);
   const [selectedBankQuestionId, setSelectedBankQuestionId] = useState("");
 
@@ -794,7 +832,10 @@ export function ClassExamEditModal({
     setCloseAt(toLocalDateTimeInput(exam.closeAt));
     setAttemptLimit(exam.attemptLimit);
     setShuffleQuestions(Boolean(exam.shuffleQuestions));
+    setAiTutorEnabled(Boolean(exam.aiTutorEnabled));
+    setShowAnswersAfterSubmit(Boolean(exam.showAnswersAfterSubmit));
     setHidden(Boolean(exam.hidden));
+    setBalanceTargetScore(exam.totalScore >= 0.25 ? exam.totalScore : 10);
     setQuestions([]);
     setSelectedBankQuestionId("");
     setLoading(true);
@@ -856,10 +897,10 @@ export function ClassExamEditModal({
     );
   };
 
-  // Chia đều điểm tổng của đề cho các câu hỏi hiện có.
+  // Chia đều điểm tổng mục tiêu cho các câu hỏi hiện có trong đề.
   const handleBalanceScores = () => {
     if (!questions.length) return;
-    const target = exam.totalScore >= 1 ? exam.totalScore : 10;
+    const target = balanceTargetScore >= 0.25 ? balanceTargetScore : 10;
     const base = Math.floor((target / questions.length) * 100) / 100;
     const remainder = Math.round((target - base * (questions.length - 1)) * 100) / 100;
     setQuestions((prev) =>
@@ -921,8 +962,10 @@ export function ClassExamEditModal({
       notify("Tên bài tập cần từ 3 đến 255 ký tự.", "error");
       return;
     }
-    const openMs = new Date(openAt).getTime();
-    const closeMs = new Date(closeAt).getTime();
+    const parsedOpen = parseLocalDateTimeInput(openAt);
+    const parsedClose = parseLocalDateTimeInput(closeAt);
+    const openMs = parsedOpen ? parsedOpen.getTime() : NaN;
+    const closeMs = parsedClose ? parsedClose.getTime() : NaN;
     const classEndMs = classEndAt ? Date.parse(classEndAt) : NaN;
     if (!Number.isFinite(openMs) || !Number.isFinite(closeMs) || closeMs <= openMs) {
       notify("Thời gian đóng đề phải hợp lệ và muộn hơn thời gian mở.", "error");
@@ -970,8 +1013,8 @@ export function ClassExamEditModal({
           return;
         }
       }
-      if (computedTotalScore < 1) {
-        notify("Tổng điểm của đề phải đạt ít nhất 1 điểm.", "error");
+      if (computedTotalScore < 0.25) {
+        notify("Tổng điểm của đề phải đạt ít nhất 0,25 điểm.", "error");
         return;
       }
     }
@@ -1071,10 +1114,12 @@ export function ClassExamEditModal({
           questionIds: finalQuestionIds,
           durationMinutes: finalDuration,
           totalScore: finalTotalScore,
-          openAt: new Date(openAt).toISOString(),
-          closeAt: new Date(closeAt).toISOString(),
+          openAt: localDateTimeToIso(openAt),
+          closeAt: localDateTimeToIso(closeAt),
           attemptLimit,
           shuffleQuestions,
+          aiTutorEnabled,
+          showAnswersAfterSubmit,
           ...(exam.randomSeed ? { randomSeed: exam.randomSeed } : {}),
           scoreAllocations: finalScores,
           expectedVersion: currentVersion,
@@ -1228,6 +1273,26 @@ export function ClassExamEditModal({
                   />
                   <span>Ẩn bài tập với học sinh</span>
                 </label>
+
+                <label className="inline-flex items-center gap-2 font-semibold text-indigo-700 dark:text-indigo-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={aiTutorEnabled}
+                    onChange={(event) => setAiTutorEnabled(event.target.checked)}
+                    className="size-4 accent-indigo-600"
+                  />
+                  <span>Cho phép hỏi đáp AI dẫn dắt theo từng câu</span>
+                </label>
+
+                <label className="inline-flex items-center gap-2 font-semibold text-emerald-700 dark:text-emerald-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={showAnswersAfterSubmit}
+                    onChange={(event) => setShowAnswersAfterSubmit(event.target.checked)}
+                    className="size-4 accent-emerald-600"
+                  />
+                  <span>Cho phép học sinh xem đáp án sau khi làm xong bài</span>
+                </label>
               </div>
 
               <div className="space-y-3 border-t border-slate-200 dark:border-slate-800 pt-4">
@@ -1239,6 +1304,15 @@ export function ClassExamEditModal({
                   </div>
                   {!hasAttempts && (
                     <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-slate-600 dark:text-slate-300">Thang chia đều:</span>
+                      <ScoreStepperInput
+                        ariaLabel="Thang điểm chia đều đề thi"
+                        stepTargetLabel="thang điểm chia đều"
+                        min={0.25}
+                        max={1000}
+                        value={balanceTargetScore}
+                        onChange={(val) => setBalanceTargetScore(val >= 0.25 ? val : 0.25)}
+                      />
                       <button
                         type="button"
                         onClick={handleBalanceScores}
@@ -1294,20 +1368,20 @@ export function ClassExamEditModal({
                             Câu {qIdx + 1} · {QUESTION_TYPE_LABELS[q.type] ?? q.type}
                           </span>
                           <div className="flex items-center gap-2">
-                            <label className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                            <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
                               <span>Điểm:</span>
-                              <input
-                                type="number"
-                                min={0.01}
-                                step={0.01}
+                              <ScoreStepperInput
+                                ariaLabel={`Điểm câu ${qIdx + 1}`}
+                                stepTargetLabel={`câu ${qIdx + 1}`}
+                                min={0.25}
+                                max={1000}
                                 disabled={hasAttempts}
                                 value={q.score}
-                                onChange={(event) =>
-                                  updateQuestion(qIdx, { score: Number(event.target.value), dirtyContent: q.dirtyContent })
+                                onChange={(val) =>
+                                  updateQuestion(qIdx, { score: val, dirtyContent: q.dirtyContent })
                                 }
-                                className="w-20 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2 py-1 text-center font-bold"
                               />
-                            </label>
+                            </span>
                             {!hasAttempts && questions.length > 1 && (
                               <button
                                 type="button"
@@ -1470,6 +1544,9 @@ export function ClassAssignmentEditModal({
   const [instructions, setInstructions] = useState("");
   const [dueAt, setDueAt] = useState("");
   const [maxScore, setMaxScore] = useState(10);
+  const [mcScoreInput, setMcScoreInput] = useState("0");
+  const [essayScoreInput, setEssayScoreInput] = useState("10");
+  const [usesStandardSections, setUsesStandardSections] = useState(true);
   const [hidden, setHidden] = useState(false);
   const [rubric, setRubric] = useState<Assignment["rubric"]>([]);
   const [replacementFile, setReplacementFile] = useState<File | null>(null);
@@ -1480,15 +1557,36 @@ export function ClassAssignmentEditModal({
     if (!assignment) return;
     setTitle(assignment.title);
     setInstructions(assignment.instructions || "");
-    const due = new Date(assignment.dueAt);
-    setDueAt(
-      Number.isFinite(due.getTime())
-        ? new Date(due.getTime() - due.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
-        : "",
-    );
+    setDueAt(toLocalDateTimeInput(assignment.dueAt));
     setMaxScore(assignment.maxScore);
     setHidden(Boolean(assignment.hidden));
     setRubric(assignment.rubric.map((entry) => ({ ...entry })));
+    const isLegacySingle =
+      assignment.rubric.length === 1 &&
+      (assignment.rubric[0]!.title === "Mức độ hoàn thành" ||
+        assignment.rubric[0]!.title === "Nội dung");
+    const isStandard =
+      assignment.rubric.length === 0 ||
+      isLegacySingle ||
+      assignment.rubric.every(
+        (entry) =>
+          entry.title === "Phần trắc nghiệm" || entry.title === "Phần tự luận",
+      );
+    setUsesStandardSections(isStandard);
+    if (isStandard) {
+      if (isLegacySingle) {
+        setMcScoreInput("0");
+        setEssayScoreInput(String(assignment.rubric[0]!.maxPoints));
+      } else if (assignment.rubric.length === 0) {
+        setMcScoreInput("0");
+        setEssayScoreInput(String(assignment.maxScore || 10));
+      } else {
+        const mc = assignment.rubric.find((entry) => entry.title === "Phần trắc nghiệm");
+        const essay = assignment.rubric.find((entry) => entry.title === "Phần tự luận");
+        setMcScoreInput(String(mc?.maxPoints ?? 0));
+        setEssayScoreInput(String(essay?.maxPoints ?? 0));
+      }
+    }
     setReplacementFile(null);
     setRemoveSourceMaterial(false);
   }, [assignment]);
@@ -1511,7 +1609,7 @@ export function ClassAssignmentEditModal({
     if (saving || isClosed) return;
     const trimmedTitle = title.trim();
     const trimmedInstructions = instructions.trim();
-    const parsedDue = new Date(dueAt);
+    const parsedDue = parseLocalDateTimeInput(dueAt);
     const classEndMs = classEndAt ? Date.parse(classEndAt) : NaN;
     if (trimmedTitle.length < 3 || trimmedTitle.length > 255) {
       notify("Tiêu đề bài tập cần từ 3 đến 255 ký tự.", "error");
@@ -1521,7 +1619,7 @@ export function ClassAssignmentEditModal({
       notify("Nội dung đề bài / hướng dẫn cần từ 5 đến 10.000 ký tự.", "error");
       return;
     }
-    if (!Number.isFinite(parsedDue.getTime()) || parsedDue.getTime() <= Date.now()) {
+    if (!parsedDue || parsedDue.getTime() <= Date.now()) {
       notify("Hạn nộp phải nằm ở tương lai.", "error");
       return;
     }
@@ -1529,37 +1627,78 @@ export function ClassAssignmentEditModal({
       notify("Hạn nộp không được vượt quá ngày kết thúc lớp.", "error");
       return;
     }
-    if (
-      !Number.isFinite(maxScore) ||
-      maxScore < 0.25 ||
-      maxScore > 1000 ||
-      Math.abs(Math.round(maxScore * 100) - maxScore * 100) > 1e-8
-    ) {
-      notify("Điểm tối đa phải nằm trong khoảng 0,25–1000.", "error");
-      return;
-    }
 
-    const nextRubric = rubric.map((criterion) => ({
-      title: criterion.title.trim() || "Mức độ hoàn thành",
-      description: criterion.description?.trim() || "Đánh giá chất lượng bài làm.",
-      maxPoints: criterion.maxPoints,
-    }));
-    if (!nextRubric.length) {
-      nextRubric.push({
-        title: "Mức độ hoàn thành",
-        description: "Đánh giá chất lượng và mức độ hoàn thành bài làm.",
-        maxPoints: maxScore,
-      });
-    } else if (nextRubric.length === 1) {
-      nextRubric[0]!.maxPoints = maxScore;
-    }
-    const rubricSum = nextRubric.reduce((sum, entry) => sum + entry.maxPoints, 0);
-    if (
-      nextRubric.some((entry) => !Number.isFinite(entry.maxPoints) || entry.maxPoints < 0.25 || entry.maxPoints > 1000) ||
-      Math.abs(rubricSum - maxScore) > 0.001
-    ) {
-      notify("Mỗi tiêu chí cần ít nhất 0,25 điểm và tổng điểm các tiêu chí phải bằng điểm tối đa.", "error");
-      return;
+    let resolvedMaxScore = maxScore;
+    let nextRubric: Array<{ title: string; description: string; maxPoints: number }> = [];
+    if (usesStandardSections) {
+      const parsedMc = Number((mcScoreInput || "0").trim().replace(",", "."));
+      const parsedEssay = Number((essayScoreInput || "0").trim().replace(",", "."));
+      if (
+        !Number.isFinite(parsedMc) ||
+        !Number.isFinite(parsedEssay) ||
+        parsedMc < 0 ||
+        parsedEssay < 0 ||
+        Math.abs(Math.round(parsedMc * 100) - parsedMc * 100) > 1e-6 ||
+        Math.abs(Math.round(parsedEssay * 100) - parsedEssay * 100) > 1e-6
+      ) {
+        notify("Điểm các phần phải không âm và có tối đa 2 chữ số thập phân.", "error");
+        return;
+      }
+      if ((parsedMc > 0 && parsedMc < 0.25) || (parsedEssay > 0 && parsedEssay < 0.25)) {
+        notify("Mỗi phần có tính điểm cần đạt từ 0,25 điểm trở lên (hoặc để 0 nếu không có).", "error");
+        return;
+      }
+      resolvedMaxScore = Math.round((parsedMc + parsedEssay) * 100) / 100;
+      if (resolvedMaxScore < 0.25 || resolvedMaxScore > 1000) {
+        notify("Điểm tối đa phải nằm trong khoảng 0,25–1000.", "error");
+        return;
+      }
+      if (parsedMc > 0) {
+        nextRubric.push({
+          title: "Phần trắc nghiệm",
+          description: "Điểm phần trắc nghiệm.",
+          maxPoints: Math.round(parsedMc * 100) / 100,
+        });
+      }
+      if (parsedEssay > 0) {
+        nextRubric.push({
+          title: "Phần tự luận",
+          description: "Điểm phần tự luận.",
+          maxPoints: Math.round(parsedEssay * 100) / 100,
+        });
+      }
+    } else {
+      if (
+        !Number.isFinite(maxScore) ||
+        maxScore < 0.25 ||
+        maxScore > 1000 ||
+        Math.abs(Math.round(maxScore * 100) - maxScore * 100) > 1e-8
+      ) {
+        notify("Điểm tối đa phải nằm trong khoảng 0,25–1000.", "error");
+        return;
+      }
+      nextRubric = rubric.map((criterion) => ({
+        title: criterion.title.trim() || "Phần tự luận",
+        description: criterion.description?.trim() || "Đánh giá chất lượng bài làm.",
+        maxPoints: criterion.maxPoints,
+      }));
+      if (!nextRubric.length) {
+        nextRubric.push({
+          title: "Phần tự luận",
+          description: "Điểm phần tự luận.",
+          maxPoints: maxScore,
+        });
+      } else if (nextRubric.length === 1) {
+        nextRubric[0]!.maxPoints = maxScore;
+      }
+      const rubricSum = nextRubric.reduce((sum, entry) => sum + entry.maxPoints, 0);
+      if (
+        nextRubric.some((entry) => !Number.isFinite(entry.maxPoints) || entry.maxPoints < 0.25 || entry.maxPoints > 1000) ||
+        Math.abs(rubricSum - maxScore) > 0.001
+      ) {
+        notify("Mỗi tiêu chí cần ít nhất 0,25 điểm và tổng điểm các tiêu chí phải bằng điểm tối đa.", "error");
+        return;
+      }
     }
 
     setSaving(true);
@@ -1594,7 +1733,7 @@ export function ClassAssignmentEditModal({
           description: fallbackDesc,
           instructions: trimmedInstructions,
           dueAt: parsedDue.toISOString(),
-          maxScore,
+          maxScore: resolvedMaxScore,
           rubric: nextRubric,
           hidden,
           ...(sourceMaterialIdPatch !== undefined ? { sourceMaterialId: sourceMaterialIdPatch } : {}),
@@ -1671,24 +1810,24 @@ export function ClassAssignmentEditModal({
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label htmlFor="edit-assignment-score" className="mb-1 block font-bold text-slate-700 dark:text-slate-300">
-                Điểm tối đa
-              </label>
-              <input
-                id="edit-assignment-score"
-                type="number"
-                min={0.25}
-                max={1000}
-                step={0.01}
-                disabled={isClosed}
-                value={maxScore}
-                onChange={(event) => setMaxScore(Number(event.target.value))}
-                className={fieldClass}
-              />
-            </div>
+            {!usesStandardSections && (
+              <div>
+                <label htmlFor="edit-assignment-score" className="mb-1 block font-bold text-slate-700 dark:text-slate-300">
+                  Điểm tối đa
+                </label>
+                <ScoreStepperInput
+                  id="edit-assignment-score"
+                  stepTargetLabel="điểm tối đa"
+                  min={0.25}
+                  max={1000}
+                  disabled={isClosed}
+                  value={maxScore}
+                  onChange={(val) => setMaxScore(val)}
+                />
+              </div>
+            )}
 
-            <div>
+            <div className={usesStandardSections ? "sm:col-span-2" : ""}>
               <label htmlFor="edit-assignment-due" className="mb-1 block font-bold text-slate-700 dark:text-slate-300">
                 Hạn nộp bài (Deadline)
               </label>
@@ -1703,43 +1842,80 @@ export function ClassAssignmentEditModal({
             </div>
           </div>
 
-          {rubric.length > 1 && (
-            <fieldset className="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 space-y-2">
+          {usesStandardSections ? (
+            <fieldset className="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 space-y-2.5">
               <legend className="px-1 font-bold text-slate-700 dark:text-slate-300">
-                Điểm theo tiêu chí (tổng phải bằng {maxScore})
+                Thang điểm ban đầu
               </legend>
-              {rubric.map((criterion, index) => (
-                <div key={criterion.id} className="flex items-center justify-between gap-3">
-                  <input
-                    type="text"
-                    disabled={isClosed}
-                    value={criterion.title}
-                    onChange={(event) =>
-                      setRubric((rows) =>
-                        rows.map((row, idx) => (idx === index ? { ...row, title: event.target.value } : row)),
-                      )
-                    }
-                    className={`${fieldClass} flex-1`}
-                  />
-                  <input
-                    type="number"
-                    min={0.25}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="edit-assignment-mc-score" className="mb-1 block font-semibold text-slate-700 dark:text-slate-300">
+                    Phần trắc nghiệm
+                  </label>
+                  <ScoreStepperInput
+                    id="edit-assignment-mc-score"
+                    stepTargetLabel="phần trắc nghiệm"
+                    min={0}
                     max={1000}
-                    step={0.01}
                     disabled={isClosed}
-                    value={criterion.maxPoints}
-                    onChange={(event) =>
-                      setRubric((rows) =>
-                        rows.map((row, idx) =>
-                          idx === index ? { ...row, maxPoints: Number(event.target.value) } : row,
-                        ),
-                      )
-                    }
-                    className="w-24 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2 py-1.5 text-center font-bold"
+                    value={mcScoreInput}
+                    onChange={(_val, raw) => setMcScoreInput(raw)}
                   />
                 </div>
-              ))}
+                <div>
+                  <label htmlFor="edit-assignment-essay-score" className="mb-1 block font-semibold text-slate-700 dark:text-slate-300">
+                    Phần tự luận
+                  </label>
+                  <ScoreStepperInput
+                    id="edit-assignment-essay-score"
+                    stepTargetLabel="phần tự luận"
+                    min={0}
+                    max={1000}
+                    disabled={isClosed}
+                    value={essayScoreInput}
+                    onChange={(_val, raw) => setEssayScoreInput(raw)}
+                  />
+                </div>
+              </div>
             </fieldset>
+          ) : (
+            rubric.length > 1 && (
+              <fieldset className="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 space-y-2">
+                <legend className="px-1 font-bold text-slate-700 dark:text-slate-300">
+                  Điểm theo tiêu chí (tổng phải bằng {maxScore})
+                </legend>
+                {rubric.map((criterion, index) => (
+                  <div key={criterion.id} className="flex items-center justify-between gap-3">
+                    <input
+                      type="text"
+                      disabled={isClosed}
+                      value={criterion.title}
+                      onChange={(event) =>
+                        setRubric((rows) =>
+                          rows.map((row, idx) => (idx === index ? { ...row, title: event.target.value } : row)),
+                        )
+                      }
+                      className={`${fieldClass} flex-1`}
+                    />
+                    <ScoreStepperInput
+                      ariaLabel={`Điểm tiêu chí ${index + 1}`}
+                      stepTargetLabel={`tiêu chí ${index + 1}`}
+                      min={0.25}
+                      max={1000}
+                      disabled={isClosed}
+                      value={criterion.maxPoints}
+                      onChange={(val) =>
+                        setRubric((rows) =>
+                          rows.map((row, idx) =>
+                            idx === index ? { ...row, maxPoints: val } : row,
+                          ),
+                        )
+                      }
+                    />
+                  </div>
+                ))}
+              </fieldset>
+            )
           )}
 
           <div>

@@ -5,7 +5,10 @@ import {
 } from "@nestjs/common";
 import { createHash } from "node:crypto";
 import { extname } from "node:path";
+import type { Readable } from "node:stream";
 import type { Prisma } from "../../../../generated/prisma/client.js";
+import type { ByteRange } from "../../../../infrastructure/http-range-stream.js";
+import { openVerifiedObjectStream } from "../../../../infrastructure/verified-download.js";
 import {
   paginateArray,
   type PaginatedResult,
@@ -358,7 +361,8 @@ export async function addSupportAttachment(
       `Tệp bằng chứng bị từ chối: ${quarantineReason}`,
     );
   const attachmentId = id("support-attachment");
-  const safeExtension = extname(upload.originalName)
+  const normalizedName = normalizeMultipartFileName(upload.originalName);
+  const safeExtension = extname(normalizedName)
     .toLowerCase()
     .replace(/[^.a-z0-9]/g, "");
   const objectKey = `support/${ticketId}/${attachmentId}${safeExtension}`;
@@ -384,7 +388,7 @@ export async function addSupportAttachment(
           id: attachmentId,
           ticketId,
           uploaderId,
-          name: upload.originalName,
+          name: normalizedName,
           objectKey: stored.objectKey,
           mimeType: upload.mimeType,
           sizeBytes: upload.size,
@@ -394,7 +398,7 @@ export async function addSupportAttachment(
       return {
         id: row.id,
         ticketId: row.ticketId,
-        name: row.name,
+        name: normalizeMultipartFileName(row.name),
         mimeType: row.mimeType,
         sizeBytes: Number(row.sizeBytes),
         checksum: row.checksum,
@@ -416,7 +420,7 @@ export async function addSupportAttachment(
   const attachment: SupportAttachment = {
     id: attachmentId,
     ticketId,
-    name: upload.originalName,
+    name: normalizedName,
     mimeType: upload.mimeType,
     sizeBytes: upload.size,
     checksum,
@@ -482,6 +486,81 @@ export async function readSupportAttachment(
     fileName: normalizeMultipartFileName(attachment.name),
     mimeType: attachment.mimeType,
     buffer,
+  };
+}
+
+/** Mở luồng tải bằng chứng hỗ trợ trực tiếp với HTTP Range và kiểm chứng checksum không nạp toàn tệp vào RAM. */
+export async function readSupportAttachmentStream(
+  serviceContext: LearningServiceContext,
+  ticketId: string,
+  attachmentId: string,
+  role: string,
+  actorId: string,
+  rangeHeader?: string,
+): Promise<{
+  stream: Readable;
+  totalSize: number;
+  range?: ByteRange;
+  fileName: string;
+  mimeType: string;
+}> {
+  const canManage = serviceContext.canManageSupport(role);
+  const prisma = serviceContext.database();
+  if (prisma) {
+    const attachment = await prisma.supportAttachment.findFirst({
+      where: { id: attachmentId, ticketId },
+      include: { ticket: true },
+    });
+    if (!attachment || (!canManage && attachment.ticket.reporterId !== actorId))
+      throw new NotFoundException(
+        "Không tìm thấy bằng chứng hỗ trợ được phép xem.",
+      );
+    const opened = await openVerifiedObjectStream({
+      objectStorage: serviceContext.objectStorage,
+      objectKey: attachment.objectKey,
+      fallbackLocalPath: serviceContext.objectStorage
+        ? undefined
+        : serviceContext.resolveObjectPath(attachment.objectKey),
+      checksum: attachment.checksum,
+      rangeHeader,
+      mismatchError: () =>
+        new BadRequestException("Checksum bằng chứng hỗ trợ không hợp lệ."),
+    });
+    return {
+      ...opened,
+      fileName: normalizeMultipartFileName(attachment.name),
+      mimeType: attachment.mimeType,
+    };
+  }
+  const ticket = serviceContext.tickets.find((item) => item.id === ticketId);
+  const attachment = ticket?.attachments.find(
+    (item) => item.id === attachmentId,
+  );
+  const objectKey = serviceContext.supportAttachmentFiles.get(attachmentId);
+  if (
+    !ticket ||
+    !attachment ||
+    !objectKey ||
+    (!canManage && ticket.reporterId !== actorId)
+  )
+    throw new NotFoundException(
+      "Không tìm thấy bằng chứng hỗ trợ được phép xem.",
+    );
+  const opened = await openVerifiedObjectStream({
+    objectStorage: serviceContext.objectStorage,
+    objectKey,
+    fallbackLocalPath: serviceContext.objectStorage
+      ? undefined
+      : serviceContext.resolveObjectPath(objectKey),
+    checksum: attachment.checksum,
+    rangeHeader,
+    mismatchError: () =>
+      new BadRequestException("Checksum bằng chứng hỗ trợ không hợp lệ."),
+  });
+  return {
+    ...opened,
+    fileName: normalizeMultipartFileName(attachment.name),
+    mimeType: attachment.mimeType,
   };
 }
 
@@ -638,9 +717,16 @@ export async function closeTicketByReporter(
         throw new ConflictException(
           "Chỉ được đóng ticket đã có kết quả xử lý.",
         );
-      const updated = await transaction.supportTicket.update({
-        where: { id: ticketId },
+      const changed = await transaction.supportTicket.updateMany({
+        where: { id: ticketId, reporterId, status: "RESOLVED" },
         data: { status: "CLOSED" },
+      });
+      if (changed.count !== 1)
+        throw new ConflictException(
+          "Phiếu vừa thay đổi ở nơi khác. Hãy tải lại trước khi đóng.",
+        );
+      const updated = await transaction.supportTicket.findUniqueOrThrow({
+        where: { id: ticketId },
         include: { attachments: true },
       });
       await transaction.auditLog.create({

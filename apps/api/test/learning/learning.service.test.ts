@@ -117,14 +117,40 @@ describe("LearningService", () => {
       endAt: "2027-04-10T00:00:00.000Z",
       capacity: 30,
       timezone: "Asia/Bangkok",
-      allowLateEnrollment: true,
     }, "usr-manager");
     expect(first).toMatchObject({
       courseVersion: 1,
       timezone: "Asia/Bangkok",
-      allowLateEnrollment: true,
       status: "DRAFT",
     });
+
+    const customByGradeAndSubject = await service.createClass({
+      code: "CUSTOM-GS-01",
+      name: "Lớp Lập trình C++ Đại học",
+      term: "2027-HK1",
+      grade: "Đại học",
+      subject: "Lập trình C++",
+      startAt: "2027-01-10T00:00:00.000Z",
+      endAt: "2027-04-10T00:00:00.000Z",
+      capacity: 35,
+    }, "usr-manager");
+    expect(customByGradeAndSubject).toMatchObject({
+      grade: "Đại học",
+      subject: "Lập trình C++",
+      courseVersion: 1,
+      status: "DRAFT",
+    });
+    await expect(
+      service.createClass({
+        code: "MISSING-GS-01",
+        name: "Thiếu môn học",
+        term: "2027-HK1",
+        grade: "10",
+        startAt: "2027-01-10T00:00:00.000Z",
+        endAt: "2027-04-10T00:00:00.000Z",
+        capacity: 30,
+      }, "usr-manager"),
+    ).rejects.toThrow(BadRequestException);
     await expect(
       service.createClass({
         courseId: "course-web",
@@ -679,7 +705,6 @@ describe("LearningService", () => {
       startAt: new Date(now - 30 * 86_400_000).toISOString(),
       endAt: new Date(now + 30 * 86_400_000).toISOString(),
       capacity: 20,
-      allowLateEnrollment: false,
     }, "usr-manager");
     await service.assignInstructor(classItem.id, "usr-instructor", undefined, "usr-manager");
     await service.activateClass(classItem.id, "usr-manager");
@@ -1462,17 +1487,17 @@ describe("LearningService", () => {
         attemptLimit: 1,
       }, "usr-instructor"),
     ).resolves.toMatchObject({ status: "PUBLISHED" });
-    await expect(
-      service.createQuestion({
-        courseId: "course-web",
-        type: "SINGLE_CHOICE",
-        content: "  Giao thức nào mã hóa   lưu lượng WEB? ",
-        options: ["HTTP", "HTTPS"],
-        correctAnswers: ["HTTPS"],
-        difficulty: 1,
-        tags: [],
-      }, "usr-instructor"),
-    ).rejects.toThrow(ConflictException);
+    const duplicateAllowed = await service.createQuestion({
+      courseId: "course-web",
+      type: "SINGLE_CHOICE",
+      content: "  Giao thức nào mã hóa   lưu lượng WEB? ",
+      options: ["HTTP", "HTTPS"],
+      correctAnswers: ["HTTPS"],
+      difficulty: 1,
+      tags: [],
+    }, "usr-instructor");
+    expect(duplicateAllowed.id).not.toBe(draft.id);
+    expect(duplicateAllowed.status).toBe("PUBLISHED");
     const published = draft;
     const versionTwo = await service.updateQuestion(published.id, {
       ...published,
@@ -2021,7 +2046,6 @@ describe("LearningService", () => {
 
   it("công bố đề và gửi thông báo", async () => {
     const system = new SystemService();
-    await system.updateSettings({ examApprovalMode: "AUTO" });
     const service = new LearningService(
       undefined,
       undefined,
@@ -2183,14 +2207,12 @@ describe("LearningService", () => {
     const attempt = await service.startAttempt("exam-mid-web", "usr-learner");
     await service.saveAnswer(attempt.id, "q-rest-01", ["PATCH"], "usr-learner");
     await service.submitAttempt(attempt.id, "usr-learner");
-    await expect(
-      service.gradeAttempt(attempt.id, 8, "Điều chỉnh sau phúc khảo", undefined, "usr-instructor"),
-    ).rejects.toThrow("lý do");
     await service.gradeAttempt(
       attempt.id,
       8,
       "Điều chỉnh sau phúc khảo",
-      "Chấp nhận đáp án tương đương", "usr-instructor",
+      undefined,
+      "usr-instructor",
     );
     expect((await service.getAttempt(attempt.id)).score).toBe(8);
   });
@@ -2239,7 +2261,7 @@ describe("LearningService", () => {
     ).toMatchObject({ status: "GRADED", score: 9 });
     await expect(
       service.gradeAttempt(attempt.id, 8, "Sửa lại điểm", undefined, "usr-instructor"),
-    ).rejects.toThrow("lý do");
+    ).resolves.toMatchObject({ status: "GRADED", score: 8 });
   });
 
   it("không nhận autosave sau khi thời lượng làm bài kết thúc", async () => {
@@ -2470,149 +2492,6 @@ describe("LearningService", () => {
     ).rejects.toThrow(BadRequestException);
   });
 
-<<<<<<< HEAD:apps/api/test/learning.service.test.ts
-  it("điều phối báo cáo diễn đàn đủ ngữ cảnh, audit hành động và kháng nghị", async () => {
-    const service = new LearningService();
-    const report = await service.reportContent({
-      targetType: "TOPIC",
-      targetId: "topic-rest",
-      reporterId: "usr-learner",
-      reason: "Spam",
-      details: "Chủ đề có nội dung lặp lại",
-    });
-    expect(report.status).toBe("OPEN");
-    expect(await service.listLearnerReports()).toHaveLength(1);
-    await expect(
-      service.reportContent({
-        targetType: "TOPIC",
-        targetId: "topic-rest",
-        reporterId: "usr-learner",
-        reason: "Spam",
-        details: "Gửi lại báo cáo đang mở",
-      }),
-    ).rejects.toThrow(ConflictException);
-    await expect(
-      service.reportContent({
-        targetType: "TOPIC",
-        targetId: "topic-khong-ton-tai",
-        reporterId: "usr-learner",
-        reason: "Spam",
-        details: "Không có quyền truy cập",
-      }),
-    ).rejects.toThrow(NotFoundException);
-
-    const context = await service.getReportContext(report.id);
-    expect(context.topicTitle).toContain("REST");
-    expect(context.targetBody).toContain("Chia sẻ");
-    expect(context.surroundingPosts).toHaveLength(1);
-
-    const claimed = await service.claimReport(report.id);
-    expect(claimed.status).toBe("IN_REVIEW");
-    expect(claimed.assignedToId).toBe("usr-manager");
-    expect(claimed.actions.map((item) => item.action)).toEqual(["CLAIM"]);
-
-    const resolved = await service.resolveReport(
-      report.id,
-      "HIDE_CONTENT",
-      "Nội dung vi phạm quy định chống spam.",
-    );
-    expect(resolved.status).toBe("RESOLVED");
-    expect(resolved.resolvedAt).toBeTruthy();
-    expect(resolved.actions.map((item) => item.action)).toEqual([
-      "CLAIM",
-      "HIDE_CONTENT",
-    ]);
-    expect(await service.listTopics("LEARNER")).toHaveLength(0);
-    expect((await service.listNotifications("usr-learner"))[0]?.entityId).toBe(
-      report.id,
-    );
-
-    // Nội dung bị ẩn: chỉ tác giả (người bị xử lý) được kháng nghị, người báo cáo thì không.
-    await expect(
-      service.appealReport(
-        report.id,
-        "Em đề nghị xem lại vì nội dung có ngữ cảnh học tập.",
-      ),
-    ).rejects.toThrow("chịu ảnh hưởng");
-    expect(
-      (await service.listLearnerReports("usr-instructor"))[0],
-    ).toMatchObject({ id: report.id, viewerRole: "AUTHOR", reporterId: "" });
-    const appealed = await service.appealReport(
-      report.id,
-      "Chủ đề phục vụ thảo luận học tập, đề nghị xem lại.",
-      "usr-instructor",
-    );
-    expect(appealed.status).toBe("IN_REVIEW");
-    expect(appealed.appealReason).toContain("xem lại");
-    await expect(
-      service.appealReport(
-        report.id,
-        "Gửi kháng nghị lần thứ hai cho cùng hồ sơ.",
-        "usr-instructor",
-      ),
-    ).rejects.toThrow(ConflictException);
-    const rejected = await service.resolveReport(
-      report.id,
-      "KEEP_CONTENT",
-      "Giữ nguyên quyết định sau khi xem lại ngữ cảnh.",
-    );
-    expect(rejected.status).toBe("REJECTED");
-    expect(await service.listTopics("LEARNER")).toHaveLength(1);
-    await expect(
-      service.resolveReport(report.id, "HIDE_CONTENT", "Xử lý lại lần nữa."),
-    ).rejects.toThrow(ConflictException);
-  });
-
-  it("chuyển cấp báo cáo nghiêm trọng mà không tự động ẩn nội dung", async () => {
-    const service = new LearningService();
-    const report = await service.reportContent({
-      targetType: "POST",
-      targetId: "post-rest-01",
-      reporterId: "usr-learner",
-      reason: "Quấy rối",
-      details: "Cần quản trị hệ thống rà soát thêm",
-    });
-    const escalated = await service.resolveReport(
-      report.id,
-      "ESCALATE_ADMIN",
-      "Có dấu hiệu vi phạm nghiêm trọng cần quản trị xử lý.",
-    );
-    expect(escalated.status).toBe("ESCALATED");
-    expect(escalated.escalationLevel).toBe(1);
-    expect((await service.listPosts("topic-rest", "LEARNER"))[0]?.status).toBe(
-      "VISIBLE",
-    );
-    expect((await service.listNotifications("usr-admin"))[0]?.entityId).toBe(
-      report.id,
-    );
-    await expect(
-      service.claimReport(report.id, "usr-manager", "CENTER_MANAGER"),
-    ).rejects.toThrow("chỉ quản trị hệ thống");
-    const claimedByAdmin = await service.claimReport(
-      report.id,
-      "usr-admin",
-      "SYSTEM_ADMIN",
-    );
-    expect(claimedByAdmin).toMatchObject({
-      status: "IN_REVIEW",
-      assignedToId: "usr-admin",
-      escalationLevel: 1,
-    });
-    const adminDecision = await service.resolveReport(
-      report.id,
-      "KEEP_CONTENT",
-      "Nội dung không vi phạm sau khi quản trị rà soát.",
-      "usr-admin",
-      "SYSTEM_ADMIN",
-    );
-    expect(adminDecision).toMatchObject({
-      status: "REJECTED",
-      assignedToId: "usr-admin",
-    });
-  });
-
-=======
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5:apps/api/test/learning/learning.service.test.ts
   it("khóa toàn bộ thao tác ghi diễn đàn khi lớp đã lưu trữ", async () => {
     vi.useFakeTimers();
     try {
@@ -2664,20 +2543,20 @@ describe("LearningService", () => {
     }
   });
 
-  it("chỉ cho học viên vào lớp đúng cửa sổ và ghi đủ sự kiện rời phòng", async () => {
+  it("chặn học viên vào phòng khi giáo viên chưa ấn bắt đầu và cho vào ngay khi LIVE bất kể khung giờ", async () => {
     vi.useFakeTimers();
     try {
       const service = new LearningService();
       const learnerSessions = await service.listSessions("LEARNER", "usr-learner");
       expect(learnerSessions[0]?.hostUrl).toBe("");
-      vi.setSystemTime(new Date("2026-08-26T01:30:00.000Z"));
+      vi.setSystemTime(new Date("2026-08-26T01:55:00.000Z"));
       await expect(service.joinSession("session-web-01", "usr-learner", "LEARNER")).rejects.toThrow(
-        "sớm tối đa 15 phút",
+        "Chưa tới giờ",
       );
-      vi.setSystemTime(new Date("2026-08-26T01:50:00.000Z"));
+      await service.transitionSession("session-web-01", "LIVE", "usr-instructor");
+      vi.setSystemTime(new Date("2026-08-26T00:00:00.000Z"));
       const joined = await service.joinSession("session-web-01", "usr-learner", "LEARNER");
       expect(joined.attendeeUrl).not.toContain("-host");
-      vi.setSystemTime(new Date("2026-08-26T02:10:00.000Z"));
     } finally {
       vi.useRealTimers();
     }
@@ -2936,8 +2815,8 @@ describe("LearningService", () => {
     try {
       vi.setSystemTime(new Date("2026-08-26T02:00:00.000Z"));
       const service = new LearningService();
-      await service.joinSession("session-web-01", "usr-learner", "LEARNER");
       await service.transitionSession("session-web-01", "LIVE", "usr-instructor");
+      await service.joinSession("session-web-01", "usr-learner", "LEARNER");
       await service.transitionSession("session-web-01", "COMPLETED", "usr-instructor");
       await service.attachRecording(
         "session-web-01",
@@ -2996,5 +2875,65 @@ describe("LearningService", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("chỉ trả đáp án và kết quả từng câu ngay sau khi nộp khi giảng viên bật showAnswersAfterSubmit", async () => {
+    const service = new LearningService();
+    const openAt = new Date(Date.now() - 60_000).toISOString();
+    const closeAt = new Date(Date.now() + 3_600_000).toISOString();
+
+    const hiddenReviewExam = await service.createExam(
+      {
+        classId: "class-web-01",
+        title: "Đề khóa đáp án khi còn mở",
+        questionIds: ["q-rest-01"],
+        durationMinutes: 30,
+        totalScore: 10,
+        openAt,
+        closeAt,
+        attemptLimit: 1,
+        shuffleQuestions: false,
+        showAnswersAfterSubmit: false,
+      },
+      "usr-instructor",
+    );
+    expect(hiddenReviewExam.showAnswersAfterSubmit).toBe(false);
+    const attemptHidden = await service.startAttempt(hiddenReviewExam.id, "usr-learner");
+    await service.submitAttemptWithAnswers(attemptHidden.id, "usr-learner", [
+      { questionId: "q-rest-01", answers: ["PATCH"] },
+    ]);
+    const hiddenResult = await service.getLearnerResult(attemptHidden.id, "usr-learner");
+    expect(hiddenResult.answerBreakdown[0]).not.toHaveProperty("awardedScore");
+    expect(hiddenResult.answerBreakdown[0]).not.toHaveProperty("correctAnswers");
+
+    const shownReviewExam = await service.createExam(
+      {
+        classId: "class-web-01",
+        title: "Đề cho xem đáp án ngay sau nộp",
+        questionIds: ["q-rest-01"],
+        durationMinutes: 30,
+        totalScore: 10,
+        openAt,
+        closeAt,
+        attemptLimit: 1,
+        shuffleQuestions: false,
+        showAnswersAfterSubmit: true,
+      },
+      "usr-instructor",
+    );
+    expect(shownReviewExam.showAnswersAfterSubmit).toBe(true);
+    const attemptShown = await service.startAttempt(shownReviewExam.id, "usr-learner");
+    // Khi đang làm bài, danh sách câu hỏi gửi cho học viên vẫn tuyệt đối không lộ correctAnswers
+    const takingQuestions = await service.getExamQuestions(shownReviewExam.id, "usr-learner");
+    expect(takingQuestions[0]?.correctAnswers).toEqual([]);
+
+    await service.submitAttemptWithAnswers(attemptShown.id, "usr-learner", [
+      { questionId: "q-rest-01", answers: ["PATCH"] },
+    ]);
+    const shownResult = await service.getLearnerResult(attemptShown.id, "usr-learner");
+    expect(shownResult.exam.showAnswersAfterSubmit).toBe(true);
+    expect(shownResult.breakdownVisibleAt).toBeUndefined();
+    expect(shownResult.answerBreakdown[0]?.awardedScore).toBe(10);
+    expect(shownResult.answerBreakdown[0]?.correctAnswers).toEqual(["PATCH"]);
   });
 });

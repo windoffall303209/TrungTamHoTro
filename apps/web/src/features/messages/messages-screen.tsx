@@ -4,40 +4,10 @@ import {
   shouldSendChatMessage,
   shouldStartChatTimeGroup,
 } from "@/lib/chat-message";
-<<<<<<< HEAD
-import {
-  ArrowLeft,
-  ArrowUp,
-  Bell,
-  BellOff,
-  Download,
-  Eye,
-  LoaderCircle,
-  MessageCircle,
-  Mic,
-  Paperclip,
-  Pencil,
-  Plus,
-  Reply,
-  RotateCcw,
-  Search,
-  ShieldAlert,
-  SmilePlus,
-  Square,
-  Undo2,
-  Users,
-  UserCheck,
-  UserX,
-  X,
-} from "lucide-react";
-import Link from "next/link";
-import { chatReactions, InlineChatImage, roleLabels } from "./messages.shared";
-=======
 import { ArrowLeft, ArrowUp, Bell, BellOff, Download, LoaderCircle, MessageCircle, Mic, Paperclip, Reply, Search, Smile, Square, SquarePen, X } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { InlineChatImage, roleLabels } from "./messages.shared";
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
 import { useMessagesModel } from "./use-messages-model";
 import { UserAvatar } from "@/shared/ui/user-avatar";
 import { safeInternalPath } from "@/lib/safe-content";
@@ -78,14 +48,6 @@ export default function MessagesScreen() {
   const [emojiOpen, setEmojiOpen] = useState(false);
   const draftInputRef = useRef<HTMLInputElement>(null);
   const {
-    editingMessage,
-    startEdit,
-    cancelEdit,
-    recallMessage,
-    toggleReaction,
-    reactionPickerId,
-    setReactionPickerId,
-    seenMessageId,
     session,
     locale,
     conversations,
@@ -106,24 +68,6 @@ export default function MessagesScreen() {
     setMessageQuery,
     searchResults,
     setSearchResults,
-<<<<<<< HEAD
-    reportTarget,
-    setReportTarget,
-    reportReason,
-    setReportReason,
-    appealTarget,
-    setAppealTarget,
-    appealReason,
-    setAppealReason,
-    appealRecall,
-    blockOpen,
-    setBlockOpen,
-    blockReason,
-    setBlockReason,
-    pendingContext,
-    setPendingContext,
-=======
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
     bottomRef,
     messagePaneRef,
     selected,
@@ -138,12 +82,6 @@ export default function MessagesScreen() {
     retryFailedMessage,
     searchConversation,
     toggleMute,
-<<<<<<< HEAD
-    reportMessage,
-    blockDirectUser,
-    unblockDirectUser,
-=======
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
     openAttachment,
   } = model;
 
@@ -257,32 +195,6 @@ export default function MessagesScreen() {
                 <p className="text-xs">Đang tải đoạn chat…</p>
               </div>
             ) : conversations.length ? (
-<<<<<<< HEAD
-              conversations.map((item) => (
-                <button
-                  aria-current={item.id === selectedId ? "true" : undefined}
-                  className={`w-full border-b border-[var(--rule)] px-4 py-4 text-left ${item.id === selectedId ? "bg-[var(--accent-soft)]" : "hover:bg-[var(--surface-muted)]"}`}
-                  key={item.id}
-                  onClick={() => setSelectedId(item.id)}
-                  type="button"
-                >
-                  <span className="flex items-center justify-between gap-3">
-                    <strong className="truncate text-sm">{item.title}</strong>
-                    {item.unreadCount ? (
-                      <span className="grid min-w-6 place-items-center rounded-full bg-[var(--accent)] px-1.5 py-0.5 text-xs font-bold text-white">
-                        {item.unreadCount}
-                      </span>
-                    ) : null}
-                  </span>
-                  <small className="mt-1 block truncate text-[var(--ink-muted)]">
-                    {item.lastMessage?.recalled
-                      ? "Tin nhắn đã được thu hồi"
-                      : (item.lastMessage?.content ??
-                        (item.type === "CLASS" ? "Nhóm lớp" : "Chưa có tin nhắn"))}
-                  </small>
-                </button>
-              ))
-=======
               conversations.map((item) => {
                 const isSelected = item.id === selectedId;
                 const partner = item.members.find((m) => m.userId !== session.user.id);
@@ -330,7 +242,6 @@ export default function MessagesScreen() {
                   </button>
                 );
               })
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
             ) : (
               <p className="p-6 text-center text-xs leading-5 text-slate-400">
                 Chưa có hội thoại nào trong CSDL. Dùng ô tìm kiếm để liên hệ giảng viên hoặc quản trị viên.
@@ -351,53 +262,6 @@ export default function MessagesScreen() {
               <header className="h-14 px-4 bg-white dark:bg-[#18191a] border-b border-slate-200 dark:border-slate-800 flex items-center justify-between select-none">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <button
-<<<<<<< HEAD
-                    aria-label="Tìm trong hội thoại"
-                    className="grid size-10 place-items-center rounded-lg hover:bg-[var(--surface-muted)]"
-                    type="submit"
-                  >
-                    <Search size={17} />
-                  </button>
-                </form>
-                <button
-                  aria-label={
-                    selected.mutedUntil
-                      ? "Bật thông báo"
-                      : "Tắt thông báo 24 giờ"
-                  }
-                  className="grid size-10 place-items-center rounded-lg hover:bg-[var(--surface-muted)]"
-                  onClick={() => void toggleMute()}
-                  type="button"
-                >
-                  {selected.mutedUntil ? (
-                    <BellOff size={18} />
-                  ) : (
-                    <Bell size={18} />
-                  )}
-                </button>
-                {selected.type === "DIRECT" ? (
-                  selected.blockedByMe ? (
-                    <button
-                      aria-label="Bỏ chặn người dùng"
-                      className="grid size-10 place-items-center rounded-lg text-[var(--accent)] hover:bg-[var(--surface-muted)]"
-                      onClick={() => void unblockDirectUser()}
-                      title="Bỏ chặn"
-                      type="button"
-                    >
-                      <UserCheck size={18} />
-                    </button>
-                  ) : (
-                    <button
-                      aria-label="Chặn người dùng"
-                      className="grid size-10 place-items-center rounded-lg text-[var(--danger)] hover:bg-rose-50"
-                      onClick={() => setBlockOpen(true)}
-                      type="button"
-                    >
-                      <UserX size={18} />
-                    </button>
-                  )
-                ) : null}
-=======
                     aria-label="Quay lại danh sách"
                     className="grid size-8 place-items-center md:hidden rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400"
                     onClick={() => setSelectedId("")}
@@ -461,7 +325,6 @@ export default function MessagesScreen() {
                     )}
                   </button>
                 </div>
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
               </header>
 
               {/* Danh sách kết quả tìm kiếm tin nhắn nếu có */}
@@ -554,62 +417,6 @@ export default function MessagesScreen() {
                           mine ? "justify-end" : "justify-start"
                         }`}
                       >
-<<<<<<< HEAD
-                        {mine && !message.recalled ? (
-                          <div
-                            className={`flex shrink-0 items-center transition group-focus-within:opacity-100 group-hover:opacity-100 ${activeActionMessageId === message.id ? "opacity-100" : "opacity-0"}`}
-                          >
-                            <button
-                              aria-label="Trả lời"
-                              className="grid size-8 place-items-center rounded-full text-[var(--ink-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink)]"
-                              onClick={() => setReplyTo(message)}
-                              title="Trả lời"
-                              type="button"
-                            >
-                              <Reply aria-hidden="true" size={15} />
-                            </button>
-                            {!selected.readOnly ? (
-                              <>
-                                <button
-                                  aria-label="Thả cảm xúc"
-                                  className="grid size-8 place-items-center rounded-full text-[var(--ink-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink)]"
-                                  onClick={() =>
-                                    setReactionPickerId(
-                                      reactionPickerId === message.id ? "" : message.id,
-                                    )
-                                  }
-                                  title="Thả cảm xúc"
-                                  type="button"
-                                >
-                                  <SmilePlus aria-hidden="true" size={15} />
-                                </button>
-                                <button
-                                  aria-label="Sửa"
-                                  className="grid size-8 place-items-center rounded-full text-[var(--ink-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink)]"
-                                  onClick={() => startEdit(message)}
-                                  title="Sửa"
-                                  type="button"
-                                >
-                                  <Pencil aria-hidden="true" size={15} />
-                                </button>
-                                <button
-                                  aria-label="Thu hồi"
-                                  className="grid size-8 place-items-center rounded-full text-[var(--ink-muted)] hover:bg-rose-50 hover:text-[var(--danger)]"
-                                  onClick={() => void recallMessage(message)}
-                                  title="Thu hồi"
-                                  type="button"
-                                >
-                                  <Undo2 aria-hidden="true" size={15} />
-                                </button>
-                              </>
-                            ) : null}
-                          </div>
-                        ) : null}
-                        <article
-                          className={`max-w-[82%] rounded-xl px-4 py-3 text-left text-sm ${mine ? "bg-[var(--action)] text-[var(--action-ink)]" : "border border-[var(--rule)] bg-[var(--surface)]"}`}
-                        >
-                          {message.replyTo && !message.recalled ? (
-=======
                         {!mine && (
                           <div className="mb-0.5 shrink-0">
                             <UserAvatarBadge
@@ -627,7 +434,6 @@ export default function MessagesScreen() {
                         >
                           {/* Trích dẫn tin nhắn đang reply nếu có */}
                           {message.replyTo ? (
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
                             <span
                               className={`mb-1 block rounded-md px-2.5 py-1 text-[11px] border leading-snug ${
                                 mine
@@ -635,95 +441,6 @@ export default function MessagesScreen() {
                                   : "bg-slate-100 dark:bg-[#242526] border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
                               }`}
                             >
-<<<<<<< HEAD
-                              {message.replyTo.senderName}:{" "}
-                              {message.replyTo.recalled
-                                ? "Tin nhắn đã được thu hồi"
-                                : message.replyTo.content}
-                            </span>
-                          ) : null}
-                          {!mine ? (
-                            <strong className="mb-1 block text-xs text-[var(--accent)]">
-                              {message.senderName}
-                            </strong>
-                          ) : null}
-                          {message.recalled ? (
-                            <span className="italic opacity-75">
-                              {message.recalled === "MODERATOR"
-                                ? "Tin nhắn đã bị quản lý thu hồi"
-                                : "Tin nhắn đã được thu hồi"}
-                              {mine && message.appeal === "AVAILABLE" ? (
-                                <button
-                                  className="ml-2 font-bold not-italic underline underline-offset-2"
-                                  onClick={() => setAppealTarget(message)}
-                                  type="button"
-                                >
-                                  Kháng nghị
-                                </button>
-                              ) : mine && message.appeal === "PENDING" ? (
-                                <span className="ml-1">· đang chờ xem lại kháng nghị</span>
-                              ) : mine && message.appeal === "DONE" ? (
-                                <span className="ml-1">· kháng nghị đã có kết luận</span>
-                              ) : null}
-                            </span>
-                          ) : (
-                            <span className="whitespace-pre-wrap break-words">
-                              {message.content}
-                              {message.editedAt ? (
-                                <span className="ml-1 text-[11px] opacity-70">
-                                  (đã sửa)
-                                </span>
-                              ) : null}
-                            </span>
-                          )}
-                          {message.context ? (
-                            <Link
-                              className={`mt-2 block rounded-lg border px-3 py-2 font-bold ${mine ? "border-white/20 bg-white/10" : "border-[var(--rule)] bg-[var(--surface-muted)]"}`}
-                              href={message.context.href}
-                            >
-                              {message.context.type === "ASSIGNMENT"
-                                ? "Bài tập"
-                                : message.context.type === "EXAM"
-                                  ? "Đề thi"
-                                  : "Học liệu"}
-                              : {message.context.title}
-                            </Link>
-                          ) : null}
-                          {message.attachments?.length ? (
-                            <div className="mt-2 space-y-1">
-                              {message.attachments.map((file) => {
-                                const attachmentPath = `/chat/messages/${message.id}/attachments/${file.id}`;
-                                if (file.mimeType.startsWith("image/"))
-                                  return (
-                                    <InlineChatImage
-                                      alt={file.originalName}
-                                      key={file.id}
-                                      mine={mine}
-                                      onOpen={() =>
-                                        void openAttachment(
-                                          message,
-                                          file.id,
-                                          true,
-                                        )
-                                      }
-                                      path={`${attachmentPath}?action=preview`}
-                                      roleCode={session.roleCode}
-                                    />
-                                  );
-                                return (
-                                  <div
-                                    className={`flex items-center gap-2 rounded-lg px-2 py-1.5 ${mine ? "bg-white/10" : "bg-[var(--surface-muted)]"}`}
-                                    key={file.id}
-                                  >
-                                    <Paperclip size={13} />
-                                    <span className="min-w-0 flex-1 truncate text-xs font-bold">
-                                      {file.originalName}
-                                    </span>
-                                    {file.canPreview ? (
-                                      <button
-                                        aria-label={`Xem ${file.originalName}`}
-                                        onClick={() =>
-=======
                               <strong className="block text-[10px] text-slate-500">
                                 Trả lời {message.replyTo.senderName}:
                               </strong>
@@ -772,7 +489,6 @@ export default function MessagesScreen() {
                                         key={file.id}
                                         mine={mine}
                                         onOpen={() =>
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
                                           void openAttachment(
                                             message,
                                             file.id,
@@ -790,74 +506,6 @@ export default function MessagesScreen() {
                                       }`}
                                       key={file.id}
                                     >
-<<<<<<< HEAD
-                                      <Download size={14} />
-                                    </button>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          ) : null}
-                          {message.reactions?.length ? (
-                            <div className="mt-2 flex flex-wrap gap-1">
-                              {message.reactions.map((reaction) => (
-                                <button
-                                  aria-pressed={reaction.mine}
-                                  className={`rounded-full border px-2 py-0.5 text-xs ${reaction.mine ? (mine ? "border-white bg-white/20" : "border-[var(--accent)] bg-[var(--surface-muted)]") : mine ? "border-white/30" : "border-[var(--rule)]"}`}
-                                  disabled={selected.readOnly}
-                                  key={reaction.emoji}
-                                  onClick={() =>
-                                    void toggleReaction(message, reaction.emoji)
-                                  }
-                                  type="button"
-                                >
-                                  {reaction.emoji} {reaction.count}
-                                </button>
-                              ))}
-                            </div>
-                          ) : null}
-                        </article>
-                        {!mine && !message.recalled ? (
-                          <div
-                            className={`flex shrink-0 items-center transition group-focus-within:opacity-100 group-hover:opacity-100 ${activeActionMessageId === message.id ? "opacity-100" : "opacity-0"}`}
-                          >
-                            <button
-                              aria-label="Trả lời"
-                              className="grid size-8 place-items-center rounded-full text-[var(--ink-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink)]"
-                              onClick={() => setReplyTo(message)}
-                              title="Trả lời"
-                              type="button"
-                            >
-                              <Reply aria-hidden="true" size={15} />
-                            </button>
-                            {!selected.readOnly ? (
-                              <button
-                                aria-label="Thả cảm xúc"
-                                className="grid size-8 place-items-center rounded-full text-[var(--ink-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink)]"
-                                onClick={() =>
-                                  setReactionPickerId(
-                                    reactionPickerId === message.id ? "" : message.id,
-                                  )
-                                }
-                                title="Thả cảm xúc"
-                                type="button"
-                              >
-                                <SmilePlus aria-hidden="true" size={15} />
-                              </button>
-                            ) : null}
-                            <button
-                              aria-label="Báo cáo"
-                              className="grid size-8 place-items-center rounded-full text-[var(--ink-muted)] hover:bg-rose-50 hover:text-[var(--danger)]"
-                              onClick={() => {
-                                setReportTarget(message);
-                                setReportReason("");
-                              }}
-                              title="Báo cáo"
-                              type="button"
-                            >
-                              <ShieldAlert aria-hidden="true" size={15} />
-                            </button>
-=======
                                       <Paperclip size={13} />
                                       <span className="truncate flex-1 font-medium">
                                         {file.originalName}
@@ -879,7 +527,6 @@ export default function MessagesScreen() {
                                 })}
                               </div>
                             ) : null}
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
                           </div>
                         </div>
 
@@ -897,28 +544,6 @@ export default function MessagesScreen() {
                           )}
                         </div>
                       </div>
-                      {reactionPickerId === message.id ? (
-                        <div
-                          className={`mb-2 flex gap-1 ${mine ? "justify-end" : "justify-start"}`}
-                        >
-                          {chatReactions.map((emoji) => (
-                            <button
-                              aria-label={`Thả ${emoji}`}
-                              className="grid size-9 place-items-center rounded-full border border-[var(--rule)] bg-[var(--surface)] text-lg hover:bg-[var(--surface-muted)]"
-                              key={emoji}
-                              onClick={() => void toggleReaction(message, emoji)}
-                              type="button"
-                            >
-                              {emoji}
-                            </button>
-                          ))}
-                        </div>
-                      ) : null}
-                      {message.id === seenMessageId ? (
-                        <p className="mb-2 text-right text-[11px] text-[var(--ink-muted)]">
-                          Đã xem
-                        </p>
-                      ) : null}
                     </div>
                   );
                 })}
@@ -927,46 +552,14 @@ export default function MessagesScreen() {
 
               {/* Form nhập và gửi tin nhắn phẳng chuẩn Messenger */}
               {selected.readOnly ? (
-<<<<<<< HEAD
-                <p className="border-t border-[var(--rule-strong)] px-4 py-4 text-center text-sm font-semibold text-[var(--ink-muted)]">
-                  Hội thoại này chỉ còn quyền đọc.
-                </p>
-              ) : selected.blockedByMe ? (
-                <p className="border-t border-[var(--rule-strong)] px-4 py-4 text-center text-sm font-semibold text-[var(--ink-muted)]">
-                  Bạn đã chặn người này nên không thể nhắn tin.{" "}
-                  <button
-                    className="action-link"
-                    onClick={() => void unblockDirectUser()}
-                    type="button"
-                  >
-                    Bỏ chặn
-                  </button>
-                </p>
-=======
                 <div className="p-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#18191a] text-center text-xs text-slate-500 dark:text-slate-400">
                   Hội thoại này ở trạng thái chỉ đọc.
                 </div>
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
               ) : (
                 <form
                   className="p-2.5 bg-white dark:bg-[#18191a] border-t border-slate-200 dark:border-slate-800 select-none"
                   onSubmit={(event) => void sendMessage(event)}
                 >
-<<<<<<< HEAD
-                  {editingMessage ? (
-                    <div className="mb-2 flex items-center justify-between gap-3 bg-[var(--surface-muted)] px-3 py-2 text-xs">
-                      <span className="truncate">
-                        <Pencil className="mr-1 inline" size={13} />
-                        Đang sửa tin nhắn
-                      </span>
-                      <button onClick={cancelEdit} type="button">
-                        Hủy
-                      </button>
-                    </div>
-                  ) : null}
-                  {replyTo ? (
-                    <div className="mb-2 flex items-center justify-between gap-3 bg-[var(--surface-muted)] px-3 py-2 text-xs">
-=======
                   {failedMessage && (
                     <div role="alert" className="mb-2 flex items-center justify-between gap-2 rounded-md border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
                       <span>Tin nhắn trước chưa gửi được.</span>
@@ -978,7 +571,6 @@ export default function MessagesScreen() {
                   {/* Trạng thái trả lời tin nhắn */}
                   {replyTo && (
                     <div className="mb-2 flex items-center justify-between rounded-md bg-slate-100 dark:bg-[#242526] border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs text-slate-800 dark:text-slate-200">
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
                       <span className="truncate">
                         <Reply
                           className="mr-1.5 inline text-blue-600"
@@ -1155,87 +747,7 @@ export default function MessagesScreen() {
           )}
         </section>
       </div>
-<<<<<<< HEAD
-      <Modal
-        open={Boolean(reportTarget)}
-        onClose={() => setReportTarget(null)}
-        title="Báo cáo tin nhắn"
-        description="Báo cáo được gửi cho bộ phận kiểm duyệt; người gửi tin không được thông báo tên người báo cáo."
-      >
-        <form
-          className="space-y-4"
-          onSubmit={(event) => void reportMessage(event)}
-        >
-          <Field label="Lý do">
-            <textarea
-              className={inputClass}
-              minLength={5}
-              onChange={(event) => setReportReason(event.target.value)}
-              required
-              rows={4}
-              value={reportReason}
-            />
-          </Field>
-          <Button disabled={reportReason.trim().length < 5} type="submit">
-            <ShieldAlert size={15} />
-            Gửi báo cáo
-          </Button>
-        </form>
-      </Modal>
-      <Modal
-        open={Boolean(appealTarget)}
-        onClose={() => setAppealTarget(null)}
-        title="Kháng nghị thu hồi tin nhắn"
-        description="Mỗi tin chỉ được kháng nghị một lần; quản lý sẽ xem lại nội dung gốc và báo kết quả cho bạn."
-      >
-        <form
-          className="space-y-4"
-          onSubmit={(event) => void appealRecall(event)}
-        >
-          <Field label="Lý do kháng nghị">
-            <textarea
-              className={inputClass}
-              maxLength={1000}
-              minLength={10}
-              onChange={(event) => setAppealReason(event.target.value)}
-              required
-              rows={4}
-              value={appealReason}
-            />
-          </Field>
-          <Button disabled={appealReason.trim().length < 10} type="submit">
-            Gửi kháng nghị
-          </Button>
-        </form>
-      </Modal>
-      <Modal
-        open={blockOpen}
-        onClose={() => setBlockOpen(false)}
-        title="Chặn liên hệ riêng"
-        description="Sau khi chặn, cả hai phía không thể gửi tin riêng mới. Trò chuyện lớp vẫn hoạt động theo quyền lớp."
-      >
-        <form
-          className="space-y-4"
-          onSubmit={(event) => void blockDirectUser(event)}
-        >
-          <Field label="Lý do (không bắt buộc)">
-            <textarea
-              className={inputClass}
-              maxLength={500}
-              onChange={(event) => setBlockReason(event.target.value)}
-              rows={3}
-              value={blockReason}
-            />
-          </Field>
-          <Button type="submit" variant="danger">
-            <UserX size={15} />
-            Xác nhận chặn
-          </Button>
-        </form>
-      </Modal>
-=======
 
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
     </div>
   );
 }

@@ -2,20 +2,17 @@
 import { usePagination } from "@/shared/ui/ui";
 import { hasEveryPermission } from "@/lib/access-control";
 import { apiRequest } from "@/lib/api-client";
-<<<<<<< HEAD:apps/web/src/features/teaching/use-teaching-model.tsx
-import type {
-  DirectoryUser,
-  Exam,
-  ExamAttempt,
-  ExamAttemptReview,
-  GradeHistoryRecord,
-  GradingQueueGroup,
-  LiveSession,
-  RegradeRequest,
+import {
+  CUSTOM_OPTION_VALUE,
+  K12_GRADES,
+  type Exam,
+  type ExamAttempt,
+  type ExamAttemptReview,
+  type GradingQueueGroup,
+  type LearningClass,
+  type LiveSession,
+  type RegradeRequest,
 } from "@/lib/learning-types";
-=======
-import type { Exam, ExamAttempt, ExamAttemptReview, GradingQueueGroup, LearningClass, LiveSession, RegradeRequest } from "@/lib/learning-types";
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5:apps/web/src/roles/instructor/teaching/use-teaching-model.tsx
 import { useApp } from "@/providers/app-provider";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -44,21 +41,6 @@ export function useTeachingModel() {
 
   const [regrades, setRegrades] = useState<RegradeRequest[]>([]);
 
-  const [regradeView, setRegradeView] = useState<"PENDING" | "DONE">("PENDING");
-
-  // Yêu cầu đang chờ theo thứ tự gửi; yêu cầu đã xử lý mới nhất lên trước để tra lại kết luận.
-  const visibleRegrades = useMemo(
-    () =>
-      regradeView === "PENDING"
-        ? regrades.filter((item) => item.status === "OPEN" || item.status === "IN_REVIEW")
-        : regrades
-            .filter((item) => item.status === "RESOLVED" || item.status === "REJECTED")
-            .sort((left, right) => (right.resolvedAt ?? "").localeCompare(left.resolvedAt ?? "")),
-    [regradeView, regrades],
-  );
-
-  const [gradeHistory, setGradeHistory] = useState<GradeHistoryRecord[]>([]);
-
   const [exams, setExams] = useState<Exam[]>([]);
 
   const [selectedExamId, setSelectedExamId] = useState("");
@@ -80,8 +62,13 @@ export function useTeachingModel() {
   const availableSubjects = useMemo(() => {
     const set = new Set<string>();
     instructorClasses.forEach((c) => {
-      if (!gradeFilter || String(c.grade) === gradeFilter) {
-        if (c.subject) set.add(c.subject);
+      const matchesGrade =
+        !gradeFilter ||
+        (gradeFilter === CUSTOM_OPTION_VALUE
+          ? Boolean(c.grade && !K12_GRADES.some((g) => g.value === String(c.grade)))
+          : String(c.grade) === gradeFilter);
+      if (matchesGrade && c.subject) {
+        set.add(c.subject);
       }
     });
     return Array.from(set);
@@ -96,13 +83,21 @@ export function useTeachingModel() {
       const itemGrade = item.grade ?? cls?.grade;
       const itemSubject = item.subject ?? cls?.subject;
 
-      if (
-        gradeFilter &&
-        itemGrade !== undefined &&
-        itemGrade !== null &&
-        String(itemGrade) !== gradeFilter
-      ) {
-        return false;
+      if (gradeFilter) {
+        if (gradeFilter === CUSTOM_OPTION_VALUE) {
+          if (
+            !itemGrade ||
+            K12_GRADES.some((g) => g.value === String(itemGrade))
+          ) {
+            return false;
+          }
+        } else if (
+          itemGrade !== undefined &&
+          itemGrade !== null &&
+          String(itemGrade) !== gradeFilter
+        ) {
+          return false;
+        }
       }
       if (subjectFilter && itemSubject && itemSubject !== subjectFilter) {
         return false;
@@ -195,9 +190,6 @@ export function useTeachingModel() {
       ]);
       if (requestId !== loadRequestRef.current) return;
       setAttempts(attemptData);
-<<<<<<< HEAD:apps/web/src/features/teaching/use-teaching-model.tsx
-      setRegrades(regradeData);
-=======
       if (classResult.ok) {
         setInstructorClasses(classResult.classes);
       } else {
@@ -214,7 +206,6 @@ export function useTeachingModel() {
           (item) => item.status === "OPEN" || item.status === "IN_REVIEW",
         ),
       );
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5:apps/web/src/roles/instructor/teaching/use-teaching-model.tsx
       setExams(examData);
       setGradingQueue(queueData);
       setSelectedExamId(
@@ -257,21 +248,13 @@ export function useTeachingModel() {
     setActiveRegrade(regrade);
     setRegradeResolution("");
     setReview(null);
-    setGradeHistory([]);
     setReviewLoading(true);
     try {
-      const [detail, history] = await Promise.all([
-        apiRequest<ExamAttemptReview>(
-          `/instructor/exam-attempts/${item.id}/review`,
-          { roleCode: session.roleCode },
-        ),
-        apiRequest<GradeHistoryRecord[]>(
-          `/instructor/exam-attempts/${item.id}/grade-history`,
-          { roleCode: session.roleCode },
-        ),
-      ]);
+      const detail = await apiRequest<ExamAttemptReview>(
+        `/instructor/exam-attempts/${item.id}/review`,
+        { roleCode: session.roleCode },
+      );
       setReview(detail);
-      setGradeHistory(history);
       setQuestionScores(
         Object.fromEntries(
           detail.questions
@@ -380,9 +363,6 @@ export function useTeachingModel() {
           roleCode: session.roleCode,
           body: JSON.stringify({
             ...grade,
-            // Lần chấm đầu không có ô lý do; chuỗi rỗng sẽ bị máy chủ từ chối như lý do quá ngắn.
-            correctionReason:
-              grading.status === "GRADED" ? grade.correctionReason : undefined,
             score: totalScore,
             questionScores: manualScores,
           }),
@@ -512,10 +492,6 @@ export function useTeachingModel() {
     setClassFilter,
     availableSubjects,
     regrades,
-    regradeView,
-    setRegradeView,
-    visibleRegrades,
-    gradeHistory,
     exams,
     selectedExamId,
     setSelectedExamId,

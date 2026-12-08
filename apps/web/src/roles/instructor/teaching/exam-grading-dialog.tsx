@@ -1,10 +1,5 @@
 "use client";
-<<<<<<< HEAD:apps/web/src/features/teaching/exam-grading-dialog.tsx
-import { Button, Field, inputClass, Modal, RichText } from "@/components/ui";
-import { activeLocale } from "@/i18n/runtime";
-=======
 import { Button, Field, inputClass, Modal, RichText } from "@/shared/ui/ui";
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5:apps/web/src/roles/instructor/teaching/exam-grading-dialog.tsx
 import { CheckCircle2, XCircle } from "lucide-react";
 
 import type { useTeachingModel } from "./use-teaching-model";
@@ -23,7 +18,6 @@ export function ExamGradingDialog({
     | "setRegradeResolution"
     | "review"
     | "setReview"
-    | "gradeHistory"
     | "reviewLoading"
     | "gradeSaving"
     | "questionScores"
@@ -45,7 +39,6 @@ export function ExamGradingDialog({
     setRegradeResolution,
     review,
     setReview,
-    gradeHistory,
     reviewLoading,
     gradeSaving,
     questionScores,
@@ -168,22 +161,6 @@ export function ExamGradingDialog({
                 Tự động {objectiveScore} · Tự luận {manualScore}
               </p>
             </div>
-            {gradeHistory.length ? (
-              <div className="border-b border-[var(--rule)] pb-4">
-                <p className="text-sm font-bold">Lịch sử sửa điểm</p>
-                <ul className="mt-2 space-y-2 text-xs">
-                  {gradeHistory.map((entry) => (
-                    <li key={entry.id}>
-                      <span className="font-bold tabular-nums">
-                        {entry.previousScore ?? "—"} → {entry.nextScore}
-                      </span>{" "}
-                      · {new Date(entry.createdAt).toLocaleString(activeLocale())}
-                      <p className="mt-0.5 text-[var(--ink-soft)]">{entry.reason}</p>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
             <Field label="Phản hồi">
               <textarea
                 className={inputClass}
@@ -224,46 +201,6 @@ export function ExamGradingDialog({
                   rows={4}
                   value={regradeResolution}
                   onChange={(event) => setRegradeResolution(event.target.value)}
-                />
-              </Field>
-            ) : null}
-            {!activeRegrade && grading?.status === "GRADED" ? (
-              <Field label="Lý do sửa điểm">
-                <div className="mb-2 flex flex-wrap gap-1.5">
-                  {[
-                    "Sửa lỗi nhập điểm số",
-                    "Chấm lại theo phản hồi học viên",
-                    "Cộng điểm khuyến khích phần tự luận",
-                    "Hiệu chỉnh theo đáp án chuẩn cập nhật",
-                  ].map((reason) => (
-                    <button
-                      key={reason}
-                      type="button"
-                      onClick={() =>
-                        setGrade({
-                          ...grade,
-                          correctionReason: reason,
-                        })
-                      }
-                      className="rounded-full border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-300 hover:border-sky-400 hover:text-sky-600 dark:hover:text-sky-400 transition-colors"
-                    >
-                      {reason}
-                    </button>
-                  ))}
-                </div>
-                <textarea
-                  className={inputClass}
-                  minLength={5}
-                  placeholder="Chọn gợi ý nhanh ở trên hoặc tự nhập lý do sửa điểm..."
-                  required
-                  rows={3}
-                  value={grade.correctionReason}
-                  onChange={(event) =>
-                    setGrade({
-                      ...grade,
-                      correctionReason: event.target.value,
-                    })
-                  }
                 />
               </Field>
             ) : null}

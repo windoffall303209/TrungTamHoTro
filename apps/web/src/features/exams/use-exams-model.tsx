@@ -1,13 +1,13 @@
 "use client";
 import { useMaterialSearch } from "@/features/materials/material-search";
 import { persistentAiRequestId } from "@/lib/ai-request-key";
-import { ApiError, apiRequest } from "@/lib/api-client";
+import { apiRequest } from "@/lib/api-client";
+import { localDateTimeToIso } from "@/lib/date-time";
 import { eligibleExamQuestions } from "@/lib/exam-question-selection";
 import type {
   AiGeneratedExamResult,
   AiProviderSummary,
   Exam,
-  ExamApprovalRecord,
   ExamAttempt,
   LearnerResult,
   LearningClass,
@@ -32,25 +32,6 @@ import {
   questionTypeOptions,
   toLocalDateTimeInput,
 } from "./exams.shared";
-
-/** Hạn nộp của lượt: sớm hơn giữa giờ bắt đầu + thời lượng và giờ đóng đề. */
-function attemptDeadlineMs(attempt: ExamAttempt, exam: LearnerExam): number {
-  return Math.min(
-    new Date(attempt.startedAt).getTime() + exam.durationMinutes * 60_000,
-    new Date(exam.closeAt).getTime(),
-  );
-}
-
-/** Lỗi mạng hoặc máy chủ tạm lỗi thì tự lưu lại; lỗi nghiệp vụ (hết giờ, bài đã khóa) thì không. */
-function isRetryableSaveError(error: unknown): boolean {
-  return (
-    !(error instanceof ApiError) ||
-    error.status === 0 ||
-    error.status === 408 ||
-    error.status === 429 ||
-    error.status >= 500
-  );
-}
 
 /** Quản lý trạng thái, tải dữ liệu và hành động của màn hình đề thi; giữ nguyên thứ tự hook. */
 export function useExamsModel() {
@@ -131,27 +112,8 @@ export function useExamsModel() {
   const [remainingSeconds, setRemainingSeconds] = useState(0);
 
   const [autosaveStatus, setAutosaveStatus] = useState<
-    "IDLE" | "SAVING" | "SAVED" | "ERROR" | "OFFLINE"
+    "IDLE" | "SAVING" | "SAVED" | "ERROR"
   >("IDLE");
-
-  const [unsavedQuestionIds, setUnsavedQuestionIds] = useState<string[]>([]);
-
-  // Độ lệch giữa đồng hồ máy chủ và máy học viên để đếm ngược theo giờ máy chủ.
-  const clockOffsetMs = useRef(0);
-
-  // Đáp án học viên đã chọn nhưng máy chủ chưa xác nhận; giữ trên màn hình và tự lưu lại.
-  const pendingAnswers = useRef(new Map<string, string[]>());
-
-  const flushing = useRef<Promise<void> | null>(null);
-
-  // Bài tự luận đang gõ dở: hẹn giờ tự lưu và nội dung mới nhất của từng câu.
-  const textSaveTimers = useRef(new Map<string, number>());
-
-  const textDrafts = useRef<Record<string, string>>({});
-
-  const finalFlushDone = useRef(false);
-
-  const submitting = useRef(false);
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -167,8 +129,6 @@ export function useExamsModel() {
   const [previewExam, setPreviewExam] = useState<LearnerExam | null>(null);
 
   const [previewQuestions, setPreviewQuestions] = useState<Question[]>([]);
-
-  const [previewApprovals, setPreviewApprovals] = useState<ExamApprovalRecord[]>([]);
 
   const [confirmExam, setConfirmExam] = useState<Exam | null>(null);
 
@@ -488,8 +448,8 @@ export function useExamsModel() {
               score: form.scoreAllocations[questionId] ?? 0,
             })),
             expectedVersion: editingExam?.version,
-            openAt: new Date(form.openAt).toISOString(),
-            closeAt: new Date(form.closeAt).toISOString(),
+            openAt: localDateTimeToIso(form.openAt),
+            closeAt: localDateTimeToIso(form.closeAt),
           }),
         },
       );
@@ -550,8 +510,8 @@ export function useExamsModel() {
               ? [{ type: item.type, count: aiConfig.distribution[item.type] }]
               : [],
           ),
-          openAt: new Date(form.openAt).toISOString(),
-          closeAt: new Date(form.closeAt).toISOString(),
+          openAt: localDateTimeToIso(form.openAt),
+          closeAt: localDateTimeToIso(form.closeAt),
         }),
       );
       const requestId = await persistentAiRequestId(session.user.id, payload);
@@ -607,7 +567,7 @@ export function useExamsModel() {
     const draft =
       restoreEditorDraft(key);
     setEditingExam(null);
-    setForm(draft?.form ?? blank);
+    setForm(draft?.form ? { ...blank, ...draft.form } : blank);
     setAiConfig(
       draft?.aiConfig ?? {
         ...blankAiConfig,
@@ -637,21 +597,25 @@ export function useExamsModel() {
     setCreateMode("MANUAL");
     setQuestionQuery("");
     setForm(
-      draft?.form ?? {
-        classId: item.classId,
-        title: item.title,
-        questionIds: [...item.questionIds],
-        durationMinutes: item.durationMinutes,
-        totalScore: item.totalScore,
-        openAt: toLocalDateTimeInput(item.openAt),
-        closeAt: toLocalDateTimeInput(item.closeAt),
-        attemptLimit: item.attemptLimit,
-        shuffleQuestions: item.shuffleQuestions ?? false,
-        randomSeed: item.randomSeed ?? "wind-exam-2026",
-        scoreAllocations:
-          item.questionScores ??
-          distributeScores(item.questionIds, item.totalScore),
-      },
+      draft?.form
+        ? { ...blank, ...draft.form }
+        : {
+            classId: item.classId,
+            title: item.title,
+            questionIds: [...item.questionIds],
+            durationMinutes: item.durationMinutes,
+            totalScore: item.totalScore,
+            openAt: toLocalDateTimeInput(item.openAt),
+            closeAt: toLocalDateTimeInput(item.closeAt),
+            attemptLimit: item.attemptLimit,
+            shuffleQuestions: item.shuffleQuestions ?? false,
+            aiTutorEnabled: item.aiTutorEnabled ?? false,
+            showAnswersAfterSubmit: item.showAnswersAfterSubmit ?? false,
+            randomSeed: item.randomSeed ?? "wind-exam-2026",
+            scoreAllocations:
+              item.questionScores ??
+              distributeScores(item.questionIds, item.totalScore),
+          },
     );
     setOpen(true);
   }, [restoreEditorDraft, session.user.id, session.roleCode]);
@@ -727,38 +691,18 @@ export function useExamsModel() {
     }
   };
 
-<<<<<<< HEAD
-  /** Nạp bản xem đề theo thứ tự tác giả cùng lịch sử phê duyệt để giảng viên thấy lý do trả lại. */
-  const preview = async (item: LearnerExam) => {
-=======
   /** Nạp bản xem đề theo thứ tự tác giả để giảng viên không bị ảnh hưởng bởi xáo trộn. */
   const preview = useCallback(async (item: LearnerExam) => {
     const sequence = ++previewSequence.current;
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
     setPreviewExam(item);
     setPreviewQuestions([]);
-    setPreviewApprovals([]);
     setPreviewLoading(true);
-    const prefix = instructor ? "/instructor" : "/manager";
     try {
-<<<<<<< HEAD
-      const [questions, approvals] = await Promise.all([
-        apiRequest<Question[]>(`${prefix}/exams/${item.id}/preview`, {
-          roleCode: session.roleCode,
-        }),
-        apiRequest<ExamApprovalRecord[]>(`${prefix}/exams/${item.id}/approvals`, {
-          roleCode: session.roleCode,
-        }),
-      ]);
-      setPreviewQuestions(questions);
-      setPreviewApprovals(approvals);
-=======
       const questions = await apiRequest<Question[]>(
         `${instructor ? "/instructor" : "/manager"}/exams/${item.id}/preview`,
         { roleCode: session.roleCode },
       );
       if (sequence === previewSequence.current) setPreviewQuestions(questions);
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
     } catch (error) {
       if (sequence !== previewSequence.current) return;
       setPreviewExam(null);
@@ -800,26 +744,14 @@ export function useExamsModel() {
   /** Bắt đầu lượt thi, nhận snapshot câu hỏi đã xáo trộn và khởi tạo đồng hồ đếm ngược. */
   const start = async (item: LearnerExam) => {
     try {
-      const requestedAt = Date.now();
       const data = await apiRequest<ExamAttempt>(
         `/learner/exams/${item.id}/attempts`,
         { method: "POST", roleCode: session.roleCode },
       );
-      // Lấy mốc giữa lúc gửi và lúc nhận để bù độ trễ mạng khi so với giờ máy chủ.
-      clockOffsetMs.current = data.serverTime
-        ? new Date(data.serverTime).getTime() - (requestedAt + Date.now()) / 2
-        : 0;
       const questionData = await apiRequest<Question[]>(
         `/learner/exams/${item.id}/questions`,
         { roleCode: session.roleCode },
       );
-<<<<<<< HEAD
-      pendingAnswers.current.clear();
-      textSaveTimers.current.forEach((timer) => window.clearTimeout(timer));
-      textSaveTimers.current.clear();
-      finalFlushDone.current = false;
-      setUnsavedQuestionIds([]);
-=======
       const deadline = Math.min(
         new Date(data.startedAt).getTime() + item.durationMinutes * 60_000,
         new Date(item.closeAt).getTime(),
@@ -828,28 +760,21 @@ export function useExamsModel() {
       answerVersions.current.clear();
       confirmedAnswers.current = new Map(Object.entries(data.answers));
       answerSaveFailed.current = false;
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
       setAutosaveStatus("IDLE");
       setAttempt(data);
       setActiveExam(item);
       setRemainingSeconds(
-        Math.max(
-          0,
-          Math.floor(
-            (attemptDeadlineMs(data, item) - (Date.now() + clockOffsetMs.current)) /
-              1000,
-          ),
-        ),
+        Math.max(0, Math.floor((deadline - Date.now()) / 1000)),
       );
       setAttemptQuestions(questionData);
-      const drafts = Object.fromEntries(
-        questionData.map((question) => [
-          question.id,
-          data.answers[question.id]?.[0] ?? "",
-        ]),
+      setAnswerDrafts(
+        Object.fromEntries(
+          questionData.map((question) => [
+            question.id,
+            data.answers[question.id]?.[0] ?? "",
+          ]),
+        ),
       );
-      textDrafts.current = { ...drafts };
-      setAnswerDrafts(drafts);
       notify(
         "Đã bắt đầu lượt làm bài; câu hỏi chỉ được mở sau khi server tạo lượt hợp lệ.",
       );
@@ -862,80 +787,6 @@ export function useExamsModel() {
     }
   };
 
-<<<<<<< HEAD
-  /** Gửi lần lượt các đáp án chưa lưu; lỗi mạng thì giữ lại để tự lưu sau, lỗi nghiệp vụ thì báo và bỏ. */
-  const flushAnswers = useCallback(
-    async (attemptId: string) => {
-      while (flushing.current) await flushing.current;
-      if (!pendingAnswers.current.size) return;
-      const run = (async () => {
-        setAutosaveStatus("SAVING");
-        let rejected = false;
-        while (pendingAnswers.current.size) {
-          const [questionId, answers] = pendingAnswers.current
-            .entries()
-            .next().value as [string, string[]];
-          try {
-            const data = await apiRequest<ExamAttempt>(
-              `/learner/exam-attempts/${attemptId}/answers`,
-              {
-                method: "PATCH",
-                roleCode: session.roleCode,
-                body: JSON.stringify({ questionId, answers }),
-              },
-            );
-            // Chỉ bỏ khỏi hàng chờ khi học viên chưa đổi đáp án trong lúc đang gửi.
-            if (pendingAnswers.current.get(questionId) === answers)
-              pendingAnswers.current.delete(questionId);
-            setAttempt((current) =>
-              current?.id === data.id
-                ? {
-                    ...data,
-                    answers: {
-                      ...data.answers,
-                      ...Object.fromEntries(pendingAnswers.current),
-                    },
-                  }
-                : current,
-            );
-          } catch (error) {
-            if (isRetryableSaveError(error)) break;
-            pendingAnswers.current.delete(questionId);
-            rejected = true;
-            notify(
-              error instanceof Error
-                ? error.message
-                : "Không lưu được câu trả lời.",
-              "error",
-            );
-          }
-        }
-        setUnsavedQuestionIds([...pendingAnswers.current.keys()]);
-        setAutosaveStatus(
-          pendingAnswers.current.size ? "OFFLINE" : rejected ? "ERROR" : "SAVED",
-        );
-      })();
-      flushing.current = run;
-      try {
-        await run;
-      } finally {
-        flushing.current = null;
-      }
-    },
-    [notify, session.roleCode],
-  );
-
-  /** Hiện ngay đáp án học viên chọn và đưa vào hàng chờ lưu; mất mạng thì vẫn giữ trên màn hình. */
-  const answer = async (questionId: string, answers: string[]) => {
-    if (!attempt || attempt.status !== "IN_PROGRESS") return;
-    setAttempt((current) =>
-      current
-        ? { ...current, answers: { ...current.answers, [questionId]: answers } }
-        : current,
-    );
-    pendingAnswers.current.set(questionId, answers);
-    await flushAnswers(attempt.id);
-=======
   /** Lưu tức thời đáp án khách quan của một câu vào lượt thi đang hoạt động. */
   const answer = async (questionId: string, answers: string[]) => {
     if (!attempt || submittingAttempt.current) return;
@@ -1007,87 +858,27 @@ export function useExamsModel() {
     const task = answerQueue.current.then(save);
     answerQueue.current = task;
     await task;
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
   };
 
-  /** Đưa mọi bài tự luận đang gõ dở vào hàng chờ lưu, dùng trước khi nộp hoặc sắp hết giờ. */
-  const queueTextDrafts = useCallback(() => {
-    if (!textSaveTimers.current.size) return;
-    const queued: Record<string, string[]> = {};
-    for (const [questionId, timer] of textSaveTimers.current) {
-      window.clearTimeout(timer);
-      const value = (textDrafts.current[questionId] ?? "").trim();
-      queued[questionId] = value ? [value] : [];
-      pendingAnswers.current.set(questionId, queued[questionId]);
-    }
-    textSaveTimers.current.clear();
-    setAttempt((current) =>
-      current
-        ? { ...current, answers: { ...current.answers, ...queued } }
-        : current,
-    );
-  }, []);
-
-  /** Lưu ngay nội dung tự luận của một câu, khi rời ô nhập hoặc sau khi ngừng gõ. */
+  /** Chuyển nội dung tự luận đang gõ thành mảng đáp án và dùng chung cơ chế lưu câu trả lời. */
   const saveTextAnswer = (questionId: string) => {
-    if (!textSaveTimers.current.has(questionId)) return;
-    window.clearTimeout(textSaveTimers.current.get(questionId));
-    textSaveTimers.current.delete(questionId);
-    const value = (textDrafts.current[questionId] ?? "").trim();
+    const value = answerDrafts[questionId]?.trim();
     void answer(questionId, value ? [value] : []);
   };
 
-  /** Cập nhật bài làm đang gõ và tự lưu sau khi học viên ngừng gõ 2 giây. */
-  const editTextAnswer = (questionId: string, value: string) => {
-    textDrafts.current[questionId] = value;
-    setAnswerDrafts((current) => ({ ...current, [questionId]: value }));
-    window.clearTimeout(textSaveTimers.current.get(questionId));
-    textSaveTimers.current.set(
-      questionId,
-      window.setTimeout(() => saveTextAnswer(questionId), 2000),
-    );
-  };
-
-  /** Nộp lượt thi thủ công hoặc tự động khi hết giờ; lưu nốt bài đang gõ và có khóa chống gửi lặp. */
+  /** Nộp lượt thi thủ công hoặc tự động khi hết giờ, có khóa chống gửi lặp. */
   const submit = useCallback(
     async (automatic = false) => {
-<<<<<<< HEAD
-      if (!attempt || attempt.status !== "IN_PROGRESS" || submitting.current)
-        return;
-      submitting.current = true;
-      try {
-        // Khi tự nộp, phần đang gõ đã được lưu lúc còn 3 giây; sau hạn máy chủ không nhận lưu nữa
-        // nên bỏ hàng chờ để không thử lại vô ích, vẫn giữ dấu "Chưa lưu" cho học viên biết.
-        if (automatic) pendingAnswers.current.clear();
-        else {
-          queueTextDrafts();
-          await flushAnswers(attempt.id);
-          if (pendingAnswers.current.size) {
-            notify(
-              `Còn ${pendingAnswers.current.size} câu chưa lưu được. Kiểm tra kết nối rồi bấm nộp lại.`,
-              "error",
-            );
-            return;
-          }
-        }
-=======
       if (!attempt || attempt.status !== "IN_PROGRESS" || submittingAttempt.current) return;
       submittingAttempt.current = true;
       try {
         // Đợi các lần autosave trước khi khóa bài và tính điểm ở server.
         await answerQueue.current;
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
         const data = await apiRequest<ExamAttempt>(
           `/learner/exam-attempts/${attempt.id}/submit`,
           { method: "POST", roleCode: session.roleCode },
         );
-<<<<<<< HEAD
-        pendingAnswers.current.clear();
-        setUnsavedQuestionIds([]);
-        setAttempt(data);
-=======
         setAttempt((current) => current?.id === attempt.id ? data : current);
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
         setRemainingSeconds(0);
         notify(
           `${automatic ? "Hết giờ, hệ thống đã tự nộp bài" : "Đã nộp bài"}. Điểm hiện tại: ${data.score ?? 0}.`,
@@ -1099,14 +890,10 @@ export function useExamsModel() {
           "error",
         );
       } finally {
-<<<<<<< HEAD
-        submitting.current = false;
-=======
         submittingAttempt.current = false;
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
       }
     },
-    [attempt, flushAnswers, load, notify, queueTextDrafts, session.roleCode],
+    [attempt, load, notify, session.roleCode],
   );
 
   /** Tạo yêu cầu phúc khảo cho kết quả thi và lý do người học cung cấp. */
@@ -1141,9 +928,6 @@ export function useExamsModel() {
     }
   };
 
-<<<<<<< HEAD
-  // Đếm ngược theo giờ máy chủ; còn 3 giây thì lưu nốt bài đang gõ, hết giờ thì tự nộp.
-=======
   /** Ẩn hoặc hiện đề thi đối với học viên theo expectedVersion. */
   const toggleExamVisibility = async (item: LearnerExam) => {
     try {
@@ -1181,43 +965,23 @@ export function useExamsModel() {
     }
   };
 
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
   useEffect(() => {
     if (!attempt || attempt.status !== "IN_PROGRESS" || !activeExam) return;
-    const deadline = attemptDeadlineMs(attempt, activeExam);
     const timer = window.setInterval(() => {
-      const next = Math.max(
-        0,
-        Math.floor((deadline - (Date.now() + clockOffsetMs.current)) / 1000),
+      const deadline = Math.min(
+        new Date(attempt.startedAt).getTime() +
+          activeExam.durationMinutes * 60_000,
+        new Date(activeExam.closeAt).getTime(),
       );
+      const next = Math.max(0, Math.floor((deadline - Date.now()) / 1000));
       setRemainingSeconds(next);
-      if (next <= 3 && next > 0 && !finalFlushDone.current) {
-        finalFlushDone.current = true;
-        queueTextDrafts();
-        void flushAnswers(attempt.id);
-      }
       if (next === 0) {
         window.clearInterval(timer);
         void submit(true);
       }
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [activeExam, attempt, flushAnswers, queueTextDrafts, submit]);
-
-  // Mất mạng thì thử lưu lại mỗi 5 giây và ngay khi trình duyệt báo có mạng trở lại.
-  const openAttemptId =
-    attempt?.status === "IN_PROGRESS" ? attempt.id : undefined;
-  useEffect(() => {
-    if (autosaveStatus !== "OFFLINE" || !openAttemptId) return;
-    /** Gửi lại các đáp án còn trong hàng chờ. */
-    const retry = () => void flushAnswers(openAttemptId);
-    const timer = window.setInterval(retry, 5000);
-    window.addEventListener("online", retry);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("online", retry);
-    };
-  }, [autosaveStatus, flushAnswers, openAttemptId]);
+  }, [activeExam, attempt, submit]);
   return {
     allowed,
     instructor,
@@ -1229,6 +993,7 @@ export function useExamsModel() {
     classes,
     attemptQuestions,
     attempt,
+    activeExam,
     answerDrafts,
     setAnswerDrafts,
     results,
@@ -1241,7 +1006,6 @@ export function useExamsModel() {
     setRegradeReason,
     remainingSeconds,
     autosaveStatus,
-    unsavedQuestionIds,
     loading,
     loadError,
     reload: load,
@@ -1257,7 +1021,6 @@ export function useExamsModel() {
     closePreview,
     previewQuestions,
     setPreviewQuestions,
-    previewApprovals,
     confirmExam,
     setConfirmExam,
     publishing,
@@ -1290,7 +1053,6 @@ export function useExamsModel() {
     start,
     answer,
     saveTextAnswer,
-    editTextAnswer,
     submit,
     requestRegrade,
   };

@@ -1,46 +1,32 @@
-<<<<<<< HEAD:apps/api/src/learning/engagement.controller.ts
-import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, Param, Patch, Post, Query, StreamableFile, UploadedFile, UseInterceptors } from "@nestjs/common";
-=======
-import { BadRequestException, Body, Controller, Get, Header, Param, Patch, Post, Query, Sse, StreamableFile, UploadedFile, UseInterceptors } from "@nestjs/common";
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5:apps/api/src/domains/learning/engagement/engagement.controller.ts
+import { BadRequestException, Body, Controller, Get, Header, Headers, Optional, Param, Patch, Post, Query, Req, Res, Sse, StreamableFile, UploadedFile, UseInterceptors } from "@nestjs/common";
+import type { Request, Response } from "express";
+import { rethrowWithRangeHeaders, sendRangedStreamableFile } from "../../../infrastructure/http-range-stream.js";
 import { ApiTags } from "@nestjs/swagger";
 import { parseOptionalQueryString, parsePageQuery, type PaginatedResult } from "../../../common/pagination.js";
 import { FileInterceptor } from "@nestjs/platform-express";
-<<<<<<< HEAD:apps/api/src/learning/engagement.controller.ts
-import type { AuthenticatedSession } from "../auth/auth.service.js";
-import { CurrentSession } from "../auth/current-session.decorator.js";
-import { RequireAuthentication, RequirePermissions } from "../auth/require-permissions.decorator.js";
-import { fileContentDisposition, normalizeMultipartFileName } from "../infrastructure/file-transfer.js";
-import {
-  AppealReportDto, AttachRecordingDto, CancelSessionDto, CompleteRecordingDto, CreateAttendanceAppealDto, CreatePostDto, CreateReportDto, CreateSessionDto, CreateTicketCommentDto, CreateTicketDto,
-  CreateProgressInterventionDto, CreateReportExportDto, CreateTopicDto, HideForumPostDto, ModerateTopicDto, UpdateTopicDto, ProgressQueryDto, ResolveAttendanceAppealDto, ResolveReportDto, RunOperationalReportDto, SyncAttendanceDto, TransferProgressInterventionDto, TransitionSessionDto, UpdateAttendanceDto, UpdatePostDto, UpdateProgressInterventionDto, UpdateSessionDto, UpdateTicketDto,
-} from "./learning.dto.js";
-import { LearningService } from "./learning.service.js";
-import type { ClassProgressReport, ContentReport, ExamAnalytics, ForumPost, ForumTopic, LearningNotification, LiveSession, ModerationContext, OperationalReport, ProgressIntervention, ReportExport, ReportRun, SupportAttachment, SupportTicket, TicketComment } from "./learning.types.js";
-=======
-import { timer, type Observable } from "rxjs";
-import { concatMap, distinctUntilChanged, map } from "rxjs/operators";
+import type { Observable } from "rxjs";
+import { defer, finalize } from "rxjs";
+import { DatabaseEventsService, type SnapshotStreamEvent } from "../../../database/database-events.service.js";
+import { MetricsService } from "../../../observability/metrics.service.js";
 import type { AuthenticatedSession } from "../../../auth/auth.service.js";
 import { CurrentSession } from "../../../auth/current-session.decorator.js";
 import { RequireAuthentication, RequirePermissions } from "../../../auth/require-permissions.decorator.js";
 import { fileContentDisposition, normalizeMultipartFileName } from "../../../infrastructure/file-transfer.js";
 import { AttachRecordingDto, CancelSessionDto, CompleteRecordingDto, CreatePostDto, CreateSessionDto, CreateTicketCommentDto, CreateTicketDto, CreateProgressInterventionDto, CreateTopicDto, ModerateTopicDto, ProgressQueryDto, TransferProgressInterventionDto, TransitionSessionDto, UpdatePostDto, UpdateProgressInterventionDto, UpdateSessionDto, UpdateTicketDto } from "../core/learning.dto.js";
-import { LearningService, type ForumPostPageResult } from "../core/learning.service.js";
+import type { ForumPostPageResult } from "../operations/forum/learning-forum.js";
+import { EngagementSupportService } from "./engagement-support.service.js";
 import type { ClassProgressReport, ForumPost, ForumTopic, LearningNotification, LiveSession, ProgressIntervention, SupportAttachment, SupportTicket, TicketComment } from "../core/learning.types.js";
 import { isInlineSafeMime, USER_FILE_CSP } from "../../../infrastructure/file-signature.js";
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5:apps/api/src/domains/learning/engagement/engagement.controller.ts
-
-/** Hàng đợi báo cáo vi phạm toàn trung tâm chỉ dành cho quản lý và quản trị, không cho giảng viên. */
-function assertReportModerator(session: AuthenticatedSession): void {
-  if (!["CENTER_MANAGER", "SYSTEM_ADMIN"].includes(session.roleCode))
-    throw new ForbiddenException("Chỉ quản lý trung tâm được xử lý báo cáo vi phạm.");
-}
 
 @ApiTags("Forum, Live Class & Support")
 @Controller()
 /** API tương tác học tập: diễn đàn, thông báo, kiểm duyệt, lớp trực tuyến, hỗ trợ và báo cáo. */
 export class EngagementController {
-  constructor(private readonly learning: LearningService) {}
+  constructor(
+    private readonly learning: EngagementSupportService,
+    @Optional() private readonly databaseEvents?: DatabaseEventsService,
+    @Optional() private readonly metrics?: MetricsService,
+  ) {}
 
   @Get("forum/topics") @RequirePermissions("forum:view")
   /** Liệt kê chủ đề diễn đàn trong các lớp phiên hiện tại truy cập được. */
@@ -73,25 +59,12 @@ export class EngagementController {
 
   @Patch("instructor/forum/topics/:topicId") @RequirePermissions("forum:moderate")
   /** Cập nhật trạng thái ghim/khóa của chủ đề và lưu người điều phối. */
-  moderateTopic(@Param("topicId") topicId: string, @Body() input: ModerateTopicDto, @CurrentSession() session: AuthenticatedSession): Promise<ForumTopic> { return this.learning.moderateTopic(topicId, input, session.user.id, session.roleCode); }
-
-  @Patch("forum/topics/:topicId") @RequirePermissions("forum:post")
-  /** Tác giả sửa tiêu đề và nội dung chủ đề của mình. */
-  updateTopic(@Param("topicId") topicId: string, @Body() input: UpdateTopicDto, @CurrentSession() session: AuthenticatedSession): Promise<ForumTopic> { return this.learning.updateTopic(topicId, input, session.user.id); }
-
-  @Post("forum/topics/:topicId/delete") @RequirePermissions("forum:post") @HttpCode(204)
-  /** Tác giả xóa chủ đề của mình. */
-  deleteTopic(@Param("topicId") topicId: string, @CurrentSession() session: AuthenticatedSession): Promise<void> { return this.learning.deleteTopic(topicId, session.user.id); }
+  moderateTopic(@Param("topicId") topicId: string, @Body() input: ModerateTopicDto, @CurrentSession() session: AuthenticatedSession): Promise<ForumTopic> { return this.learning.moderateTopic(topicId, input, session.user.id); }
 
   @Get("forum/topics/:topicId/posts") @RequirePermissions("forum:view")
   /** Liệt kê bài viết trong chủ đề sau khi kiểm tra quyền lớp. */
   listPosts(@Param("topicId") topicId: string, @CurrentSession() session: AuthenticatedSession): Promise<ForumPost[]> { return this.learning.listPosts(topicId, session.roleCode, session.user.id); }
 
-<<<<<<< HEAD:apps/api/src/learning/engagement.controller.ts
-  @Get("forum/classes/:classId/members") @RequirePermissions("forum:view")
-  /** Thành viên lớp để chọn người nhắc tên khi viết bài. */
-  listForumMembers(@Param("classId") classId: string, @CurrentSession() session: AuthenticatedSession): ReturnType<LearningService["listForumMembers"]> { return this.learning.listForumMembers(classId, session.roleCode, session.user.id); }
-=======
   @Get("forum/topics/:topicId/posts/page") @RequirePermissions("forum:view")
   /** Phân trang bình luận gốc của chủ đề kèm đầy đủ phản hồi thuộc các gốc đó. */
   listPostsPage(
@@ -102,7 +75,6 @@ export class EngagementController {
     const { page, pageSize } = parsePageQuery(raw, { pageSize: 15, maxPageSize: 100 });
     return this.learning.listPostsPage(topicId, session.roleCode, session.user.id, { page, pageSize });
   }
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5:apps/api/src/domains/learning/engagement/engagement.controller.ts
 
   @Post("learner/forum/topics/:topicId/posts") @RequirePermissions("forum:post")
   /** Tạo bài viết/trả lời và chuyển danh sách tệp, người được nhắc tới cho service. */
@@ -118,56 +90,28 @@ export class EngagementController {
   /** Xóa mềm bài viết do chính tác giả yêu cầu. */
   deletePost(@Param("postId") postId: string, @CurrentSession() session: AuthenticatedSession): Promise<ForumPost> { return this.learning.deletePost(postId, session.user.id); }
 
-<<<<<<< HEAD:apps/api/src/learning/engagement.controller.ts
-  @Post("instructor/forum/posts/:postId/hide") @RequirePermissions("forum:moderate")
-  /** Ẩn bài vi phạm và ghi lý do cùng người kiểm duyệt. */
-  hidePost(@Param("postId") postId: string, @Body() input: HideForumPostDto, @CurrentSession() session: AuthenticatedSession): Promise<ForumPost> { return this.learning.hidePost(postId, input.reason, session.user.id, session.roleCode); }
-
-  @Post("instructor/forum/posts/:postId/restore") @RequirePermissions("forum:moderate")
-  /** Khôi phục bài đã bị ẩn kèm lý do; tác giả được thông báo. */
-  restorePost(@Param("postId") postId: string, @Body() input: HideForumPostDto, @CurrentSession() session: AuthenticatedSession): Promise<ForumPost> { return this.learning.restorePost(postId, input.reason, session.user.id, session.roleCode); }
-
-  @Get("forum/posts/:postId/location") @RequirePermissions("forum:view")
-  /** Cho biết bài viết nằm trong chủ đề nào để thông báo mở đúng luồng. */
-  locatePost(@Param("postId") postId: string, @CurrentSession() session: AuthenticatedSession): Promise<{ topicId: string; classId: string }> { return this.learning.locatePost(postId, session.roleCode, session.user.id); }
-
-  @Get("learner/notifications") @RequirePermissions("forum:view")
-  /** Liệt kê thông báo của học viên hiện tại. */
-  listNotifications(@CurrentSession() session: AuthenticatedSession): Promise<LearningNotification[]> { return this.learning.listNotifications(session.user.id); }
-
-  @Patch("learner/notifications/:notificationId/read") @RequirePermissions("forum:view")
-  /** Đánh dấu thông báo thuộc người dùng là đã đọc. */
-  markNotificationRead(@Param("notificationId") notificationId: string, @CurrentSession() session: AuthenticatedSession): Promise<LearningNotification> {
-    return this.learning.markNotificationRead(notificationId, session.user.id);
-  }
-
-=======
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5:apps/api/src/domains/learning/engagement/engagement.controller.ts
   @Get("notifications") @RequireAuthentication()
   /** Dùng cùng kho thông báo cho mọi vai trò đã xác thực. */
   listRoleNotifications(@CurrentSession() session: AuthenticatedSession): Promise<LearningNotification[]> {
     return this.learning.listNotifications(session.user.id);
   }
 
-<<<<<<< HEAD:apps/api/src/learning/engagement.controller.ts
-  @Patch("notifications/read-all") @RequireAuthentication()
-  /** Đánh dấu toàn bộ thông báo của người dùng là đã đọc trong một lần gọi. */
-  markAllNotificationsRead(@CurrentSession() session: AuthenticatedSession): Promise<{ readAt: string; count: number }> {
-=======
   /** Đồng bộ thay đổi thông báo qua SSE theo đúng tài khoản đăng nhập, kể cả giữa nhiều thiết bị. */
   @Sse("notifications/events") @RequireAuthentication()
-  watchRoleNotifications(@CurrentSession() session: AuthenticatedSession): Observable<{ data: LearningNotification[] }> {
-    return timer(0, 2500).pipe(
-      concatMap(() => this.learning.listNotifications(session.user.id)),
-      distinctUntilChanged((previous, current) => JSON.stringify(previous) === JSON.stringify(current)),
-      map((notifications) => ({ data: notifications })),
-    );
+  watchRoleNotifications(@CurrentSession() session: AuthenticatedSession): Observable<SnapshotStreamEvent<LearningNotification[]>> {
+    if (!this.databaseEvents) throw new Error("Database event listener is unavailable.");
+    const events = this.databaseEvents;
+    return defer(() => {
+      const release = this.metrics?.trackSseConnection("notifications");
+      return events
+        .watchSnapshot("notification", session.user.id, () => this.learning.listNotifications(session.user.id))
+        .pipe(finalize(() => release?.()));
+    });
   }
 
   @Patch("notifications/read-all") @RequireAuthentication()
   /** Đánh dấu toàn bộ thông báo của tài khoản là đã đọc trong một request. */
   markAllRoleNotificationsRead(@CurrentSession() session: AuthenticatedSession): Promise<LearningNotification[]> {
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5:apps/api/src/domains/learning/engagement/engagement.controller.ts
     return this.learning.markAllNotificationsRead(session.user.id);
   }
 
@@ -177,37 +121,6 @@ export class EngagementController {
     return this.learning.markNotificationRead(notificationId, session.user.id);
   }
 
-<<<<<<< HEAD:apps/api/src/learning/engagement.controller.ts
-  @Post("learner/content-reports") @RequirePermissions("forum:view")
-  /** Tạo báo cáo nội dung và gắn reporterId từ phiên thay vì tin dữ liệu client. */
-  reportContent(@Body() input: CreateReportDto, @CurrentSession() session: AuthenticatedSession): Promise<ContentReport> { return this.learning.reportContent({ ...input, reporterId: session.user.id }); }
-
-  @Get("learner/content-reports") @RequirePermissions("forum:view")
-  /** Liệt kê báo cáo do chính học viên gửi. */
-  listLearnerReports(@CurrentSession() session: AuthenticatedSession): Promise<ContentReport[]> { return this.learning.listLearnerReports(session.user.id); }
-
-  @Get("manager/forum/reports") @RequirePermissions("forum:moderate")
-  /** Liệt kê hàng đợi báo cáo cho người kiểm duyệt. */
-  listReports(@CurrentSession() session: AuthenticatedSession): Promise<ContentReport[]> { assertReportModerator(session); return this.learning.listReports(); }
-
-  @Get("manager/forum/reports/:reportId/context") @RequirePermissions("forum:moderate")
-  /** Tải nội dung và ngữ cảnh liên quan để người quản lý ra quyết định. */
-  getReportContext(@Param("reportId") reportId: string, @CurrentSession() session: AuthenticatedSession): Promise<ModerationContext> { assertReportModerator(session); return this.learning.getReportContext(reportId); }
-
-  @Post("manager/forum/reports/:reportId/claim") @RequirePermissions("forum:moderate")
-  /** Nhận xử lý một báo cáo để tránh nhiều người xử lý đồng thời. */
-  claimReport(@Param("reportId") reportId: string, @CurrentSession() session: AuthenticatedSession): Promise<ContentReport> { assertReportModerator(session); return this.learning.claimReport(reportId, session.user.id, session.roleCode); }
-
-  @Post("manager/forum/reports/:reportId/resolve") @RequirePermissions("forum:moderate")
-  /** Chốt hành động kiểm duyệt và nội dung giải quyết báo cáo. */
-  resolveReport(@Param("reportId") reportId: string, @Body() input: ResolveReportDto, @CurrentSession() session: AuthenticatedSession): Promise<ContentReport> { assertReportModerator(session); return this.learning.resolveReport(reportId, input.action, input.resolution, session.user.id, session.roleCode); }
-
-  @Post("learner/content-reports/:reportId/appeal") @RequirePermissions("forum:view")
-  /** Gửi khiếu nại đối với kết quả báo cáo thuộc người dùng. */
-  appealReport(@Param("reportId") reportId: string, @Body() input: AppealReportDto, @CurrentSession() session: AuthenticatedSession): Promise<ContentReport> { return this.learning.appealReport(reportId, input.reason, session.user.id); }
-
-=======
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5:apps/api/src/domains/learning/engagement/engagement.controller.ts
   @Get("sessions") @RequirePermissions("session:view")
   /** Liệt kê buổi học trực tuyến theo vai trò và quan hệ lớp. */
   listSessions(@CurrentSession() session: AuthenticatedSession): Promise<LiveSession[]> { return this.learning.listSessions(session.roleCode, session.user.id); }
@@ -267,7 +180,7 @@ export class EngagementController {
   joinRoleSession(@Param("sessionId") sessionId: string, @CurrentSession() session: AuthenticatedSession): Promise<object> { return this.learning.joinSession(sessionId, session.user.id, session.roleCode); }
 
   @Post("learner/sessions/:sessionId/join") @RequirePermissions("session:view")
-  /** Ghi nhận học viên vào phòng và bắt đầu dữ liệu điểm danh. */
+  /** Kiểm tra quyền thành viên lớp và trạng thái buổi học để cấp liên kết vào phòng học trực tuyến cho học viên. */
   joinSession(@Param("sessionId") sessionId: string, @CurrentSession() session: AuthenticatedSession): Promise<object> { return this.learning.joinSession(sessionId, session.user.id, session.roleCode); }
 
   @Post("instructor/sessions/:sessionId/recordings") @RequirePermissions("session:manage")
@@ -281,7 +194,7 @@ export class EngagementController {
   }
 
   @Get("learner/sessions/:sessionId/summary") @RequirePermissions("session:view")
-  /** Trả tóm tắt buổi học và điểm danh của học viên. */
+  /** Trả tóm tắt buổi học và trạng thái bản ghi của học viên. */
   getSessionSummary(@Param("sessionId") sessionId: string, @CurrentSession() session: AuthenticatedSession): Promise<object> { return this.learning.getSessionSummary(sessionId, session.user.id); }
 
   @Get("learner/sessions/:sessionId/recording-access") @RequirePermissions("session:view")
@@ -333,14 +246,38 @@ export class EngagementController {
     @UploadedFile() file?: { originalname: string; mimetype: string; size: number; buffer: Buffer },
   ): Promise<SupportAttachment> {
     if (!file) throw new BadRequestException("Cần chọn một tệp bằng chứng.");
-    return this.learning.addSupportAttachment(ticketId, { originalName: file.originalname, mimeType: file.mimetype, size: file.size, buffer: file.buffer }, session.roleCode, session.user.id);
+    return this.learning.addSupportAttachment(ticketId, { originalName: normalizeMultipartFileName(file.originalname), mimeType: file.mimetype, size: file.size, buffer: file.buffer }, session.roleCode, session.user.id);
   }
 
   @Get("support/tickets/:ticketId/attachments/:attachmentId") @RequireAuthentication() @Header("Content-Security-Policy", USER_FILE_CSP)
-  /** Đọc bằng chứng sau khi service kiểm tra người gửi hoặc quyền quản lý hỗ trợ. */
-  async readSupportAttachment(@Param("ticketId") ticketId: string, @Param("attachmentId") attachmentId: string, @CurrentSession() session: AuthenticatedSession): Promise<StreamableFile> {
-    const file = await this.learning.readSupportAttachment(ticketId, attachmentId, session.roleCode, session.user.id);
-    return new StreamableFile(file.buffer, { type: file.mimeType, disposition: fileContentDisposition(isInlineSafeMime(file.mimeType) ? "inline" : "attachment", normalizeMultipartFileName(file.fileName)), length: file.buffer.length });
+  /** Stream bằng chứng hỗ trợ có hỗ trợ HTTP Range sau khi kiểm tra người gửi hoặc quyền quản lý hỗ trợ. */
+  async readSupportAttachment(
+    @Param("ticketId") ticketId: string,
+    @Param("attachmentId") attachmentId: string,
+    @Headers("range") rangeHeader: string | undefined,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+    @CurrentSession() session: AuthenticatedSession,
+  ): Promise<StreamableFile> {
+    try {
+      const file = await this.learning.readSupportAttachmentStream(
+        ticketId,
+        attachmentId,
+        session.roleCode,
+        session.user.id,
+        rangeHeader,
+      );
+      return sendRangedStreamableFile(req, res, {
+        stream: file.stream,
+        totalSize: file.totalSize,
+        range: file.range,
+        fileName: file.fileName,
+        mimeType: file.mimeType,
+        disposition: fileContentDisposition(isInlineSafeMime(file.mimeType) ? "inline" : "attachment", normalizeMultipartFileName(file.fileName)),
+      });
+    } catch (error) {
+      rethrowWithRangeHeaders(res, error);
+    }
   }
 
   @Patch("admin/support/tickets/:ticketId") @RequirePermissions("support:manage")

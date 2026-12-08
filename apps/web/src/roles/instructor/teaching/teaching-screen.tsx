@@ -12,10 +12,8 @@ import {
 import { activeLocale } from "@/i18n/runtime";
 import { CheckCircle2, ChevronRight, ClipboardCheck, Link2, MessageCircle, RotateCcw, Scale } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { useScrollToLinked } from "@/lib/deep-link";
 
-import { K12_GRADES, K12_SUBJECTS } from "@/lib/learning-types";
+import { CUSTOM_OPTION_VALUE, formatGradeLabel, K12_GRADES, K12_SUBJECTS } from "@/lib/learning-types";
 import { ExamGradingDialog } from "./exam-grading-dialog";
 import { useTeachingModel } from "./use-teaching-model";
 
@@ -26,12 +24,6 @@ export default function TeachingScreen() {
     session,
     canManageTeaching,
     attempts,
-<<<<<<< HEAD:apps/web/src/features/teaching/teaching-screen.tsx
-    gradingQueue,
-    regradeView,
-    setRegradeView,
-    visibleRegrades,
-=======
     filteredGradingQueue,
     instructorClasses,
     gradeFilter,
@@ -42,7 +34,6 @@ export default function TeachingScreen() {
     setClassFilter,
     availableSubjects,
     regrades,
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5:apps/web/src/roles/instructor/teaching/teaching-screen.tsx
     exams,
     selectedExamId,
     setSelectedExamId,
@@ -60,16 +51,6 @@ export default function TeachingScreen() {
     attachRecording,
     markRecordingReady,
   } = model;
-  // Thông báo yêu cầu phúc khảo mới: cuộn tới đúng yêu cầu đang chờ.
-  const searchParams = useSearchParams();
-  const linkedAttemptId = searchParams.get("attemptId") ?? "";
-  const linkedRegrade = linkedAttemptId
-    ? visibleRegrades.find((request) => request.attemptId === linkedAttemptId)
-    : undefined;
-  useScrollToLinked(
-    linkedRegrade ? `regrade-${linkedRegrade.id}` : undefined,
-    Boolean(linkedRegrade),
-  );
 
   if (!canManageTeaching) return <AccessDenied />;
   return (
@@ -115,6 +96,7 @@ export default function TeachingScreen() {
                 {g.label}
               </option>
             ))}
+            <option value={CUSTOM_OPTION_VALUE}>Khác</option>
           </select>
 
           {/* Chọn Môn */}
@@ -143,7 +125,15 @@ export default function TeachingScreen() {
             <option value="">Tất cả lớp phụ trách</option>
             {instructorClasses
               .filter((c) => {
-                if (gradeFilter && c.grade && String(c.grade) !== gradeFilter) return false;
+                if (gradeFilter) {
+                  if (gradeFilter === CUSTOM_OPTION_VALUE) {
+                    if (!c.grade || K12_GRADES.some((g) => g.value === String(c.grade))) {
+                      return false;
+                    }
+                  } else if (c.grade && String(c.grade) !== gradeFilter) {
+                    return false;
+                  }
+                }
                 if (subjectFilter && c.subject && c.subject !== subjectFilter) return false;
                 return true;
               })
@@ -185,7 +175,7 @@ export default function TeachingScreen() {
                   </h3>
                   {itemGrade ? (
                     <span className="rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 px-2 py-0.5 text-[10px] font-semibold border border-indigo-200/50 dark:border-indigo-800/50">
-                      Khối {itemGrade}
+                      {formatGradeLabel(itemGrade)}
                     </span>
                   ) : null}
                   {itemSubject ? (
@@ -388,13 +378,8 @@ export default function TeachingScreen() {
             <div className="flex items-start gap-3">
               <Scale className="mt-0.5 text-sky-600 dark:text-sky-400" />
               <div>
-<<<<<<< HEAD:apps/web/src/features/teaching/teaching-screen.tsx
-                <h2 className="font-heading text-xl font-extrabold">
-                  Phúc khảo
-=======
                 <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
                   Phúc khảo cần xử lý
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5:apps/web/src/roles/instructor/teaching/teaching-screen.tsx
                 </h2>
                 <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                   Nhận yêu cầu, mở lại đúng bài làm và trả kết quả cho học viên
@@ -402,31 +387,9 @@ export default function TeachingScreen() {
                 </p>
               </div>
             </div>
-<<<<<<< HEAD:apps/web/src/features/teaching/teaching-screen.tsx
-            <div className="mt-4 flex gap-2">
-              <Button
-                onClick={() => setRegradeView("PENDING")}
-                type="button"
-                variant={regradeView === "PENDING" ? "primary" : "ghost"}
-              >
-                Cần xử lý
-              </Button>
-              <Button
-                onClick={() => setRegradeView("DONE")}
-                type="button"
-                variant={regradeView === "DONE" ? "primary" : "ghost"}
-              >
-                Đã xử lý
-              </Button>
-            </div>
-            {visibleRegrades.length ? (
-              <div className="mt-4 divide-y divide-[var(--rule)] border-y border-[var(--rule)]">
-                {visibleRegrades.map((request) => {
-=======
             {regrades.length ? (
               <div className="mt-4 space-y-3">
                 {regrades.map((request) => {
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5:apps/web/src/roles/instructor/teaching/teaching-screen.tsx
                   const item = attempts.find(
                     (attempt) => attempt.id === request.attemptId,
                   );
@@ -435,12 +398,7 @@ export default function TeachingScreen() {
                   );
                   return (
                     <article
-<<<<<<< HEAD:apps/web/src/features/teaching/teaching-screen.tsx
-                      className="flex flex-wrap items-center justify-between gap-4 rounded-lg py-4"
-                      id={`regrade-${request.id}`}
-=======
                       className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-xs"
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5:apps/web/src/roles/instructor/teaching/teaching-screen.tsx
                       key={request.id}
                     >
                       <div className="min-w-0">
@@ -459,11 +417,6 @@ export default function TeachingScreen() {
                             activeLocale(),
                           )}
                         </p>
-                        {request.resolution ? (
-                          <p className="mt-1 text-xs leading-5 text-[var(--ink)]">
-                            Kết luận: {request.resolution}
-                          </p>
-                        ) : null}
                       </div>
                       {["OPEN", "IN_REVIEW"].includes(request.status) ? (
                         <Button
@@ -490,15 +443,8 @@ export default function TeachingScreen() {
                 })}
               </div>
             ) : (
-<<<<<<< HEAD:apps/web/src/features/teaching/teaching-screen.tsx
-              <p className="mt-4 border-y border-[var(--rule)] py-8 text-center text-sm text-[var(--ink-muted)]">
-                {regradeView === "PENDING"
-                  ? "Không có yêu cầu phúc khảo đang mở."
-                  : "Chưa có yêu cầu phúc khảo đã xử lý."}
-=======
               <p className="mt-4 rounded-xl border border-dashed border-slate-300 dark:border-slate-800 py-8 text-center text-sm text-slate-500">
                 Không có yêu cầu phúc khảo đang mở.
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5:apps/web/src/roles/instructor/teaching/teaching-screen.tsx
               </p>
             )}
           </div>

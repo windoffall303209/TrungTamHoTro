@@ -5,6 +5,7 @@ import { SubmissionFile } from "@/features/academic/submission-file";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ClassFeedView } from "@/features/class-feed/class-feed-view";
+import { ClassAvatar } from "@/shared/ui/class-avatar";
 import { canLearnerJoinSession } from "@/features/class-detail/live-session-utils";
 import { LectureSidebarNavigation } from "@/features/class-detail/lecture-sidebar-navigation";
 import { ClassFolderEntry } from "@/features/class-detail/class-folder-entry";
@@ -43,6 +44,8 @@ import type {
   Material,
   LearnerResult,
   LiveSession,
+  GradebookAssessmentColumn,
+  GradebookResponse,
   GradebookRow,
 } from "@/lib/learning-types";
 import { apiRequest, downloadApiFile, previewApiFile } from "@/lib/api-client";
@@ -53,7 +56,7 @@ import { useApp } from "@/providers/app-provider";
 import { useI18n } from "@/providers/i18n-provider";
 import { RichText } from "@/shared/ui/ui";
 import { UserAvatar } from "@/shared/ui/user-avatar";
-import { ClassGradebookTable } from "@/features/academic/class-gradebook-table";
+import { ClassGradebookTable, normalizeGradebookResponse } from "@/features/academic/class-gradebook-table";
 import { ExamTakingModal, type ExamTakingData } from "./exam-taking-modal";
 import { filterLearnerAssignments, filterLearnerFiles, getLearnerFolderNames } from "./learner-class-workspace.helpers";
 import { detachOpener, safeExternalUrl } from "@/lib/safe-content";
@@ -85,6 +88,7 @@ export interface AttemptRecord {
     questionId: string;
     questionTitle?: string;
     submittedAnswers?: string[];
+    correctAnswers?: string[];
     awardedScore?: number;
     maxScore?: number;
   }>;
@@ -107,6 +111,8 @@ interface AssignmentItem {
   subtypeText?: string;
   scoringMethod?: string;
   createdAt?: string;
+  aiTutorEnabled?: boolean;
+  showAnswersAfterSubmit?: boolean;
   latestAttempt?: AttemptRecord;
 }
 
@@ -238,13 +244,21 @@ export function LearnerClassWorkspace({
   const [learnerResults, setLearnerResults] = useState<LearnerResult[]>([]);
   const [classSessions, setClassSessions] = useState<LiveSession[]>([]);
   const [gradebook, setGradebook] = useState<GradebookRow[]>([]);
+  const [gradebookAssessments, setGradebookAssessments] = useState<GradebookAssessmentColumn[]>([]);
   const [gradebookError, setGradebookError] = useState("");
   const [gradebookLoading, setGradebookLoading] = useState(false);
   const [gradebookSearch, setGradebookSearch] = useState("");
   const [dataLoadError, setDataLoadError] = useState<string | null>(null);
-  const classDataRequestRef = useRef(0);
-  const classDataControllerRef = useRef<AbortController | null>(null);
-  const loadedClassIdRef = useRef(item.id);
+  const [assignmentsLoadedForClass, setAssignmentsLoadedForClass] = useState<string | null>(null);
+  const assignmentsLoadedClassRef = useRef<string | null>(null);
+  const assignmentsRequestRef = useRef(0);
+  const assignmentsControllerRef = useRef<AbortController | null>(null);
+  const materialsLoadedClassRef = useRef<string | null>(null);
+  const materialsRequestRef = useRef(0);
+  const materialsControllerRef = useRef<AbortController | null>(null);
+  const sessionsLoadedClassRef = useRef<string | null>(null);
+  const sessionsRequestRef = useRef(0);
+  const sessionsControllerRef = useRef<AbortController | null>(null);
 
   // Loads the read-only class gradebook only when the manager allows peer visibility.
   useEffect(() => {
@@ -253,10 +267,12 @@ export function LearnerClassWorkspace({
     const controller = new AbortController();
     setGradebookLoading(true);
     setGradebookError("");
-    void apiRequest<GradebookRow[]>(`/academic/classes/${encodeURIComponent(item.id)}/gradebook`, { signal: controller.signal })
-      .then((rows) => {
+    void apiRequest<GradebookResponse | GradebookRow[]>(`/academic/classes/${encodeURIComponent(item.id)}/gradebook`, { signal: controller.signal })
+      .then((payload) => {
         if (active) {
-          setGradebook(rows);
+          const normalized = normalizeGradebookResponse(payload);
+          setGradebookAssessments(normalized.assessments);
+          setGradebook(normalized.rows);
           setGradebookError("");
         }
       })
@@ -272,48 +288,131 @@ export function LearnerClassWorkspace({
     if (!item.allowPeerGradeViewing && activeTab === "gradebook") handleSelectTab("feed");
   }, [activeTab, handleSelectTab, item.allowPeerGradeViewing]);
 
-  /** Tải dữ liệu lớp, bỏ phản hồi cũ và xóa dữ liệu thuộc lớp trước khi đổi lớp. */
-  const loadClassData = useCallback(async () => {
-    const requestId = ++classDataRequestRef.current;
-    classDataControllerRef.current?.abort();
+  useEffect(() => {
+    // Chuyển nhanh sang tab Lịch học khi người dùng mở thông báo buổi học ngay trong lớp đang xem.
+    const handleExternalTabSelect = (event: Event) => {
+      const detail = (event as CustomEvent<{ classId?: string; tab?: string }>).detail;
+      if (detail?.classId === item.id && detail.tab === "schedule") {
+        handleSelectTab("schedule");
+      }
+    };
+    window.addEventListener("select-class-tab", handleExternalTabSelect);
+    return () => window.removeEventListener("select-class-tab", handleExternalTabSelect);
+  }, [handleSelectTab, item.id]);
+
+  // Xóa dữ liệu theo lớp khi chuyển sang lớp khác để tránh hiển thị dữ liệu cũ giữa hai lớp.
+  useEffect(() => {
+    assignmentsLoadedClassRef.current = null;
+    setAssignmentsLoadedForClass(null);
+    materialsLoadedClassRef.current = null;
+    sessionsLoadedClassRef.current = null;
+    setClassExams([]);
+    setClassAssignments([]);
+    setClassMaterials([]);
+    setLearnerResults([]);
+    setClassSessions([]);
+    setDataLoadError(null);
+  }, [item.id]);
+
+  /** Tải bài thi, bài tập và kết quả của học viên chỉ khi mở tab Bài tập. */
+  const loadAssignmentsTab = useCallback(async (force = false) => {
+    if (!force && assignmentsLoadedClassRef.current === item.id) return;
+    const requestId = ++assignmentsRequestRef.current;
+    assignmentsControllerRef.current?.abort();
     const controller = new AbortController();
-    classDataControllerRef.current = controller;
-    if (loadedClassIdRef.current !== item.id) {
-      loadedClassIdRef.current = item.id;
-      setClassExams([]);
-      setClassAssignments([]);
-      setClassMaterials([]);
-      setLearnerResults([]);
-      setClassSessions([]);
-      setDataLoadError(null);
-    }
+    assignmentsControllerRef.current = controller;
     const classId = encodeURIComponent(item.id);
     const responses = await Promise.allSettled([
       apiRequest<LearnerExamSummary[]>(`/learner/classes/${classId}/exams`, { signal: controller.signal }),
       apiRequest<Assignment[]>(`/academic/assignments?classId=${classId}`, { signal: controller.signal }),
-      loadClassMaterials<Material>(classId, { signal: controller.signal }),
       apiRequest<LearnerResult[]>("/learner/results", { signal: controller.signal }),
-      apiRequest<LiveSession[]>("/sessions", { signal: controller.signal }),
     ] as const);
-    if (requestId !== classDataRequestRef.current || controller.signal.aborted) return;
-    const [exams, assignments, materials, results, sessions] = responses;
+    if (requestId !== assignmentsRequestRef.current || controller.signal.aborted) return;
+    const [exams, assignments, results] = responses;
     if (exams.status === "fulfilled" && Array.isArray(exams.value)) setClassExams(exams.value);
     if (assignments.status === "fulfilled" && Array.isArray(assignments.value)) setClassAssignments(assignments.value);
-    if (materials.status === "fulfilled" && Array.isArray(materials.value)) {
-      setClassMaterials(materials.value.filter((material) => isMaterialForClass(material, item.id)));
-    }
     if (results.status === "fulfilled" && Array.isArray(results.value)) setLearnerResults(results.value);
-    if (sessions.status === "fulfilled" && Array.isArray(sessions.value)) {
-      setClassSessions(sessions.value.filter((entry) => entry.classId === item.id));
-    }
     const failedCount = responses.filter((response) => response.status === "rejected" || !Array.isArray(response.value)).length;
+    if (failedCount === 0) {
+      assignmentsLoadedClassRef.current = item.id;
+      setAssignmentsLoadedForClass(item.id);
+    }
     setDataLoadError(failedCount ? `Không tải được ${failedCount} nguồn dữ liệu lớp học. Vui lòng thử tải lại.` : null);
   }, [item.id]);
 
+  /** Tải danh sách học liệu và bài giảng chỉ khi mở tab Bài giảng hoặc Tài liệu. */
+  const loadMaterialsTab = useCallback(async (force = false) => {
+    if (!force && materialsLoadedClassRef.current === item.id) return;
+    const requestId = ++materialsRequestRef.current;
+    materialsControllerRef.current?.abort();
+    const controller = new AbortController();
+    materialsControllerRef.current = controller;
+    const classId = encodeURIComponent(item.id);
+    try {
+      const materials = await loadClassMaterials<Material>(classId, { signal: controller.signal });
+      if (requestId !== materialsRequestRef.current || controller.signal.aborted) return;
+      if (Array.isArray(materials)) {
+        materialsLoadedClassRef.current = item.id;
+        setClassMaterials(materials.filter((material) => isMaterialForClass(material, item.id)));
+        setDataLoadError(null);
+      } else {
+        setDataLoadError("Không tải được 1 nguồn dữ liệu lớp học. Vui lòng thử tải lại.");
+      }
+    } catch {
+      if (requestId === materialsRequestRef.current && !controller.signal.aborted) {
+        setDataLoadError("Không tải được 1 nguồn dữ liệu lớp học. Vui lòng thử tải lại.");
+      }
+    }
+  }, [item.id]);
+
+  /** Tải lịch buổi học trực tuyến của lớp chỉ khi mở tab Lịch học. */
+  const loadScheduleTab = useCallback(async (force = false) => {
+    if (!force && sessionsLoadedClassRef.current === item.id) return;
+    const requestId = ++sessionsRequestRef.current;
+    sessionsControllerRef.current?.abort();
+    const controller = new AbortController();
+    sessionsControllerRef.current = controller;
+    try {
+      const sessions = await apiRequest<LiveSession[]>("/sessions", { signal: controller.signal });
+      if (requestId !== sessionsRequestRef.current || controller.signal.aborted) return;
+      if (Array.isArray(sessions)) {
+        sessionsLoadedClassRef.current = item.id;
+        setClassSessions(sessions.filter((entry) => entry.classId === item.id));
+        setDataLoadError(null);
+      } else {
+        setDataLoadError("Không tải được 1 nguồn dữ liệu lớp học. Vui lòng thử tải lại.");
+      }
+    } catch {
+      if (requestId === sessionsRequestRef.current && !controller.signal.aborted) {
+        setDataLoadError("Không tải được 1 nguồn dữ liệu lớp học. Vui lòng thử tải lại.");
+      }
+    }
+  }, [item.id]);
+
+  /** Tải lại nguồn dữ liệu của tab đang mở sau khi nộp bài hoặc bấm Tải lại. */
+  const loadClassData = useCallback(async () => {
+    if (activeTab === "assignments") await loadAssignmentsTab(true);
+    else if (activeTab === "lectures" || activeTab === "materials") await loadMaterialsTab(true);
+    else if (activeTab === "schedule") await loadScheduleTab(true);
+  }, [activeTab, loadAssignmentsTab, loadMaterialsTab, loadScheduleTab]);
+
   useEffect(() => {
-    void loadClassData();
-    return () => { classDataRequestRef.current += 1; classDataControllerRef.current?.abort(); };
-  }, [loadClassData]);
+    if (activeTab !== "assignments") return;
+    void loadAssignmentsTab();
+    return () => { assignmentsRequestRef.current += 1; assignmentsControllerRef.current?.abort(); };
+  }, [activeTab, loadAssignmentsTab]);
+
+  useEffect(() => {
+    if (activeTab !== "lectures" && activeTab !== "materials") return;
+    void loadMaterialsTab();
+    return () => { materialsRequestRef.current += 1; materialsControllerRef.current?.abort(); };
+  }, [activeTab, loadMaterialsTab]);
+
+  useEffect(() => {
+    if (activeTab !== "schedule") return;
+    void loadScheduleTab();
+    return () => { sessionsRequestRef.current += 1; sessionsControllerRef.current?.abort(); };
+  }, [activeTab, loadScheduleTab]);
 
   // Danh sách giảng viên lớp học (hiển thị 1 hoặc 2 giáo viên kèm avatar thật)
   const displayInstructors = useMemo(() => {
@@ -356,11 +455,18 @@ export function LearnerClassWorkspace({
   // State quản lý xem lại bài làm & lịch sử nhiều lần nộp bài
   const [selectedAttemptForReview, setSelectedAttemptForReview] = useState<{
     examTitle: string;
+    showAnswersAfterSubmit?: boolean;
     attempt: AttemptRecord;
   } | null>(null);
 
   // State trang xem chi tiết bài giảng độc lập (3 cột theo ảnh minh họa)
   const [selectedLectureForPage, setSelectedLectureForPage] = useState<LectureItem | null>(null);
+
+  // Chỉ nạp danh sách đề thi/bài tập khi bài giảng đang mở thực sự có đính kèm bài tập/đề thi.
+  useEffect(() => {
+    if (!selectedLectureForPage?.attachedExamId && !selectedLectureForPage?.attachedExamTitle) return;
+    void loadAssignmentsTab();
+  }, [selectedLectureForPage?.attachedExamId, selectedLectureForPage?.attachedExamTitle, loadAssignmentsTab]);
   const [lecturePageFolder, setLecturePageFolder] = useState<string>("__ALL__");
 
   // State thông báo toast hiện đại (thay thế hoàn toàn alert popup của trình duyệt)
@@ -474,6 +580,8 @@ export function LearnerClassWorkspace({
       remainingAttempts: assignment.remainingAttempts,
       totalScore: assignment.maxScore,
       closeAt: assignment.dueAt,
+      aiTutorEnabled: assignment.aiTutorEnabled,
+      showAnswersAfterSubmit: assignment.showAnswersAfterSubmit,
     });
   };
 
@@ -567,6 +675,7 @@ export function LearnerClassWorkspace({
           questionId: ans.questionId,
           questionTitle: ans.content,
           submittedAnswers: ans.submittedAnswers,
+          correctAnswers: ans.correctAnswers,
           awardedScore: ans.awardedScore,
           maxScore: ans.maxScore,
         })),
@@ -586,6 +695,8 @@ export function LearnerClassWorkspace({
         remainingAttempts: exam.remainingAttempts,
         attemptLimit: exam.attemptLimit,
         completedAttempts: Math.max(0, exam.attemptLimit - exam.remainingAttempts - (exam.availabilityStatus === "IN_PROGRESS" ? 1 : 0)),
+        aiTutorEnabled: Boolean(exam.aiTutorEnabled),
+        showAnswersAfterSubmit: Boolean(exam.showAnswersAfterSubmit),
         latestAttempt,
         subtypeText: "Trắc nghiệm",
         scoringMethod: exam.attemptLimit && exam.attemptLimit > 1 ? "Điểm lần chấm mới nhất" : "Lần đầu tiên",
@@ -988,7 +1099,11 @@ export function LearnerClassWorkspace({
                     <ArrowRight size={16} className="text-blue-600" />
                   </button>
                 ))}
-                {lectureAttachedAssignments.length === 0 && <p className="text-xs text-slate-500">Chưa có bài tập đính kèm.</p>}
+                {lectureAttachedAssignments.length === 0 && (
+                  (selectedLectureForPage.attachedExamId || selectedLectureForPage.attachedExamTitle) && assignmentsLoadedForClass !== item.id
+                    ? <p className="text-xs text-slate-500">Đang tải...</p>
+                    : <p className="text-xs text-slate-500">Chưa có bài tập đính kèm.</p>
+                )}
               </div>
             </div>
           </main>
@@ -1110,12 +1225,22 @@ export function LearnerClassWorkspace({
 
             {/* Thông tin lớp học */}
             <div className="border-b border-slate-100 dark:border-slate-800 pb-3 mb-3">
-              <h1 className="text-sm font-bold text-slate-900 dark:text-slate-100 line-clamp-1" title={item.name || item.code}>
-                {item.name || item.code}
-              </h1>
-              <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                Mã lớp: <strong className="text-blue-600 dark:text-blue-400">{item.code}</strong>
-              </p>
+              <div className="flex items-center gap-2.5">
+                <ClassAvatar
+                  avatarUrl={item.avatarUrl}
+                  name={item.name || item.code}
+                  sizeClass="size-10"
+                  iconSize={18}
+                />
+                <div className="min-w-0 flex-1">
+                  <h1 className="text-sm font-bold text-slate-900 dark:text-slate-100 line-clamp-1" title={item.name || item.code}>
+                    {item.name || item.code}
+                  </h1>
+                  <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                    Mã lớp: <strong className="text-blue-600 dark:text-blue-400">{item.code}</strong>
+                  </p>
+                </div>
+              </div>
 
               {/* Danh sách giáo viên phụ trách (hỗ trợ hiển thị 2 giáo viên kèm avatar thật) */}
               <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/60 space-y-2">
@@ -1202,6 +1327,7 @@ export function LearnerClassWorkspace({
                 rows={gradebook.filter((row) =>
                   `${row.learnerName} ${row.learnerEmail}`.toLocaleLowerCase().includes(gradebookSearch.toLocaleLowerCase()),
                 )}
+                assessments={gradebookAssessments}
                 loading={gradebookLoading}
                 emptyMessage={gradebookSearch ? "Không tìm thấy học sinh phù hợp." : "Chưa có dữ liệu bảng điểm."}
               />
@@ -1275,18 +1401,44 @@ export function LearnerClassWorkspace({
                         </div>
                         {daySessions.length === 0 ? <p className="text-[11px] text-slate-400 italic text-center pt-4">Không có lịch</p> : (
                           <div className="space-y-3">
-                            {daySessions.map((entry) => (
-                              <div key={entry.id} className="space-y-1">
-                                <p className="text-xs font-bold text-slate-900 dark:text-slate-100">{entry.title}</p>
-                                <p className="text-[10px] text-slate-500">
-                                  {new Date(entry.startsAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })} – {new Date(entry.endsAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}
-                                </p>
-                                <p className="text-[10px] text-slate-500">{entry.status}</p>
-                                {canLearnerJoinSession(entry, Date.now()) && (
-                                  <button type="button" onClick={() => void joinClassSession(entry)} className="w-full rounded-lg bg-blue-600 px-2 py-1 text-[10px] font-bold text-white">Vào phòng</button>
-                                )}
-                              </div>
-                            ))}
+                            {daySessions.map((entry) => {
+                              const statusText =
+                                entry.status === "CANCELLED"
+                                  ? "Đã hủy"
+                                  : entry.status === "COMPLETED"
+                                    ? "Đã kết thúc"
+                                    : entry.status === "LIVE"
+                                      ? "Đang diễn ra"
+                                      : new Date(entry.startsAt) < new Date()
+                                        ? "Đã kết thúc"
+                                        : "Sắp diễn ra";
+                              return (
+                                <div key={entry.id} className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 space-y-1.5 shadow-2xs">
+                                  <span
+                                    className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                      entry.status === "LIVE"
+                                        ? "bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300"
+                                        : entry.status === "COMPLETED"
+                                          ? "bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                                          : entry.status === "CANCELLED"
+                                            ? "bg-slate-200 text-slate-500 line-through dark:bg-slate-800 dark:text-slate-400"
+                                            : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                                    }`}
+                                  >
+                                    {statusText}
+                                  </span>
+                                  <p className="text-xs font-bold text-slate-900 dark:text-slate-100">{entry.title}</p>
+                                  <p className="text-[10px] text-slate-500">
+                                    {new Date(entry.startsAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })} – {new Date(entry.endsAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}
+                                  </p>
+                                  {canLearnerJoinSession(entry) ? (
+                                    <button type="button" onClick={() => void joinClassSession(entry)} className="w-full rounded-lg bg-blue-600 hover:bg-blue-700 px-2 py-1.5 text-[11px] font-bold text-white cursor-pointer">Vào phòng</button>
+                                  ) : entry.status === "SCHEDULED" ? (
+                                    <button type="button" disabled className="w-full rounded-lg bg-slate-100 dark:bg-slate-800 px-2 py-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400 cursor-not-allowed">Chưa tới giờ</button>
+                                  ) : null}
+                                </div>
+                              );
+                            })}
                           </div>
                         )}
                       </div>
@@ -1295,19 +1447,48 @@ export function LearnerClassWorkspace({
                 </div>
               ) : (
                 <div className="space-y-3 pt-2">
-                  {[...classSessions].sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime()).map((entry) => (
-                    <div key={entry.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 gap-3">
-                      <div className="space-y-1">
-                        <strong className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100">{entry.title}</strong>
-                        <p className="text-xs text-slate-500">
-                          {new Date(entry.startsAt).toLocaleString(locale)} – {new Date(entry.endsAt).toLocaleString(locale)} · {entry.status}
-                        </p>
+                  {[...classSessions].sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime()).map((entry) => {
+                    const statusText =
+                      entry.status === "CANCELLED"
+                        ? "Đã hủy"
+                        : entry.status === "COMPLETED"
+                          ? "Đã kết thúc"
+                          : entry.status === "LIVE"
+                            ? "Đang diễn ra"
+                            : new Date(entry.startsAt) < new Date()
+                              ? "Đã kết thúc"
+                              : "Sắp diễn ra";
+                    return (
+                      <div key={entry.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 gap-3">
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                entry.status === "LIVE"
+                                  ? "bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300"
+                                  : entry.status === "COMPLETED"
+                                    ? "bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                                    : entry.status === "CANCELLED"
+                                      ? "bg-slate-200 text-slate-500 line-through dark:bg-slate-800 dark:text-slate-400"
+                                      : "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300"
+                              }`}
+                            >
+                              {statusText}
+                            </span>
+                            <strong className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100">{entry.title}</strong>
+                          </div>
+                          <p className="text-xs text-slate-500">
+                            {new Date(entry.startsAt).toLocaleString(locale)} – {new Date(entry.endsAt).toLocaleString(locale)}
+                          </p>
+                        </div>
+                        {canLearnerJoinSession(entry) ? (
+                          <button type="button" onClick={() => void joinClassSession(entry)} className="rounded-xl bg-blue-600 hover:bg-blue-700 px-3 py-1.5 text-xs font-bold text-white cursor-pointer">Vào phòng</button>
+                        ) : entry.status === "SCHEDULED" ? (
+                          <button type="button" disabled className="rounded-xl bg-slate-200 dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 cursor-not-allowed">Chưa tới giờ</button>
+                        ) : null}
                       </div>
-                      {canLearnerJoinSession(entry, Date.now()) && (
-                        <button type="button" onClick={() => void joinClassSession(entry)} className="rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-bold text-white">Vào phòng học</button>
-                      )}
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -1625,6 +1806,7 @@ export function LearnerClassWorkspace({
                             if (attempt) {
                               setSelectedAttemptForReview({
                                 examTitle: activeAssignment.title,
+                                showAnswersAfterSubmit: activeAssignment.showAnswersAfterSubmit,
                                 attempt,
                               });
 
@@ -2124,7 +2306,13 @@ export function LearnerClassWorkspace({
               <div className="flex-1 overflow-y-auto px-6 py-6">
                 <div className="mx-auto grid w-full max-w-6xl grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                   <div className="lg:col-span-5 space-y-4">
-                    {activeEssayAssignment.description && <p className="whitespace-pre-wrap break-words text-sm text-slate-700 dark:text-slate-300">{activeEssayAssignment.description}</p>}
+                    {activeEssayAssignment.description &&
+                      activeEssayAssignment.description.trim() !==
+                        `Bài tập tự luận: ${activeEssayAssignment.title.trim()}` && (
+                        <p className="whitespace-pre-wrap break-words text-sm text-slate-700 dark:text-slate-300">
+                          {activeEssayAssignment.description}
+                        </p>
+                      )}
                     {activeEssayAssignment.instructions && <div className="rounded-2xl bg-slate-50 p-5 border border-slate-200/80 dark:border-slate-700 dark:bg-slate-800/70"><h3 className="mb-1.5 font-semibold text-slate-900 dark:text-white">Hướng dẫn</h3><p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-700 dark:text-slate-300">{activeEssayAssignment.instructions}</p></div>}
                     {activeEssayAssignment.sourceMaterial && (
                       <div className="rounded-2xl border border-sky-200 bg-sky-50 p-5 dark:border-sky-900 dark:bg-sky-950/30">
@@ -2193,8 +2381,36 @@ export function LearnerClassWorkspace({
                     )}
                     {editable && (
                       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 p-4">
-                        <label htmlFor="essay-submission-files" className="mb-2 block text-sm font-semibold text-slate-800 dark:text-slate-100">Tệp đính kèm (tối đa 5 tệp, 20 MB/tệp)</label>
-                        <input id="essay-submission-files" type="file" multiple accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.txt" disabled={essaySubmitting || keptAttachments.length + essayFiles.length >= 5} onChange={(event) => { chooseEssayFiles(event.target.files); event.target.value = ""; }} className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-sky-100 file:px-3 file:py-2 file:font-semibold file:text-sky-800 dark:text-slate-300" />
+                        <span className="mb-2 block text-sm font-semibold text-slate-800 dark:text-slate-100">Tệp đính kèm (tối đa 5 tệp, 20 MB/tệp)</span>
+                        <div className="flex flex-wrap items-center gap-3">
+                          <label
+                            htmlFor="essay-submission-files"
+                            className={`inline-flex items-center gap-2 rounded-lg bg-sky-100 px-3.5 py-2 text-sm font-semibold text-sky-800 transition hover:bg-sky-200 dark:bg-sky-950/60 dark:text-sky-200 dark:hover:bg-sky-900/60 ${
+                              essaySubmitting || keptAttachments.length + essayFiles.length >= 5
+                                ? "pointer-events-none opacity-50"
+                                : "cursor-pointer"
+                            }`}
+                          >
+                            <span>Chọn tệp</span>
+                            <input
+                              id="essay-submission-files"
+                              type="file"
+                              multiple
+                              accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.txt"
+                              disabled={essaySubmitting || keptAttachments.length + essayFiles.length >= 5}
+                              onChange={(event) => {
+                                chooseEssayFiles(event.target.files);
+                                event.target.value = "";
+                              }}
+                              className="sr-only"
+                            />
+                          </label>
+                          <span className="text-sm text-slate-500 dark:text-slate-400">
+                            {essayFiles.length === 0
+                              ? "Chưa có tệp nào được chọn"
+                              : `Đã chọn ${essayFiles.length} tệp`}
+                          </span>
+                        </div>
                         {essayFiles.map((file, index) => <div key={`${file.name}-${index}`} className="mt-2 flex items-center justify-between gap-2 text-sm text-slate-600 dark:text-slate-300"><span className="min-w-0 truncate">{file.name}</span><button type="button" disabled={essaySubmitting} onClick={() => setEssayFiles((current) => current.filter((_, position) => position !== index))} className="shrink-0 text-rose-600 hover:underline">Bỏ tệp</button></div>)}
                       </div>
                     )}
@@ -2233,6 +2449,7 @@ interface ReviewAttemptModalProps {
   onClose: () => void;
   data: {
     examTitle: string;
+    showAnswersAfterSubmit?: boolean;
     attempt: AttemptRecord;
   } | null;
 }
@@ -2240,8 +2457,9 @@ interface ReviewAttemptModalProps {
 // Hiển thị toàn bộ nội dung và kết quả chấm điểm của một lượt làm bài kiểm tra.
 function ReviewAttemptModal({ open, onClose, data }: ReviewAttemptModalProps) {
   if (!open || !data) return null;
-  const { examTitle, attempt } = data;
+  const { examTitle, showAnswersAfterSubmit, attempt } = data;
   const theme = getScoreTheme(attempt.score);
+  const canShowBreakdown = Boolean(showAnswersAfterSubmit) || Boolean(attempt.answers?.some((ans) => ans.awardedScore !== undefined));
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
@@ -2289,7 +2507,12 @@ function ReviewAttemptModal({ open, onClose, data }: ReviewAttemptModalProps) {
         </div>
 
         {/* Danh sách câu hỏi và đáp án nộp */}
-        {attempt.answers && attempt.answers.length > 0 && (
+        {!canShowBreakdown && (
+          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            Chi tiết đúng/sai và đáp án từng câu hiện được ẩn theo thiết lập của giáo viên để đảm bảo công bằng cho cả lớp.
+          </div>
+        )}
+        {canShowBreakdown && attempt.answers && attempt.answers.length > 0 && (
           <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
             <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
               Chi tiết các câu hỏi ({attempt.answers.length})
@@ -2321,6 +2544,14 @@ function ReviewAttemptModal({ open, onClose, data }: ReviewAttemptModalProps) {
                       <span className="font-medium text-slate-700 dark:text-slate-200">Chưa có dữ liệu</span>
                     )}
                   </div>
+                  {showAnswersAfterSubmit && ans.correctAnswers && ans.correctAnswers.length > 0 && (
+                    <div className="text-emerald-700 dark:text-emerald-300 text-[11px] flex flex-wrap items-baseline gap-1">
+                      <span className="shrink-0 font-semibold">Đáp án đúng:</span>
+                      <RichText className="font-bold text-emerald-800 dark:text-emerald-200 [&>p]:my-0">
+                        {ans.correctAnswers.join(", ")}
+                      </RichText>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

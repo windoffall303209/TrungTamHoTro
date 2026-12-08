@@ -1,4 +1,8 @@
 "use client";
+import { useCallback, useEffect, useState } from "react";
+import { apiRequest } from "@/lib/api-client";
+import type { ExamAttemptTutorState, ExamTutorAskResult } from "@/lib/learning-types";
+import { QuestionAiTutorPanel } from "@/roles/learner/class/question-ai-tutor-panel";
 import { AccessDenied } from "@/shared/auth/access-denied";
 import { PageHeader } from "@/shared/ui/page-header";
 import { RequestError } from "@/shared/ui/request-error";
@@ -16,6 +20,7 @@ import {
 } from "@/shared/ui/ui";
 import { activeLocale } from "@/i18n/runtime";
 import {
+  Bot,
   CheckCircle2,
   Clock3,
   Eye,
@@ -30,23 +35,6 @@ import { ExamEditorDialog } from "./exam-editor-dialog";
 import { ExamPreviewDialog } from "./exam-preview-dialog";
 import { useExamsModel } from "./use-exams-model";
 
-/** Được phúc khảo khi không có yêu cầu đang xử lý và còn trong 7 ngày kể từ lúc công bố điểm. */
-function canRequestRegrade(result: {
-  attempt: { gradePublishedAt?: string };
-  regradeRequest?: { status: string };
-}): boolean {
-  if (["OPEN", "IN_REVIEW"].includes(result.regradeRequest?.status ?? "")) return false;
-  const publishedAt = new Date(result.attempt.gradePublishedAt ?? "").getTime();
-  return Number.isFinite(publishedAt) && Date.now() <= publishedAt + 7 * 86_400_000;
-}
-
-/** Đề đã phát hành nhưng qua giờ đóng thì hiển thị là đã đóng. */
-function staffExamStatus(item: { status: string; closeAt: string }): string {
-  return item.status === "PUBLISHED" && new Date(item.closeAt).getTime() <= Date.now()
-    ? "CLOSED"
-    : item.status;
-}
-
 /** Lắp ghép màn hình đề thi từ trạng thái, hành động và các thành phần nghiệp vụ. */
 export default function ExamsScreen() {
   const model = useExamsModel();
@@ -60,7 +48,9 @@ export default function ExamsScreen() {
     classes,
     attemptQuestions,
     attempt,
+    activeExam,
     answerDrafts,
+    setAnswerDrafts,
     results,
     learnerView,
     setLearnerView,
@@ -71,7 +61,6 @@ export default function ExamsScreen() {
     setRegradeReason,
     remainingSeconds,
     autosaveStatus,
-    unsavedQuestionIds,
     loading,
     saving,
     openEdit,
@@ -81,10 +70,63 @@ export default function ExamsScreen() {
     start,
     answer,
     saveTextAnswer,
-    editTextAnswer,
     submit,
     requestRegrade,
   } = model;
+
+  const [tutorState, setTutorState] = useState<ExamAttemptTutorState | null>(null);
+  const [tutorLoading, setTutorLoading] = useState(false);
+  const [tutorError, setTutorError] = useState<string | null>(null);
+  const [openTutorQuestions, setOpenTutorQuestions] = useState<Record<string, boolean>>({});
+  const activeAttemptId = attempt?.status === "IN_PROGRESS" ? attempt.id : null;
+  const tutorEnabled = Boolean(activeExam?.aiTutorEnabled && activeAttemptId);
+
+  /** Tải lịch sử hỏi đáp và hạn mức gia sư AI cho lượt thi đang mở trên trang đề thi. */
+  const loadAttemptTutor = useCallback(async (targetAttemptId: string) => {
+    setTutorLoading(true);
+    setTutorError(null);
+    try {
+      const data = await apiRequest<ExamAttemptTutorState>(
+        `/learner/exam-attempts/${encodeURIComponent(targetAttemptId)}/ai-tutor`,
+      );
+      setTutorState(data);
+    } catch (error) {
+      setTutorError(
+        error instanceof Error ? error.message : "Không tải được khung hỏi đáp gia sư AI.",
+      );
+    } finally {
+      setTutorLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!tutorEnabled || !activeAttemptId) {
+      setTutorState(null);
+      setTutorError(null);
+      setOpenTutorQuestions({});
+      return;
+    }
+    void loadAttemptTutor(activeAttemptId);
+  }, [activeAttemptId, loadAttemptTutor, tutorEnabled]);
+
+  /** Đồng bộ lượt hỏi đáp mới nhất và hạn mức còn lại vào trạng thái gia sư AI của bài làm. */
+  const handleTutorTurnCompleted = useCallback((result: ExamTutorAskResult) => {
+    setTutorState((prev) => {
+      const existingThread = prev?.threads[result.turn.questionId] ?? [];
+      const alreadyPresent = existingThread.some((item) => item.id === result.turn.id);
+      return {
+        enabled: true,
+        presets: prev?.presets ?? [],
+        quota: result.quota,
+        threads: {
+          ...(prev?.threads ?? {}),
+          [result.turn.questionId]: alreadyPresent
+            ? existingThread
+            : [...existingThread, result.turn],
+        },
+      };
+    });
+  }, []);
 
   if (!allowed) return <AccessDenied />;
   return (
@@ -126,11 +168,9 @@ export default function ExamsScreen() {
                       ? attempt.lastSavedAt || attempt.serverTime
                         ? `đã lưu lúc ${new Date(attempt.lastSavedAt ?? attempt.serverTime!).toLocaleTimeString(activeLocale())}`
                         : "đã lưu"
-                      : autosaveStatus === "OFFLINE"
-                        ? `chưa lưu được ${unsavedQuestionIds.length} câu — sẽ tự lưu lại khi có mạng`
-                        : autosaveStatus === "ERROR"
-                          ? "lỗi — xem thông báo vừa hiện"
-                          : "sẵn sàng"}
+                      : autosaveStatus === "ERROR"
+                        ? "lỗi — câu trả lời vẫn hiển thị để thử lại"
+                        : "sẵn sàng"}
                 </p>
               ) : null}
               {attempt.submissionReceipt ? (
@@ -160,11 +200,6 @@ export default function ExamsScreen() {
                 >
                   <legend className="px-1 text-sm font-extrabold">
                     Câu {index + 1}
-                    {unsavedQuestionIds.includes(question.id) ? (
-                      <span className="ml-2 text-xs font-bold text-rose-700">
-                        Chưa lưu
-                      </span>
-                    ) : null}
                   </legend>
                   <RichText className="mt-2 font-semibold">
                     {question.content}
@@ -224,7 +259,10 @@ export default function ExamsScreen() {
                       className={`${inputClass} mt-4`}
                       onBlur={() => saveTextAnswer(question.id)}
                       onChange={(event) =>
-                        editTextAnswer(question.id, event.target.value)
+                        setAnswerDrafts({
+                          ...answerDrafts,
+                          [question.id]: event.target.value,
+                        })
                       }
                       placeholder="Nhập câu trả lời ngắn…"
                       value={answerDrafts[question.id] ?? ""}
@@ -235,13 +273,65 @@ export default function ExamsScreen() {
                       className={`${inputClass} mt-4`}
                       onBlur={() => saveTextAnswer(question.id)}
                       onChange={(event) =>
-                        editTextAnswer(question.id, event.target.value)
+                        setAnswerDrafts({
+                          ...answerDrafts,
+                          [question.id]: event.target.value,
+                        })
                       }
                       placeholder="Nhập bài làm tự luận…"
                       rows={6}
                       value={answerDrafts[question.id] ?? ""}
                     />
                   )}
+                  {tutorEnabled ? (
+                    <div className="mt-4 border-t border-slate-100 dark:border-slate-800 pt-3">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setOpenTutorQuestions((prev) => ({
+                            ...prev,
+                            [question.id]: !prev[question.id],
+                          }))
+                        }
+                        className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/70 dark:bg-indigo-500/10 px-3 py-1.5 text-xs font-bold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100/80 dark:hover:bg-indigo-500/20 transition-colors cursor-pointer"
+                      >
+                        <Bot className="size-3.5" />
+                        <span>
+                          {openTutorQuestions[question.id]
+                            ? `Thu gọn gia sư AI câu ${index + 1}`
+                            : `Hỏi gia sư AI dẫn dắt câu ${index + 1}`}
+                        </span>
+                        {(tutorState?.quota.questionUsedById[question.id] ?? 0) > 0 ? (
+                          <span className="rounded-md bg-white dark:bg-slate-900 px-1.5 py-0.5 text-[10px] font-extrabold text-indigo-600 dark:text-indigo-300">
+                            Đã hỏi {tutorState?.quota.questionUsedById[question.id]}/{tutorState?.quota.maxPerQuestion ?? 3}
+                          </span>
+                        ) : null}
+                      </button>
+                      {openTutorQuestions[question.id] ? (
+                        <div className="mt-3">
+                          <QuestionAiTutorPanel
+                            attemptId={activeAttemptId}
+                            questionId={question.id}
+                            questionNumber={index + 1}
+                            enabled
+                            draftAnswer={
+                              (attempt.answers[question.id] ?? []).join(", ") ||
+                              (answerDrafts[question.id] ?? "")
+                            }
+                            tutorState={tutorState}
+                            loadingState={tutorLoading}
+                            loadStateError={tutorError}
+                            onRetryLoadState={
+                              activeAttemptId
+                                ? () => void loadAttemptTutor(activeAttemptId)
+                                : undefined
+                            }
+                            onTurnCompleted={handleTutorTurnCompleted}
+                          />
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </fieldset>
               ))}
             </div>
@@ -278,105 +368,6 @@ export default function ExamsScreen() {
                   : "Đề thi của các lớp sẽ xuất hiện tại đây để theo dõi."
             }
           >
-<<<<<<< HEAD
-            <div className="border-y border-[var(--rule-strong)] bg-[var(--surface)]/65">
-              {pagination.pageItems.map((item) => (
-                <article
-                  className="grid gap-4 border-b border-[var(--rule)] px-5 py-5 last:border-b-0 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center"
-                  id={`exam-${item.id}`}
-                  key={item.id}
-                >
-                  <div>
-                    <div className="flex items-start justify-between gap-4">
-                      <div>
-                        <p className="text-xs font-extrabold text-sky-700">
-                          {classes.find((c) => c.id === item.classId)?.code ??
-                            item.classId}
-                        </p>
-                        <h2 className="mt-1 font-heading text-xl font-extrabold">
-                          {item.title}
-                        </h2>
-                      </div>
-                      <StatusBadge
-                        status={
-                          learner
-                            ? (item.availabilityStatus ?? item.status)
-                            : staffExamStatus(item)
-                        }
-                      />
-                    </div>
-                    <div className="mt-5 grid grid-cols-3 divide-x divide-slate-100 border-y border-slate-100 py-4 text-center">
-                      <div>
-                        <p className="font-extrabold">
-                          {item.questionCount ?? item.questionIds.length}
-                        </p>
-                        <p className="text-[11px] text-slate-500">Câu hỏi</p>
-                      </div>
-                      <div>
-                        <p className="font-extrabold">
-                          {item.durationMinutes}&apos;
-                        </p>
-                        <p className="text-[11px] text-slate-500">Thời gian</p>
-                      </div>
-                      <div>
-                        <p className="font-extrabold">
-                          {learner
-                            ? (item.remainingAttempts ?? 0)
-                            : item.totalScore}
-                        </p>
-                        <p className="text-[11px] text-slate-500">
-                          {learner ? "Lượt còn lại" : "Tổng điểm"}
-                        </p>
-                      </div>
-                    </div>
-                    <p className="mt-4 flex items-center gap-2 text-xs text-slate-500">
-                      <Clock3 size={14} />
-                      {new Date(item.openAt).toLocaleString(
-                        activeLocale(),
-                      )} —{" "}
-                      {new Date(item.closeAt).toLocaleString(activeLocale())}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-2 lg:justify-end">
-                    {instructor ? (
-                      <Button
-                        onClick={() => void preview(item)}
-                        variant="ghost"
-                      >
-                        <Eye size={15} />
-                        Xem đề
-                      </Button>
-                    ) : null}
-                    {canReview && item.status === "PENDING_REVIEW" ? (
-                      <Button
-                        onClick={() => void preview(item)}
-                        variant="ghost"
-                      >
-                        <Eye size={15} />
-                        Xem đề
-                      </Button>
-                    ) : null}
-                    {instructor && item.status === "DRAFT" ? (
-                      <Button onClick={() => openEdit(item)} variant="ghost">
-                        <Pencil size={15} />
-                        Sửa đề
-                      </Button>
-                    ) : null}
-                    {instructor && item.status === "DRAFT" ? (
-                      <Button
-                        onClick={() => setConfirmExam(item)}
-                        variant="secondary"
-                      >
-                        <Send size={15} />
-                        Gửi phê duyệt
-                      </Button>
-                    ) : null}
-                    {canReview && item.status === "PENDING_REVIEW" ? (
-                      <>
-                        <Button
-                          loading={reviewingId === item.id}
-                          onClick={() => void review(item, "APPROVE")}
-=======
             <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[900px] text-left text-sm">
@@ -400,7 +391,6 @@ export default function ExamsScreen() {
                           key={item.id}
                           id={`exam-${item.id}`}
                           className="hover:bg-sky-50/40 dark:hover:bg-slate-800/40 transition-colors"
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
                         >
                           <td className="px-4 py-2.5">
                             <strong className="font-semibold text-slate-900 dark:text-slate-100 truncate block max-w-xs" title={item.title}>
@@ -493,58 +483,6 @@ export default function ExamsScreen() {
             </h2>
           </div>
           {results.length ? (
-<<<<<<< HEAD
-            <div className="divide-y divide-[var(--rule)] border-y border-[var(--rule-strong)]">
-              {results.map((result) => (
-                <article
-                  className="grid scroll-mt-24 gap-5 py-5 lg:grid-cols-[1fr_auto] lg:items-center"
-                  id={`exam-${result.attempt.id}`}
-                  key={result.attempt.id}
-                >
-                  <div>
-                    <div className="flex flex-wrap items-center gap-3">
-                      <h3 className="font-heading text-lg font-extrabold">
-                        {result.exam.title}
-                      </h3>
-                      <StatusBadge
-                        status={result.regradeRequest?.status ?? "PUBLISHED"}
-                      />
-                    </div>
-                    <p className="mt-2 text-sm text-slate-600">
-                      {result.attempt.feedback ?? "Chưa có nhận xét bổ sung."}
-                    </p>
-                    {result.regradeRequest?.resolution ? (
-                      <p className="mt-2 text-sm text-[var(--ink)]">
-                        <span className="font-bold">Kết luận phúc khảo:</span>{" "}
-                        {result.regradeRequest.resolution}
-                      </p>
-                    ) : null}
-                    <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-500">
-                      {result.answerBreakdown.map((answer, index) => (
-                        <span key={answer.questionId}>
-                          Câu {index + 1}: {answer.awardedScore}/
-                          {answer.maxScore}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-4 lg:text-right">
-                    <div>
-                      <p className="text-3xl font-extrabold text-sky-800">
-                        {result.attempt.score ?? 0}
-                      </p>
-                      <p className="text-xs text-slate-500">
-                        trên {result.exam.totalScore}
-                      </p>
-                    </div>
-                    {canRequestRegrade(result) ? (
-                      <Button
-                        onClick={() => {
-                          setSelectedResult(result);
-                          setRegradeOpen(true);
-                        }}
-                        variant="secondary"
-=======
             <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[720px] text-left text-sm">
@@ -563,7 +501,6 @@ export default function ExamsScreen() {
                         key={result.attempt.id}
                         id={`exam-${result.attempt.id}`}
                         className="hover:bg-sky-50/40 dark:hover:bg-slate-800/40 transition-colors"
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
                       >
                         <td className="px-4 py-2.5">
                           <strong className="font-semibold text-slate-900 dark:text-slate-100 block truncate max-w-xs" title={result.exam.title}>

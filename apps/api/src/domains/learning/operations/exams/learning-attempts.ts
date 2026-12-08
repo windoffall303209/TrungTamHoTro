@@ -116,6 +116,21 @@ export async function startAttempt(
   return { ...item, answers: {} };
 }
 
+/** So sánh hai danh sách đáp án đã chuẩn hóa theo đúng loại câu hỏi (không phụ thuộc thứ tự với câu nhiều lựa chọn). */
+function sameNormalizedAnswers(
+  questionType: string,
+  left: string[],
+  right: string[],
+): boolean {
+  if (left.length !== right.length) return false;
+  if (questionType === "MULTIPLE_CHOICE") {
+    const sortedLeft = [...left].sort();
+    const sortedRight = [...right].sort();
+    return sortedLeft.every((value, index) => value === sortedRight[index]);
+  }
+  return left.every((value, index) => value === right[index]);
+}
+
 /** Validate đáp án thuộc đề và upsert câu trả lời khi lượt thi còn trong hạn. */
 export async function saveAnswer(
   serviceContext: LearningServiceContext,
@@ -131,19 +146,9 @@ export async function saveAnswer(
       // Hậu kiểm mỗi lần lưu: học viên bị đình chỉ, đề bị thu hồi hoặc lớp đã đóng thì không ghi tiếp.
       const attempt = await transaction.examAttempt.findFirst({
         where: { id: attemptId, learnerId, exam: activeExamForLearner(learnerId) },
-        include: { exam: true },
+        include: { exam: true, answers: { where: { questionId } } },
       });
       if (!attempt) throw new NotFoundException("Không tìm thấy lượt làm bài.");
-      if (attempt.status !== "IN_PROGRESS")
-        throw new BadRequestException("Bài làm đã khóa.");
-      if (
-        serviceContext.attemptDeadline(
-          attempt.startedAt,
-          attempt.exam.durationMinutes,
-          attempt.exam.closeAt,
-        ) <= new Date()
-      )
-        throw new BadRequestException("Đã hết thời gian lưu câu trả lời.");
       const examQuestion = await transaction.examQuestion.findUnique({
         where: { examId_questionId: { examId: attempt.examId, questionId } },
         include: { question: true },
@@ -154,6 +159,31 @@ export async function saveAnswer(
         serviceContext.mapQuestion(examQuestion.question),
         answers,
       );
+      if (attempt.status !== "IN_PROGRESS") {
+        const storedAnswers = serviceContext.toStringArray(
+          attempt.answers[0]?.answerData ?? [],
+        );
+        if (
+          sameNormalizedAnswers(
+            examQuestion.question.type,
+            storedAnswers,
+            normalizedAnswers,
+          )
+        ) {
+          return redactAttemptForLearner(
+            await serviceContext.getDatabaseAttempt(transaction, attemptId),
+          );
+        }
+        throw new BadRequestException("Bài làm đã khóa.");
+      }
+      if (
+        serviceContext.attemptDeadline(
+          attempt.startedAt,
+          attempt.exam.durationMinutes,
+          attempt.exam.closeAt,
+        ) <= new Date()
+      )
+        throw new BadRequestException("Đã hết thời gian lưu câu trả lời.");
       await transaction.attemptAnswer.upsert({
         where: { attemptId_questionId: { attemptId, questionId } },
         update: { answerData: normalizedAnswers },
@@ -166,10 +196,30 @@ export async function saveAnswer(
     (attempt) => attempt.id === attemptId && attempt.learnerId === learnerId,
   );
   if (!item) throw new NotFoundException("Không tìm thấy lượt làm bài.");
-  if (item.status !== "IN_PROGRESS")
-    throw new BadRequestException("Bài làm đã khóa.");
   const exam = serviceContext.findExam(item.examId);
   assertMemoryExamActiveForLearner(serviceContext, exam, learnerId);
+  if (!exam.questionIds.includes(questionId))
+    throw new BadRequestException("Câu hỏi không thuộc đề.");
+  const question = serviceContext.questions.find(
+    (candidate) => candidate.id === questionId,
+  );
+  if (!question) throw new BadRequestException("Câu hỏi không tồn tại.");
+  const normalizedAnswers = serviceContext.validateSubmittedAnswers(
+    question,
+    answers,
+  );
+  if (item.status !== "IN_PROGRESS") {
+    if (
+      sameNormalizedAnswers(
+        question.type,
+        item.answers[questionId] ?? [],
+        normalizedAnswers,
+      )
+    ) {
+      return redactAttemptForLearner({ ...item, answers: { ...item.answers } });
+    }
+    throw new BadRequestException("Bài làm đã khóa.");
+  }
   if (
     serviceContext.attemptDeadline(
       new Date(item.startedAt),
@@ -178,16 +228,7 @@ export async function saveAnswer(
     ) <= new Date()
   )
     throw new BadRequestException("Đã hết thời gian lưu câu trả lời.");
-  if (!exam.questionIds.includes(questionId))
-    throw new BadRequestException("Câu hỏi không thuộc đề.");
-  const question = serviceContext.questions.find(
-    (candidate) => candidate.id === questionId,
-  );
-  if (!question) throw new BadRequestException("Câu hỏi không tồn tại.");
-  item.answers[questionId] = serviceContext.validateSubmittedAnswers(
-    question,
-    answers,
-  );
+  item.answers[questionId] = normalizedAnswers;
   item.lastSavedAt = now();
   return redactAttemptForLearner({ ...item, answers: { ...item.answers }, serverTime: now() });
 }
@@ -205,34 +246,123 @@ export async function saveAnswers(
   if (!entries.length) return;
   const prisma = serviceContext.database();
   if (!prisma) {
-    for (const entry of entries) await saveAnswer(serviceContext, attemptId, entry.questionId, entry.answers, learnerId);
+    const item = serviceContext.attempts.find(
+      (attempt) => attempt.id === attemptId && attempt.learnerId === learnerId,
+    );
+    if (!item) throw new NotFoundException("Không tìm thấy lượt làm bài.");
+    const exam = serviceContext.findExam(item.examId);
+    assertMemoryExamActiveForLearner(serviceContext, exam, learnerId);
+    const deduplicated = new Map<string, { answers: string[]; type: string }>();
+    for (const entry of entries) {
+      if (!exam.questionIds.includes(entry.questionId))
+        throw new BadRequestException("Câu hỏi không thuộc đề.");
+      const question = serviceContext.questions.find(
+        (candidate) => candidate.id === entry.questionId,
+      );
+      if (!question) throw new BadRequestException("Câu hỏi không tồn tại.");
+      const normalizedAnswers = serviceContext.validateSubmittedAnswers(
+        question,
+        entry.answers,
+      );
+      deduplicated.set(entry.questionId, {
+        answers: normalizedAnswers,
+        type: question.type,
+      });
+    }
+    if (item.status !== "IN_PROGRESS") {
+      for (const [questionId, entry] of deduplicated) {
+        if (
+          !sameNormalizedAnswers(
+            entry.type,
+            item.answers[questionId] ?? [],
+            entry.answers,
+          )
+        ) {
+          throw new BadRequestException("Bài làm đã khóa.");
+        }
+      }
+      return;
+    }
+    if (
+      serviceContext.attemptDeadline(
+        new Date(item.startedAt),
+        exam.durationMinutes,
+        new Date(exam.closeAt),
+      ) <= new Date()
+    )
+      throw new BadRequestException("Đã hết thời gian lưu câu trả lời.");
+    for (const [questionId, entry] of deduplicated) {
+      item.answers[questionId] = entry.answers;
+    }
+    item.lastSavedAt = now();
     return;
   }
   await prisma.$transaction(async (transaction) => {
     await transaction.$queryRaw`SELECT id FROM exam_attempts WHERE id = ${attemptId} FOR UPDATE`;
     const attempt = await transaction.examAttempt.findFirst({
       where: { id: attemptId, learnerId, exam: activeExamForLearner(learnerId) },
-      include: { exam: true },
+      include: { exam: true, answers: true },
     });
     if (!attempt) throw new NotFoundException("Không tìm thấy lượt làm bài.");
-    if (attempt.status !== "IN_PROGRESS")
-      throw new BadRequestException("Bài làm đã khóa.");
-    if (serviceContext.attemptDeadline(attempt.startedAt, attempt.exam.durationMinutes, attempt.exam.closeAt) <= new Date())
-      throw new BadRequestException("Đã hết thời gian lưu câu trả lời.");
     const examQuestions = await transaction.examQuestion.findMany({
       where: { examId: attempt.examId, questionId: { in: entries.map((entry) => entry.questionId) } },
       include: { question: true },
     });
     const byId = new Map(examQuestions.map((item) => [item.questionId, item]));
+    // Kiểm tra hợp lệ toàn bộ đáp án và khử trùng questionId (giữ giá trị cuối cùng) trước khi ghi lô nguyên tử.
+    const deduplicated = new Map<string, { answers: string[]; type: string }>();
     for (const entry of entries) {
       const examQuestion = byId.get(entry.questionId);
       if (!examQuestion) throw new BadRequestException("Câu hỏi không thuộc đề.");
       const normalizedAnswers = serviceContext.validateSubmittedAnswers(serviceContext.mapQuestion(examQuestion.question), entry.answers);
-      await transaction.attemptAnswer.upsert({
-        where: { attemptId_questionId: { attemptId, questionId: entry.questionId } },
-        update: { answerData: normalizedAnswers },
-        create: { attemptId, questionId: entry.questionId, answerData: normalizedAnswers },
+      deduplicated.set(entry.questionId, {
+        answers: normalizedAnswers,
+        type: examQuestion.question.type,
       });
+    }
+    if (attempt.status !== "IN_PROGRESS") {
+      const storedByQuestion = new Map(
+        attempt.answers.map((row) => [
+          row.questionId,
+          serviceContext.toStringArray(row.answerData ?? []),
+        ]),
+      );
+      for (const [questionId, entry] of deduplicated) {
+        if (
+          !sameNormalizedAnswers(
+            entry.type,
+            storedByQuestion.get(questionId) ?? [],
+            entry.answers,
+          )
+        ) {
+          throw new BadRequestException("Bài làm đã khóa.");
+        }
+      }
+      return;
+    }
+    if (serviceContext.attemptDeadline(attempt.startedAt, attempt.exam.durationMinutes, attempt.exam.closeAt) <= new Date())
+      throw new BadRequestException("Đã hết thời gian lưu câu trả lời.");
+    const questionIds = [...deduplicated.keys()];
+    if (typeof transaction.$executeRaw === "function") {
+      const answerJsons = questionIds.map((questionId) => JSON.stringify(deduplicated.get(questionId)?.answers ?? []));
+      const updatedAt = new Date();
+      // Ghi gộp toàn bộ N đáp án bằng đúng 1 lệnh INSERT ... ON CONFLICT thay vì N upsert tuần tự trong khi giữ khóa FOR UPDATE.
+      await transaction.$executeRaw`
+        INSERT INTO attempt_answers (attempt_id, question_id, answer_data, updated_at)
+        SELECT ${attemptId}, bulk.question_id, bulk.answer_json::jsonb, ${updatedAt}
+        FROM unnest(${questionIds}::text[], ${answerJsons}::text[]) AS bulk(question_id, answer_json)
+        ON CONFLICT (attempt_id, question_id)
+        DO UPDATE SET answer_data = EXCLUDED.answer_data, updated_at = EXCLUDED.updated_at
+      `;
+    } else {
+      for (const questionId of questionIds) {
+        const normalizedAnswers = deduplicated.get(questionId)?.answers ?? [];
+        await transaction.attemptAnswer.upsert({
+          where: { attemptId_questionId: { attemptId, questionId } },
+          update: { answerData: normalizedAnswers },
+          create: { attemptId, questionId, answerData: normalizedAnswers },
+        });
+      }
     }
   });
 }
@@ -481,11 +611,15 @@ async function collectLearnerResults(
         title: row.exam.title,
         totalScore: Number(row.exam.totalScore),
         closeAt: row.exam.closeAt.toISOString(),
+        ...(row.exam.showAnswersAfterSubmit ? { showAnswersAfterSubmit: true } : {}),
       },
       answerBreakdown: row.exam.questions.map((examQuestion) => {
         const answer = row.answers.find(
           (item) => item.questionId === examQuestion.questionId,
         );
+        const mappedQuestion = row.exam.showAnswersAfterSubmit
+          ? serviceContext.mapQuestion(examQuestion.question)
+          : null;
         return {
           questionId: examQuestion.questionId,
           content: examQuestion.question.content,
@@ -494,6 +628,12 @@ async function collectLearnerResults(
           ),
           awardedScore: Number(answer?.score ?? 0),
           maxScore: Number(examQuestion.score),
+          ...(mappedQuestion
+            ? {
+                options: [...mappedQuestion.options],
+                correctAnswers: [...mappedQuestion.correctAnswers],
+              }
+            : {}),
         };
       }),
       regradeRequest: row.regradeRequests[0]
@@ -517,6 +657,7 @@ async function collectLearnerResults(
     )
     .map((attempt) => {
       const exam = serviceContext.findExam(attempt.examId);
+      const allowImmediateReview = Boolean(exam.showAnswersAfterSubmit);
       return withBreakdownPolicy({
         attempt: { ...attempt, answers: structuredClone(attempt.answers) },
         exam: {
@@ -524,22 +665,31 @@ async function collectLearnerResults(
           title: exam.title,
           totalScore: exam.totalScore,
           closeAt: exam.closeAt,
+          ...(allowImmediateReview ? { showAnswersAfterSubmit: true } : {}),
         },
-        answerBreakdown: exam.questionIds.map((questionId) => ({
-          questionId,
-          content:
-            serviceContext.questions.find(
-              (question) => question.id === questionId,
-            )?.content ?? "Câu hỏi không còn tồn tại",
-          submittedAnswers: [...(attempt.answers[questionId] ?? [])],
-          awardedScore: serviceContext.isMemoryAnswerCorrect(
+        answerBreakdown: exam.questionIds.map((questionId) => {
+          const foundQuestion = serviceContext.questions.find(
+            (question) => question.id === questionId,
+          );
+          return {
             questionId,
-            attempt.answers[questionId] ?? [],
-          )
-            ? serviceContext.examQuestionScore(exam, questionId)
-            : 0,
-          maxScore: serviceContext.examQuestionScore(exam, questionId),
-        })),
+            content: foundQuestion?.content ?? "Câu hỏi không còn tồn tại",
+            submittedAnswers: [...(attempt.answers[questionId] ?? [])],
+            awardedScore: serviceContext.isMemoryAnswerCorrect(
+              questionId,
+              attempt.answers[questionId] ?? [],
+            )
+              ? serviceContext.examQuestionScore(exam, questionId)
+              : 0,
+            maxScore: serviceContext.examQuestionScore(exam, questionId),
+            ...(allowImmediateReview && foundQuestion
+              ? {
+                  options: [...foundQuestion.options],
+                  correctAnswers: [...foundQuestion.correctAnswers],
+                }
+              : {}),
+          };
+        }),
         regradeRequest: serviceContext.regradeRequests.find(
           (request) =>
             request.attemptId === attempt.id && request.learnerId === learnerId,
@@ -549,16 +699,19 @@ async function collectLearnerResults(
 }
 
 /**
- * Chính sách công bố mặc định: tổng điểm trả ngay, điểm từng câu chỉ trả khi đề đã đóng; trước đó gỡ awardedScore
- * để học viên không dùng lượt trước dò đáp án cho lượt sau hoặc chuyển đáp án cho bạn đang thi.
+ * Chính sách công bố mặc định: tổng điểm trả ngay; nếu giảng viên bật showAnswersAfterSubmit thì mở ngay điểm và đáp án
+ * từng câu sau khi nộp, ngược lại ẩn tới khi đề đóng để học viên không chuyển đáp án cho người chưa làm bài.
  */
 function withBreakdownPolicy(result: LearnerResult, timestamp: Date): LearnerResult {
+  if (result.exam.showAnswersAfterSubmit) return result;
   if (timestamp >= new Date(result.exam.closeAt)) return result;
   return {
     ...result,
     answerBreakdown: result.answerBreakdown.map((item) => {
       const visible = { ...item };
       delete visible.awardedScore;
+      delete visible.options;
+      delete visible.correctAnswers;
       return visible;
     }),
     breakdownVisibleAt: result.exam.closeAt,

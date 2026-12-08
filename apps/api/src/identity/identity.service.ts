@@ -199,10 +199,16 @@ export class IdentityService {
     }
     // Quản lý trung tâm không cần và không được thấy danh sách/email tài khoản quản trị hệ thống.
     if (actorRoleCode !== "SYSTEM_ADMIN") where.NOT = { roles: { some: { role: { code: "SYSTEM_ADMIN" } } } };
-    const [rows, total, active, locked] = await Promise.all([
+    // Thống kê ACTIVE/LOCKED vẫn độc lập với tab trạng thái, nhưng giữ phạm vi tìm kiếm và quyền.
+    const statisticsWhere = { ...where };
+    delete statisticsWhere.status;
+    const [rows, groups] = await Promise.all([
       prisma.user.findMany({ where, skip: (page - 1) * pageSize, take: pageSize, include: { roles: { include: { role: true } } }, orderBy: [{ createdAt: "desc" }, { id: "asc" }] }),
-      prisma.user.count({ where }), prisma.user.count({ where: { ...where, status: "ACTIVE" } }), prisma.user.count({ where: { ...where, status: "LOCKED" } }),
+      prisma.user.groupBy({ by: ["status"], where: statisticsWhere, _count: { _all: true } }),
     ]);
+    const total = groups.reduce((sum, group) => sum + (!input.status || group.status === input.status ? group._count._all : 0), 0);
+    const active = groups.find((group) => group.status === "ACTIVE")?._count._all ?? 0;
+    const locked = groups.find((group) => group.status === "LOCKED")?._count._all ?? 0;
     return { items: rows.map((row) => this.mapUser(row)), total, active, locked, page, pageSize };
   }
 
@@ -412,12 +418,9 @@ export class IdentityService {
           throw new ConflictException(
             "Ảnh hưởng công việc đã thay đổi hoặc chưa được xác nhận. Hãy xem trước lại.",
           );
-        if (
-          impact?.requiresHandoff &&
-          (!input.handoffUserId || !input.handoffReason?.trim())
-        )
+        if (impact?.requiresHandoff && !input.handoffUserId)
           throw new BadRequestException(
-            "Cần chọn người nhận bàn giao và ghi lý do trước khi đổi quyền tài khoản.",
+            "Cần chọn người nhận bàn giao trước khi đổi quyền tài khoản.",
           );
         const currentRoleCodes = current.roles.map(({ role }) => role.code as RoleCode);
         if (this.removesActiveAdmin(currentRoleCodes, current.status, input, nextRoleCodes)) {
@@ -668,29 +671,49 @@ export class IdentityService {
         : currentRoleCodes;
     const nextRoleCode = nextRoleCodes[0] ?? currentRoleCode;
     const nextStatus = target.status ?? user.status;
+    const changesAccess =
+      !this.sameRoleSet(currentRoleCodes, nextRoleCodes) ||
+      nextStatus !== user.status;
+    // Chỉ yêu cầu và thực hiện bàn giao các miền công việc mà tài khoản thực sự mất quyền đảm nhiệm.
+    const losesTeachingAccess =
+      nextStatus !== "ACTIVE" || !nextRoleCodes.includes("INSTRUCTOR");
+    const losesOperationalAccess =
+      nextStatus !== "ACTIVE" ||
+      (!nextRoleCodes.includes("CENTER_MANAGER") &&
+        !nextRoleCodes.includes("SYSTEM_ADMIN"));
     // Prisma dùng một kết nối cho transaction; đọc lần lượt để tránh truy vấn chồng nhau.
-    const assignments = await transaction.classInstructor.findMany({
-      where: {
-        instructorId: userId,
-        class: { status: { in: ["DRAFT", "ACTIVE"] } },
-      },
-      include: {
-        class: { select: { id: true, code: true, name: true, status: true } },
-      },
-      orderBy: { class: { code: "asc" } },
-    });
-    const regrades = await transaction.regradeRequest.count({
-      where: { assignedToId: userId, status: { in: ["OPEN", "IN_REVIEW"] } },
-    });
-    const interventions = await transaction.progressIntervention.count({
-      where: { ownerId: userId, status: { in: ["OPEN", "IN_PROGRESS"] } },
-    });
-    const supportTickets = await transaction.supportTicket.count({
-      where: { assigneeId: userId, status: { in: ["OPEN", "IN_PROGRESS"] } },
-    });
-    const upcomingSessions = await transaction.liveSession.count({
-      where: { hostId: userId, status: { in: ["SCHEDULED", "LIVE"] } },
-    });
+    const assignments = losesTeachingAccess
+      ? await transaction.classInstructor.findMany({
+          where: {
+            instructorId: userId,
+            class: { status: { in: ["DRAFT", "ACTIVE"] } },
+          },
+          include: {
+            class: { select: { id: true, code: true, name: true, status: true } },
+          },
+          orderBy: { class: { code: "asc" } },
+        })
+      : [];
+    const regrades = losesTeachingAccess
+      ? await transaction.regradeRequest.count({
+          where: { assignedToId: userId, status: { in: ["OPEN", "IN_REVIEW"] } },
+        })
+      : 0;
+    const interventions = losesTeachingAccess
+      ? await transaction.progressIntervention.count({
+          where: { ownerId: userId, status: { in: ["OPEN", "IN_PROGRESS"] } },
+        })
+      : 0;
+    const supportTickets = losesOperationalAccess
+      ? await transaction.supportTicket.count({
+          where: { assigneeId: userId, status: { in: ["OPEN", "IN_PROGRESS"] } },
+        })
+      : 0;
+    const upcomingSessions = losesTeachingAccess
+      ? await transaction.liveSession.count({
+          where: { hostId: userId, status: { in: ["SCHEDULED", "LIVE"] } },
+        })
+      : 0;
     const activeSessions = await transaction.authSession.count({
       where: { userId, revokedAt: null, expiresAt: { gt: new Date() } },
     });
@@ -707,12 +730,8 @@ export class IdentityService {
       supportTickets,
       upcomingSessions,
     };
-    const changesAccess =
-      !this.sameRoleSet(currentRoleCodes, nextRoleCodes) ||
-      nextStatus !== user.status;
     const requiresHandoff =
       changesAccess &&
-      (nextStatus !== "ACTIVE" || !currentRoleCodes.every((code) => nextRoleCodes.includes(code))) &&
       (classes.length > 0 ||
         Object.values(openWork).some((count) => count > 0));
     const tokenPayload = JSON.stringify({
@@ -755,106 +774,82 @@ export class IdentityService {
       );
     const target = await transaction.user.findUnique({
       where: { id: toUserId },
-      include: { roles: { include: { role: true }, take: 1 } },
+      include: { roles: { include: { role: true } } },
     });
     if (!target || target.status !== "ACTIVE")
       throw new BadRequestException(
         "Người nhận bàn giao phải là tài khoản đang hoạt động.",
       );
-    const targetRole = this.getRoleCode(target);
+    // Đọc đầy đủ tập vai trò của người nhận để hỗ trợ bàn giao cho tài khoản đa vai trò.
+    const targetRoleCodes = target.roles.map(({ role }) => role.code as RoleCode);
+    if (!targetRoleCodes.length) this.getRoleCode(target);
+    const hasTeachingRole = targetRoleCodes.includes("INSTRUCTOR");
+    const hasOperationalRole = targetRoleCodes.some(
+      (code) => code === "CENTER_MANAGER" || code === "SYSTEM_ADMIN",
+    );
     const teachingWork =
       impact.classes.length +
       impact.openWork.regrades +
       impact.openWork.interventions +
       impact.openWork.upcomingSessions;
-    const operationalWork =
-      impact.openWork.supportTickets;
-    if (teachingWork && targetRole !== "INSTRUCTOR")
+    const operationalWork = impact.openWork.supportTickets;
+    if (teachingWork && !hasTeachingRole)
       throw new BadRequestException(
         "Công việc giảng dạy phải bàn giao cho một giảng viên đang hoạt động.",
       );
-    if (
-      operationalWork &&
-      !["CENTER_MANAGER", "SYSTEM_ADMIN"].includes(targetRole)
-    )
+    if (operationalWork && !hasOperationalRole)
       throw new BadRequestException(
         "Phiếu hỗ trợ hoặc kiểm duyệt phải bàn giao cho quản lý hay quản trị viên.",
       );
-    if (teachingWork && operationalWork)
-      throw new BadRequestException(
-        "Tài khoản đang giữ việc ở nhiều miền quyền; cần bàn giao từng miền trước khi đổi vai trò.",
-      );
-    for (const classItem of impact.classes) {
-      const existingTarget = await transaction.classInstructor.findUnique({
-        where: {
-          classId_instructorId: {
-            classId: classItem.id,
-            instructorId: toUserId,
-          },
-        },
+    if (impact.classes.length) {
+      const classIds = impact.classes.map((item) => item.id);
+      const assignmentRoles = impact.classes.map((item) => item.assignmentRole);
+      // Chỉ PRIMARY ghi đè phân công đã có; bàn giao phụ giữ nguyên role và metadata của người nhận.
+      await transaction.$executeRaw`
+        INSERT INTO class_instructors (class_id, instructor_id, role, assigned_by, assigned_at)
+        SELECT incoming.class_id, ${toUserId}, incoming.role::"InstructorAssignmentRole", ${actorId}, CURRENT_TIMESTAMP
+        FROM unnest(${classIds}::text[], ${assignmentRoles}::text[]) AS incoming(class_id, role)
+        ORDER BY incoming.class_id
+        ON CONFLICT (class_id, instructor_id) DO UPDATE
+        SET role = EXCLUDED.role, assigned_by = EXCLUDED.assigned_by, assigned_at = EXCLUDED.assigned_at
+        WHERE EXCLUDED.role = 'PRIMARY'::"InstructorAssignmentRole"`;
+      const removed = await transaction.classInstructor.deleteMany({
+        where: { classId: { in: classIds }, instructorId: fromUserId },
       });
-      if (classItem.assignmentRole === "PRIMARY") {
-        await transaction.classInstructor.upsert({
-          where: {
-            classId_instructorId: {
-              classId: classItem.id,
-              instructorId: toUserId,
-            },
-          },
-          update: {
-            role: "PRIMARY",
-            assignedBy: actorId,
-            assignedAt: new Date(),
-          },
-          create: {
-            classId: classItem.id,
-            instructorId: toUserId,
-            role: "PRIMARY",
-            assignedBy: actorId,
-          },
-        });
-      } else if (!existingTarget) {
-        await transaction.classInstructor.create({
-          data: {
-            classId: classItem.id,
-            instructorId: toUserId,
-            role: "CO_INSTRUCTOR",
-            assignedBy: actorId,
-          },
-        });
-      }
-      await transaction.classInstructor.delete({
+      if (removed.count !== classIds.length)
+        throw new ConflictException("Phân công lớp đã thay đổi. Hãy xem trước bàn giao lại.");
+    }
+    // Chỉ chuyển từng nhóm công việc thực sự nằm trong phạm vi bàn giao của bản xem trước.
+    if (impact.openWork.regrades > 0) {
+      await transaction.regradeRequest.updateMany({
         where: {
-          classId_instructorId: {
-            classId: classItem.id,
-            instructorId: fromUserId,
-          },
+          assignedToId: fromUserId,
+          status: { in: ["OPEN", "IN_REVIEW"] },
         },
+        data: { assignedToId: toUserId },
       });
     }
-    // Mọi cập nhật thuộc cùng transaction, phải chờ truy vấn trước hoàn tất.
-    await transaction.regradeRequest.updateMany({
-      where: {
-        assignedToId: fromUserId,
-        status: { in: ["OPEN", "IN_REVIEW"] },
-      },
-      data: { assignedToId: toUserId },
-    });
-    await transaction.progressIntervention.updateMany({
-      where: { ownerId: fromUserId, status: { in: ["OPEN", "IN_PROGRESS"] } },
-      data: { ownerId: toUserId },
-    });
-    await transaction.liveSession.updateMany({
-      where: { hostId: fromUserId, status: { in: ["SCHEDULED", "LIVE"] } },
-      data: { hostId: toUserId },
-    });
-    await transaction.supportTicket.updateMany({
-      where: {
-        assigneeId: fromUserId,
-        status: { in: ["OPEN", "IN_PROGRESS"] },
-      },
-      data: { assigneeId: toUserId },
-    });
+    if (impact.openWork.interventions > 0) {
+      await transaction.progressIntervention.updateMany({
+        where: { ownerId: fromUserId, status: { in: ["OPEN", "IN_PROGRESS"] } },
+        data: { ownerId: toUserId },
+      });
+    }
+    if (impact.openWork.upcomingSessions > 0) {
+      await transaction.liveSession.updateMany({
+        where: { hostId: fromUserId, status: { in: ["SCHEDULED", "LIVE"] } },
+        data: { hostId: toUserId },
+      });
+    }
+    if (impact.openWork.supportTickets > 0) {
+      await transaction.supportTicket.updateMany({
+        where: {
+          assigneeId: fromUserId,
+          status: { in: ["OPEN", "IN_PROGRESS"] },
+        },
+        data: { assigneeId: toUserId },
+      });
+    }
   }
 
   /** Ánh xạ bản ghi Prisma sang hợp đồng IdentityUser không chứa trường bí mật. */

@@ -24,6 +24,23 @@ export function mapSettings(
 ): SystemSettings {
   const fallback = defaultSettings();
   const record = serviceContext.asRecord(value);
+  const rawPerQuestion = Math.trunc(
+    serviceContext.numberValue(
+      record.aiTutorMaxPerQuestion,
+      fallback.aiTutorMaxPerQuestion,
+    ),
+  );
+  const aiTutorMaxPerQuestion = Math.max(1, Math.min(20, rawPerQuestion || fallback.aiTutorMaxPerQuestion));
+  const rawPerExam = Math.trunc(
+    serviceContext.numberValue(
+      record.aiTutorMaxPerExam,
+      fallback.aiTutorMaxPerExam,
+    ),
+  );
+  const aiTutorMaxPerExam = Math.max(
+    aiTutorMaxPerQuestion,
+    Math.min(200, rawPerExam || fallback.aiTutorMaxPerExam),
+  );
   return {
     centerName: serviceContext.stringValue(
       record.centerName,
@@ -45,16 +62,6 @@ export function mapSettings(
         fallback.allowedMimeTypes,
       ),
     ),
-<<<<<<< HEAD:apps/api/src/system/operations/system-mapping.ts
-    moderationEnabled: serviceContext.booleanValue(
-      record.moderationEnabled,
-      fallback.moderationEnabled,
-    ),
-    examApprovalMode: record.examApprovalMode === "AUTO" ? "AUTO" : "MANUAL",
-    questionApprovalMode:
-      record.questionApprovalMode === "MANUAL" ? "MANUAL" : "AUTO",
-=======
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5:apps/api/src/domains/system/operations/core/system-mapping.ts
     notificationSender: serviceContext.stringValue(
       record.notificationSender,
       fallback.notificationSender,
@@ -67,6 +74,8 @@ export function mapSettings(
       record.learnerEmailNotificationsEnabled,
       fallback.learnerEmailNotificationsEnabled,
     ),
+    aiTutorMaxPerQuestion,
+    aiTutorMaxPerExam,
     version,
     updatedBy,
     updatedAt: updatedAt.toISOString(),

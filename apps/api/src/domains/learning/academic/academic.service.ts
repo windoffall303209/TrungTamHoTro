@@ -1,4 +1,6 @@
 import { ConflictException, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import type { Readable } from "node:stream";
+import type { ByteRange } from "../../../infrastructure/http-range-stream.js";
 import type { PaginatedResult } from "../../../common/pagination.js";
 import type { AuthenticatedSession } from "../../../auth/auth.service.js";
 import { PrismaService } from "../../../database/prisma.service.js";
@@ -6,8 +8,9 @@ import type { Prisma } from "../../../generated/prisma/client.js";
 import { AntivirusService } from "../../../infrastructure/antivirus.service.js";
 import { ObjectStorageService } from "../../../infrastructure/object-storage.service.js";
 import type { AcademicServiceContext } from "./academic.context.js";
-import { AcademicCalendarEvent, AssignmentSubmissionView, AssignmentView, AttachmentDocumentPreview, ClassAnnouncementView, GradebookRow, GradingQueueGroup, MappableSubmissionRow, RubricCriterion, UploadedAssignmentFile } from "./academic.shared.js";
+import { AcademicCalendarEvent, AssignmentSubmissionView, AssignmentView, AttachmentDocumentPreview, ClassAnnouncementView, GradebookResponse, GradingQueueGroup, MappableSubmissionRow, RubricCriterion, UploadedAssignmentFile } from "./academic.shared.js";
 import {
+  type GradingAiContextMetadata,
   type GradingAnswerSource,
   type GradingDocumentReader,
 } from "../ai/ai-grading-source.js";
@@ -181,7 +184,7 @@ export class AcademicService {
   async extendAssignment(
     assignmentId: string,
     dueAtValue: string,
-    reason: string,
+    reason: string | undefined,
     expectedVersion: number,
     session: AuthenticatedSession,
   ): Promise<AssignmentView> {
@@ -198,7 +201,7 @@ export class AcademicService {
   /** Đóng bài sớm bằng cập nhật có điều kiện và bảo toàn lý do trong lịch sử. */
   async closeAssignment(
     assignmentId: string,
-    reason: string,
+    reason: string | undefined,
     expectedVersion: number,
     session: AuthenticatedSession,
   ): Promise<AssignmentView> {
@@ -295,6 +298,32 @@ export class AcademicService {
     );
   }
 
+  /** Mở luồng tải tệp bài nộp có hỗ trợ HTTP Range và kiểm chứng checksum không nạp toàn tệp vào RAM. */
+  async readSubmissionAttachmentStream(
+    submissionId: string,
+    attachmentId: string,
+    session: AuthenticatedSession,
+    rangeHeader?: string,
+    expectedRevision?: number,
+  ): Promise<{
+    stream: Readable;
+    totalSize: number;
+    range?: ByteRange;
+    fileName: string;
+    mimeType: string;
+    checksum: string;
+    submissionRevision: number;
+  }> {
+    return await submissions_ops.readSubmissionAttachmentStream(
+      this.operationContext,
+      submissionId,
+      attachmentId,
+      session,
+      rangeHeader,
+      expectedRevision,
+    );
+  }
+
   /** Chuyển tệp bài nộp (DOCX/DOC/TXT) sang nội dung xem trước an toàn sau khi xác thực quyền. */
   async previewSubmissionAttachment(
     submissionId: string,
@@ -318,6 +347,22 @@ export class AcademicService {
       this.operationContext,
       assignmentId,
       session,
+    );
+  }
+
+  /** Lấy metadata bài nộp, rubric và danh sách tệp từ DB (không đọc object storage) để kiểm quyền và đối chiếu phiên bản. */
+  async gradingAiMetadata(
+    submissionId: string,
+    expectedSubmissionRevision: number,
+    session: AuthenticatedSession,
+    allowDocuments = true,
+  ): Promise<GradingAiContextMetadata> {
+    return await submissions_ops.gradingAiMetadata(
+      this.operationContext,
+      submissionId,
+      expectedSubmissionRevision,
+      session,
+      allowDocuments,
     );
   }
 
@@ -369,7 +414,7 @@ export class AcademicService {
   async gradebook(
     classId: string,
     session: AuthenticatedSession,
-  ): Promise<GradebookRow[]> {
+  ): Promise<GradebookResponse> {
     return await grading_ops.gradebook(this.operationContext, classId, session);
   }
 

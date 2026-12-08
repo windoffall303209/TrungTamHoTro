@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, HttpException, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import { createHash } from "node:crypto";
-import { LearningService } from "../core/learning.service.js";
+import { ContentMaterialService } from "../content/content-material.service.js";
 import { AiProviderService } from "../../system/ai/ai-provider.service.js";
 import { PrismaService } from "../../../database/prisma.service.js";
 import { chunkDocument, type ContextChunk, retrieveDocumentContext } from "../../system/ai/ai-document-context.js";
@@ -13,7 +13,7 @@ import { AiDocumentExtractionStore } from "./ai-document-extraction-store.js";
 @Injectable()
 /** Trích xuất bản tài liệu được phép xem và cache theo bytes, phiên bản, provider/model. */
 export class AiMaterialContextService {
-  constructor(private readonly learning: LearningService, private readonly ai: AiProviderService, @Optional() private readonly prisma?: PrismaService, @Optional() private readonly drafts: AiStudyDraftService = new AiStudyDraftService(prisma), @Optional() private readonly answers: AiDocumentAnswerStore = new AiDocumentAnswerStore(prisma), @Optional() private readonly extractions: AiDocumentExtractionStore = new AiDocumentExtractionStore(prisma)) {}
+  constructor(private readonly learning: ContentMaterialService, private readonly ai: AiProviderService, @Optional() private readonly prisma?: PrismaService, @Optional() private readonly drafts: AiStudyDraftService = new AiStudyDraftService(prisma), @Optional() private readonly answers: AiDocumentAnswerStore = new AiDocumentAnswerStore(prisma), @Optional() private readonly extractions: AiDocumentExtractionStore = new AiDocumentExtractionStore(prisma)) {}
 
   /** Chỉ đọc lịch sử riêng khi vẫn có quyền truy cập học liệu nguồn được yêu cầu. */
   async questionHistory(materialId: string, version: number, actorId: string, role: string, cursor?: string): ReturnType<AiDocumentAnswerStore["list"]> {
@@ -61,7 +61,7 @@ export class AiMaterialContextService {
     }
     if (previous.state !== "NOT_REQUESTED") throw new ConflictException("Câu hỏi AI đang xử lý hoặc chưa rõ kết quả. Không gửi lại để tránh phí trùng; liên hệ quản trị viên đối soát.");
     // Hoàn tất bước OCR có quyền xử lý độc lập trước khi giữ quyền sinh câu trả lời.
-    const context = await this.prepare(materialId, actorId, role, text, "DOCUMENT_QA", material.version);
+    const context = await this.prepare(materialId, actorId, role, text, true, material.version);
     const result = await this.answers.generate(identity, async () => {
       const answer = await this.ai.answerDocument(text, context.chunks, language);
       return { ...answer, warning: context.warning, version: context.version };
@@ -70,7 +70,7 @@ export class AiMaterialContextService {
     return result;
   }
 
-  /** Tạo bộ ôn tập có độ bao phủ rõ ràng; kiểm tra quyền lần cuối trước khi trả nội dung. */
+  /** Tạo bộ ôn tập có độ bao phủ rõ ràng; kiểm tra quyền và phiên bản lần cuối trước khi trả nội dung. */
   async study(materialId: string, actorId: string, role: string, options: StudyGuideOptions): Promise<SavedStudyGuide & { draftId: string }> {
     validateStudyGuideOptions(options);
     const material = await this.requireMaterial(materialId, actorId, role);
@@ -78,19 +78,19 @@ export class AiMaterialContextService {
     const sourceVersion = material.version;
     const identity = { ownerId: actorId, materialId, sourceVersion, options };
     const previous = await this.drafts.find(identity);
-    if (previous) {
+    if (previous && previous.state !== "RETRY_AUTHORIZED") {
       if (previous.state !== "READY" || !previous.result) throw new ConflictException("Bộ ôn tập đang xử lý hoặc bị gián đoạn. Hãy mở lịch sử bản nháp để kiểm tra, không tạo yêu cầu mới.");
       await this.learning.createMaterialAccess(materialId, role, "PREVIEW", actorId);
       return { ...previous.result, draftId: previous.id };
     }
     // Hoàn tất OCR và kiểm tra phạm vi trang đã chọn trước khi giữ quyền sinh bộ ôn tập có phí.
-    const context = await this.prepare(materialId, actorId, role, undefined, "STUDY_GUIDE", sourceVersion);
+    const context = await this.prepare(materialId, actorId, role, undefined, true, sourceVersion);
     const selected = selectStudyContext(context.chunks, options);
     const result = await this.drafts.generate(identity, async () => {
       const guide = await this.ai.createStudyGuide(selected.chunks, options);
       return { ...guide, coverage: selected.coverage, version: context.version, warning: context.warning };
     });
-    await this.learning.createMaterialAccess(materialId, role, "PREVIEW", actorId);
+    await this.assertPostGenerationAccess(materialId, actorId, role, sourceVersion);
     return result;
   }
 
@@ -160,18 +160,13 @@ export class AiMaterialContextService {
   }
 
   /** Kiểm tra quyền mỗi lần, kể cả cache hit; không nhận object key hoặc nguồn ngoài từ client. */
-  async prepare(materialId: string, actorId: string, role: string, query?: string, answerTask?: "DOCUMENT_QA" | "STUDY_GUIDE", expectedVersion?: number): Promise<{ materialId: string; version: number; checksum: string; chunks: ContextChunk[]; cached: boolean; warning: string }> {
+  async prepare(materialId: string, actorId: string, role: string, query?: string, requireAnswerModel = false, expectedVersion?: number): Promise<{ materialId: string; version: number; checksum: string; chunks: ContextChunk[]; cached: boolean; warning: string }> {
     const material = await this.requireMaterial(materialId, actorId, role);
     await this.assertWritableClass(material);
     if (expectedVersion !== undefined && material.version !== expectedVersion) throw new ConflictException("Phiên bản tài liệu đã thay đổi. Hãy tải lại tài liệu trước khi tạo bộ ôn tập.");
     // Xác nhận đủ model trước khi trích xuất có phí, nhưng không tiết lộ cấu hình trước kiểm tra quyền.
-<<<<<<< HEAD:apps/api/src/learning/ai-material-context.service.ts
-    if (answerTask) await this.ai.resolveTask(answerTask);
-    const access = await this.learning.createMaterialVersionAccess(material.id, material.version, role, "PREVIEW", actorId);
-=======
     if (requireAnswerModel) await this.ai.resolveTask("DOCUMENT_QA");
     const access = await this.learning.createMaterialAccess(material.id, role, "PREVIEW", actorId);
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5:apps/api/src/domains/learning/ai/ai-material-context.service.ts
     const url = new URL(access.url, "http://internal.invalid");
     const file = await this.learning.readMaterialDownload(material.id, Number(url.searchParams.get("expires")), url.searchParams.get("signature") ?? "", role, "PREVIEW", actorId);
     const selected = await this.ai.resolveTask("DOCUMENT_CONTEXT");
@@ -182,6 +177,15 @@ export class AiMaterialContextService {
     await this.learning.createMaterialAccess(material.id, role, "PREVIEW", actorId);
     const chunks = chunkDocument({ materialId, version: material.version, checksum, name: material.name }, pages);
     return { materialId, version: material.version, checksum, chunks: query ? retrieveDocumentContext(query, chunks) : chunks, cached, warning: "Nội dung được AI trích xuất, cần đối chiếu tài liệu gốc; số trang và độ chính xác chưa được xác minh độc lập." };
+  }
+
+  /** Xác nhận quyền truy cập và phiên bản học liệu vẫn khớp sau khi provider hoàn tất sinh nội dung. */
+  private async assertPostGenerationAccess(materialId: string, actorId: string, role: string, expectedVersion: number): Promise<void> {
+    await this.learning.createMaterialAccess(materialId, role, "PREVIEW", actorId);
+    const current = await this.requireMaterial(materialId, actorId, role);
+    if (current.version !== expectedVersion) {
+      throw new ConflictException("Phiên bản tài liệu đã thay đổi. Hãy tải lại tài liệu trước khi tạo bộ ôn tập.");
+    }
   }
 
   /** Dữ liệu AI (lịch sử hỏi đáp, bộ ôn tập) chỉ được đọc theo phiên bản hiện tại của học liệu. */

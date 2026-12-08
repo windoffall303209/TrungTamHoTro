@@ -2,6 +2,7 @@
 import { useServerPagination, type PaginatedResponse } from "@/shared/hooks/use-server-pagination";
 import { hasPermission } from "@/lib/access-control";
 import { apiRequest } from "@/lib/api-client";
+import { realtimeClient } from "@/lib/realtime-client";
 import { useApp } from "@/providers/app-provider";
 import { type Dispatch, type SetStateAction, useCallback, useEffect, useRef, useState } from "react";
 import type { OperationsView } from "@/roles/manager/operations-navigation";
@@ -33,6 +34,7 @@ export function useOperationsModel(view: OperationsView = "monitoring") {
   const [loadError, setLoadError] = useState("");
   const [auditError, setAuditError] = useState("");
   const auditSequence = useRef(0);
+  const auditControllerRef = useRef<AbortController | null>(null);
   const loadSequence = useRef(0);
 
   const [auditFilter, setAuditFilterState] = useState({
@@ -93,7 +95,6 @@ export function useOperationsModel(view: OperationsView = "monitoring") {
   const [restoreForm, setRestoreForm] = useState({
     backupId: "",
     mode: "DRILL" as "DRILL" | "OPERATIONAL",
-    reason: "Kiểm tra định kỳ khả năng phục hồi bản sao lưu",
     targetDatabase: "",
   });
 
@@ -101,6 +102,9 @@ export function useOperationsModel(view: OperationsView = "monitoring") {
   const loadAudit = useCallback(async () => {
     if (!canConfigure || view !== "monitoring") return;
     const sequence = ++auditSequence.current;
+    auditControllerRef.current?.abort();
+    const controller = new AbortController();
+    auditControllerRef.current = controller;
     setAuditError("");
     try {
       const params = new URLSearchParams({
@@ -116,19 +120,18 @@ export function useOperationsModel(view: OperationsView = "monitoring") {
         if (!value) params.delete(key);
       const data = await apiRequest<PaginatedResponse<Audit> | Audit[]>(
         `/system/audit/page?${params.toString()}`,
-        { roleCode: session.roleCode },
+        { roleCode: session.roleCode, signal: controller.signal },
       );
-      if (sequence === auditSequence.current) {
-        if (Array.isArray(data)) {
-          setAudit(data);
-          syncAuditPage({ total: data.length, page: 1, totalPages: 1 });
-        } else {
-          setAudit(Array.isArray(data.items) ? data.items : []);
-          syncAuditPage(data);
-        }
+      if (controller.signal.aborted || sequence !== auditSequence.current) return;
+      if (Array.isArray(data)) {
+        setAudit(data);
+        syncAuditPage({ total: data.length, page: 1, totalPages: 1 });
+      } else {
+        setAudit(Array.isArray(data.items) ? data.items : []);
+        syncAuditPage(data);
       }
     } catch (error) {
-      if (sequence === auditSequence.current)
+      if (!controller.signal.aborted && sequence === auditSequence.current)
         setAuditError(
           error instanceof Error
             ? error.message
@@ -204,25 +207,33 @@ export function useOperationsModel(view: OperationsView = "monitoring") {
     return () => {
       window.clearTimeout(timer);
       auditSequence.current += 1;
+      auditControllerRef.current?.abort();
     };
   }, [loadAudit]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => void load(), 180);
+    if (!canConfigure || view !== "data") return;
+    let pending: number | undefined;
+    // Gộp các tín hiệu trạng thái gần nhau thành một lần tải, không polling khi job đang chạy.
+    const refresh = (): void => {
+      if (pending !== undefined) return;
+      pending = window.setTimeout(() => { pending = undefined; void load(); }, 180);
+    };
+    // Kết nối chậm hoặc môi trường không có SSE vẫn tải trang lần đầu, không tạo timer lặp.
+    const initial = window.setTimeout(refresh, typeof EventSource === "undefined" ? 0 : 750);
+    const unsubscribe = realtimeClient.subscribe(
+      { sessionId: session.sessionId, userId: session.user.id, roleCode: session.roleCode },
+      { channel: "operations" }, {
+        next: () => { window.clearTimeout(initial); refresh(); },
+        error: () => { setLoadError("Kết nối cập nhật đang gián đoạn. Bạn có thể tải lại dữ liệu."); },
+      });
     return () => {
-      window.clearTimeout(timer);
+      unsubscribe();
+      window.clearTimeout(initial);
+      if (pending !== undefined) window.clearTimeout(pending);
       loadSequence.current += 1;
     };
-  }, [load]);
-
-  useEffect(() => {
-    const hasActiveJobs = [...backups, ...exports].some(
-      (item) => item.status === "PENDING" || item.status === "RUNNING",
-    );
-    if (!hasActiveJobs || view !== "data") return;
-    const timer = window.setInterval(() => void load(), 5_000);
-    return () => window.clearInterval(timer);
-  }, [backups, exports, load, view]);
+  }, [canConfigure, load, session.roleCode, session.sessionId, session.user.id, view]);
 
   /** Tạo yêu cầu drill để một quản trị viên khác phê duyệt bằng phiên đăng nhập của họ. */
   const requestRestore = async (event: React.FormEvent) => {
@@ -241,7 +252,6 @@ export function useOperationsModel(view: OperationsView = "monitoring") {
         body: JSON.stringify({
           backupId: backup.id,
           mode: restoreForm.mode,
-          reason: restoreForm.reason,
           targetDatabase:
             restoreForm.mode === "OPERATIONAL"
               ? restoreForm.targetDatabase

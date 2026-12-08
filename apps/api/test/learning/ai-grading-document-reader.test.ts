@@ -81,9 +81,9 @@ describe("private grading OCR reader", () => {
     expect(ai.extractDocumentPages).toHaveBeenCalledTimes(1);
   });
   it("rejects tampered bytes before reading or generating", async () => {
-    const { reader, systemSetting, ai } = fixture();
+    const { reader, aiDocumentExtraction, ai } = fixture();
     await expect(reader.read("submission", "teacher", { ...file, buffer: Buffer.from("tampered") }, true)).rejects.toMatchObject({ status: 400 });
-    expect(systemSetting.findUnique).not.toHaveBeenCalled();
+    expect(aiDocumentExtraction.findUnique).not.toHaveBeenCalled();
     expect(ai.resolveTask).not.toHaveBeenCalled();
   });
   it("keeps ambiguous OCR locked and does not retry", async () => {
@@ -106,5 +106,20 @@ describe("private grading OCR reader", () => {
     await expect(reader.read("submission", "teacher", file, true)).rejects.toMatchObject({ status: 400 });
     await expect(reader.read("submission", "teacher", file)).rejects.toMatchObject({ status: 400 });
     expect(ai.extractDocumentPages).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads cached OCR by metadata without requiring attachment bytes and enforces checksum/status checks", async () => {
+    const { reader, ai, aiDocumentExtraction } = fixture();
+    const metadata = { attachmentId: file.attachmentId, fileName: file.fileName, mimeType: file.mimeType, checksum: file.checksum, sizeBytes: BigInt(buffer.length), submissionRevision: file.submissionRevision };
+    await expect(reader.readCached("submission", "teacher", metadata)).rejects.toMatchObject({ status: 409 });
+    await expect(reader.readCached("submission", "teacher", { ...metadata, checksum: "invalid" })).rejects.toMatchObject({ status: 400 });
+    expect(ai.extractDocumentPages).not.toHaveBeenCalled();
+
+    await reader.read("submission", "teacher", file, true);
+    expect(await reader.readCached("submission", "teacher", metadata)).toBe("First page\n\nSecond page");
+    expect(ai.extractDocumentPages).toHaveBeenCalledTimes(1);
+
+    await expect(reader.readCached("submission", "teacher", { ...metadata, checksum: `sha256:${"0".repeat(64)}` })).rejects.toMatchObject({ status: 409 });
+    expect(aiDocumentExtraction.findUnique).toHaveBeenCalled();
   });
 });

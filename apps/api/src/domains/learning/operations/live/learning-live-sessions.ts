@@ -146,11 +146,7 @@ function buildSessionRoleWhere(
   throw new ForbiddenException(SESSION_ACCESS_DENIED);
 }
 
-/**
- * Ẩn dữ liệu nhạy cảm khi trả danh sách buổi học: học viên không nhận link host, link phòng (chỉ lấy qua API join có
- * kiểm tra khung giờ -15/+30 phút) hay URL bản ghi (chỉ lấy qua liên kết ký ngắn hạn); bản ghi đã hết hạn lưu giữ
- * không còn trả URL gốc cho bất kỳ vai trò nào.
- */
+/** Ẩn liên kết phòng và URL bản ghi gốc khi trả danh sách buổi học cho học viên; học viên nhận link phòng qua API join xác thực thành viên lớp. */
 function redactSessionForRole(
   mapped: LiveSession,
   role: string,
@@ -443,21 +439,19 @@ export async function createSession(
   return { ...item };
 }
 
-/** Cập nhật lịch và liên kết phòng họp trước khi buổi học diễn ra và lưu lý do audit. */
+/** Cập nhật lịch và liên kết phòng họp trước khi buổi học diễn ra và lưu dấu vết audit. */
 export async function updateSession(
   serviceContext: LearningServiceContext,
   sessionId: string,
   input: Pick<LiveSession, "title" | "startsAt" | "endsAt" | "provider"> & {
-    reason: string;
+    reason?: string;
     meetingUrl?: string;
   },
   actorId: string,
   actorRole: string,
 ): Promise<LiveSession> {
   assertSessionControlRole(actorRole);
-  const reason = input.reason.trim();
-  if (reason.length < 5)
-    throw new BadRequestException("Lý do đổi lịch cần ít nhất 5 ký tự.");
+  const reason = input.reason?.trim() || "Cập nhật lịch học";
   const validated = validateSessionWindow(
     input.title,
     input.startsAt,
@@ -617,18 +611,16 @@ export async function updateSession(
   return { ...item };
 }
 
-/** Hủy buổi chưa hoàn tất, ghi lý do và gửi thông báo tới lớp. */
+/** Hủy buổi chưa hoàn tất và gửi thông báo tới lớp. */
 export async function cancelSession(
   serviceContext: LearningServiceContext,
   sessionId: string,
-  reason: string,
+  reason: string | undefined,
   actorId: string,
   actorRole: string,
 ): Promise<LiveSession> {
   assertSessionControlRole(actorRole);
-  const normalized = reason.trim();
-  if (normalized.length < 5)
-    throw new BadRequestException("Lý do hủy cần ít nhất 5 ký tự.");
+  const normalized = reason?.trim() || "Hủy buổi học";
   const prisma = serviceContext.database();
   if (prisma) {
     const current = await prisma.liveSession.findUnique({
@@ -743,7 +735,7 @@ export async function transitionSession(
   return { ...item };
 }
 
-/** Xác minh quyền lớp/cửa sổ tham dự theo vai trò và trả URL phòng họp hợp lệ. */
+/** Xác minh quyền tham dự theo vai trò; học viên, quản lý và quản trị viên chỉ vào phòng khi giáo viên đã bắt đầu (LIVE). */
 export async function joinSession(
   serviceContext: LearningServiceContext,
   sessionId: string,
@@ -778,6 +770,10 @@ export async function joinSession(
       };
     }
 
+    if (session.status !== "LIVE") {
+      throw new BadRequestException("Chưa tới giờ vào phòng học.");
+    }
+
     if (isManagerRole(actorRole)) {
       const meetingUrl = session.hostUrl || session.attendeeUrl;
       if (!meetingUrl) {
@@ -793,14 +789,13 @@ export async function joinSession(
       where: { classId: session.classId, learnerId: actorId, status: "ACTIVE" },
     });
     if (!enrollment) throw new BadRequestException("Học viên không thuộc lớp.");
-    const joinedAt = new Date();
-    if (joinedAt < new Date(session.startsAt.getTime() - 15 * 60_000))
-      throw new BadRequestException("Chỉ có thể vào lớp sớm tối đa 15 phút.");
-    if (joinedAt > new Date(session.endsAt.getTime() + 30 * 60_000))
-      throw new BadRequestException("Đã hết thời gian tham gia buổi học.");
+    const meetingUrl = session.attendeeUrl || session.hostUrl;
+    if (!meetingUrl) {
+      throw new BadRequestException("Buổi học chưa có liên kết phòng học.");
+    }
     return {
-      attendeeUrl: session.attendeeUrl,
-      joinedAt: joinedAt.toISOString(),
+      attendeeUrl: meetingUrl,
+      joinedAt: new Date().toISOString(),
     };
   }
   const item = serviceContext.findSession(sessionId);
@@ -817,6 +812,9 @@ export async function joinSession(
     }
     return { attendeeUrl: meetingUrl, joinedAt: now() };
   }
+  if (item.status !== "LIVE") {
+    throw new BadRequestException("Chưa tới giờ vào phòng học.");
+  }
   if (isManagerRole(actorRole)) {
     const meetingUrl = item.hostUrl || item.attendeeUrl;
     if (!meetingUrl) {
@@ -826,11 +824,9 @@ export async function joinSession(
   }
   if (!classItem.learnerIds.includes(actorId))
     throw new BadRequestException("Học viên không thuộc lớp.");
-  const timestamp = new Date();
-  if (timestamp < new Date(new Date(item.startsAt).getTime() - 15 * 60_000))
-    throw new BadRequestException("Chỉ có thể vào lớp sớm tối đa 15 phút.");
-  if (timestamp > new Date(new Date(item.endsAt).getTime() + 30 * 60_000))
-    throw new BadRequestException("Đã hết thời gian tham gia buổi học.");
-  const joinedAt = now();
-  return { attendeeUrl: item.attendeeUrl, joinedAt };
+  const meetingUrl = item.attendeeUrl || item.hostUrl;
+  if (!meetingUrl) {
+    throw new BadRequestException("Buổi học chưa có liên kết phòng học.");
+  }
+  return { attendeeUrl: meetingUrl, joinedAt: now() };
 }

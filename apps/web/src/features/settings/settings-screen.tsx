@@ -1,7 +1,13 @@
 "use client";
 import { AccessDenied } from "@/shared/auth/access-denied";
-import { AiGradingOperations } from "@/roles/admin/ai-grading-operations";
-import { AiTaskSettings } from "@/roles/admin/ai-task-settings";
+import { AiAdminWorkspace } from "@/roles/admin/ai-admin-workspace";
+import {
+  AiModelGlyph,
+  AiModelIdentityBadge,
+  AiProviderGlyph,
+  resolveAiModelVisual,
+  resolveAiProviderVisual,
+} from "./ai-model-icons";
 import { PageHeader } from "@/shared/ui/page-header";
 import { SearchableSelect } from "@/shared/ui/searchable-select";
 import { Button, Field, inputClass, Modal, StatusBadge } from "@/shared/ui/ui";
@@ -9,7 +15,6 @@ import { activeLocale } from "@/i18n/runtime";
 import {
   Activity,
   ArrowLeft,
-  Bot,
   ChevronRight,
   CloudCog,
   DatabaseBackup,
@@ -17,7 +22,6 @@ import {
   RefreshCw,
   Save,
   ShieldCheck,
-  Trash2,
 } from "lucide-react";
 import { SettingsSection, settingsSections } from "./settings.shared";
 import { useSettingsModel } from "./use-settings-model";
@@ -60,12 +64,13 @@ export default function SettingsScreen() {
     testMeeting,
     backup,
     saveLearnerEmailNotifications,
-    openAiEditor,
+    saveAiTutorQuota,
     loadProviderModels,
     availableModelOptions,
     saveAiProvider,
     testAiProvider,
     removeAiProvider,
+    reload,
   } = model;
 
   if (!canConfigure) return <AccessDenied />;
@@ -81,22 +86,22 @@ export default function SettingsScreen() {
       className="w-full space-y-4"
     >
       {activeSection ? (
-        <button
-          className="mb-4 inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-extrabold text-[var(--ink-soft)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--ink)]"
-          onClick={() => router.push("/admin/settings")}
-          type="button"
-        >
-          <ArrowLeft size={18} />
-          Quay lại Cấu hình
-        </button>
-      ) : null}
-      <PageHeader
-        title={activeMeta?.title ?? "Cấu hình hệ thống"}
-        description={
-          activeMeta?.description ??
-          "Chọn chức năng cần quản trị. Mỗi nhóm cấu hình được tách thành một màn hình để thao tác tập trung hơn."
-        }
-      />
+        <div className="flex items-center gap-2.5 border-b border-slate-200/90 dark:border-slate-800/80 pb-3">
+          <button
+            aria-label="Quay lại Cấu hình"
+            className="inline-grid size-9 shrink-0 place-items-center rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 text-slate-600 dark:text-slate-300 transition-colors hover:border-sky-300 dark:hover:border-sky-700 hover:bg-slate-100/80 dark:hover:bg-slate-800 hover:text-sky-700 dark:hover:text-sky-300 cursor-pointer"
+            onClick={() => router.push("/admin/settings")}
+            type="button"
+          >
+            <ArrowLeft aria-hidden="true" size={18} />
+          </button>
+          <h1 className="font-heading text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+            {activeMeta?.title ?? "Cấu hình hệ thống"}
+          </h1>
+        </div>
+      ) : (
+        <PageHeader title="Cấu hình hệ thống" />
+      )}
       {!activeSection ? (
         <div
           aria-label="Danh sách chức năng cấu hình"
@@ -137,14 +142,9 @@ export default function SettingsScreen() {
                     <Icon size={20} />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2.5">
-                      <h3 className="font-heading text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors truncate">
-                        {item.title}
-                      </h3>
-                    </div>
-                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 line-clamp-1 sm:line-clamp-2">
-                      {item.description}
-                    </p>
+                    <h3 className="font-heading text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors truncate">
+                      {item.title}
+                    </h3>
                   </div>
                 </div>
 
@@ -236,75 +236,17 @@ export default function SettingsScreen() {
         </section>
       ) : null}
       {activeSection === "ai-providers" ? (
-        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-5 md:px-6">
-            <div>
-              <h2 className="font-heading text-lg font-bold text-slate-900 dark:text-slate-100">
-                Nhà cung cấp AI
-              </h2>
-              <p className="mt-1 max-w-2xl text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                API key được mã hóa và không hiển thị lại. Lưu nhà cung cấp, sau
-                đó phân công model riêng cho từng chức năng bên dưới.
-              </p>
-            </div>
-            <Button
-              onClick={() => openAiEditor(undefined, "CUSTOM")}
-              variant="secondary"
-            >
-              <Bot size={17} />
-              Thêm custom
-            </Button>
-          </div>
-          <div className="divide-y divide-slate-100 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800">
-            <AiTaskSettings providers={aiProviders} catalog={modelCatalog} />
-            <AiGradingOperations />
-            {aiProviders.map((item) => (
-              <article
-                className="grid gap-4 px-5 py-5 md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:px-6"
-                key={item.id}
-              >
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="font-bold text-slate-900 dark:text-slate-100">{item.name}</h3>
-                    {item.isDefault ? <StatusBadge status="DEFAULT" /> : null}
-                    <StatusBadge status={item.healthStatus} />
-                  </div>
-                  <p className="mt-1 truncate text-sm text-slate-600 dark:text-slate-300">
-                    {item.model} · {item.maskedApiKey}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-400">
-                    {item.enabled ? "Đang bật" : "Đang tắt"}
-                    {item.lastCheckedAt
-                      ? ` · kiểm tra ${new Date(item.lastCheckedAt).toLocaleString(activeLocale())}`
-                      : " · chưa kiểm tra kết nối"}
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2 md:justify-end">
-                  <Button onClick={() => openAiEditor(item)} variant="ghost">
-                    Cấu hình
-                  </Button>
-                  {item.hasApiKey ? (
-                    <Button
-                      onClick={() => void testAiProvider(item)}
-                      variant="secondary"
-                    >
-                      Kiểm tra
-                    </Button>
-                  ) : null}
-                  {item.provider === "CUSTOM" && item.hasApiKey ? (
-                    <Button
-                      aria-label={`Xóa ${item.name}`}
-                      onClick={() => void removeAiProvider(item)}
-                      variant="ghost"
-                    >
-                      <Trash2 size={16} />
-                    </Button>
-                  ) : null}
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
+        <AiAdminWorkspace
+          settings={settings}
+          setSettings={setSettings}
+          aiProviders={aiProviders}
+          modelCatalog={modelCatalog}
+          saving={saving}
+          saveAiTutorQuota={saveAiTutorQuota}
+          testAiProvider={testAiProvider}
+          removeAiProvider={removeAiProvider}
+          reload={reload}
+        />
       ) : null}
       {activeSection === "health" && health ? (
         <section className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-7">
@@ -343,7 +285,7 @@ export default function SettingsScreen() {
             <p className="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Dung lượng lưu trữ</p>
           </div>
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-xs text-center">
-            <p className="tabular text-2xl font-extrabold text-indigo-600 dark:text-indigo-400">
+            <p className="tabular text-2xl font-extrabold text-sky-700 dark:text-sky-300">
               {health.queueDepth}
             </p>
             <p className="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Tác vụ đang chờ</p>
@@ -420,6 +362,38 @@ export default function SettingsScreen() {
                       setSettings({
                         ...settings,
                         storageQuotaMb: Number(e.target.value),
+                      })
+                    }
+                  />
+                </Field>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Hạn mức hỏi AI mỗi câu (lượt)">
+                  <input
+                    className={inputClass}
+                    min={1}
+                    max={20}
+                    type="number"
+                    value={settings.aiTutorMaxPerQuestion}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        aiTutorMaxPerQuestion: Number(e.target.value),
+                      })
+                    }
+                  />
+                </Field>
+                <Field label="Hạn mức hỏi AI mỗi đề (lượt)">
+                  <input
+                    className={inputClass}
+                    min={1}
+                    max={200}
+                    type="number"
+                    value={settings.aiTutorMaxPerExam}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        aiTutorMaxPerExam: Number(e.target.value),
                       })
                     }
                   />
@@ -706,6 +680,20 @@ export default function SettingsScreen() {
           className="space-y-4"
           onSubmit={(event) => void saveAiProvider(event)}
         >
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/40 px-3.5 py-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <AiProviderGlyph provider={aiForm.provider} size="md" />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold text-slate-900 dark:text-slate-100">
+                  {editingAi?.name || resolveAiProviderVisual(aiForm.provider).shortLabel}
+                </p>
+                <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                  {resolveAiProviderVisual(aiForm.provider).protocolLabel}
+                </p>
+              </div>
+            </div>
+            {editingAi ? <StatusBadge status={editingAi.healthStatus} /> : null}
+          </div>
           {aiForm.provider === "CUSTOM" ? (
             <Field label="Tên hiển thị">
               <input
@@ -719,32 +707,55 @@ export default function SettingsScreen() {
               />
             </Field>
           ) : null}
-          <Field label="Model">
-            <div className="space-y-2">
+          <Field label="Model mặc định">
+            <div className="space-y-2.5">
               {modelMode === "catalog" && availableModelOptions.length ? (
                 <SearchableSelect
                   aria-label={`Tìm model ${aiForm.provider}`}
                   emptyMessage="Không tìm thấy model phù hợp. Chuyển sang nhập thủ công để dùng model khác."
                   onChange={(model) => setAiForm({ ...aiForm, model })}
-                  options={availableModelOptions.map((model) => ({
-                    ...model,
-                    keywords: `${model.value} ${model.label}`,
-                  }))}
+                  options={availableModelOptions.map((model) => {
+                    const modelMeta = resolveAiModelVisual(
+                      model.value,
+                      aiForm.provider,
+                    );
+                    return {
+                      ...model,
+                      badge: modelMeta.tierBadge,
+                      description: model.description || modelMeta.capabilityLabel,
+                      keywords: `${model.value} ${model.label} ${modelMeta.familyLabel}`,
+                      icon: (
+                        <AiModelGlyph
+                          model={model.value}
+                          provider={aiForm.provider}
+                          size="xs"
+                        />
+                      ),
+                    };
+                  })}
                   placeholder="Gõ tên model để tìm trong danh sách…"
                   value={aiForm.model}
                 />
               ) : (
-                <input
-                  aria-label={`Nhập model ${aiForm.provider}`}
-                  className={inputClass}
-                  maxLength={200}
-                  onChange={(event) =>
-                    setAiForm({ ...aiForm, model: event.target.value })
-                  }
-                  placeholder="org/model-name"
-                  required
-                  value={aiForm.model}
-                />
+                <div className="space-y-2">
+                  <input
+                    aria-label={`Nhập model ${aiForm.provider}`}
+                    className={inputClass}
+                    maxLength={200}
+                    onChange={(event) =>
+                      setAiForm({ ...aiForm, model: event.target.value })
+                    }
+                    placeholder="org/model-name"
+                    required
+                    value={aiForm.model}
+                  />
+                  {aiForm.model.trim() ? (
+                    <AiModelIdentityBadge
+                      model={aiForm.model}
+                      provider={aiForm.provider}
+                    />
+                  ) : null}
+                </div>
               )}
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <span className="max-w-xl text-xs leading-5 text-[var(--ink-muted)]">

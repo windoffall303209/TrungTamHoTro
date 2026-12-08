@@ -5,57 +5,48 @@ import {
   Get,
   Header,
   Headers,
+  Optional,
   Param,
   Patch,
   Post,
-  type MessageEvent,
   Query,
+  Req,
+  Res,
   Sse,
   StreamableFile,
   UploadedFiles,
   UseInterceptors,
 } from "@nestjs/common";
+import type { Request, Response } from "express";
+import { rethrowWithRangeHeaders, sendRangedStreamableFile } from "../../../infrastructure/http-range-stream.js";
 import { FilesInterceptor } from "@nestjs/platform-express";
 import { ApiTags } from "@nestjs/swagger";
-<<<<<<< HEAD:apps/api/src/learning/chat.controller.ts
-import type { AuthenticatedSession } from "../auth/auth.service.js";
-import { CurrentSession } from "../auth/current-session.decorator.js";
-import { RequireAuthentication, RequirePermissions } from "../auth/require-permissions.decorator.js";
-import {
-  AppealChatRecallDto,
-  BlockUserDto,
-  EditChatMessageDto,
-  MuteConversationDto,
-  OpenClassConversationDto,
-  OpenDirectConversationDto,
-  ReportChatMessageDto,
-  ResolveChatReportDto,
-  SendChatMessageDto,
-  ToggleChatReactionDto,
-} from "./chat.dto.js";
-=======
 import type { AuthenticatedSession } from "../../../auth/auth.service.js";
 import { CurrentSession } from "../../../auth/current-session.decorator.js";
 import { RequireAuthentication } from "../../../auth/require-permissions.decorator.js";
 import { MuteConversationDto, OpenClassConversationDto, OpenDirectConversationDto, SendChatMessageDto } from "./chat.dto.js";
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5:apps/api/src/domains/learning/chat/chat.controller.ts
 import { ChatService } from "./chat.service.js";
 import type {
   ChatConversationView,
   ChatDirectoryEntry,
   ChatMessagePage,
   ChatMessageView,
-  ChatReportView,
+  ChatStreamEvent,
 } from "./chat.types.js";
-import type { Observable } from "rxjs";
+import { defer, finalize, type Observable } from "rxjs";
 import { isInlineSafeMime, USER_FILE_CSP } from "../../../infrastructure/file-signature.js";
+import { fileContentDisposition, normalizeMultipartFileName } from "../../../infrastructure/file-transfer.js";
+import { MetricsService } from "../../../observability/metrics.service.js";
 
 @ApiTags("Chat")
 @Controller("chat")
 @RequireAuthentication()
 /** API danh bạ, hội thoại riêng/lớp và trạng thái đã đọc. */
 export class ChatController {
-  constructor(private readonly chat: ChatService) {}
+  constructor(
+    private readonly chat: ChatService,
+    @Optional() private readonly metrics?: MetricsService,
+  ) {}
 
   /** Tìm người dùng trong phạm vi quan hệ lớp hiện tại. */
   @Get("directory") directory(
@@ -63,13 +54,6 @@ export class ChatController {
     @Query("q") query = "",
   ): Promise<ChatDirectoryEntry[]> {
     return this.chat.directory(session, query);
-  }
-
-  /** Mốc cập nhật mới nhất của các hội thoại để giao diện tự tải lại danh sách khi có tin mới. */
-  @Get("conversations/updates") conversationUpdates(
-    @CurrentSession() session: AuthenticatedSession,
-  ): Promise<{ latestUpdatedAt?: string }> {
-    return this.chat.latestConversationUpdate(session);
   }
 
   /** Liệt kê hội thoại của tài khoản hiện tại. */
@@ -115,14 +99,14 @@ export class ChatController {
   events(
     @Param("conversationId") conversationId: string,
     @CurrentSession() session: AuthenticatedSession,
-<<<<<<< HEAD:apps/api/src/learning/chat.controller.ts
-  ): Observable<MessageEvent> {
-    return this.chat.watchMessages(conversationId, session);
-=======
     @Headers("last-event-id") lastEventId?: string,
-  ): Observable<{ data: ChatMessageView; id: string }> {
-    return this.chat.watchMessages(conversationId, session, lastEventId);
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5:apps/api/src/domains/learning/chat/chat.controller.ts
+  ): Observable<ChatStreamEvent> {
+    return defer(() => {
+      const release = this.metrics?.trackSseConnection("chat");
+      return this.chat
+        .watchMessages(conversationId, session, lastEventId)
+        .pipe(finalize(() => release?.()));
+    });
   }
 
   /** Tìm nội dung trong một hội thoại thuộc phạm vi truy cập. */
@@ -159,7 +143,7 @@ export class ChatController {
       conversationId,
       input,
       files.map((file) => ({
-        originalName: file.originalname,
+        originalName: normalizeMultipartFileName(file.originalname),
         mimeType: file.mimetype,
         size: file.size,
         buffer: file.buffer,
@@ -189,104 +173,34 @@ export class ChatController {
     );
   }
 
-<<<<<<< HEAD:apps/api/src/learning/chat.controller.ts
-  /** Người gửi sửa nội dung tin nhắn của mình. */
-  @Patch("messages/:messageId") edit(
-    @Param("messageId") messageId: string,
-    @Body() input: EditChatMessageDto,
-    @CurrentSession() session: AuthenticatedSession,
-  ): Promise<ChatMessageView> {
-    return this.chat.editMessage(messageId, input.content, session);
-  }
-
-  /** Người gửi thu hồi tin nhắn của mình. */
-  @Delete("messages/:messageId") recall(
-    @Param("messageId") messageId: string,
-    @CurrentSession() session: AuthenticatedSession,
-  ): Promise<ChatMessageView> {
-    return this.chat.recallMessage(messageId, session);
-  }
-
-  /** Bật hoặc tắt một biểu tượng cảm xúc trên tin nhắn. */
-  @Post("messages/:messageId/reactions") react(
-    @Param("messageId") messageId: string,
-    @Body() input: ToggleChatReactionDto,
-    @CurrentSession() session: AuthenticatedSession,
-  ): Promise<ChatMessageView> {
-    return this.chat.toggleReaction(messageId, input.emoji, session);
-  }
-
-  /** Quản lý xem báo cáo tin nhắn đang chờ hoặc đã xử lý. */
-  @Get("reports") @RequirePermissions("class:manage") reports(
-    @Query("view") view?: string,
-  ): Promise<ChatReportView[]> {
-    return this.chat.listReports(view === "DONE" ? "DONE" : "OPEN");
-  }
-
-  /** Quản lý thu hồi tin vi phạm hoặc bỏ qua báo cáo. */
-  @Patch("reports/:reportId") @RequirePermissions("class:manage") resolveReport(
-    @Param("reportId") reportId: string,
-    @Body() input: ResolveChatReportDto,
-    @CurrentSession() session: AuthenticatedSession,
-  ): Promise<{ id: string; status: string }> {
-    return input.action === "RESTORE" || input.action === "UPHOLD"
-      ? this.chat.resolveAppeal(reportId, input.action, input.note, session)
-      : this.chat.resolveReport(reportId, input.action, input.note, session);
-  }
-
-  /** Người gửi kháng nghị tin nhắn bị quản lý thu hồi. */
-  @Post("messages/:messageId/appeal") appealRecall(
-    @Param("messageId") messageId: string,
-    @Body() input: AppealChatRecallDto,
-    @CurrentSession() session: AuthenticatedSession,
-  ): Promise<ChatMessageView> {
-    return this.chat.appealRecall(messageId, input.reason, session);
-  }
-
-  /** Báo cáo một tin nhắn trong hội thoại đang xem. */
-  @Post("messages/:messageId/report") report(
-    @Param("messageId") messageId: string,
-    @Body() input: ReportChatMessageDto,
-    @CurrentSession() session: AuthenticatedSession,
-  ): Promise<{ id: string; status: string }> {
-    return this.chat.reportMessage(messageId, input.reason, session);
-  }
-
-  /** Chặn một người dùng để dừng gửi tin riêng hai chiều. */
-  @Post("blocks") block(
-    @Body() input: BlockUserDto,
-    @CurrentSession() session: AuthenticatedSession,
-  ): Promise<{ blockedUserId: string }> {
-    return this.chat.blockUser(input.userId, input.reason, session);
-  }
-
-  /** Bỏ chặn một người dùng. */
-  @Delete("blocks/:userId") unblock(
-    @Param("userId") userId: string,
-    @CurrentSession() session: AuthenticatedSession,
-  ): Promise<{ unblockedUserId: string }> {
-    return this.chat.unblockUser(userId, session);
-  }
-
-=======
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5:apps/api/src/domains/learning/chat/chat.controller.ts
-  /** Mở hoặc tải một tệp chat sau khi kiểm tra membership và thời điểm rời nhóm. */
+  /** Mở hoặc tải một tệp chat theo stream có hỗ trợ HTTP Range (206/416) sau khi kiểm tra membership và thời điểm rời nhóm. */
   @Get("messages/:messageId/attachments/:attachmentId") @Header("Content-Security-Policy", USER_FILE_CSP) async attachment(
     @Param("messageId") messageId: string,
     @Param("attachmentId") attachmentId: string,
     @Query("action") action: string,
+    @Headers("range") rangeHeader: string | undefined,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
     @CurrentSession() session: AuthenticatedSession,
   ): Promise<StreamableFile> {
-    const file = await this.chat.readAttachment(
-      messageId,
-      attachmentId,
-      session,
-    );
-    const inline = action === "preview" && isInlineSafeMime(file.mimeType);
-    return new StreamableFile(file.buffer, {
-      type: file.mimeType,
-      disposition: `${inline ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(file.fileName)}`,
-      length: file.buffer.length,
-    });
+    try {
+      const file = await this.chat.readAttachmentStream(
+        messageId,
+        attachmentId,
+        session,
+        rangeHeader,
+      );
+      const inline = action === "preview" && isInlineSafeMime(file.mimeType);
+      return sendRangedStreamableFile(req, res, {
+        stream: file.stream,
+        totalSize: file.totalSize,
+        range: file.range,
+        fileName: file.fileName,
+        mimeType: file.mimeType,
+        disposition: fileContentDisposition(inline ? "inline" : "attachment", file.fileName),
+      });
+    } catch (error) {
+      rethrowWithRangeHeaders(res, error);
+    }
   }
 }

@@ -1,5 +1,6 @@
 "use client";
 import { MaterialSearchControls } from "@/features/materials/material-search";
+import { ScoreStepperInput } from "@/shared/ui/score-stepper-input";
 import { SearchableSelect } from "@/shared/ui/searchable-select";
 import {
   Button,
@@ -97,6 +98,7 @@ export function ExamEditorDialog({
       }
     >
       <form
+        noValidate
         className="space-y-5"
         onSubmit={(event) =>
           createMode === "AI" ? void generateAiExam(event) : void create(event)
@@ -207,7 +209,7 @@ export function ExamEditorDialog({
                 ) : (
                   filteredSelectableQuestions.map((question) => (
                     <label
-                      className="grid min-h-10 grid-cols-[auto_minmax(0,1fr)_5rem] items-start gap-3 rounded-lg px-2.5 py-2 text-xs sm:text-sm text-slate-800 dark:text-slate-200 hover:bg-sky-50/60 dark:hover:bg-slate-800 transition-colors"
+                      className="grid min-h-10 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 rounded-lg px-2.5 py-2 text-xs sm:text-sm text-slate-800 dark:text-slate-200 hover:bg-sky-50/60 dark:hover:bg-slate-800 transition-colors"
                       key={question.id}
                     >
                       <input
@@ -239,23 +241,21 @@ export function ExamEditorDialog({
                         </span>
                       </span>
                       {form.questionIds.includes(question.id) ? (
-                        <input
-                          aria-label={`Điểm câu ${question.content}`}
-                          className={`${inputClass} text-center font-extrabold tabular-nums`}
-                          min={0.01}
-                          onChange={(event) =>
+                        <ScoreStepperInput
+                          ariaLabel={`Điểm câu ${question.content}`}
+                          stepTargetLabel="câu hỏi"
+                          min={0.25}
+                          max={1000}
+                          value={form.scoreAllocations[question.id] ?? 0}
+                          onChange={(val) =>
                             setForm((current) => ({
                               ...current,
                               scoreAllocations: {
                                 ...current.scoreAllocations,
-                                [question.id]: Number(event.target.value),
+                                [question.id]: val,
                               },
                             }))
                           }
-                          onClick={(event) => event.stopPropagation()}
-                          step="0.01"
-                          type="number"
-                          value={form.scoreAllocations[question.id] ?? 0}
                         />
                       ) : (
                         <span />
@@ -565,20 +565,22 @@ export function ExamEditorDialog({
               />
             </Field>
             <Field label="Tổng điểm">
-              <input
-                className={inputClass}
-                min={1}
-                type="number"
+              <ScoreStepperInput
+                ariaLabel="Tổng điểm"
+                size="md"
+                stepTargetLabel="tổng điểm"
+                min={0.25}
+                max={1000}
                 value={form.totalScore}
-                onChange={(e) =>
+                onChange={(val) =>
                   setForm((current) => ({
                     ...current,
-                    totalScore: Number(e.target.value),
+                    totalScore: val,
                     scoreAllocations:
                       createMode === "MANUAL"
                         ? distributeScores(
                             current.questionIds,
-                            Number(e.target.value),
+                            val,
                           )
                         : current.scoreAllocations,
                   }))
@@ -618,7 +620,7 @@ export function ExamEditorDialog({
               />
             </Field>
           </div>
-          <label className="flex min-h-11 items-center gap-3 text-sm font-bold text-slate-700">
+          <label className="flex min-h-11 items-center gap-3 text-sm font-bold text-slate-700 dark:text-slate-200">
             <input
               checked={form.shuffleQuestions}
               className="size-5 accent-sky-600"
@@ -642,6 +644,42 @@ export function ExamEditorDialog({
               />
             </Field>
           ) : null}
+          <label className="flex items-start gap-3 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 text-sm text-slate-800 dark:border-indigo-900/60 dark:bg-indigo-950/30 dark:text-slate-200 cursor-pointer">
+            <input
+              checked={Boolean(form.aiTutorEnabled)}
+              className="mt-0.5 size-5 accent-indigo-600"
+              onChange={(event) =>
+                setForm({ ...form, aiTutorEnabled: event.target.checked })
+              }
+              type="checkbox"
+            />
+            <span>
+              <span className="block font-bold">
+                Cho phép hỏi đáp AI dẫn dắt theo từng câu
+              </span>
+              <span className="mt-0.5 block text-xs text-slate-600 dark:text-slate-400">
+                Học viên có thể hỏi cách tiếp cận từng câu theo hạn mức do quản trị viên quy định; AI chỉ gợi ý hướng tư duy, không giải hộ đáp án.
+              </span>
+            </span>
+          </label>
+          <label className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3.5 text-sm text-emerald-950 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-100 cursor-pointer">
+            <input
+              checked={Boolean(form.showAnswersAfterSubmit)}
+              className="mt-0.5 size-5 accent-emerald-600"
+              onChange={(event) =>
+                setForm({ ...form, showAnswersAfterSubmit: event.target.checked })
+              }
+              type="checkbox"
+            />
+            <span>
+              <span className="block font-bold">
+                Cho phép học sinh xem đáp án sau khi làm xong bài
+              </span>
+              <span className="mt-0.5 block text-xs text-emerald-800/80 dark:text-emerald-200/80">
+                Mặc định tắt để tránh người làm xong trước chia sẻ đáp án cho các học sinh chưa làm bài.
+              </span>
+            </span>
+          </label>
           <div className="sticky -bottom-5 flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-4 md:-bottom-7">
             <Button
               className="mr-auto"

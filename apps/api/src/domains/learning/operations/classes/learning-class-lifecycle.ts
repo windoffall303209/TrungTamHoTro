@@ -99,63 +99,7 @@ export async function getClassClosureReadiness(
 ): Promise<ClassClosureReadiness> {
   const prisma = serviceContext.database();
   if (prisma) {
-    const current = await prisma.learningClass.findUnique({
-      where: { id: classId },
-    });
-    if (!current) throw new NotFoundException("Không tìm thấy lớp học.");
-    const [
-      openExams,
-      inProgressAttempts,
-      pendingGrades,
-      openAssignments,
-      pendingAssignmentGrades,
-      openRegrades,
-      activeSessions,
-    ] = await prisma.$transaction([
-      prisma.exam.count({
-        where: {
-          classId,
-          OR: [
-            { status: "PENDING_REVIEW" },
-            { status: "PUBLISHED", closeAt: { gt: new Date() } },
-          ],
-        },
-      }),
-      prisma.examAttempt.count({
-        where: { exam: { classId }, status: "IN_PROGRESS" },
-      }),
-      prisma.examAttempt.count({
-        where: { exam: { classId }, status: "SUBMITTED" },
-      }),
-      prisma.assignment.count({
-        where: { classId, status: "PUBLISHED", dueAt: { gt: new Date() } },
-      }),
-      prisma.assignmentSubmission.count({
-        where: { assignment: { classId }, status: "SUBMITTED" },
-      }),
-      prisma.regradeRequest.count({
-        where: {
-          attempt: { exam: { classId } },
-          status: { in: ["OPEN", "IN_REVIEW"] },
-        },
-      }),
-      prisma.liveSession.count({
-        where: { classId, status: { in: ["SCHEDULED", "LIVE"] } },
-      }),
-    ]);
-    return serviceContext.buildClassClosureReadiness(
-      current.status,
-      current.endAt,
-      {
-        openExams,
-        inProgressAttempts,
-        pendingGrades,
-        openAssignments,
-        pendingAssignmentGrades,
-        openRegrades,
-        activeSessions,
-      },
-    );
+    return serviceContext.databaseClassClosureReadiness(prisma, classId);
   }
   const item = serviceContext.findClass(classId);
   const classExams = serviceContext.exams.filter(
@@ -208,50 +152,33 @@ export async function databaseClassClosureReadiness(
   database: Prisma.TransactionClient,
   classId: string,
 ): Promise<ClassClosureReadiness> {
-  const current = await database.learningClass.findUnique({
-    where: { id: classId },
-  });
+  const checkedAt = new Date();
+  // Một snapshot SQL cho trạng thái lớp và bảy blocker; tránh tám round-trip trên cùng kết nối.
+  const [current] = await database.$queryRaw<Array<{
+    status: LearningClass["status"]; endAt: Date;
+    openExams: number; inProgressAttempts: number; pendingGrades: number;
+    openAssignments: number; pendingAssignmentGrades: number; openRegrades: number; activeSessions: number;
+  }>>`
+    SELECT c.status, c.end_at AS "endAt",
+      (SELECT count(*)::int FROM exams e WHERE e.class_id = c.id
+        AND (e.status = 'PENDING_REVIEW' OR (e.status = 'PUBLISHED' AND e.close_at > ${checkedAt}))) AS "openExams",
+      (SELECT count(*)::int FROM exam_attempts a JOIN exams e ON e.id = a.exam_id
+        WHERE e.class_id = c.id AND a.status = 'IN_PROGRESS') AS "inProgressAttempts",
+      (SELECT count(*)::int FROM exam_attempts a JOIN exams e ON e.id = a.exam_id
+        WHERE e.class_id = c.id AND a.status = 'SUBMITTED') AS "pendingGrades",
+      (SELECT count(*)::int FROM assignments a WHERE a.class_id = c.id
+        AND a.status = 'PUBLISHED' AND a.due_at > ${checkedAt}) AS "openAssignments",
+      (SELECT count(*)::int FROM assignment_submissions s JOIN assignments a ON a.id = s.assignment_id
+        WHERE a.class_id = c.id AND s.status = 'SUBMITTED') AS "pendingAssignmentGrades",
+      (SELECT count(*)::int FROM regrade_requests r JOIN exam_attempts a ON a.id = r.attempt_id
+        JOIN exams e ON e.id = a.exam_id WHERE e.class_id = c.id AND r.status IN ('OPEN', 'IN_REVIEW')) AS "openRegrades",
+      (SELECT count(*)::int FROM live_sessions s WHERE s.class_id = c.id
+        AND s.status IN ('SCHEDULED', 'LIVE')) AS "activeSessions"
+    FROM learning_classes c WHERE c.id = ${classId}
+  `;
   if (!current) throw new NotFoundException("Không tìm thấy lớp học.");
-  const [
-    openExams,
-    inProgressAttempts,
-    pendingGrades,
-    openAssignments,
-    pendingAssignmentGrades,
-    openRegrades,
-    activeSessions,
-  ] = await Promise.all([
-    database.exam.count({
-      where: {
-        classId,
-        OR: [
-          { status: "PENDING_REVIEW" },
-          { status: "PUBLISHED", closeAt: { gt: new Date() } },
-        ],
-      },
-    }),
-    database.examAttempt.count({
-      where: { exam: { classId }, status: "IN_PROGRESS" },
-    }),
-    database.examAttempt.count({
-      where: { exam: { classId }, status: "SUBMITTED" },
-    }),
-    database.assignment.count({
-      where: { classId, status: "PUBLISHED", dueAt: { gt: new Date() } },
-    }),
-    database.assignmentSubmission.count({
-      where: { assignment: { classId }, status: "SUBMITTED" },
-    }),
-    database.regradeRequest.count({
-      where: {
-        attempt: { exam: { classId } },
-        status: { in: ["OPEN", "IN_REVIEW"] },
-      },
-    }),
-    database.liveSession.count({
-      where: { classId, status: { in: ["SCHEDULED", "LIVE"] } },
-    }),
-  ]);
+  const { openExams, inProgressAttempts, pendingGrades, openAssignments,
+    pendingAssignmentGrades, openRegrades, activeSessions } = current;
   return serviceContext.buildClassClosureReadiness(
     current.status,
     current.endAt,
@@ -271,13 +198,11 @@ export async function databaseClassClosureReadiness(
 export async function closeClass(
   serviceContext: LearningServiceContext,
   classId: string,
-  closeReason: string,
+  closeReason: string | undefined,
   archivePolicy: "STANDARD_RETENTION" | "LONG_TERM_RETENTION",
   actorId: string,
 ): Promise<LearningClass> {
-  const reason = closeReason.trim();
-  if (reason.length < 5)
-    throw new BadRequestException("Lý do đóng lớp cần ít nhất 5 ký tự.");
+  const reason = closeReason?.trim() || "Đóng và lưu trữ lớp học";
   const prisma = serviceContext.database();
   if (prisma) {
     await prisma.$transaction(
@@ -322,26 +247,16 @@ export async function closeClass(
             },
           },
         });
-        const recipients = await transaction.classEnrollment.findMany({
-          where: { classId, status: "ACTIVE" },
-          select: { learnerId: true },
-        });
-        for (const recipient of recipients)
-          await transaction.notification.upsert({
-            where: {
-              dedupKey: `class-archived:${classId}:${recipient.learnerId}`,
-            },
-            update: { readAt: null, createdAt: new Date() },
-            create: {
-              id: id("notification"),
-              recipientId: recipient.learnerId,
-              type: "CLASS_ARCHIVED",
-              title: "Lớp học đã kết thúc và chuyển sang chỉ đọc",
-              entityType: "CLASS",
-              entityId: classId,
-              dedupKey: `class-archived:${classId}:${recipient.learnerId}`,
-            },
-          });
+        // Chọn người nhận và ghi thông báo trong một lệnh; trigger outbox chạy theo cả lô.
+        const notificationPrefix = id("notification");
+        await transaction.$executeRaw`
+          INSERT INTO notifications (id, recipient_id, type, title, entity_type, entity_id, dedup_key, read_at, created_at)
+          SELECT ${notificationPrefix} || ':' || learner_id, learner_id, 'CLASS_ARCHIVED',
+            'Lớp học đã kết thúc và chuyển sang chỉ đọc', 'CLASS', ${classId},
+            'class-archived:' || ${classId} || ':' || learner_id, NULL, CURRENT_TIMESTAMP
+          FROM class_enrollments WHERE class_id = ${classId} AND status = 'ACTIVE'
+          ON CONFLICT (dedup_key) DO UPDATE SET read_at = NULL, created_at = EXCLUDED.created_at
+        `;
       },
       { isolationLevel: "Serializable" },
     );
@@ -375,12 +290,10 @@ export async function closeClass(
 export async function reopenClass(
   serviceContext: LearningServiceContext,
   classId: string,
-  rawReason: string,
+  rawReason: string | undefined,
   actorId: string,
 ): Promise<LearningClass> {
-  const reason = rawReason.trim();
-  if (reason.length < 5)
-    throw new BadRequestException("Lý do mở lại lớp cần ít nhất 5 ký tự.");
+  const reason = rawReason?.trim() || "Mở lại lớp học";
   const prisma = serviceContext.database();
   if (prisma) {
     await prisma.$transaction(async (transaction) => {
@@ -390,8 +303,8 @@ export async function reopenClass(
       if (!current) throw new NotFoundException("Không tìm thấy lớp học.");
       if (current.status !== "CLOSED")
         throw new ConflictException("Chỉ lớp đã đóng mới có thể mở lại.");
-      await transaction.learningClass.update({
-        where: { id: classId },
+      const updated = await transaction.learningClass.updateMany({
+        where: { id: classId, status: "CLOSED" },
         data: {
           status: "ACTIVE",
           closeReason: null,
@@ -400,6 +313,10 @@ export async function reopenClass(
           archivedAt: null,
         },
       });
+      if (updated.count !== 1)
+        throw new ConflictException(
+          "Trạng thái lớp đã thay đổi; chỉ lớp đã đóng mới có thể mở lại.",
+        );
       await transaction.auditLog.create({
         data: {
           actorId,

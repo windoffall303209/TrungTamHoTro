@@ -1,10 +1,5 @@
 "use client";
-<<<<<<< HEAD
-import { QuestionImage } from "@/components/question-image";
-import { activeLocale } from "@/i18n/runtime";
-=======
 import { QuestionImage } from "@/features/questions/question-image";
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
 import {
   Button,
   Field,
@@ -27,12 +22,6 @@ export function ExamPreviewDialog({
     | "previewExam"
     | "closePreview"
     | "previewQuestions"
-<<<<<<< HEAD
-    | "setPreviewQuestions"
-    | "previewApprovals"
-    | "setConfirmExam"
-=======
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
     | "editingQuestion"
     | "setEditingQuestion"
     | "savingQuestion"
@@ -46,12 +35,6 @@ export function ExamPreviewDialog({
     previewExam,
     closePreview,
     previewQuestions,
-<<<<<<< HEAD
-    setPreviewQuestions,
-    previewApprovals,
-    setConfirmExam,
-=======
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
     editingQuestion,
     setEditingQuestion,
     savingQuestion,
@@ -72,7 +55,7 @@ export function ExamPreviewDialog({
     >
       {previewExam ? (
         <div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 my-5">
+          <div className="grid grid-cols-2 sm:grid-cols-6 gap-3 my-5">
             <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 p-3.5 text-center">
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 Lớp học
@@ -106,6 +89,22 @@ export function ExamPreviewDialog({
                 {previewExam.shuffleQuestions
                   ? "Có xáo trộn"
                   : "Theo thứ tự gốc"}
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 p-3.5 text-center">
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                Hỏi đáp AI
+              </p>
+              <p className={`mt-1 text-sm font-bold ${previewExam.aiTutorEnabled ? "text-indigo-600 dark:text-indigo-400" : "text-slate-500 dark:text-slate-400"}`}>
+                {previewExam.aiTutorEnabled ? "Đã bật dẫn dắt" : "Đang tắt"}
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 p-3.5 text-center">
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                Xem đáp án
+              </p>
+              <p className={`mt-1 text-sm font-bold ${previewExam.showAnswersAfterSubmit ? "text-emerald-600 dark:text-emerald-400" : "text-slate-500 dark:text-slate-400"}`}>
+                {previewExam.showAnswersAfterSubmit ? "Cho phép" : "Đang tắt"}
               </p>
             </div>
           </div>
@@ -285,27 +284,6 @@ export function ExamPreviewDialog({
             </ol>
             </>
           )}
-          {previewApprovals.length ? (
-            <div className="mt-5 border-y border-[var(--rule-strong)] py-4">
-              <p className="text-sm font-extrabold">Lịch sử phê duyệt</p>
-              <ul className="mt-2 space-y-3">
-                {previewApprovals.map((approval) => (
-                  <li className="text-sm" key={approval.id}>
-                    <span className="font-bold">
-                      {approval.decision === "APPROVE" ? "Phê duyệt" : "Trả lại"}
-                    </span>{" "}
-                    · phiên bản {approval.examVersion} ·{" "}
-                    {new Date(approval.createdAt).toLocaleString(activeLocale())}
-                    {approval.reviewNote ? (
-                      <p className="mt-1 text-[var(--ink-soft)]">
-                        {approval.reviewNote}
-                      </p>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
           {previewExam.aiContext ? (
             <div className="mt-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-xs">
               <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Nguồn tạo đề AI</p>

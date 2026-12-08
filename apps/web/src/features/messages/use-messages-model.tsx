@@ -4,8 +4,8 @@ import {
   apiRequest,
   downloadApiFile,
   previewApiFile,
-  publicApiUrl,
 } from "@/lib/api-client";
+import { realtimeClient } from "@/lib/realtime-client";
 import {
   chatRecordingExtension,
   normalizeChatMessage,
@@ -51,54 +51,12 @@ export function useMessagesModel() {
   );
 
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
-<<<<<<< HEAD
-
-  const [editingMessage, setEditingMessage] = useState<ChatMessage | null>(null);
-
-  const [reactionPickerId, setReactionPickerId] = useState("");
-
-  // Mốc "đã xem" mới nhất nhận qua SSE, gắn với hội thoại để không lẫn khi đổi hội thoại.
-  const [livePeerRead, setLivePeerRead] = useState<{
-    conversationId: string;
-    readAt: string;
-  } | null>(null);
-
-  // Mốc cập nhật mới nhất của danh sách hội thoại đang hiển thị, để biết khi nào cần tải lại.
-  const latestConversationUpdate = useRef("");
-
-  // Bản sao danh sách tin cho callback SSE phân biệt tin mới với tin vừa đổi.
-  const messagesRef = useRef<ChatMessage[]>([]);
-
-  const [failedMessage, setFailedMessage] = useState<{
-    content: string;
-    clientMessageId: string;
-    replyToId?: string;
-    mentionedUserIds?: string[];
-    files?: File[];
-    contextType?: "ASSIGNMENT" | "EXAM" | "MATERIAL";
-    contextId?: string;
-  } | null>(null);
-=======
   const [failedMessage, setFailedMessage] = useState<PendingChatMessage | null>(null);
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
 
   const [messageFiles, setMessageFiles] = useState<File[]>([]);
   const [messageQuery, setMessageQuery] = useState("");
   const [searchResults, setSearchResults] = useState<ChatMessage[]>([]);
 
-<<<<<<< HEAD
-  const [reportTarget, setReportTarget] = useState<ChatMessage | null>(null);
-
-  const [reportReason, setReportReason] = useState("");
-  const [appealTarget, setAppealTarget] = useState<ChatMessage | null>(null);
-  const [appealReason, setAppealReason] = useState("");
-
-  const [blockOpen, setBlockOpen] = useState(false);
-
-  const [blockReason, setBlockReason] = useState("");
-
-=======
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
   const [pendingContext, setPendingContext] = useState<{
     type: "ASSIGNMENT" | "EXAM" | "MATERIAL";
     id: string;
@@ -119,6 +77,7 @@ export function useMessagesModel() {
   const conversationsRequestRef = useRef(0);
   const messagesRequestRef = useRef(0);
   const searchRequestRef = useRef(0);
+  const searchControllerRef = useRef<AbortController | null>(null);
   const directoryRequestRef = useRef(0);
   const sendingRef = useRef(false);
 
@@ -237,24 +196,6 @@ export function useMessagesModel() {
     }
   };
 
-<<<<<<< HEAD
-  /** Nạp danh sách hội thoại và giữ lựa chọn còn hợp lệ. */
-  const loadConversations = useCallback(async () => {
-    const rows = await apiRequest<ChatConversation[]>("/chat/conversations", {
-      roleCode: session.roleCode,
-    });
-    latestConversationUpdate.current = rows.reduce(
-      (latest, row) => (row.updatedAt > latest ? row.updatedAt : latest),
-      "",
-    );
-    setConversations(rows);
-    setSelectedId((current) =>
-      current && rows.some((item) => item.id === current)
-        ? current
-        : (rows[0]?.id ?? ""),
-    );
-  }, [session.roleCode]);
-=======
   /** Nạp danh sách hội thoại 1-1 từ CSDL thật, loại bỏ hoàn toàn các hội thoại nhóm. */
   const loadConversations = useCallback(async (quiet = false) => {
     const requestId = ++conversationsRequestRef.current;
@@ -281,7 +222,6 @@ export function useMessagesModel() {
       );
     }
   }, [notify, session.roleCode]);
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
 
   /** Nạp lịch sử tin nhắn từ CSDL cho một hội thoại và cập nhật mốc đã đọc. */
   const loadMessages = useCallback(
@@ -344,23 +284,26 @@ export function useMessagesModel() {
     return () => window.clearTimeout(timer);
   }, [loadConversations]);
 
-  // Cập nhật hội thoại chưa chọn và phục hồi tin nhắn khi luồng SSE gián đoạn.
+  // Cập nhật cả hội thoại chưa mở qua tín hiệu theo người dùng, không polling.
   useEffect(() => {
-    /** Đồng bộ lại danh sách và tin nhắn khi quay lại cửa sổ hoặc hết chu kỳ dự phòng. */
+    let pending: ReturnType<typeof setTimeout> | undefined;
+    /** Gộp burst sự kiện thành một lượt tải danh sách. */
     const refresh = () => {
-      if (document.visibilityState !== "visible") return;
-      void loadConversations(true);
-      if (selectedIdRef.current) void loadMessages(selectedIdRef.current, true);
+      if (pending !== undefined) return;
+      pending = setTimeout(() => { pending = undefined; void loadConversations(true); }, 180);
     };
-    const intervalId = window.setInterval(refresh, 8000);
+    const unsubscribe = realtimeClient.subscribe(
+      { sessionId: session.sessionId, userId: session.user.id, roleCode: session.roleCode },
+      { channel: "chat-list" }, { next: refresh });
     window.addEventListener("focus", refresh);
     document.addEventListener("visibilitychange", refresh);
     return () => {
-      window.clearInterval(intervalId);
+      unsubscribe();
+      if (pending !== undefined) clearTimeout(pending);
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [loadConversations, loadMessages]);
+  }, [loadConversations, session.sessionId, session.user.id, session.roleCode]);
 
   // Đồng bộ id và file hiện tại cho recording
   useEffect(() => {
@@ -443,23 +386,12 @@ export function useMessagesModel() {
     const initialTimer = window.setTimeout(() => {
       void loadMessages(selectedId);
     }, 0);
-    const events = new EventSource(
-      publicApiUrl(`/chat/conversations/${selectedId}/events?roleCode=${encodeURIComponent(session.roleCode)}`),
-      { withCredentials: true },
-    );
-    events.onmessage = (event) => {
+    const unsubscribe = realtimeClient.subscribe(
+      { sessionId: session.sessionId, userId: session.user.id, roleCode: session.roleCode },
+      { channel: "chat", key: selectedId }, { next: (payload) => {
       if (!active || selectedId !== selectedIdRef.current) return;
       try {
-        const message = normalizeChatMessage(JSON.parse(event.data));
-<<<<<<< HEAD
-        if (!message) return;
-        // Tin đã có (vừa sửa, thu hồi, thả cảm xúc) thì thay tại chỗ; tin mới thì thêm cuối.
-        const isNew = !messagesRef.current.some((item) => item.id === message.id);
-        setMessages((current) =>
-          current.some((item) => item.id === message.id)
-            ? current.map((item) => (item.id === message.id ? message : item))
-            : [...current, message],
-=======
+        const message = normalizeChatMessage(payload);
         if (!message || message.conversationId !== selectedId) return;
         setMessages((current) =>
           current.some((item) => item.id === message.id)
@@ -467,9 +399,7 @@ export function useMessagesModel() {
             : [...current, message].sort((left, right) =>
                 left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id),
               ),
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
         );
-        if (!isNew) return;
         void apiRequest(`/chat/conversations/${selectedId}/read`, {
           method: "PATCH",
           roleCode: session.roleCode,
@@ -491,23 +421,14 @@ export function useMessagesModel() {
       } catch (error) {
         console.warn("Bỏ qua sự kiện tin nhắn không hợp lệ.", error);
       }
-    };
-    events.addEventListener("read", (event) => {
-      try {
-        const { readAt } = JSON.parse((event as MessageEvent<string>).data) as {
-          readAt?: string;
-        };
-        if (readAt) setLivePeerRead({ conversationId: selectedId, readAt });
-      } catch {
-        // Bỏ qua payload lỗi; lần tải danh sách sau vẫn đồng bộ mốc đã xem.
-      }
-    });
+    } });
     return () => {
       active = false;
       window.clearTimeout(initialTimer);
-      events.close();
+      searchControllerRef.current?.abort();
+      unsubscribe();
     };
-  }, [loadConversations, loadMessages, notify, selectedId, session.roleCode]);
+  }, [loadConversations, loadMessages, notify, selectedId, session.roleCode, session.sessionId, session.user.id]);
 
   /** Cập nhật bản nháp theo id cố định để request cũ không ghi đè bản nháp mới. */
   const saveDraft = (conversationId: string, value: string) => {
@@ -579,17 +500,9 @@ export function useMessagesModel() {
     retry?: PendingChatMessage | null,
   ) => {
     event?.preventDefault();
-<<<<<<< HEAD
-    if (!selectedId || selected?.readOnly) return;
-    if (editingMessage && !retry) {
-      await saveEdit(editingMessage);
-      return;
-    }
-=======
     if (!selectedId || selected?.readOnly || sendingRef.current) return;
     const conversationId = selectedId;
     const submittedDraft = draft;
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
     const payload = retry ?? {
       content: draft.trim(),
       clientMessageId: crypto.randomUUID(),
@@ -649,163 +562,36 @@ export function useMessagesModel() {
     }
   };
 
-<<<<<<< HEAD
-  /** Thay tin đã có bằng bản mới từ máy chủ, hoặc thêm vào cuối nếu chưa có. */
-  const upsertMessage = (message: ChatMessage) =>
-    setMessages((current) =>
-      current.some((item) => item.id === message.id)
-        ? current.map((item) => (item.id === message.id ? message : item))
-        : [...current, message],
-    );
-
-  /** Đưa nội dung tin của mình vào ô soạn để sửa. */
-  const startEdit = (message: ChatMessage) => {
-    setReplyTo(null);
-    setEditingMessage(message);
-    updateDraft(message.content);
-  };
-
-  /** Bỏ sửa tin và xóa nội dung đang soạn. */
-  const cancelEdit = () => {
-    setEditingMessage(null);
-    updateDraft("");
-  };
-
-  /** Lưu nội dung đã sửa của tin nhắn. */
-  const saveEdit = async (message: ChatMessage) => {
-    setSending(true);
-    try {
-      const updated = normalizeChatMessage(
-        await apiRequest<ChatMessage>(`/chat/messages/${message.id}`, {
-          method: "PATCH",
-          roleCode: session.roleCode,
-          body: JSON.stringify({ content: draft }),
-        }),
-      );
-      if (updated) upsertMessage(updated);
-      setEditingMessage(null);
-      updateDraft("");
-      await loadConversations();
-    } catch (error) {
-      notify(
-        error instanceof Error ? error.message : "Không sửa được tin nhắn.",
-        "error",
-      );
-    } finally {
-      setSending(false);
-    }
-  };
-
-  /** Thu hồi tin của mình sau khi xác nhận. */
-  const recallMessage = async (message: ChatMessage) => {
-    if (!window.confirm("Thu hồi tin nhắn này? Mọi người sẽ không xem được nội dung nữa."))
-      return;
-    try {
-      const updated = normalizeChatMessage(
-        await apiRequest<ChatMessage>(`/chat/messages/${message.id}`, {
-          method: "DELETE",
-          roleCode: session.roleCode,
-        }),
-      );
-      if (updated) upsertMessage(updated);
-      if (editingMessage?.id === message.id) cancelEdit();
-      await loadConversations();
-    } catch (error) {
-      notify(
-        error instanceof Error ? error.message : "Không thu hồi được tin nhắn.",
-        "error",
-      );
-    }
-  };
-
-  /** Bật hoặc tắt một biểu tượng cảm xúc trên tin nhắn. */
-  const toggleReaction = async (message: ChatMessage, emoji: string) => {
-    setReactionPickerId("");
-    try {
-      const updated = normalizeChatMessage(
-        await apiRequest<ChatMessage>(`/chat/messages/${message.id}/reactions`, {
-          method: "POST",
-          roleCode: session.roleCode,
-          body: JSON.stringify({ emoji }),
-        }),
-      );
-      if (updated) upsertMessage(updated);
-    } catch (error) {
-      notify(
-        error instanceof Error ? error.message : "Không thả được cảm xúc.",
-        "error",
-      );
-    }
-  };
-
-  // Mốc người kia đã xem trong chat riêng: lấy mốc mới hơn giữa danh sách hội thoại và SSE.
-  const peerReadAt = [
-    selected?.peerLastReadAt ?? "",
-    livePeerRead?.conversationId === selectedId ? livePeerRead.readAt : "",
-  ].reduce((latest, value) => (value > latest ? value : latest), "");
-
-  // Tin cuối cùng của mình mà người kia đã xem, để hiện "Đã xem" ngay dưới tin đó.
-  const seenMessageId = useMemo(() => {
-    if (selected?.type !== "DIRECT" || !peerReadAt) return "";
-    for (let index = messages.length - 1; index >= 0; index -= 1) {
-      const message = messages[index]!;
-      if (
-        message.senderId === session.user.id &&
-        !message.recalled &&
-        message.createdAt <= peerReadAt
-      )
-        return message.id;
-    }
-    return "";
-  }, [messages, peerReadAt, selected?.type, session.user.id]);
-
-  useEffect(() => {
-    messagesRef.current = messages;
-  }, [messages]);
-
-  // Hỏi mốc cập nhật mỗi 5 giây khi tab đang mở; có hội thoại mới hoặc tin mới thì tải lại danh sách.
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      if (document.visibilityState !== "visible") return;
-      void apiRequest<{ latestUpdatedAt?: string }>(
-        "/chat/conversations/updates",
-        { roleCode: session.roleCode },
-      )
-        .then((result) => {
-          if (
-            result.latestUpdatedAt &&
-            result.latestUpdatedAt !== latestConversationUpdate.current
-          )
-            void loadConversations();
-        })
-        // Lỗi mạng tạm thời chỉ bỏ qua một lượt; lượt sau sẽ thử lại.
-        .catch(() => undefined);
-    }, 5000);
-    return () => window.clearInterval(timer);
-  }, [loadConversations, session.roleCode]);
-
-  /** Tìm tin trong hội thoại mà không thay đổi mốc đọc hoặc danh sách hiện tại. */
-=======
-  /** Tìm kiếm từ khóa trong các tin nhắn của hội thoại hiện tại */
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
+  /** Tìm kiếm từ khóa trong các tin nhắn của hội thoại hiện tại, hủy request cũ đang bay nếu có. */
   const searchConversation = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!selectedId || messageQuery.trim().length < 2) return;
     const conversationId = selectedId;
     const requestId = ++searchRequestRef.current;
+    searchControllerRef.current?.abort();
+    const controller = new AbortController();
+    searchControllerRef.current = controller;
     try {
       const rows = await apiRequest<ChatMessage[]>(
         `/chat/conversations/${conversationId}/search?q=${encodeURIComponent(messageQuery)}`,
-        { roleCode: session.roleCode },
+        { roleCode: session.roleCode, signal: controller.signal },
       );
-      if (conversationId !== selectedIdRef.current || requestId !== searchRequestRef.current) return;
+      if (
+        controller.signal.aborted ||
+        conversationId !== selectedIdRef.current ||
+        requestId !== searchRequestRef.current
+      ) return;
       setSearchResults(
         rows
           .map(normalizeChatMessage)
           .filter((item): item is ChatMessage => Boolean(item)),
       );
     } catch (error) {
-      if (conversationId === selectedIdRef.current && requestId === searchRequestRef.current)
+      if (
+        !controller.signal.aborted &&
+        conversationId === selectedIdRef.current &&
+        requestId === searchRequestRef.current
+      )
         notify(
           error instanceof Error ? error.message : "Không tìm được tin nhắn.",
           "error",
@@ -842,102 +628,7 @@ export function useMessagesModel() {
     }
   };
 
-<<<<<<< HEAD
-  /** Gửi báo cáo nội dung tin nhắn với lý do có thể truy vết. */
-  const reportMessage = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!reportTarget) return;
-    try {
-      await apiRequest(`/chat/messages/${reportTarget.id}/report`, {
-        method: "POST",
-        roleCode: session.roleCode,
-        body: JSON.stringify({ reason: reportReason }),
-      });
-      setReportTarget(null);
-      setReportReason("");
-      notify("Đã gửi báo cáo tin nhắn.");
-    } catch (error) {
-      notify(
-        error instanceof Error ? error.message : "Không gửi được báo cáo.",
-        "error",
-      );
-    }
-  };
-
-  /** Người gửi kháng nghị tin bị quản lý thu hồi; quản lý sẽ xem lại và báo kết quả. */
-  const appealRecall = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!appealTarget) return;
-    try {
-      const updated = normalizeChatMessage(
-        await apiRequest<ChatMessage>(`/chat/messages/${appealTarget.id}/appeal`, {
-          method: "POST",
-          roleCode: session.roleCode,
-          body: JSON.stringify({ reason: appealReason }),
-        }),
-      );
-      if (updated) upsertMessage(updated);
-      setAppealTarget(null);
-      setAppealReason("");
-      notify("Đã gửi kháng nghị tới quản lý.");
-    } catch (error) {
-      notify(
-        error instanceof Error ? error.message : "Không gửi được kháng nghị.",
-        "error",
-      );
-    }
-  };
-
-  /** Chặn người còn lại trong hội thoại riêng để dừng gửi tin hai chiều. */
-  const blockDirectUser = async (event: React.FormEvent) => {
-    event.preventDefault();
-    const target = selected?.members.find(
-      (item) => item.userId !== session.user.id,
-    );
-    if (!target) return;
-    try {
-      await apiRequest("/chat/blocks", {
-        method: "POST",
-        roleCode: session.roleCode,
-        body: JSON.stringify({ userId: target.userId, reason: blockReason }),
-      });
-      setBlockOpen(false);
-      setBlockReason("");
-      await loadConversations();
-      notify("Đã chặn liên hệ riêng.");
-    } catch (error) {
-      notify(
-        error instanceof Error ? error.message : "Không chặn được người dùng.",
-        "error",
-      );
-    }
-  };
-
-  /** Bỏ chặn người còn lại trong hội thoại riêng để nhắn tin lại bình thường. */
-  const unblockDirectUser = async () => {
-    const target = selected?.members.find(
-      (item) => item.userId !== session.user.id,
-    );
-    if (!target || !window.confirm(`Bỏ chặn ${target.displayName}?`)) return;
-    try {
-      await apiRequest(`/chat/blocks/${encodeURIComponent(target.userId)}`, {
-        method: "DELETE",
-        roleCode: session.roleCode,
-      });
-      await loadConversations();
-      notify("Đã bỏ chặn liên hệ riêng.");
-    } catch (error) {
-      notify(
-        error instanceof Error ? error.message : "Không bỏ chặn được người dùng.",
-        "error",
-      );
-    }
-  };
-
-  /** Xem trước hoặc tải tệp chat qua cổng kiểm tra membership. */
-=======
   /** Xem trước hoặc tải tệp chat */
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
   const openAttachment = async (
     message: ChatMessage,
     attachmentId: string,
@@ -961,19 +652,8 @@ export function useMessagesModel() {
   };
 
   return {
-<<<<<<< HEAD
-    editingMessage,
-    startEdit,
-    cancelEdit,
-    recallMessage,
-    toggleReaction,
-    reactionPickerId,
-    setReactionPickerId,
-    seenMessageId,
-=======
     failedMessage,
     retryFailedMessage,
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
     session,
     locale,
     conversations,
@@ -994,24 +674,6 @@ export function useMessagesModel() {
     setMessageQuery,
     searchResults,
     setSearchResults,
-<<<<<<< HEAD
-    reportTarget,
-    setReportTarget,
-    reportReason,
-    appealTarget,
-    setAppealTarget,
-    appealReason,
-    setAppealReason,
-    appealRecall,
-    setReportReason,
-    blockOpen,
-    setBlockOpen,
-    blockReason,
-    setBlockReason,
-    pendingContext,
-    setPendingContext,
-=======
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
     bottomRef,
     messagePaneRef,
     selected,
@@ -1024,12 +686,6 @@ export function useMessagesModel() {
     sendMessage,
     searchConversation,
     toggleMute,
-<<<<<<< HEAD
-    reportMessage,
-    blockDirectUser,
-    unblockDirectUser,
-=======
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
     openAttachment,
   };
 }

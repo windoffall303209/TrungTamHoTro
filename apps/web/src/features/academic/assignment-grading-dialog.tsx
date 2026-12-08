@@ -4,7 +4,7 @@ import { AssignmentAiGrading } from "@/features/academic/assignment-ai-grading";
 import { Button, Field, inputClass, Modal } from "@/shared/ui/ui";
 import type { useAcademicModel } from "./use-academic-model";
 
-/** Chấm bài tập theo tiêu chí và ghi nhận lý do sửa điểm. */
+/** Chấm bài tập theo tiêu chí rubric và phản hồi giảng viên. */
 export function AssignmentGradingDialog({
   model,
 }: {
@@ -17,8 +17,6 @@ export function AssignmentGradingDialog({
     | "setRubricScores"
     | "feedback"
     | "setFeedback"
-    | "correctionReason"
-    | "setCorrectionReason"
     | "canTeach"
     | "grade"
   >;
@@ -31,8 +29,6 @@ export function AssignmentGradingDialog({
     setRubricScores,
     feedback,
     setFeedback,
-    correctionReason,
-    setCorrectionReason,
     canTeach,
     grade,
   } = model;
@@ -42,7 +38,7 @@ export function AssignmentGradingDialog({
       onClose={() => setGrading(null)}
       title={`Chấm bài · ${grading?.learnerName ?? ""}`}
     >
-      <form className="space-y-4" onSubmit={(event) => void grade(event)}>
+      <form noValidate className="space-y-4" onSubmit={(event) => void grade(event)}>
         <div className="max-h-40 overflow-auto border-y border-[var(--rule)] p-3 text-sm leading-6 whitespace-pre-wrap">
           {grading?.content || "Bài nộp chỉ có tệp đính kèm."}
         </div>
@@ -76,7 +72,7 @@ export function AssignmentGradingDialog({
               max={criterion.maxPoints}
               min={0}
               required
-              step="0.01"
+              step={0.25}
               type="number"
               value={rubricScores[criterion.id] ?? 0}
               onChange={(event) =>
@@ -86,52 +82,19 @@ export function AssignmentGradingDialog({
                 })
               }
             />
-            <span className="mt-1 block text-xs font-normal text-[var(--ink-muted)]">
-              {criterion.description}
-            </span>
           </Field>
         ))}
-        <Field label="Phản hồi">
+        <Field label="Nhận xét chi tiết cho học sinh">
           <textarea
             className={inputClass}
-            minLength={3}
-            required
+            maxLength={5000}
+            placeholder="Ghi nhận ưu điểm, lỗi cần khắc phục hoặc gợi ý sửa bài..."
             rows={4}
             value={feedback}
             onChange={(event) => setFeedback(event.target.value)}
           />
         </Field>
-        {grading?.status === "GRADED" ? (
-          <Field label="Lý do sửa điểm đã công bố">
-            <div className="mb-2 flex flex-wrap gap-1.5">
-              {[
-                "Sửa lỗi nhập điểm",
-                "Chấm lại theo phản hồi học viên",
-                "Cộng điểm khuyến khích / bổ sung",
-                "Hiệu chỉnh thang đo tiêu chí",
-              ].map((reason) => (
-                <button
-                  key={reason}
-                  type="button"
-                  onClick={() => setCorrectionReason(reason)}
-                  className="rounded-full border border-[var(--rule)] bg-[var(--surface-muted)] px-2.5 py-1 text-xs font-medium text-[var(--ink)] hover:border-[var(--accent)] hover:text-[var(--accent)] transition-colors"
-                >
-                  {reason}
-                </button>
-              ))}
-            </div>
-            <textarea
-              className={inputClass}
-              minLength={3}
-              placeholder="Chọn gợi ý nhanh ở trên hoặc tự nhập lý do sửa điểm..."
-              required
-              rows={3}
-              value={correctionReason}
-              onChange={(event) => setCorrectionReason(event.target.value)}
-            />
-          </Field>
-        ) : null}
-        <Button type="submit">Lưu điểm rubric</Button>
+        <Button type="submit">Lưu điểm</Button>
       </form>
     </Modal>
   );

@@ -400,20 +400,18 @@ export async function createQuestion(
 ): Promise<LearningQuestion> {
   const normalized = serviceContext.validateQuestionInput(input);
   const contentHash = serviceContext.questionContentHash(normalized.content);
-  await assertQuestionCourseAccess(serviceContext, normalized.courseId, authorId);
   const prisma = serviceContext.database();
   if (prisma) {
-    const course = await prisma.course.findUnique({
-      where: { id: normalized.courseId },
-    });
+    // Kiểm tra sự tồn tại khóa học và quyền giảng dạy của giảng viên; cho phép tạo câu hỏi trùng nội dung với ID riêng.
+    const [course] = await prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT c.id
+      FROM courses c
+      WHERE c.id = ${normalized.courseId} AND EXISTS (
+        SELECT 1 FROM learning_classes lc
+        JOIN class_instructors ci ON ci.class_id = lc.id
+        WHERE lc.course_id = c.id AND ci.instructor_id = ${authorId}
+      )`;
     if (!course) throw new NotFoundException("Không tìm thấy khóa học.");
-    const duplicate = await prisma.question.findFirst({
-      where: { courseId: normalized.courseId, contentHash },
-    });
-    if (duplicate)
-      throw new ConflictException(
-        "Nội dung câu hỏi đã tồn tại trong khóa học.",
-      );
     const questionId = id("question");
     return serviceContext.mapQuestion(
       await prisma.question.create({
@@ -434,14 +432,7 @@ export async function createQuestion(
       }),
     );
   }
-  if (
-    serviceContext.questions.some(
-      (item) =>
-        item.courseId === normalized.courseId &&
-        serviceContext.questionContentHash(item.content) === contentHash,
-    )
-  )
-    throw new ConflictException("Nội dung câu hỏi đã tồn tại trong khóa học.");
+  await assertQuestionCourseAccess(serviceContext, normalized.courseId, authorId);
   const questionId = id("question");
   const item: LearningQuestion = {
     ...normalized,
@@ -473,17 +464,6 @@ export async function updateQuestion(
     // Giữ nguyên khóa học của cả family để chuỗi phiên bản không bị chuyển sang khóa học khác.
     if (normalized.courseId !== current.courseId) throw new BadRequestException("Không thể chuyển câu hỏi sang khóa học khác.");
     const familyId = current.familyId || current.id;
-    const duplicate = await prisma.question.findFirst({
-      where: {
-        courseId: normalized.courseId,
-        contentHash,
-        familyId: { not: familyId },
-      },
-    });
-    if (duplicate)
-      throw new ConflictException(
-        "Nội dung câu hỏi đã tồn tại trong khóa học.",
-      );
     const latest = await prisma.question.findFirst({
       where: { familyId },
       orderBy: { version: "desc" },
@@ -532,15 +512,6 @@ export async function updateQuestion(
     throw new ConflictException(
       "Chỉ có thể sửa phiên bản mới nhất của câu hỏi.",
     );
-  if (
-    serviceContext.questions.some(
-      (item) =>
-        item.courseId === normalized.courseId &&
-        (item.familyId ?? item.id) !== familyId &&
-        serviceContext.questionContentHash(item.content) === contentHash,
-    )
-  )
-    throw new ConflictException("Nội dung câu hỏi đã tồn tại trong khóa học.");
   const next: LearningQuestion = {
     ...normalized,
     id: id("question"),

@@ -4,19 +4,11 @@ import { activeLocale } from "@/i18n/runtime";
 
 import { Clock3, ExternalLink, History, Video } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-<<<<<<< HEAD
-import { useSearchParams } from "next/navigation";
-import { AccessDenied } from "@/components/access-denied";
-import { PageHeader } from "@/components/page-header";
-import { Button, Field, inputClass, Modal, Pagination, StatusBadge, usePagination } from "@/components/ui";
-=======
 import { AccessDenied } from "@/shared/auth/access-denied";
 import { PageHeader } from "@/shared/ui/page-header";
 import { Button, Pagination, StatusBadge } from "@/shared/ui/ui";
 import { useServerPagination, type PaginatedResponse } from "@/shared/hooks/use-server-pagination";
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
 import { apiRequest } from "@/lib/api-client";
-import { useScrollToLinked } from "@/lib/deep-link";
 import type { LiveSession } from "@/lib/learning-types";
 import { useApp } from "@/providers/app-provider";
 import { safeExternalUrl } from "@/lib/safe-content";
@@ -25,12 +17,9 @@ interface Summary {
   session: LiveSession;
   recordingAvailable: boolean;
 }
-/** Hiển thị lịch sử tham dự, bản ghi buổi học và luồng khiếu nại của học viên. */
+/** Hiển thị lịch sử các buổi học trực tuyến và bản ghi của học viên. */
 export default function LearningHistoryPage() {
   const { session, notify } = useApp();
-  const searchParams = useSearchParams();
-  const linkedSessionId = searchParams.get("sessionId") ?? "";
-  const handledLink = useRef("");
   const [items, setItems] = useState<LiveSession[]>([]);
   const [summaries, setSummaries] = useState<Record<string, Summary>>({});
   const mounted = useRef(true);
@@ -83,14 +72,10 @@ export default function LearningHistoryPage() {
     const timer = window.setTimeout(() => void load(controller.signal), 0);
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [load]);
-  /** Mở chi tiết tham dự của một buổi học và dữ liệu đối soát liên quan. */
-<<<<<<< HEAD
-  const view = useCallback(async (item: LiveSession) => {
-=======
+  /** Nạp trạng thái bản ghi của buổi học được chọn. */
   const view = async (item: LiveSession) => {
     const requestVersion = (summaryRequestVersions.current.get(item.id) ?? 0) + 1;
     summaryRequestVersions.current.set(item.id, requestVersion);
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
     try {
       const data = await apiRequest<Summary>(
         `/learner/sessions/${item.id}/summary`,
@@ -104,22 +89,7 @@ export default function LearningHistoryPage() {
         notify(error instanceof Error ? error.message : "Không tải được chi tiết buổi học.", "error");
       }
     }
-  }, [notify, session.roleCode]);
-  const { pageSize, setPage } = pagination;
-  // Mở từ thông báo kết quả yêu cầu điểm danh: tới đúng trang, mở sẵn chi tiết buổi học.
-  useEffect(() => {
-    if (!linkedSessionId || handledLink.current === linkedSessionId) return;
-    const index = items.findIndex((item) => item.id === linkedSessionId);
-    const target = items[index];
-    if (!target) return;
-    const timer = window.setTimeout(() => {
-      handledLink.current = linkedSessionId;
-      setPage(Math.floor(index / pageSize) + 1);
-      void view(target);
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [items, linkedSessionId, pageSize, setPage, view]);
-  useScrollToLinked(linkedSessionId ? `history-${linkedSessionId}` : undefined, Boolean(summaries[linkedSessionId]));
+  };
   /** Xin URL bản ghi có thời hạn rồi mở bằng trình xem an toàn của ứng dụng. */
   const openRecording = async (item: LiveSession) => {
     try {
@@ -152,12 +122,7 @@ export default function LearningHistoryPage() {
           const summary = summaries[item.id];
           return (
             <article
-<<<<<<< HEAD
-              className="rounded-lg bg-[var(--surface)]/65 p-5"
-              id={`history-${item.id}`}
-=======
               className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 shadow-xs hover:border-sky-300 dark:hover:border-sky-700 transition-all"
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5
               key={item.id}
             >
               <div className="flex flex-wrap items-start justify-between gap-4">
@@ -179,8 +144,7 @@ export default function LearningHistoryPage() {
                 </Button>
               </div>
               {summary ? (
-                <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-3 border-t border-slate-100 dark:border-slate-800 pt-4">
-
+                <div className="mt-5 border-t border-slate-100 dark:border-slate-800 pt-4">
                   <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 p-3.5 text-center sm:text-left">
                     {summary.recordingAvailable ? (
                       <button
@@ -201,7 +165,6 @@ export default function LearningHistoryPage() {
                       </div>
                     )}
                   </div>
-
                 </div>
               ) : null}
             </article>

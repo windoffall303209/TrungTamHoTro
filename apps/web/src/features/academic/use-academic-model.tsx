@@ -3,11 +3,13 @@ import { usePagination } from "@/shared/ui/ui";
 import { useServerPagination, type PaginatedResponse } from "@/shared/hooks/use-server-pagination";
 import { hasPermission } from "@/lib/access-control";
 import { apiRequest } from "@/lib/api-client";
-import type { AcademicCalendarEvent, Assignment, AssignmentSubmission, ClassAnnouncement, GradebookRow, LearningClass } from "@/lib/learning-types";
+import { localDateTimeToIso, toLocalDateTimeInput } from "@/lib/date-time";
+import type { AcademicCalendarEvent, Assignment, AssignmentSubmission, ClassAnnouncement, GradebookAssessmentColumn, GradebookResponse, GradebookRow, LearningClass } from "@/lib/learning-types";
 import { useApp } from "@/providers/app-provider";
 import { useSearchParams } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { emptyAssignment } from "./academic.shared";
+import { normalizeGradebookResponse } from "./class-gradebook-table";
 
 /** Quản lý trạng thái, tải dữ liệu và hành động của màn hình học vụ; giữ nguyên thứ tự hook. */
 export function useAcademicModel() {
@@ -26,9 +28,12 @@ export function useAcademicModel() {
   const [announcements, setAnnouncements] = useState<ClassAnnouncement[]>([]);
 
   const [gradebook, setGradebook] = useState<GradebookRow[]>([]);
+  const [gradebookAssessments, setGradebookAssessments] = useState<GradebookAssessmentColumn[]>([]);
   const loadRequestId = useRef(0);
   const gradebookRequestId = useRef(0);
+  const gradebookControllerRef = useRef<AbortController | null>(null);
   const assignmentRequestId = useRef(0);
+  const assignmentControllerRef = useRef<AbortController | null>(null);
   const [classesResolved, setClassesResolved] = useState(false);
 
   const [selectedClassId, setSelectedClassId] = useState("");
@@ -76,8 +81,6 @@ export function useAcademicModel() {
 
   const [lifecycleMinDueAt, setLifecycleMinDueAt] = useState("");
 
-  const [lifecycleReason, setLifecycleReason] = useState("");
-
   const [creatingAnnouncement, setCreatingAnnouncement] = useState(false);
 
   const [submitting, setSubmitting] = useState<Assignment | null>(null);
@@ -101,8 +104,6 @@ export function useAcademicModel() {
   const [rubricScores, setRubricScores] = useState<Record<string, number>>({});
 
   const [feedback, setFeedback] = useState("");
-
-  const [correctionReason, setCorrectionReason] = useState("");
 
   const allowed =
     session.roleCode === "INSTRUCTOR" || session.roleCode === "LEARNER";
@@ -169,18 +170,25 @@ export function useAcademicModel() {
       }));
       if (canTeach && first) {
         const gradebookId = ++gradebookRequestId.current;
+        gradebookControllerRef.current?.abort();
+        const controller = new AbortController();
+        gradebookControllerRef.current = controller;
         try {
-          const rows = await apiRequest<GradebookRow[]>(
+          const payload = await apiRequest<GradebookResponse | GradebookRow[]>(
             `/academic/classes/${first}/gradebook`,
-            { roleCode: session.roleCode },
+            { roleCode: session.roleCode, signal: controller.signal },
           );
           if (
+            controller.signal.aborted ||
             requestId !== loadRequestId.current ||
             gradebookId !== gradebookRequestId.current
           ) return;
-          setGradebook(rows);
+          const normalized = normalizeGradebookResponse(payload);
+          setGradebookAssessments(normalized.assessments);
+          setGradebook(normalized.rows);
         } catch (gradebookError) {
           if (
+            !controller.signal.aborted &&
             requestId === loadRequestId.current &&
             gradebookId === gradebookRequestId.current
           ) {
@@ -213,6 +221,9 @@ export function useAcademicModel() {
   const loadAssignments = useCallback(async () => {
     const requestId = ++assignmentRequestId.current;
     if (!allowed || !classesResolved) return;
+    assignmentControllerRef.current?.abort();
+    const controller = new AbortController();
+    assignmentControllerRef.current = controller;
     try {
       const params = new URLSearchParams({
         page: String(assignmentPage),
@@ -221,9 +232,9 @@ export function useAcademicModel() {
       if (selectedClassId) params.set("classId", selectedClassId);
       const pageResult = await apiRequest<PaginatedResponse<Assignment> | Assignment[]>(
         `/academic/assignments/page?${params.toString()}`,
-        { roleCode: session.roleCode },
+        { roleCode: session.roleCode, signal: controller.signal },
       );
-      if (requestId !== assignmentRequestId.current) return;
+      if (controller.signal.aborted || requestId !== assignmentRequestId.current) return;
       if (Array.isArray(pageResult)) {
         setAssignments(pageResult);
         syncAssignmentPage({ total: pageResult.length, page: 1, totalPages: 1 });
@@ -232,7 +243,7 @@ export function useAcademicModel() {
         syncAssignmentPage(pageResult);
       }
     } catch (error) {
-      if (requestId === assignmentRequestId.current) {
+      if (!controller.signal.aborted && requestId === assignmentRequestId.current) {
         notify(
           error instanceof Error ? error.message : "Không tải được danh sách bài tập.",
           "error",
@@ -256,6 +267,7 @@ export function useAcademicModel() {
       window.clearTimeout(timer);
       loadRequestId.current += 1;
       gradebookRequestId.current += 1;
+      gradebookControllerRef.current?.abort();
     };
   }, [load]);
 
@@ -264,6 +276,7 @@ export function useAcademicModel() {
     void loadAssignments();
     return () => {
       assignmentRequestId.current += 1;
+      assignmentControllerRef.current?.abort();
     };
   }, [allowed, classesResolved, loadAssignments]);
 
@@ -283,25 +296,33 @@ export function useAcademicModel() {
   /** Chuyển ngữ cảnh lớp và tải lại bài tập/thông báo gắn với lớp đó. */
   async function changeClass(classId: string): Promise<void> {
     const requestId = ++gradebookRequestId.current;
+    gradebookControllerRef.current?.abort();
     selectedClassIdRef.current = classId;
     setSelectedClassId(classId);
     resetAssignmentPage();
     gradebookPagination.resetPage();
-    if (canTeach && classId)
+    if (canTeach && classId) {
+      const controller = new AbortController();
+      gradebookControllerRef.current = controller;
       try {
-        const rows = await apiRequest<GradebookRow[]>(
+        const payload = await apiRequest<GradebookResponse | GradebookRow[]>(
           `/academic/classes/${classId}/gradebook`,
-          { roleCode: session.roleCode },
+          { roleCode: session.roleCode, signal: controller.signal },
         );
-        if (requestId === gradebookRequestId.current) setGradebook(rows);
+        if (!controller.signal.aborted && requestId === gradebookRequestId.current) {
+          const normalized = normalizeGradebookResponse(payload);
+          setGradebookAssessments(normalized.assessments);
+          setGradebook(normalized.rows);
+        }
       } catch (error) {
-        if (requestId === gradebookRequestId.current) {
+        if (!controller.signal.aborted && requestId === gradebookRequestId.current) {
           notify(
             error instanceof Error ? error.message : "Không tải được sổ điểm.",
             "error",
           );
         }
       }
+    }
   }
 
   /** Tạo hoặc cập nhật bài nháp cùng rubric và khóa phiên bản hiện tại. */
@@ -317,7 +338,7 @@ export function useAcademicModel() {
           roleCode: session.roleCode,
           body: JSON.stringify({
             ...assignmentForm,
-            dueAt: new Date(assignmentForm.dueAt).toISOString(),
+            dueAt: localDateTimeToIso(assignmentForm.dueAt),
             ...(editingAssignment
               ? { expectedVersion: editingAssignment.version }
               : {}),
@@ -352,7 +373,7 @@ export function useAcademicModel() {
       title: item.title,
       description: item.description,
       instructions: item.instructions,
-      dueAt: new Date(item.dueAt).toISOString().slice(0, 16),
+      dueAt: toLocalDateTimeInput(item.dueAt),
       maxScore: item.maxScore,
       rubric: item.rubric.map(({ title, description, maxPoints }) => ({
         title,
@@ -363,22 +384,17 @@ export function useAcademicModel() {
     setCreatingAssignment(true);
   }
 
-  /** Mở thao tác gia hạn hoặc đóng bài với lý do bắt buộc. */
+  /** Mở thao tác gia hạn hoặc đóng bài tập. */
   function openLifecycle(item: Assignment, mode: "EXTEND" | "CLOSE"): void {
     setLifecycleAssignment(item);
     setLifecycleMode(mode);
-    const minimumDueAt = new Date(Date.now() + 60_000)
-      .toISOString()
-      .slice(0, 16);
+    const minimumDueAt = toLocalDateTimeInput(Date.now() + 60_000);
     setLifecycleMinDueAt(minimumDueAt);
     setLifecycleDueAt(
-      new Date(
+      toLocalDateTimeInput(
         Math.max(Date.now() + 60_000, new Date(item.dueAt).getTime() + 60_000),
-      )
-        .toISOString()
-        .slice(0, 16),
+      ),
     );
-    setLifecycleReason("");
   }
 
   /** Gửi lệnh gia hạn hoặc đóng bài bằng expectedVersion rồi làm mới màn hình. */
@@ -392,10 +408,9 @@ export function useAcademicModel() {
           method: lifecycleMode === "EXTEND" ? "PATCH" : "POST",
           roleCode: session.roleCode,
           body: JSON.stringify({
-            reason: lifecycleReason,
             expectedVersion: lifecycleAssignment.version,
             ...(lifecycleMode === "EXTEND"
-              ? { dueAt: new Date(lifecycleDueAt).toISOString() }
+              ? { dueAt: localDateTimeToIso(lifecycleDueAt) }
               : {}),
           }),
         },
@@ -582,17 +597,14 @@ export function useAcademicModel() {
             })),
             feedback,
             expectedSubmissionRevision: grading.revision,
-            correctionReason:
-              grading.status === "GRADED" ? correctionReason : undefined,
           }),
         },
       );
       setGrading(null);
       setFeedback("");
-      setCorrectionReason("");
       await openSubmissions(reviewing);
       await Promise.all([load(), loadAssignments()]);
-      notify("Đã lưu điểm rubric và phản hồi.");
+      notify("Đã lưu điểm.");
     } catch (error) {
       notify(
         error instanceof Error ? error.message : "Không lưu được điểm.",
@@ -661,6 +673,7 @@ export function useAcademicModel() {
     classes,
     announcements,
     gradebook,
+    gradebookAssessments,
     selectedClassId,
     assignmentForm,
     setAssignmentForm,
@@ -676,8 +689,6 @@ export function useAcademicModel() {
     lifecycleDueAt,
     setLifecycleDueAt,
     lifecycleMinDueAt,
-    lifecycleReason,
-    setLifecycleReason,
     creatingAnnouncement,
     setCreatingAnnouncement,
     submitting,
@@ -700,8 +711,6 @@ export function useAcademicModel() {
     setRubricScores,
     feedback,
     setFeedback,
-    correctionReason,
-    setCorrectionReason,
     allowed,
     canTeach,
     changeClass,

@@ -1,5 +1,7 @@
 import { Injectable, Optional } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import type { Readable } from "node:stream";
+import type { ByteRange } from "../../../infrastructure/http-range-stream.js";
 import type { Environment } from "../../../config/environment.js";
 import type { PaginatedResult } from "../../../common/pagination.js";
 import { PrismaService } from "../../../database/prisma.service.js";
@@ -8,6 +10,7 @@ import { DatabaseBackupService } from "../../../infrastructure/database-backup.s
 import { EmailDeliveryService } from "../../../infrastructure/email-delivery.service.js";
 import { ObjectStorageService } from "../../../infrastructure/object-storage.service.js";
 import { asPrismaJsonRecord } from "../../../infrastructure/prisma-json.js";
+import { MetricsService } from "../../../observability/metrics.service.js";
 import * as audit_ops from "../operations/monitoring/system-audit.js";
 import * as monitoring_ops from "../operations/monitoring/system-monitoring.js";
 import * as notifications_ops from "../operations/notifications/system-notifications.js";
@@ -26,11 +29,13 @@ import {
   AuditFilter,
   AuditPageFilter,
   BackupRun,
+  DashboardSummary,
   DataExport,
   defaultSettings,
   IntegrationConfig,
   RestoreRun,
   SnapshotAssetAudit,
+  StorageAuditRun,
   StorageCleanupFailure,
   StorageOverview,
   SystemSettings,
@@ -45,6 +50,7 @@ export class SystemService {
   private settings: SystemSettings = defaultSettings();
 
   private maintenanceCache?: { value: boolean; expiresAt: number };
+  private maintenanceRead?: Promise<boolean>;
 
   private integrations: IntegrationConfig[] = [
     "GOOGLE_MEET",
@@ -99,6 +105,7 @@ export class SystemService {
     @Optional() private readonly databaseBackup?: DatabaseBackupService,
     @Optional() private readonly objectStorage?: ObjectStorageService,
     @Optional() private readonly config?: ConfigService<Environment, true>,
+    @Optional() private readonly metrics?: MetricsService,
   ) {}
 
   private readonly operationContext: SystemServiceContext =
@@ -150,8 +157,10 @@ export class SystemService {
       requestRestore: (...args) => owner.requestRestore(...args),
       processQueuedBackup: (...args) => owner.processQueuedBackup(...args),
       processQueuedExport: (...args) => owner.processQueuedExport(...args),
+      processQueuedStorageAudit: (...args) => owner.processQueuedStorageAudit(...args),
       retryBackupJob: (...args) => owner.retryBackupJob(...args),
       retryExportJob: (...args) => owner.retryExportJob(...args),
+      retryStorageAuditJob: (...args) => owner.retryStorageAuditJob(...args),
       jobLeaseExpiry: (...args) => owner.jobLeaseExpiry(...args),
       jobRetryAt: (...args) => owner.jobRetryAt(...args),
       jobError: (...args) => owner.jobError(...args),
@@ -166,6 +175,7 @@ export class SystemService {
       mapAudit: (...args) => owner.mapAudit(...args),
       collectExportRows: (...args) => owner.collectExportRows(...args),
       serializeExport: (...args) => owner.serializeExport(...args),
+      streamExportToFile: (...args) => owner.streamExportToFile(...args),
       logDatabase: (...args) => owner.logDatabase(...args),
       asRecord: asPrismaJsonRecord,
       stringValue: (...args) => owner.stringValue(...args),
@@ -190,9 +200,18 @@ export class SystemService {
    */
   async isMaintenanceMode(): Promise<boolean> {
     if (this.maintenanceCache && this.maintenanceCache.expiresAt > Date.now()) return this.maintenanceCache.value;
-    const value = (await this.getSettings()).maintenanceMode;
-    this.maintenanceCache = { value, expiresAt: Date.now() + SystemService.MAINTENANCE_CACHE_MS };
-    return value;
+    if (this.maintenanceRead) return this.maintenanceRead;
+    const pending = this.getSettings().then((settings) => {
+      // Cấu hình vừa được cập nhật: không trả hoặc cache kết quả của lượt đọc cũ.
+      if (this.maintenanceRead !== pending) return this.isMaintenanceMode();
+      const value = settings.maintenanceMode;
+      this.maintenanceCache = { value, expiresAt: Date.now() + SystemService.MAINTENANCE_CACHE_MS };
+      return value;
+    }).finally(() => {
+      if (this.maintenanceRead === pending) this.maintenanceRead = undefined;
+    });
+    this.maintenanceRead = pending;
+    return pending;
   }
 
   /** Hợp nhất cấu hình, kiểm tra quota/múi giờ, lưu trực tiếp vào system_settings và ghi audit. */
@@ -208,6 +227,7 @@ export class SystemService {
       );
     } finally {
       this.maintenanceCache = undefined;
+      this.maintenanceRead = undefined;
     }
   }
 
@@ -300,7 +320,7 @@ export class SystemService {
     input: {
       backupId: string;
       mode: "DRILL" | "OPERATIONAL";
-      reason: string;
+      reason?: string;
       targetDatabase?: string;
     },
     actorId: string,
@@ -357,10 +377,11 @@ export class SystemService {
     );
   }
 
-  /** Thu hồi lease hết hạn rồi xử lý một batch backup và export trên operational_jobs. */
+  /** Thu hồi lease hết hạn rồi xử lý một batch backup, export và storage audit trên operational_jobs. */
   async drainOperationalJobs(limit = 6): Promise<{
     backup: number;
     export: number;
+    audit: number;
   }> {
     return await worker_ops.drainOperationalJobs(this.operationContext, limit);
   }
@@ -373,6 +394,11 @@ export class SystemService {
   /** Claim và tạo một export thật; chỉ COMPLETED sau khi đọc lại object và khớp checksum. */
   private async processQueuedExport(prisma: PrismaService): Promise<boolean> {
     return await worker_ops.processQueuedExport(this.operationContext, prisma);
+  }
+
+  /** Claim và chạy job nền đối soát lưu trữ phân trang (HEAD/metadata + lấy mẫu checksum). */
+  private async processQueuedStorageAudit(prisma: PrismaService): Promise<boolean> {
+    return await worker_ops.processQueuedStorageAudit(this.operationContext, prisma);
   }
 
   /** Đặt lại backup để retry hoặc chuyển FAILED sau lần thử cuối. */
@@ -407,6 +433,22 @@ export class SystemService {
     );
   }
 
+  /** Đặt lại job đối soát lưu trữ để retry có backoff hoặc chuyển FAILED sau lần thử cuối. */
+  private async retryStorageAuditJob(
+    prisma: PrismaService,
+    idValue: string,
+    attempts: number,
+    error: unknown,
+  ): Promise<void> {
+    return await worker_ops.retryStorageAuditJob(
+      this.operationContext,
+      prisma,
+      idValue,
+      attempts,
+      error,
+    );
+  }
+
   /** Tạo lease 10 phút để job RUNNING bị worker chết có thể được nhận lại. */
   private jobLeaseExpiry(): Date {
     return worker_ops.jobLeaseExpiry();
@@ -431,6 +473,26 @@ export class SystemService {
       this.operationContext,
       exportId,
       actorId,
+    );
+  }
+
+  /** Mở luồng tải tệp export còn hạn có hỗ trợ HTTP Range và xác minh checksum theo stream. */
+  async downloadExportStream(
+    exportId: string,
+    actorId: string,
+    rangeHeader?: string,
+  ): Promise<{
+    stream: Readable;
+    totalSize: number;
+    range?: ByteRange;
+    filename: string;
+    mimeType: string;
+  }> {
+    return await export_download_ops.downloadExportStream(
+      this.operationContext,
+      exportId,
+      actorId,
+      rangeHeader,
     );
   }
 
@@ -468,6 +530,14 @@ export class SystemService {
   /** Tổng hợp sức khỏe DB, độ trễ API, dung lượng lưu trữ và hàng đợi operational_jobs. */
   async healthOverview(): Promise<object> {
     return await monitoring_ops.healthOverview(this.operationContext);
+  }
+
+  /** Tổng hợp bảng điều khiển vận hành bằng truy vấn tổng hợp (groupBy/count/aggregate), không tải danh sách thô. */
+  async getDashboardSummary(): Promise<DashboardSummary> {
+    return await monitoring_ops.getDashboardSummary(
+      this.operationContext,
+      this.metrics,
+    );
   }
 
   /** Tổng hợp byte lưu trữ theo lớp và so sánh với quota hệ thống. */
@@ -536,9 +606,31 @@ export class SystemService {
     return mapping_ops.mapAudit(this.operationContext, row);
   }
 
-  /** Đối soát snapshot lớp và mọi object reference để migration không tự sửa hoặc xóa dữ liệu mơ hồ. */
+  /** Trả báo cáo đối soát snapshot/asset mới nhất đã hoàn tất từ hàng đợi nền, không quét đồng bộ trong request HTTP. */
   async snapshotAssetAudit(): Promise<SnapshotAssetAudit> {
-    return await storage_audit_ops.snapshotAssetAudit(this.operationContext);
+    return await storage_audit_ops.getLatestSnapshotAssetAudit(this.operationContext);
+  }
+
+  /** Xếp job nền đối soát lưu trữ phân trang (HEAD/metadata + lấy mẫu checksum) vào hàng đợi. */
+  async queueStorageAudit(
+    actorId: string,
+    sampleRate?: number,
+  ): Promise<StorageAuditRun> {
+    return await storage_audit_ops.queueStorageAudit(
+      this.operationContext,
+      actorId,
+      sampleRate,
+    );
+  }
+
+  /** Liệt kê lịch sử các job nền đối soát lưu trữ mới nhất. */
+  async listStorageAudits(): Promise<StorageAuditRun[]> {
+    return await storage_audit_ops.listStorageAudits(this.operationContext);
+  }
+
+  /** Đọc tiến độ và báo cáo kết quả của một job đối soát lưu trữ. */
+  async getStorageAudit(auditId: string): Promise<StorageAuditRun> {
+    return await storage_audit_ops.getStorageAudit(this.operationContext, auditId);
   }
 
   /** Liệt kê metadata đã xóa mềm nhưng object cleanup thất bại để vận hành có thể retry. */
@@ -574,6 +666,23 @@ export class SystemService {
     format: DataExport["format"],
   ): Buffer {
     return export_format_ops.serializeExport(rows, format);
+  }
+
+  /** Stream xuất dữ liệu theo lô cursor trực tiếp xuống tệp đĩa với bộ nhớ giới hạn. */
+  private async streamExportToFile(
+    prisma: PrismaService,
+    category: string,
+    format: DataExport["format"],
+    targetPath: string,
+    onBatchWritten?: (rowCount: number) => Promise<void> | void,
+  ): Promise<{ rowCount: number; sizeBytes: number; checksum: string }> {
+    return await export_format_ops.streamExportToFile(
+      prisma,
+      category,
+      format,
+      targetPath,
+      onBatchWritten,
+    );
   }
 
   /** Ghi audit vào DB và che dữ liệu nhạy cảm trước khi lưu. */

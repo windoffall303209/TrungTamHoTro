@@ -1,11 +1,13 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Get, Param, Patch, Post, Query } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, Header, Param, Patch, Post, Query, StreamableFile, UploadedFile, UseInterceptors } from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiTags } from "@nestjs/swagger";
-import { parseOptionalQueryInt, parseOptionalQueryString, parsePageQuery, type PaginatedResult } from "../../../common/pagination.js";
+import { parseOptionalQueryString, parsePageQuery, type PaginatedResult } from "../../../common/pagination.js";
 import type { AuthenticatedSession } from "../../../auth/auth.service.js";
 import { CurrentSession } from "../../../auth/current-session.decorator.js";
-import { RequirePermissions } from "../../../auth/require-permissions.decorator.js";
+import { RequireAuthentication, RequirePermissions } from "../../../auth/require-permissions.decorator.js";
+import { USER_FILE_CSP } from "../../../infrastructure/file-signature.js";
 import { ArchiveCourseDto, AssignInstructorDto, AssignUserDto, BulkEnrollmentDto, CloseClassDto, CreateClassDto, CreateCourseDto, DirectoryQueryDto, RemoveMemberDto, ReopenClassDto, TransferPrimaryInstructorDto, UpdateClassDto, UpdateCourseDto } from "../core/learning.dto.js";
-import { LearningService } from "../core/learning.service.js";
+import { CourseClassService } from "./course-class.service.js";
 import type { ClassCapabilities, ClassRoster, CourseVersionSnapshot, DirectoryUser, EnrollmentImportResult, LearningClass, LearningCourse } from "../core/learning.types.js";
 
 /** Chuẩn hóa tham số status tùy chọn theo tập giá trị hợp lệ của khóa học hoặc lớp học. */
@@ -22,7 +24,7 @@ function parseStatusFilter<T extends string>(rawValue: unknown, allowed: readonl
 @Controller()
 /** API quản lý vòng đời khóa học, lớp, giảng viên và ghi danh học viên. */
 export class CourseController {
-  constructor(private readonly learning: LearningService) {}
+  constructor(private readonly learning: CourseClassService) {}
 
   @Get("manager/courses") @RequirePermissions("course:view")
   /** Liệt kê danh mục khóa học; người không có course:manage chỉ thấy khóa học đã xuất bản. */
@@ -36,11 +38,12 @@ export class CourseController {
   listCoursesPage(@Query() raw: Record<string, unknown>, @CurrentSession() session: AuthenticatedSession): Promise<PaginatedResult<LearningCourse>> {
     const { page, pageSize } = parsePageQuery(raw, { pageSize: 10, maxPageSize: 100 });
     const requestedStatus = parseStatusFilter(raw.status, ["DRAFT", "PUBLISHED", "ARCHIVED"] as const);
+    const canManageCourse = Array.isArray(session.permissions) && session.permissions.includes("course:manage");
     return this.learning.listCoursesPage({
       query: parseOptionalQueryString(raw.query, "query", 255),
-      grade: parseOptionalQueryInt(raw.grade, "grade", 1, 12),
+      grade: parseOptionalQueryString(raw.grade, "grade", 100),
       subject: parseOptionalQueryString(raw.subject, "subject", 100),
-      status: session.permissions.includes("course:manage") ? requestedStatus : "PUBLISHED",
+      status: canManageCourse ? requestedStatus : "PUBLISHED",
       page,
       pageSize,
     });
@@ -76,13 +79,19 @@ export class CourseController {
     const { page, pageSize } = parsePageQuery(raw, { pageSize: 10, maxPageSize: 100 });
     return this.learning.listClassesPage(session.roleCode, session.user.id, {
       query: parseOptionalQueryString(raw.query, "query", 255),
-      grade: parseOptionalQueryInt(raw.grade, "grade", 1, 12),
+      grade: parseOptionalQueryString(raw.grade, "grade", 100),
       subject: parseOptionalQueryString(raw.subject, "subject", 100),
       courseId: parseOptionalQueryString(raw.courseId, "courseId", 191),
       status: parseStatusFilter(raw.status, ["DRAFT", "ACTIVE", "CLOSED"] as const),
       page,
       pageSize,
     });
+  }
+
+  @Get("classes/:classId") @RequirePermissions("class:view")
+  /** Trả hồ sơ một lớp duy nhất theo quyền truy cập của phiên, thay cho tải toàn danh sách lớp. */
+  getClassById(@Param("classId") classId: string, @CurrentSession() session: AuthenticatedSession): Promise<LearningClass> {
+    return this.learning.getClassById(classId, session.roleCode, session.user.id);
   }
 
   @Get("instructor/classes") @RequirePermissions("class:view")
@@ -117,6 +126,49 @@ export class CourseController {
   @Patch("manager/classes/:classId") @RequirePermissions("class:manage")
   /** Cập nhật thông tin và cài đặt lớp học. */
   updateClass(@Param("classId") classId: string, @Body() input: UpdateClassDto, @CurrentSession() session: AuthenticatedSession): Promise<LearningClass> { return this.learning.updateClass(classId, input, session.user.id); }
+
+  @Patch("classes/:classId/settings") @RequireAuthentication()
+  /** Cho phép giảng viên phụ trách hoặc quản lý cập nhật toàn bộ cài đặt lớp học. */
+  updateClassSettings(@Param("classId") classId: string, @Body() input: UpdateClassDto, @CurrentSession() session: AuthenticatedSession): Promise<LearningClass> {
+    return this.learning.updateClassSettings(classId, input, session);
+  }
+
+  @Post("classes/:classId/avatar")
+  @RequireAuthentication()
+  @UseInterceptors(FileInterceptor("file", { limits: { files: 1, fileSize: 3 * 1024 * 1024 } }))
+  /** Tải ảnh đại diện tùy chỉnh cho lớp học (giảng viên phụ trách hoặc quản lý). */
+  uploadClassAvatar(
+    @Param("classId") classId: string,
+    @UploadedFile() file: { mimetype: string; size: number; buffer?: Buffer } | undefined,
+    @CurrentSession() session: AuthenticatedSession,
+  ): Promise<LearningClass> {
+    if (!file?.buffer) throw new BadRequestException("Vui lòng chọn tệp ảnh đại diện lớp học.");
+    return this.learning.updateClassAvatar(classId, { mimeType: file.mimetype, size: file.size, buffer: file.buffer }, session);
+  }
+
+  @Delete("classes/:classId/avatar")
+  @RequireAuthentication()
+  /** Gỡ ảnh đại diện tùy chỉnh của lớp học để quay về icon mặc định. */
+  removeClassAvatar(
+    @Param("classId") classId: string,
+    @CurrentSession() session: AuthenticatedSession,
+  ): Promise<LearningClass> {
+    return this.learning.removeClassAvatar(classId, session);
+  }
+
+  @Get("classes/:classId/avatar")
+  @RequireAuthentication()
+  @Header("Content-Security-Policy", USER_FILE_CSP)
+  @Header("Cross-Origin-Resource-Policy", "cross-origin")
+  @Header("Cache-Control", "private, max-age=86400, stale-while-revalidate=604800")
+  /** Phát ảnh đại diện lớp học theo luồng inline sau khi kiểm tra quyền xem lớp của phiên. */
+  async classAvatar(
+    @Param("classId") classId: string,
+    @CurrentSession() session: AuthenticatedSession,
+  ): Promise<StreamableFile> {
+    const avatar = await this.learning.readClassAvatar(classId, session);
+    return new StreamableFile(avatar.buffer, { type: avatar.mimeType, disposition: "inline", length: avatar.buffer.length });
+  }
 
   @Post("manager/classes/:classId/instructors") @RequirePermissions("class:manage")
   /** Phân công giảng viên với vai trò PRIMARY hoặc CO_INSTRUCTOR. */

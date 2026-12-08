@@ -20,25 +20,6 @@ export function database(
     : undefined;
 }
 
-<<<<<<< HEAD:apps/api/src/learning/operations/learning-mapping.ts
-/** Đọc chế độ duyệt đề từ cấu hình DB và mặc định AUTO khi chưa có cấu hình. */
-export async function getExamApprovalMode(
-  serviceContext: LearningServiceContext,
-): Promise<ExamApprovalMode> {
-  // Không có SystemService (unit test độc lập) thì dùng duyệt tay như mặc định hệ thống.
-  if (!serviceContext.system) return "MANUAL";
-  return (await serviceContext.system.getSettings()).examApprovalMode;
-}
-
-/** Đọc chế độ duyệt câu hỏi dùng chung kiểu AUTO/MANUAL với đề thi. */
-export async function getQuestionApprovalMode(
-  serviceContext: LearningServiceContext,
-): Promise<ExamApprovalMode> {
-  if (!serviceContext.system) return "AUTO";
-  return (await serviceContext.system.getSettings()).questionApprovalMode;
-}
-=======
->>>>>>> 3fec6d1eadaeb5e586a1d78c28d3a5ab1d8866d5:apps/api/src/domains/learning/operations/mapping/learning-mapping.ts
 
 /** Ánh xạ Course Prisma, bao gồm JSON outcomes, sang hợp đồng API. */
 export function mapCourse(
@@ -75,8 +56,11 @@ export function mapClass(row: ClassWithMembers): LearningClass {
     endAt: row.endAt.toISOString(),
     capacity: row.capacity,
     timezone: row.timezone,
-    allowLateEnrollment: row.allowLateEnrollment,
     allowPeerGradeViewing: row.allowPeerGradeViewing,
+    allowLearnerFeedPosting: row.allowLearnerFeedPosting,
+    avatarUrl: row.avatarObjectKey
+      ? `/classes/${encodeURIComponent(row.id)}/avatar?v=${row.avatarUpdatedAt?.getTime() ?? 0}`
+      : null,
     status: row.status,
     instructorIds: row.instructors.map(({ instructorId }) => instructorId),
     learnerIds: row.enrollments.map(({ learnerId }) => learnerId),

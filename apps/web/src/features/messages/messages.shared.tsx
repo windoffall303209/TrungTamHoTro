@@ -5,9 +5,6 @@ import Image from "next/image";
 import { useEffect, useState } from "react";
 import { isSafePreviewImage, safePreviewBlob } from "@/lib/safe-content";
 
-// Bộ biểu tượng cảm xúc cố định, khớp với danh sách máy chủ chấp nhận.
-export const chatReactions = ["👍", "❤️", "😂", "😮", "😢", "🙏"] as const;
-
 export const roleLabels: Record<ChatDirectoryEntry["roleCode"], string> = {
   SYSTEM_ADMIN: "Quản trị hệ thống",
   CENTER_MANAGER: "Quản lý trung tâm",

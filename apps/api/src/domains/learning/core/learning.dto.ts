@@ -22,7 +22,7 @@ import {
 } from "class-validator";
 import { Transform, Type } from "class-transformer";
 import { OmitType } from "@nestjs/swagger";
-import type { LearningQuestion } from "./learning.types.js";
+import type { AiTutorPresetKey, LearningQuestion } from "./learning.types.js";
 
 /** Từ khóa tùy chọn để tìm đoạn trong tài liệu đã được kiểm tra quyền. */
 export class ClassFolderDto {
@@ -101,49 +101,67 @@ export class SubmitExamDto {
 
 /** Xác định việc công bố câu hỏi có thuộc luồng tạo nội dung đã xác nhận hay không. */
 
+/** Chuẩn hóa nhãn khối, môn hoặc mã tùy chọn từ số hay chuỗi sang chuỗi đã cắt khoảng trắng. */
+function normalizeOptionalLabel(value: unknown): unknown {
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    return trimmed.length > 0 ? trimmed : undefined;
+  }
+  return value;
+}
+
 /** Dữ liệu tạo khóa học và phiên bản nội dung đầu tiên. */
 export class CreateCourseDto {
   @IsString() @MinLength(2) @MaxLength(50) code!: string;
   @IsString() @MinLength(3) @MaxLength(200) name!: string;
   @IsString() @MinLength(10) description!: string;
-  @IsOptional() @IsInt() @Min(1) @Max(12) grade?: number;
-  @IsOptional() @IsString() @MaxLength(100) subject?: string;
+  @Transform(({ value }: { value: unknown }) => normalizeOptionalLabel(value))
+  @IsOptional() @IsString() @MinLength(1) @MaxLength(100) grade?: string;
+  @Transform(({ value }: { value: unknown }) => normalizeOptionalLabel(value))
+  @IsOptional() @IsString() @MinLength(1) @MaxLength(100) subject?: string;
   @IsArray() @ArrayMinSize(1) @IsString({ each: true }) outcomes!: string[];
 }
 
 export class UpdateCourseDto {
   @IsString() @MinLength(3) @MaxLength(200) name!: string;
   @IsString() @MinLength(10) description!: string;
-  @IsOptional() @IsInt() @Min(1) @Max(12) grade?: number;
-  @IsOptional() @IsString() @MaxLength(100) subject?: string;
+  @Transform(({ value }: { value: unknown }) => normalizeOptionalLabel(value))
+  @IsOptional() @IsString() @MinLength(1) @MaxLength(100) grade?: string;
+  @Transform(({ value }: { value: unknown }) => normalizeOptionalLabel(value))
+  @IsOptional() @IsString() @MinLength(1) @MaxLength(100) subject?: string;
   @IsArray() @ArrayMinSize(1) @IsString({ each: true }) outcomes!: string[];
 }
 
 export class ArchiveCourseDto {
-  @IsString() @MinLength(5) @MaxLength(500) reason!: string;
+  @IsOptional() @IsString() @MaxLength(500) reason?: string;
 }
 
-/** Dữ liệu mở lớp từ một phiên bản khóa học cùng quy mô và lịch vận hành. */
+/** Dữ liệu mở lớp học theo Khối và Môn (hoặc từ phiên bản khóa học có sẵn) cùng quy mô và lịch vận hành. */
 export class CreateClassDto {
-  @IsString() courseId!: string;
+  @Transform(({ value }: { value: unknown }) => normalizeOptionalLabel(value))
+  @IsOptional() @IsString() @MinLength(1) @MaxLength(191) courseId?: string;
   @IsString() @MinLength(2) code!: string;
-  @IsString() @MinLength(3) name!: string;
+  @IsString() @MinLength(2) name!: string;
   @IsString() term!: string;
-  @IsOptional() @IsInt() @Min(1) @Max(12) grade?: number;
-  @IsOptional() @IsString() @MaxLength(100) subject?: string;
+  @Transform(({ value }: { value: unknown }) => normalizeOptionalLabel(value))
+  @IsOptional() @IsString() @MinLength(1) @MaxLength(100) grade?: string;
+  @Transform(({ value }: { value: unknown }) => normalizeOptionalLabel(value))
+  @IsOptional() @IsString() @MinLength(1) @MaxLength(100) subject?: string;
   @IsDateString() startAt!: string;
   @IsDateString() endAt!: string;
   @IsInt() @Min(1) @Max(1000) capacity!: number;
   @IsOptional() @IsString() timezone = "Asia/Bangkok";
-  @IsOptional() @IsBoolean() allowLateEnrollment = false;
+  @IsOptional() @IsBoolean() allowPeerGradeViewing = false;
+  @IsOptional() @IsBoolean() allowLearnerFeedPosting = true;
 }
 
 /** Dữ liệu cập nhật thông tin và cài đặt lớp học. */
 export class UpdateClassDto {
   @IsOptional() @IsString() @MinLength(2) @MaxLength(200) name?: string;
   @IsOptional() @IsInt() @Min(1) @Max(1000) capacity?: number;
-  @IsOptional() @IsBoolean() allowLateEnrollment?: boolean;
   @IsOptional() @IsBoolean() allowPeerGradeViewing?: boolean;
+  @IsOptional() @IsBoolean() allowLearnerFeedPosting?: boolean;
 }
 
 export class AssignUserDto {
@@ -162,15 +180,15 @@ export class AssignInstructorDto extends AssignUserDto {
     | "CO_INSTRUCTOR";
 }
 
-/** Bàn giao giảng viên chính với người nguồn kỳ vọng và lý do bắt buộc. */
+/** Bàn giao giảng viên chính với người nguồn kỳ vọng. */
 export class TransferPrimaryInstructorDto {
   @IsString() @IsNotEmpty() newPrimaryId!: string;
   @IsString() @IsNotEmpty() expectedPrimaryId!: string;
-  @IsString() @MinLength(5) @MaxLength(500) reason!: string;
+  @IsOptional() @IsString() @MaxLength(500) reason?: string;
 }
 
 export class RemoveMemberDto {
-  @IsString() @MinLength(5) @MaxLength(500) reason!: string;
+  @IsOptional() @IsString() @MaxLength(500) reason?: string;
 }
 
 export class BulkEnrollmentDto {
@@ -182,14 +200,14 @@ export class BulkEnrollmentDto {
 }
 
 export class CloseClassDto {
-  @IsString() @MinLength(5) @MaxLength(500) closeReason!: string;
+  @IsOptional() @IsString() @MaxLength(500) closeReason?: string;
   @IsIn(["STANDARD_RETENTION", "LONG_TERM_RETENTION"]) archivePolicy!:
     | "STANDARD_RETENTION"
     | "LONG_TERM_RETENTION";
 }
 
 export class ReopenClassDto {
-  @IsString() @MinLength(5) @MaxLength(500) reason!: string;
+  @IsOptional() @IsString() @MaxLength(500) reason?: string;
 }
 
 export class CreateMaterialDto {
@@ -274,17 +292,57 @@ export class CreateExamDto {
   @IsString() @MinLength(3) title!: string;
   @IsArray() @ArrayMinSize(1) @IsString({ each: true }) questionIds!: string[];
   @IsInt() @Min(1) durationMinutes!: number;
-  @IsNumber() @Min(1) totalScore!: number;
+  @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.25) @Max(1000) totalScore!: number;
   @IsDateString() openAt!: string;
   @IsDateString() closeAt!: string;
   @IsInt() @Min(1) @Max(10) attemptLimit!: number;
   @IsOptional() @IsBoolean() shuffleQuestions = false;
+  @IsOptional() @IsBoolean() aiTutorEnabled = false;
+  @IsOptional() @IsBoolean() showAnswersAfterSubmit = false;
   @IsOptional() @IsString() @MinLength(3) @MaxLength(100) randomSeed?: string;
   @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => ExamScoreAllocationDto)
   scoreAllocations?: ExamScoreAllocationDto[];
+}
+
+/** Yêu cầu hỏi đáp dẫn dắt AI cho một câu hỏi trong lượt làm bài đang mở. */
+export class AskExamTutorDto {
+  @IsOptional()
+  @IsIn(["CONCEPT_HINT", "FIRST_STEP", "KEY_CLUES", "APPROACH_STRATEGY"])
+  presetKey?: AiTutorPresetKey;
+
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value))
+  @IsString()
+  @MaxLength(1_000)
+  message?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1_000)
+  draftAnswer?: string;
+
+  @IsOptional()
+  @IsIn(["VI", "EN", "BILINGUAL"])
+  language: "VI" | "EN" | "BILINGUAL" = "VI";
+}
+
+/** Một lượt hội thoại trước đó của phiên làm thử giảng viên gửi kèm để giữ mạch gợi mở Socratic. */
+export class TutorPriorTurnDto {
+  @IsString() @IsNotEmpty() @MaxLength(1_000) userPrompt!: string;
+  @IsString() @IsNotEmpty() @MaxLength(4_000) aiReply!: string;
+}
+
+/** Yêu cầu hỏi đáp gia sư AI trong chế độ làm thử của giảng viên (không lưu vào lịch sử thi học viên). */
+export class AskInstructorPreviewTutorDto extends AskExamTutorDto {
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(6)
+  @ValidateNested({ each: true })
+  @Type(() => TutorPriorTurnDto)
+  priorTurns?: TutorPriorTurnDto[];
 }
 
 /** Đáp án tạm thời của một câu trong lượt thi đang làm. */
@@ -335,7 +393,7 @@ export class GenerateAiExamDto extends OmitType(CreateExamDto, [
   "questionIds",
   "scoreAllocations",
 ] as const) {
-  @IsOptional() @IsIn(["VI", "EN", "BILINGUAL"]) language: "VI" | "EN" | "BILINGUAL" = "VI";
+  @IsOptional() @IsIn(["VI", "EN", "BILINGUAL"]) language?: "VI" | "EN" | "BILINGUAL" = "VI";
   @IsUUID() clientRequestId!: string;
   @IsString() @MinLength(5) @MaxLength(5_000) focus!: string;
   @IsInt() @Min(1) @Max(3) difficulty!: 1 | 2 | 3;
@@ -358,12 +416,34 @@ export class GenerateAiExamDto extends OmitType(CreateExamDto, [
   materialIds?: string[];
 }
 
+/** Yêu cầu sinh bản nháp câu hỏi AI theo chủ đề và loại đề để giảng viên xem và chỉnh sửa trước khi tạo bài tập. */
+export class DraftAiExamDto {
+  @IsString() @IsNotEmpty() @MaxLength(191) classId!: string;
+  @IsOptional() @IsIn(["VI", "EN", "BILINGUAL"]) language?: "VI" | "EN" | "BILINGUAL" = "VI";
+  @IsString() @MinLength(5) @MaxLength(5_000) focus!: string;
+  @IsInt() @Min(1) @Max(3) difficulty!: 1 | 2 | 3;
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(5)
+  @ValidateNested({ each: true })
+  @Type(() => AiQuestionDistributionDto)
+  distribution!: AiQuestionDistributionDto[];
+  @IsOptional()
+  @IsIn(["AUTO", "COURSE_MATERIALS", "WEB_SEARCH"])
+  contextMode: "AUTO" | "COURSE_MATERIALS" | "WEB_SEARCH" = "AUTO";
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(6)
+  @IsString({ each: true })
+  @MaxLength(191, { each: true })
+  materialIds?: string[];
+}
+
 export class GradeAttemptDto {
   @IsNumber() @Min(0) score!: number;
   @IsString() @MinLength(3) feedback!: string;
   @IsOptional()
   @IsString()
-  @MinLength(5)
   @MaxLength(500)
   correctionReason?: string;
   @IsOptional()
@@ -414,18 +494,10 @@ export class CreatePostDto {
 export class UpdatePostDto {
   @IsString() @MinLength(2) body!: string;
 }
-export class UpdateTopicDto {
-  @IsString() @MinLength(3) title!: string;
-  @IsString() @MinLength(5) body!: string;
-}
 export class ModerateTopicDto {
   @IsOptional() @IsBoolean() isLocked?: boolean;
   @IsOptional() @IsBoolean() isPinned?: boolean;
-  @IsOptional() @IsBoolean() isHidden?: boolean;
-  @IsString() @MinLength(5) @MaxLength(500) reason!: string;
-}
-export class HideForumPostDto {
-  @IsString() @MinLength(5) @MaxLength(500) reason!: string;
+  @IsOptional() @IsString() @MaxLength(500) reason?: string;
 }
 
 /** Dữ liệu lên lịch buổi học trực tuyến và gắn liên kết Google Meet. */
@@ -462,17 +534,17 @@ export class CreateSessionDto {
 }
 
 export class UpdateSessionDto extends CreateSessionDto {
+  @IsOptional()
   @Transform(({ value }: { value: unknown }) =>
     typeof value === "string" ? value.trim() : value,
   )
   @IsString()
-  @MinLength(5, { message: "Lý do đổi lịch cần ít nhất 5 ký tự." })
   @MaxLength(500)
-  reason!: string;
+  reason?: string;
 }
 
 export class CancelSessionDto {
-  @IsString() @MinLength(5) @MaxLength(500) reason!: string;
+  @IsOptional() @IsString() @MaxLength(500) reason?: string;
 }
 
 export class TransitionSessionDto {
@@ -497,8 +569,6 @@ export class CompleteRecordingDto {
 export class ProgressQueryDto {
   @IsOptional() @IsDateString() from?: string;
   @IsOptional() @IsDateString() to?: string;
-  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) attendanceBelow =
-    70;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) scoreBelow = 50;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) completionBelow =
     60;
@@ -520,14 +590,13 @@ export class UpdateProgressInterventionDto {
   @IsOptional() @IsString() @MinLength(5) @MaxLength(2000) outcome?: string;
   @IsOptional()
   @IsString()
-  @MinLength(5)
   @MaxLength(1000)
   cancellationReason?: string;
 }
 
 export class TransferProgressInterventionDto {
   @IsString() @IsNotEmpty() assigneeId!: string;
-  @IsString() @MinLength(5) @MaxLength(1000) reason!: string;
+  @IsOptional() @IsString() @MaxLength(1000) reason?: string;
 }
 
 /** Nội dung phiếu hỗ trợ và mức ưu tiên do người dùng gửi. */

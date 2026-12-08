@@ -7,24 +7,7 @@ import { id, now } from "../../core/learning.shared.js";
 import type { ExamAttempt, RegradeRequest } from "../../core/learning.types.js";
 import type { LearningServiceContext } from "../../core/learning.context.js";
 
-/** Ghi rõ kết luận để học viên biết vì sao điểm đổi hoặc giữ nguyên. */
-function regradeResolvedTitle(
-  decision: "APPROVE" | "REJECT",
-  resolution: string,
-): string {
-  const text =
-    decision === "APPROVE"
-      ? `Phúc khảo đã hoàn tất và điểm đã được cập nhật: ${resolution}`
-      : `Yêu cầu phúc khảo không được chấp thuận: ${resolution}`;
-  return text.slice(0, 255);
-}
-
-/** Báo giảng viên của lớp có yêu cầu phúc khảo mới cần nhận xử lý. */
-function regradeRequestedTitle(examTitle: string): string {
-  return `Có yêu cầu phúc khảo mới cho đề "${examTitle}"`.slice(0, 255);
-}
-
-/** Mở yêu cầu phúc khảo cho lượt đã chấm (mỗi lúc chỉ một yêu cầu đang xử lý) và thông báo giảng viên. */
+/** Mở yêu cầu phúc khảo duy nhất cho lượt đã chấm và thông báo giảng viên. */
 export async function requestRegrade(
   serviceContext: LearningServiceContext,
   attemptId: string,
@@ -47,12 +30,6 @@ export async function requestRegrade(
         regradeRequests: {
           where: { learnerId, status: { in: ["OPEN", "IN_REVIEW"] } },
         },
-        exam: {
-          select: {
-            title: true,
-            class: { select: { instructors: { select: { instructorId: true } } } },
-          },
-        },
       },
     });
     if (!attempt?.gradePublishedAt)
@@ -63,30 +40,16 @@ export async function requestRegrade(
       throw new BadRequestException("Đã hết hạn phúc khảo 7 ngày.");
     if (attempt.regradeRequests.length)
       throw new ConflictException("Đã có yêu cầu phúc khảo đang được xử lý.");
-    const created = await prisma.$transaction(async (transaction) => {
-      const request = await transaction.regradeRequest.create({
+    return serviceContext.mapRegradeRequest(
+      await prisma.regradeRequest.create({
         data: {
           id: id("regrade"),
           attemptId,
           learnerId,
           reason: normalizedReason,
         },
-      });
-      for (const { instructorId } of attempt.exam.class.instructors)
-        await transaction.notification.create({
-          data: {
-            id: id("notification"),
-            recipientId: instructorId,
-            type: "REGRADE_REQUESTED",
-            title: regradeRequestedTitle(attempt.exam.title),
-            entityType: "EXAM_ATTEMPT",
-            entityId: attemptId,
-            dedupKey: `regrade-requested:${request.id}:${instructorId}`,
-          },
-        });
-      return request;
-    });
-    return serviceContext.mapRegradeRequest(created);
+      }),
+    );
   }
   const attempt = serviceContext.attempts.find(
     (item) =>
@@ -119,17 +82,6 @@ export async function requestRegrade(
     createdAt: now(),
   };
   serviceContext.regradeRequests.unshift(request);
-  const exam = serviceContext.findExam(attempt.examId);
-  for (const recipientId of serviceContext.findClass(exam.classId).instructorIds)
-    serviceContext.notifications.unshift({
-      id: id("notification"),
-      recipientId,
-      type: "REGRADE_REQUESTED",
-      title: regradeRequestedTitle(exam.title),
-      entityType: "EXAM_ATTEMPT",
-      entityId: attemptId,
-      createdAt: now(),
-    });
   return { ...request };
 }
 
@@ -323,7 +275,10 @@ export async function resolveRegrade(
       await transaction.notification.upsert({
         where: { dedupKey: `regrade-resolved:${requestId}` },
         update: {
-          title: regradeResolvedTitle(input.decision, resolution),
+          title:
+            input.decision === "APPROVE"
+              ? "Phúc khảo đã hoàn tất và điểm đã được cập nhật"
+              : "Yêu cầu phúc khảo không được chấp thuận",
           readAt: null,
           createdAt: new Date(),
         },
@@ -331,7 +286,10 @@ export async function resolveRegrade(
           id: id("notification"),
           recipientId: request.learnerId,
           type: "REGRADE_RESOLVED",
-          title: regradeResolvedTitle(input.decision, resolution),
+          title:
+            input.decision === "APPROVE"
+              ? "Phúc khảo đã hoàn tất và điểm đã được cập nhật"
+              : "Yêu cầu phúc khảo không được chấp thuận",
           entityType: "EXAM_ATTEMPT",
           entityId: request.attemptId,
           dedupKey: `regrade-resolved:${requestId}`,
@@ -373,7 +331,10 @@ export async function resolveRegrade(
     id: id("notification"),
     recipientId: request.learnerId,
     type: "REGRADE_RESOLVED",
-    title: regradeResolvedTitle(input.decision, resolution),
+    title:
+      input.decision === "APPROVE"
+        ? "Phúc khảo đã hoàn tất và điểm đã được cập nhật"
+        : "Yêu cầu phúc khảo không được chấp thuận",
     entityType: "EXAM_ATTEMPT",
     entityId: request.attemptId,
     createdAt: now(),
