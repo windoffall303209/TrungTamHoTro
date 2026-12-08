@@ -82,6 +82,54 @@ const QUOTA_PRESETS = [
   },
 ] as const;
 
+const MATERIAL_QUOTA_PRESETS = [
+  {
+    id: "material-compact",
+    label: "Tiết kiệm",
+    perItem: 10,
+    perDay: 30,
+    note: "Phù hợp tra cứu ngắn các tài liệu tóm tắt.",
+  },
+  {
+    id: "material-balanced",
+    label: "Tiêu chuẩn",
+    perItem: 15,
+    perDay: 50,
+    note: "Cân bằng giữa tự học tài liệu và kiểm soát chi phí AI.",
+  },
+  {
+    id: "material-deep",
+    label: "Nghiên cứu sâu",
+    perItem: 30,
+    perDay: 120,
+    note: "Phù hợp giáo trình dài, tài liệu chuyên đề nhiều trang.",
+  },
+] as const;
+
+const LECTURE_QUOTA_PRESETS = [
+  {
+    id: "lecture-compact",
+    label: "Tiết kiệm",
+    perItem: 10,
+    perDay: 30,
+    note: "Phù hợp bài giảng ngắn hoặc tóm tắt nhanh.",
+  },
+  {
+    id: "lecture-balanced",
+    label: "Tiêu chuẩn",
+    perItem: 15,
+    perDay: 50,
+    note: "Cân bằng giữa hỏi đáp video/slide và chi phí xử lý đa phương thức.",
+  },
+  {
+    id: "lecture-deep",
+    label: "Ôn luyện sâu",
+    perItem: 30,
+    perDay: 120,
+    note: "Phù hợp bài giảng video dài, slide nhiều nội dung cần đào sâu.",
+  },
+] as const;
+
 /** Khởi tạo danh sách dòng nhập API key từ cấu hình nhà cung cấp hiện tại. */
 function buildInitialKeyDrafts(target: AiProvider | null): ApiKeyDraftRow[] {
   if (target?.apiKeySlots && target.apiKeySlots.length > 0) {
@@ -184,7 +232,7 @@ export function AiAdminWorkspace({
           {
             value: "routing",
             label: "Phân công tác vụ & Quét đề",
-            count: 6,
+            count: 7,
           },
           {
             value: "quota",
@@ -320,94 +368,98 @@ export function AiAdminWorkspace({
 
       {activeTab === "quota" ? (
         <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 md:p-6 shadow-2xs space-y-6">
-          <div className="max-w-2xl">
-            <h3 className="font-heading text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
-              Hạn mức hỏi đáp AI khi làm bài
-            </h3>
-          </div>
-
           {settings ? (
-            <div className="space-y-5">
-              <div className="space-y-2">
-                <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Mức thiết lập nhanh
-                </p>
-                <div className="grid gap-3 sm:grid-cols-3">
-                  {QUOTA_PRESETS.map((preset) => {
-                    const selected =
-                      settings.aiTutorMaxPerQuestion === preset.perQuestion &&
-                      settings.aiTutorMaxPerExam === preset.perExam;
-                    return (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        aria-pressed={selected}
-                        onClick={() =>
-                          setSettings({
-                            ...settings,
-                            aiTutorMaxPerQuestion: preset.perQuestion,
-                            aiTutorMaxPerExam: preset.perExam,
-                          })
-                        }
-                        className={`rounded-xl border p-3.5 text-left transition-colors cursor-pointer ${
-                          selected
-                            ? "border-sky-500 bg-sky-50/80 dark:bg-sky-950/40 ring-2 ring-sky-500/15"
-                            : "border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 hover:border-sky-300 dark:hover:border-sky-700"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                            {preset.label}
-                          </span>
-                          <span className="rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2 py-0.5 text-xs font-bold text-sky-700 dark:text-sky-300 tabular-nums">
-                            {preset.perQuestion} / {preset.perExam} lượt
-                          </span>
-                        </div>
-                        <p className="mt-1.5 text-xs leading-5 text-slate-500 dark:text-slate-400">
-                          {preset.note}
-                        </p>
-                      </button>
-                    );
-                  })}
+            <div className="space-y-8">
+              {/* 1. Hạn mức hỏi đáp AI khi làm bài */}
+              <div className="space-y-4">
+                <div className="max-w-2xl">
+                  <h3 className="font-heading text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
+                    Hạn mức hỏi đáp AI khi làm bài
+                  </h3>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    Áp dụng cho trợ giảng Socratic trên từng câu hỏi và toàn bộ đề kiểm tra của học viên.
+                  </p>
                 </div>
-              </div>
 
-              <div className="grid gap-4 sm:grid-cols-2 max-w-2xl">
-                <Field label="Số lượt hỏi tối đa / 1 câu (1–20)">
-                  <input
-                    aria-label="Số lượt hỏi tối đa mỗi câu"
-                    className={inputClass}
-                    min={1}
-                    max={20}
-                    type="number"
-                    value={settings.aiTutorMaxPerQuestion}
-                    onChange={(e) =>
-                      setSettings({
-                        ...settings,
-                        aiTutorMaxPerQuestion: Number(e.target.value),
-                      })
-                    }
-                  />
-                </Field>
-                <Field label="Số lượt hỏi tối đa / 1 đề (1–200)">
-                  <input
-                    aria-label="Số lượt hỏi tối đa mỗi đề"
-                    className={inputClass}
-                    min={1}
-                    max={200}
-                    type="number"
-                    value={settings.aiTutorMaxPerExam}
-                    onChange={(e) =>
-                      setSettings({
-                        ...settings,
-                        aiTutorMaxPerExam: Number(e.target.value),
-                      })
-                    }
-                  />
-                </Field>
-              </div>
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    Mức thiết lập nhanh
+                  </p>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    {QUOTA_PRESETS.map((preset) => {
+                      const selected =
+                        settings.aiTutorMaxPerQuestion === preset.perQuestion &&
+                        settings.aiTutorMaxPerExam === preset.perExam;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() =>
+                            setSettings({
+                              ...settings,
+                              aiTutorMaxPerQuestion: preset.perQuestion,
+                              aiTutorMaxPerExam: preset.perExam,
+                            })
+                          }
+                          className={`rounded-xl border p-3.5 text-left transition-colors cursor-pointer ${
+                            selected
+                              ? "border-sky-500 bg-sky-50/80 dark:bg-sky-950/40 ring-2 ring-sky-500/15"
+                              : "border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 hover:border-sky-300 dark:hover:border-sky-700"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                              {preset.label}
+                            </span>
+                            <span className="rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2 py-0.5 text-xs font-bold text-sky-700 dark:text-sky-300 tabular-nums">
+                              {preset.perQuestion} / {preset.perExam} lượt
+                            </span>
+                          </div>
+                          <p className="mt-1.5 text-xs leading-5 text-slate-500 dark:text-slate-400">
+                            {preset.note}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 dark:border-slate-800 pt-4">
+                <div className="grid gap-4 sm:grid-cols-2 max-w-2xl">
+                  <Field label="Số lượt hỏi tối đa / 1 câu (1–20)">
+                    <input
+                      aria-label="Số lượt hỏi tối đa mỗi câu"
+                      className={inputClass}
+                      min={1}
+                      max={20}
+                      type="number"
+                      value={settings.aiTutorMaxPerQuestion}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          aiTutorMaxPerQuestion: Number(e.target.value),
+                        })
+                      }
+                    />
+                  </Field>
+                  <Field label="Số lượt hỏi tối đa / 1 đề (1–200)">
+                    <input
+                      aria-label="Số lượt hỏi tối đa mỗi đề"
+                      className={inputClass}
+                      min={1}
+                      max={200}
+                      type="number"
+                      value={settings.aiTutorMaxPerExam}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          aiTutorMaxPerExam: Number(e.target.value),
+                        })
+                      }
+                    />
+                  </Field>
+                </div>
+
                 <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                   Tỷ lệ phân bổ hiện tại: tối đa{" "}
                   <strong className="text-slate-800 dark:text-slate-200">
@@ -421,6 +473,184 @@ export function AiAdminWorkspace({
                     câu hỏi
                   </strong>{" "}
                   trong đề có thể dùng kịch trần hạn mức riêng.
+                </p>
+              </div>
+
+              {/* 2. Hạn mức hỏi đáp AI tài liệu */}
+              <div className="space-y-4 border-t border-slate-100 dark:border-slate-800 pt-6">
+                <div className="max-w-2xl">
+                  <h3 className="font-heading text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
+                    Hạn mức hỏi đáp AI tài liệu
+                  </h3>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    Giới hạn lượt hỏi trên mỗi tài liệu (PDF, DOCX, ảnh, văn bản) và tổng lượt hỏi tài liệu trong ngày của mỗi người dùng.
+                  </p>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-3">
+                  {MATERIAL_QUOTA_PRESETS.map((preset) => {
+                    const selected =
+                      settings.aiMaterialQaMaxPerMaterial === preset.perItem &&
+                      settings.aiMaterialQaMaxPerDay === preset.perDay;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() =>
+                          setSettings({
+                            ...settings,
+                            aiMaterialQaMaxPerMaterial: preset.perItem,
+                            aiMaterialQaMaxPerDay: preset.perDay,
+                          })
+                        }
+                        className={`rounded-xl border p-3.5 text-left transition-colors cursor-pointer ${
+                          selected
+                            ? "border-sky-500 bg-sky-50/80 dark:bg-sky-950/40 ring-2 ring-sky-500/15"
+                            : "border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 hover:border-sky-300 dark:hover:border-sky-700"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                            {preset.label}
+                          </span>
+                          <span className="rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2 py-0.5 text-xs font-bold text-sky-700 dark:text-sky-300 tabular-nums">
+                            {preset.perItem} / {preset.perDay} lượt
+                          </span>
+                        </div>
+                        <p className="mt-1.5 text-xs leading-5 text-slate-500 dark:text-slate-400">
+                          {preset.note}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2 max-w-2xl">
+                  <Field label="Số lượt hỏi tối đa / 1 tài liệu (1–100)">
+                    <input
+                      aria-label="Số lượt hỏi tối đa mỗi tài liệu"
+                      className={inputClass}
+                      min={1}
+                      max={100}
+                      type="number"
+                      value={settings.aiMaterialQaMaxPerMaterial}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          aiMaterialQaMaxPerMaterial: Number(e.target.value),
+                        })
+                      }
+                    />
+                  </Field>
+                  <Field label="Số lượt hỏi tài liệu tối đa / ngày (1–500)">
+                    <input
+                      aria-label="Số lượt hỏi tài liệu tối đa mỗi ngày"
+                      className={inputClass}
+                      min={1}
+                      max={500}
+                      type="number"
+                      value={settings.aiMaterialQaMaxPerDay}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          aiMaterialQaMaxPerDay: Number(e.target.value),
+                        })
+                      }
+                    />
+                  </Field>
+                </div>
+              </div>
+
+              {/* 3. Hạn mức hỏi đáp AI bài giảng */}
+              <div className="space-y-4 border-t border-slate-100 dark:border-slate-800 pt-6">
+                <div className="max-w-2xl">
+                  <h3 className="font-heading text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
+                    Hạn mức hỏi đáp AI bài giảng
+                  </h3>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    Giới hạn lượt hỏi trên mỗi bài giảng (YouTube, slide PowerPoint, video/âm thanh) và tổng lượt hỏi bài giảng trong ngày của mỗi người dùng.
+                  </p>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-3">
+                  {LECTURE_QUOTA_PRESETS.map((preset) => {
+                    const selected =
+                      settings.aiLectureQaMaxPerLecture === preset.perItem &&
+                      settings.aiLectureQaMaxPerDay === preset.perDay;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() =>
+                          setSettings({
+                            ...settings,
+                            aiLectureQaMaxPerLecture: preset.perItem,
+                            aiLectureQaMaxPerDay: preset.perDay,
+                          })
+                        }
+                        className={`rounded-xl border p-3.5 text-left transition-colors cursor-pointer ${
+                          selected
+                            ? "border-sky-500 bg-sky-50/80 dark:bg-sky-950/40 ring-2 ring-sky-500/15"
+                            : "border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 hover:border-sky-300 dark:hover:border-sky-700"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                            {preset.label}
+                          </span>
+                          <span className="rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2 py-0.5 text-xs font-bold text-sky-700 dark:text-sky-300 tabular-nums">
+                            {preset.perItem} / {preset.perDay} lượt
+                          </span>
+                        </div>
+                        <p className="mt-1.5 text-xs leading-5 text-slate-500 dark:text-slate-400">
+                          {preset.note}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2 max-w-2xl">
+                  <Field label="Số lượt hỏi tối đa / 1 bài giảng (1–100)">
+                    <input
+                      aria-label="Số lượt hỏi tối đa mỗi bài giảng"
+                      className={inputClass}
+                      min={1}
+                      max={100}
+                      type="number"
+                      value={settings.aiLectureQaMaxPerLecture}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          aiLectureQaMaxPerLecture: Number(e.target.value),
+                        })
+                      }
+                    />
+                  </Field>
+                  <Field label="Số lượt hỏi bài giảng tối đa / ngày (1–500)">
+                    <input
+                      aria-label="Số lượt hỏi bài giảng tối đa mỗi ngày"
+                      className={inputClass}
+                      min={1}
+                      max={500}
+                      type="number"
+                      value={settings.aiLectureQaMaxPerDay}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          aiLectureQaMaxPerDay: Number(e.target.value),
+                        })
+                      }
+                    />
+                  </Field>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 dark:border-slate-800 pt-4">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Các hạn mức được áp dụng đồng thời ở giao diện người học và xác thực bắt buộc tại máy chủ.
                 </p>
                 <Button
                   disabled={saving}

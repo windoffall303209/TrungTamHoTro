@@ -105,7 +105,7 @@ function DocumentRichViewerContent({
   submissionId,
   attachment,
   material,
-  heightClass = "h-[68dvh]",
+  heightClass = "h-[78dvh] min-h-[640px]",
   resourceId,
 }: DocumentRichViewerProps & { resourceId: string }) {
   const { session, notify } = useApp();
@@ -262,7 +262,10 @@ function DocumentRichViewerContent({
   };
 
   const loading = previewType !== "unsupported" && !error && !blobPreview && !docPreview;
-  const effectiveHeight = fullscreen ? "h-[calc(100dvh-10rem)]" : heightClass;
+  // Không đặt flex-1 ở chế độ thường vì flex-basis: 0% làm khung xem thu gọn còn ~150px khi cha cao auto.
+  const viewerAreaClass = fullscreen
+    ? "flex-1 min-h-0 h-[calc(100dvh-10rem)] overflow-auto bg-slate-100/70 dark:bg-slate-950/60"
+    : `flex-none overflow-auto bg-slate-100/70 dark:bg-slate-950/60 ${heightClass}`;
 
   return (
     <div
@@ -274,9 +277,9 @@ function DocumentRichViewerContent({
     >
       {/* Thanh công cụ thao tác tài liệu */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/95 px-3.5 py-2.5 text-xs">
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           <FileText size={15} className="text-sky-600 dark:text-sky-400 shrink-0" />
-          <span className="font-bold text-slate-900 dark:text-slate-100 truncate max-w-[220px] sm:max-w-xs" title={fileName}>
+          <span className="font-bold text-slate-900 dark:text-slate-100 truncate max-w-[220px] sm:max-w-md lg:max-w-lg" title={fileName}>
             {fileName}
           </span>
           {fileSizeBytes > 0 && (
@@ -421,7 +424,7 @@ function DocumentRichViewerContent({
       </div>
 
       {/* Vùng hiển thị nội dung tài liệu */}
-      <div className={`flex-1 overflow-auto bg-slate-100/70 dark:bg-slate-950/60 ${effectiveHeight}`}>
+      <div className={viewerAreaClass}>
         {loading ? (
           <div className="flex h-full items-center justify-center p-8 text-sm font-medium text-slate-500" role="status">
             Đang tải bản xem trước tài liệu...
@@ -457,7 +460,7 @@ function DocumentRichViewerContent({
           <iframe
             title={fileName}
             src={blobPreview.url}
-            className="h-full w-full border-0 bg-white"
+            className="block h-full min-h-full w-full border-0 bg-white"
           />
         ) : docPreview && docPreview.kind !== "unsupported" ? (
           <div className="mx-auto max-w-4xl space-y-3 p-5 sm:p-8">

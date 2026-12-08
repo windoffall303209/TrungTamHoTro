@@ -17,6 +17,11 @@ import {
   Video,
 } from "lucide-react";
 import { ClassFolderEntry } from "@/features/class-detail/class-folder-entry";
+import {
+  ResourceSourceIcon,
+  detectResourceIconKind,
+  getResourceKindLabel,
+} from "@/shared/ui/resource-source-icon";
 import { filterClassResources, type LectureItem } from "../instructor-class-workspace.helpers";
 
 export interface InstructorLecturesTabProps {
@@ -208,15 +213,15 @@ export const InstructorLecturesTab = memo(function InstructorLecturesTab({
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0 flex-1 pr-3">
-                      <div className={`size-8 rounded-lg text-white font-bold text-xs uppercase flex items-center justify-center shrink-0 shadow-xs ${
-                        lec.fileType === "mp4"
-                          ? "bg-purple-600"
-                          : lec.fileType === "mp3"
-                            ? "bg-amber-600"
-                            : "bg-rose-600"
-                      }`}>
-                        {lec.fileType}
-                      </div>
+                      <ResourceSourceIcon
+                        platform={lec.platform}
+                        sourceUrl={lec.sourceUrl}
+                        youtubeId={lec.youtubeId}
+                        fileName={lec.fileName || lec.title}
+                        mimeType={lec.mimeType}
+                        fileType={lec.fileType}
+                        sizeClass="size-9"
+                      />
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-center gap-2">
                           <strong className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 block truncate">
@@ -264,6 +269,29 @@ export const InstructorLecturesTab = memo(function InstructorLecturesTab({
                 <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug">
                   {activeLectureItem.title}
                 </h4>
+                <div className="inline-flex items-center gap-1.5 pt-0.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  <ResourceSourceIcon
+                    platform={activeLectureItem.platform}
+                    sourceUrl={activeLectureItem.sourceUrl}
+                    youtubeId={activeLectureItem.youtubeId}
+                    fileName={activeLectureItem.fileName || activeLectureItem.title}
+                    mimeType={activeLectureItem.mimeType}
+                    fileType={activeLectureItem.fileType}
+                    sizeClass="size-5"
+                  />
+                  <span>
+                    {getResourceKindLabel(
+                      detectResourceIconKind({
+                        platform: activeLectureItem.platform,
+                        sourceUrl: activeLectureItem.sourceUrl,
+                        youtubeId: activeLectureItem.youtubeId,
+                        fileName: activeLectureItem.fileName || activeLectureItem.title,
+                        mimeType: activeLectureItem.mimeType,
+                        fileType: activeLectureItem.fileType,
+                      }),
+                    )}
+                  </span>
+                </div>
               </div>
 
               <div className="space-y-2 text-xs text-slate-600 dark:text-slate-400 py-2 border-t border-b border-slate-200/60 dark:border-slate-800/60">

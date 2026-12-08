@@ -35,6 +35,8 @@ import { UserAvatar } from "@/shared/ui/user-avatar";
 import { ClassFeedView } from "@/features/class-feed/class-feed-view";
 import { ClassSchedulePanel } from "@/features/class-detail/class-schedule-panel";
 import { ClassMaterialRow } from "@/features/class-detail/class-material-row";
+import { MaterialViewerPage, type MaterialViewerItem } from "@/features/materials/material-viewer-page";
+import { ResourceSourceIcon } from "@/shared/ui/resource-source-icon";
 import { activeLocale } from "@/i18n/runtime";
 import { hasPermission } from "@/lib/access-control";
 import { useI18n } from "@/providers/i18n-provider";
@@ -257,9 +259,12 @@ export function ManagerClassWorkspace({
   const [selectedMaterialFolder, setSelectedMaterialFolder] = useState<string>("__ALL__");
   const [materialSearch, setMaterialSearch] = useState("");
   const [selectedMaterialId, setSelectedMaterialId] = useState<string>("");
+  const [selectedMaterialForPageId, setSelectedMaterialForPageId] = useState<string | null>(null);
+  const [materialPageFolder, setMaterialPageFolder] = useState<string>("__ALL__");
 
   // Đồng bộ lại khi prop item thay đổi
   useEffect(() => {
+    setSelectedMaterialForPageId(null);
     setCurrentClass(item);
     setSettingsForm({
       name: item.name,
@@ -562,6 +567,30 @@ export function ManagerClassWorkspace({
     { id: "lectures", label: "Bài giảng", icon: Video },
   ];
 
+  const managerVisibleMaterials = classMaterials
+    .filter((material) => !isLectureMaterial(material) && material.visibility !== "HIDDEN")
+    .map((material): MaterialViewerItem => {
+      const display = toMaterialDisplayItem(material);
+      return {
+        id: display.id,
+        title: display.title,
+        fileType: display.fileType,
+        mimeType: material.mimeType,
+        sizeBytes: material.sizeBytes,
+        size: display.size,
+        uploadedAt: display.uploadedAt,
+        folder: display.folder,
+        visibility: display.visibility,
+        authorName: primaryInstructor?.displayName || material.ownerId || "Giảng viên phụ trách",
+      };
+    });
+  const activeManagerViewerMaterial = selectedMaterialForPageId
+    ? (managerVisibleMaterials.find((entry) => entry.id === selectedMaterialForPageId) ?? null)
+    : null;
+  const managerViewerFolders = Array.from(
+    new Set(managerVisibleMaterials.map((entry) => entry.folder || "Tài liệu chung")),
+  ).sort((a, b) => a.localeCompare(b, "vi"));
+
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8 py-5">
       {/* ========================================================= */}
@@ -641,6 +670,58 @@ export function ManagerClassWorkspace({
         </div>
       </div>
 
+      {activeManagerViewerMaterial ? (
+        <MaterialViewerPage
+          material={activeManagerViewerMaterial}
+          materials={managerVisibleMaterials}
+          folders={managerViewerFolders}
+          selectedFolder={materialPageFolder}
+          onSelectFolder={setMaterialPageFolder}
+          onSelectMaterial={(next) => setSelectedMaterialForPageId(next.id)}
+          onBack={() => setSelectedMaterialForPageId(null)}
+          backLabel="Quay lại tài liệu"
+          allFolderLabel="Tất cả tài liệu"
+          showVisibilityStatus={true}
+          onDownload={(target) => void handleDownloadMaterial(target.id, target.visibility ?? "PUBLISHED")}
+          classContext={{
+            name: currentClass.name,
+            code: currentClass.code,
+            shareUrl:
+              typeof window !== "undefined"
+                ? `${window.location.origin}/classes/${currentClass.id}`
+                : `/classes/${currentClass.id}`,
+            onCopyShareLink: handleCopyLink,
+            customSidebarNav: (
+              <nav className="space-y-1 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 px-2 py-1">
+                  Phân hệ quản trị
+                </p>
+                {navMenuItems.map(({ id, label, icon: Icon }) => {
+                  const isActive = id === "materials";
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedMaterialForPageId(null);
+                        setActiveTab(id);
+                      }}
+                      className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
+                        isActive
+                          ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60 shadow-2xs"
+                          : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                      }`}
+                    >
+                      <Icon size={15} className={isActive ? "text-blue-600 dark:text-blue-400" : "text-slate-400"} />
+                      <span className="truncate">{label}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+            ),
+          }}
+        />
+      ) : (
       <div className="flex flex-col lg:flex-row gap-5 items-start">
         {/* ========================================================= */}
         {/* CỘT 1: THANH DỌC ĐIỀU HƯỚNG VÀ CÀI ĐẶT LỚP Ở FOOTER (280px) */}
@@ -1293,11 +1374,20 @@ export function ManagerClassWorkspace({
                             <ClassMaterialRow
                               key={mat.id}
                               fileType={mat.fileType}
+                              mimeType={classMaterials.find((entry) => entry.id === mat.id)?.mimeType}
                               title={mat.title}
                               size={mat.size}
                               uploadedAt={mat.uploadedAt}
                               selected={isSelected}
                               onSelect={() => setSelectedMaterialId(mat.id)}
+                              onDoubleClick={() => {
+                                if (mat.visibility === "HIDDEN") {
+                                  notify("Tài liệu đang ở trạng thái đã ẩn nên quản trị viên không thể xem hoặc tải xuống.", "error");
+                                  return;
+                                }
+                                setMaterialPageFolder(selectedMaterialFolder);
+                                setSelectedMaterialForPageId(mat.id);
+                              }}
                               trailing={
                                 mat.visibility === "HIDDEN" ? (
                                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 text-[10px] font-bold">
@@ -1390,7 +1480,10 @@ export function ManagerClassWorkspace({
                           <button
                             type="button"
                             disabled={activeMat.visibility === "HIDDEN"}
-                            onClick={() => void handlePreviewMaterial(activeMat.id, activeMat.title, activeMat.visibility)}
+                            onClick={() => {
+                              setMaterialPageFolder(selectedMaterialFolder);
+                              setSelectedMaterialForPageId(activeMat.id);
+                            }}
                             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900 text-blue-600 dark:text-blue-400 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                           >
                             <Eye size={13} />
@@ -1436,6 +1529,9 @@ export function ManagerClassWorkspace({
                   title: lec.title,
                   folder: lec.folder?.trim() || "Chuyên đề chung",
                   fileType: lec.fileType || (lec.sourceType === "LINK" ? "link" : "mp4"),
+                  mimeType: material.mimeType,
+                  platform: lec.platform,
+                  youtubeId: lec.youtubeId,
                   teacher: lec.teacher || primaryInstructor?.displayName || "Giảng viên phụ trách",
                   uploadedAt: uploadedAtLabel,
                   visibility: lec.visibility,
@@ -1503,9 +1599,15 @@ export function ManagerClassWorkspace({
                               }`}
                             >
                               <div className="flex items-center gap-3 min-w-0 flex-1 pr-3">
-                                <div className="size-8 rounded-lg bg-purple-600 text-white font-bold text-xs uppercase flex items-center justify-center shrink-0 shadow-xs">
-                                  {lec.fileType}
-                                </div>
+                                <ResourceSourceIcon
+                                  platform={lec.platform}
+                                  sourceUrl={lec.sourceUrl}
+                                  youtubeId={lec.youtubeId}
+                                  fileName={lec.title}
+                                  mimeType={lec.mimeType}
+                                  fileType={lec.fileType}
+                                  sizeClass="size-9"
+                                />
                                 <div className="min-w-0 flex-1 space-y-1">
                                   <strong className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 block truncate">
                                     {lec.title}
@@ -1624,6 +1726,7 @@ export function ManagerClassWorkspace({
           })()}
         </main>
       </div>
+      )}
 
       {/* ========================================================= */}
       {/* MODAL CÀI ĐẶT LỚP HỌC (Góc trái footer kích hoạt)          */}

@@ -72,6 +72,7 @@ export class AiDocumentAnswerStore {
     const db = this.database();
     const baseWhere: Prisma.AiDocumentAnswerWhereInput = {
       ownerId: scope.ownerId,
+      entryKind: "DIRECT_ANSWER",
       materialId: scope.materialId,
       sourceVersion: scope.version,
       question: { not: null },

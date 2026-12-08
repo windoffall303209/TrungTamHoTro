@@ -49,6 +49,10 @@ const sampleSettings: Settings = {
   learnerEmailNotificationsEnabled: false,
   aiTutorMaxPerQuestion: 3,
   aiTutorMaxPerExam: 15,
+  aiMaterialQaMaxPerMaterial: 15,
+  aiMaterialQaMaxPerDay: 50,
+  aiLectureQaMaxPerLecture: 15,
+  aiLectureQaMaxPerDay: 50,
   version: 2,
   updatedBy: "admin",
   updatedAt: "2026-11-28T10:00:00.000Z",
@@ -269,5 +273,46 @@ describe("AiAdminWorkspace 4-icon launcher & multi-API-key detail view", () => {
     expect(screen.getByRole("heading", { level: 1, name: "AI và quét đề" })).toBeInTheDocument();
     fireEvent.click(backBtn);
     expect(push).toHaveBeenCalledWith("/admin/settings");
+  });
+
+  it("hiển thị đủ 7 tác vụ định tuyến và cho phép cấu hình hạn mức hỏi đáp bài tập, tài liệu và bài giảng", () => {
+    const saveAiTutorQuota = vi.fn().mockResolvedValue(undefined);
+    const setSettings = vi.fn();
+    render(
+      <AiAdminWorkspace
+        settings={sampleSettings}
+        setSettings={setSettings}
+        aiProviders={sampleProviders}
+        modelCatalog={sampleCatalog}
+        saving={false}
+        saveAiTutorQuota={saveAiTutorQuota}
+        testAiProvider={vi.fn().mockResolvedValue(undefined)}
+        removeAiProvider={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    expect(screen.getByRole("tab", { name: /Phân công tác vụ & Quét đề/ })).toHaveTextContent("7");
+    fireEvent.click(screen.getByRole("tab", { name: "Hạn mức hỏi đáp AI" }));
+
+    expect(screen.getByRole("heading", { name: "Hạn mức hỏi đáp AI khi làm bài" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Hạn mức hỏi đáp AI tài liệu" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Hạn mức hỏi đáp AI bài giảng" })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Số lượt hỏi tối đa mỗi tài liệu"), {
+      target: { value: "20" },
+    });
+    expect(setSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ aiMaterialQaMaxPerMaterial: 20 }),
+    );
+
+    fireEvent.change(screen.getByLabelText("Số lượt hỏi bài giảng tối đa mỗi ngày"), {
+      target: { value: "80" },
+    });
+    expect(setSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ aiLectureQaMaxPerDay: 80 }),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Lưu hạn mức hỏi đáp" }));
+    expect(saveAiTutorQuota).toHaveBeenCalledOnce();
   });
 });

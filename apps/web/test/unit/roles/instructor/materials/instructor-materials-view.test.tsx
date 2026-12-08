@@ -25,6 +25,7 @@ const { mockApiRequest, mockLoadMaterialSummary, mockSearchMaterialsPage, mockNo
 }));
 
 vi.mock("@/lib/api-client", () => ({
+  publicApiUrl: (path: string) => path,
   apiRequest: mockApiRequest,
   downloadApiFile: vi.fn(),
   previewApiFile: vi.fn(),
@@ -302,5 +303,48 @@ describe("InstructorMaterialsView", () => {
       }),
       expect.objectContaining({ roleCode: "INSTRUCTOR" }),
     );
+  });
+
+  it("mở trang xem tài liệu chuyên dụng cho DOCX thay vì modal chật hẹp và quay lại đúng thư mục", async () => {
+    materialsState = [
+      {
+        ...sampleMaterials[0]!,
+        id: "mat-docx",
+        name: "Giáo án chương 1.docx",
+        mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      },
+      sampleMaterials[0]!,
+    ];
+
+    const prevImpl = mockApiRequest.getMockImplementation();
+    mockApiRequest.mockImplementation(async (path: string, options?: RequestInit) => {
+      if (path === "/materials/mat-docx/preview-content") {
+        return {
+          kind: "html",
+          fileName: "Giáo án chương 1.docx",
+          mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          html: "<p>Nội dung giáo án hình học không gian</p>",
+          warnings: [],
+        };
+      }
+      return prevImpl ? prevImpl(path, options) : {};
+    });
+
+    render(<InstructorMaterialsView />);
+    await screen.findByText("Khối 10");
+    fireEvent.click(screen.getByRole("button", { name: /Khối 10/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Môn Toán/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Toán 10A/ }));
+    await screen.findByText("Tài liệu chung");
+    fireEvent.click(screen.getByRole("button", { name: /Tài liệu chung/ }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Giáo án chương 1.docx" }));
+
+    expect(screen.getByRole("button", { name: "Quay lại thư mục" })).toBeInTheDocument();
+    expect(await screen.findByText(/Nội dung giáo án hình học không gian/i)).toBeInTheDocument();
+    expect(screen.getByText("2 tài liệu")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Quay lại thư mục" }));
+    expect(await screen.findByText("Đề cương chương 1.pdf")).toBeInTheDocument();
   });
 });

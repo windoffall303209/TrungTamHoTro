@@ -82,6 +82,7 @@ export function QuestionAiTutorPanel({
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 
   const turns = tutorState?.threads[questionId] ?? [];
+  const lastTurnId = turns[turns.length - 1]?.id ?? null;
   const presets = tutorState?.presets.length ? tutorState.presets : PREVIEW_PRESETS;
   const maxPerQuestion = tutorState?.quota.maxPerQuestion ?? 3;
   const maxPerExam = tutorState?.quota.maxPerExam ?? 15;
@@ -98,12 +99,12 @@ export function QuestionAiTutorPanel({
     setAskError(null);
   }, [questionId]);
 
-  // Tự động cuộn khung hội thoại xuống lượt hướng dẫn mới nhất của câu hiện tại.
+  // Tự động cuộn khung hội thoại xuống lượt hướng dẫn và cụm gợi ý nối tiếp mới nhất của câu hiện tại.
   useEffect(() => {
     const node = scrollContainerRef.current;
     if (!node) return;
     node.scrollTop = node.scrollHeight;
-  }, [questionId, turns.length, asking]);
+  }, [questionId, turns.length, lastTurnId, asking]);
 
   if (!enabled) return null;
 
@@ -360,37 +361,101 @@ export function QuestionAiTutorPanel({
               </div>
             ) : (
               <div className="space-y-3 pt-1">
-                {turns.map((turn) => (
-                  <div key={turn.id} className="space-y-2">
-                    <div className="flex justify-end">
-                      <div className="max-w-[88%] rounded-2xl rounded-tr-sm bg-indigo-600 px-3 py-2 text-xs text-white shadow-2xs">
-                        <p className="whitespace-pre-wrap leading-relaxed">{turn.userPrompt}</p>
+                {turns.map((turn, turnIndex) => {
+                  const followUps = turn.followUpPresets ?? [];
+                  const isLatestTurn = turnIndex === turns.length - 1;
+                  return (
+                    <div key={turn.id} className="space-y-2">
+                      <div className="flex justify-end">
+                        <div className="max-w-[88%] rounded-2xl rounded-tr-sm bg-indigo-600 px-3 py-2 text-xs text-white shadow-2xs">
+                          <p className="whitespace-pre-wrap leading-relaxed">{turn.userPrompt}</p>
+                        </div>
                       </div>
-                    </div>
 
-                    <div className="flex items-start gap-2">
-                      <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-lg bg-indigo-100 text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300">
-                        <Bot size={13} />
-                      </span>
-                      <div className="min-w-0 flex-1 rounded-2xl rounded-tl-sm border border-slate-200 bg-slate-50/90 px-3 py-2.5 text-xs text-slate-800 dark:border-slate-800 dark:bg-slate-900/90 dark:text-slate-200">
-                        <div className="mb-1 flex items-center justify-between gap-2">
-                          <span className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                            Gia sư dẫn dắt
-                          </span>
-                          {turn.fromCache && (
-                            <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-100/80 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-                              <Zap size={10} />
-                              <span>Gợi ý tức thì</span>
-                            </span>
+                      <div className="flex items-start gap-2">
+                        <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-lg bg-indigo-100 text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300">
+                          <Bot size={13} />
+                        </span>
+                        <div className="min-w-0 flex-1 space-y-2">
+                          <div className="rounded-2xl rounded-tl-sm border border-slate-200 bg-slate-50/90 px-3 py-2.5 text-xs text-slate-800 dark:border-slate-800 dark:bg-slate-900/90 dark:text-slate-200">
+                            <div className="mb-1 flex items-center justify-between gap-2">
+                              <span className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                                Gia sư dẫn dắt
+                              </span>
+                              {turn.fromCache && (
+                                <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-100/80 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                                  <Zap size={10} />
+                                  <span>Gợi ý tức thì</span>
+                                </span>
+                              )}
+                            </div>
+                            <RichText className="text-xs leading-relaxed [&>p:first-child]:mt-0 [&>p:last-child]:mb-0">
+                              {turn.aiReply}
+                            </RichText>
+                          </div>
+
+                          {followUps.length > 0 && (
+                            <div
+                              aria-label="Gợi ý hỏi tiếp theo ngữ cảnh"
+                              className="rounded-xl border border-indigo-100/90 bg-indigo-50/35 px-2.5 py-2 dark:border-indigo-950/80 dark:bg-indigo-950/20"
+                            >
+                              <p className="mb-1.5 flex items-center gap-1 text-[10px] font-extrabold text-indigo-700 dark:text-indigo-300">
+                                <svg
+                                  aria-hidden="true"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth="2.25"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  className="size-3 shrink-0"
+                                >
+                                  <polyline points="15 10 20 15 15 20" />
+                                  <path d="M4 4v7a4 4 0 0 0 4 4h12" />
+                                </svg>
+                                <span>Gợi ý hỏi tiếp theo ngữ cảnh:</span>
+                              </p>
+                              <div className="flex flex-wrap gap-1.5">
+                                {followUps.map((followUp) => {
+                                  const alreadyUsed = turns.some((item) => item.presetKey === followUp.key);
+                                  const isPendingThis = asking && pendingPresetKey === followUp.key;
+                                  const disabled = asking || alreadyUsed || effectiveRemaining <= 0;
+                                  return (
+                                    <button
+                                      key={followUp.key}
+                                      type="button"
+                                      title={followUp.prompt}
+                                      disabled={disabled}
+                                      onClick={() => void sendInquiry({ presetKey: followUp.key })}
+                                      className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-left text-[11px] font-semibold transition-all ${
+                                        alreadyUsed
+                                          ? "border-emerald-200 bg-emerald-50/80 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
+                                          : disabled
+                                            ? "border-slate-200 bg-slate-50 text-slate-400 opacity-60 dark:border-slate-800 dark:bg-slate-900"
+                                            : isLatestTurn
+                                              ? "border-indigo-200 bg-white text-indigo-800 shadow-2xs hover:border-indigo-400 hover:bg-indigo-50 dark:border-indigo-800/80 dark:bg-slate-900 dark:text-indigo-200 dark:hover:border-indigo-600 cursor-pointer"
+                                              : "border-slate-200 bg-white/80 text-slate-700 hover:border-indigo-300 hover:text-indigo-800 dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-300 dark:hover:border-indigo-700 cursor-pointer"
+                                      }`}
+                                    >
+                                      {isPendingThis ? (
+                                        <LoaderCircle size={11} className="animate-spin shrink-0 text-indigo-600" />
+                                      ) : alreadyUsed ? (
+                                        <Check size={11} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+                                      ) : (
+                                        <Sparkles size={11} className="shrink-0 text-indigo-500 dark:text-indigo-400" />
+                                      )}
+                                      <span>{followUp.label}</span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
                           )}
                         </div>
-                        <RichText className="text-xs leading-relaxed [&>p:first-child]:mt-0 [&>p:last-child]:mb-0">
-                          {turn.aiReply}
-                        </RichText>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
 
                 {asking && (
                   <div className="flex items-center gap-2 rounded-xl border border-indigo-100 bg-indigo-50/50 px-3 py-2 text-xs text-indigo-700 dark:border-indigo-900/50 dark:bg-indigo-950/30 dark:text-indigo-300">

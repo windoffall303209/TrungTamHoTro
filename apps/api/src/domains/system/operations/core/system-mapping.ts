@@ -41,6 +41,46 @@ export function mapSettings(
     aiTutorMaxPerQuestion,
     Math.min(200, rawPerExam || fallback.aiTutorMaxPerExam),
   );
+  const rawMaterialPerItem = Math.trunc(
+    serviceContext.numberValue(
+      record.aiMaterialQaMaxPerMaterial,
+      fallback.aiMaterialQaMaxPerMaterial,
+    ),
+  );
+  const aiMaterialQaMaxPerMaterial = Math.max(
+    1,
+    Math.min(100, rawMaterialPerItem || fallback.aiMaterialQaMaxPerMaterial),
+  );
+  const rawMaterialPerDay = Math.trunc(
+    serviceContext.numberValue(
+      record.aiMaterialQaMaxPerDay,
+      fallback.aiMaterialQaMaxPerDay,
+    ),
+  );
+  const aiMaterialQaMaxPerDay = Math.max(
+    aiMaterialQaMaxPerMaterial,
+    Math.min(500, rawMaterialPerDay || fallback.aiMaterialQaMaxPerDay),
+  );
+  const rawLecturePerItem = Math.trunc(
+    serviceContext.numberValue(
+      record.aiLectureQaMaxPerLecture,
+      fallback.aiLectureQaMaxPerLecture,
+    ),
+  );
+  const aiLectureQaMaxPerLecture = Math.max(
+    1,
+    Math.min(100, rawLecturePerItem || fallback.aiLectureQaMaxPerLecture),
+  );
+  const rawLecturePerDay = Math.trunc(
+    serviceContext.numberValue(
+      record.aiLectureQaMaxPerDay,
+      fallback.aiLectureQaMaxPerDay,
+    ),
+  );
+  const aiLectureQaMaxPerDay = Math.max(
+    aiLectureQaMaxPerLecture,
+    Math.min(500, rawLecturePerDay || fallback.aiLectureQaMaxPerDay),
+  );
   return {
     centerName: serviceContext.stringValue(
       record.centerName,
@@ -76,6 +116,10 @@ export function mapSettings(
     ),
     aiTutorMaxPerQuestion,
     aiTutorMaxPerExam,
+    aiMaterialQaMaxPerMaterial,
+    aiMaterialQaMaxPerDay,
+    aiLectureQaMaxPerLecture,
+    aiLectureQaMaxPerDay,
     version,
     updatedBy,
     updatedAt: updatedAt.toISOString(),
