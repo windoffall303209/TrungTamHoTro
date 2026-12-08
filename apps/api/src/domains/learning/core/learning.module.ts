@@ -24,12 +24,13 @@ import { AiGradingAssistService } from "../ai/ai-grading-assist.service.js";
 import { AiGradingStoreService } from "../ai/ai-grading-store.service.js";
 import { AiGradingOperationsController, AiGradingOperationsService } from "../ai/ai-grading-operations.js";
 import { AiExamTutorService } from "../ai/ai-exam-tutor.service.js";
+import { AiMaterialTutorService } from "../ai/ai-material-tutor.service.js";
 
 @Module({
   imports: [SystemModule],
   controllers: [CourseController, ContentController, EngagementController, RealtimeController, AcademicController, ChatController, ClassFeedController, AiGradingOperationsController],
-  providers: [LearningRuntimeService, CourseClassService, ContentMaterialService, ExamAssessmentService, EngagementSupportService, LearningService, AcademicService, ExamAttemptReconciliationService, ChatService, ClassFeedService, AiGenerationRequestService, AiMaterialContextService, AiStudyDraftService, AiGradingAssistService, AiGradingStoreService, AiGradingOperationsService, AiExamTutorService],
-  exports: [LearningRuntimeService, CourseClassService, ContentMaterialService, ExamAssessmentService, EngagementSupportService, LearningService, AiExamTutorService],
+  providers: [LearningRuntimeService, CourseClassService, ContentMaterialService, ExamAssessmentService, EngagementSupportService, LearningService, AcademicService, ExamAttemptReconciliationService, ChatService, ClassFeedService, AiGenerationRequestService, AiMaterialContextService, AiMaterialTutorService, AiStudyDraftService, AiGradingAssistService, AiGradingStoreService, AiGradingOperationsService, AiExamTutorService],
+  exports: [LearningRuntimeService, CourseClassService, ContentMaterialService, ExamAssessmentService, EngagementSupportService, LearningService, AiExamTutorService, AiMaterialTutorService],
 })
 /** Tập hợp API khóa học, nội dung, tương tác, học vụ và tác vụ nền của miền đào tạo. */
 export class LearningModule {}

@@ -5,6 +5,7 @@ import type { LearningClass, Course, LearnerExamSummary, LearnerResult, LiveSess
 const mockRouterPush = vi.fn();
 const mockApiRequest = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api-client", () => ({
+  publicApiUrl: (path: string) => path,
   apiRequest: mockApiRequest,
   downloadApiFile: vi.fn(),
   previewApiFile: vi.fn(),
@@ -207,6 +208,7 @@ describe("LearnerClassWorkspace", () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it("hiển thị sidebar lớp học với thông tin lớp, giáo viên và 6 danh mục con", () => {
@@ -566,5 +568,45 @@ describe("LearnerClassWorkspace", () => {
     fireEvent.click(screen.getByText("Tải lại"));
     expect((await screen.findAllByText("Tài liệu đại số.pdf")).length).toBeGreaterThan(0);
     expect(screen.queryByText(/Không tải được 1 nguồn dữ liệu lớp học/)).not.toBeInTheDocument();
+  });
+
+  it("mở Trang chi tiết xem tài liệu 3 cột khi bấm Xem trước và giữ người học trong trang", async () => {
+    const openSpy = vi.spyOn(window, "open").mockReturnValue(null);
+    const defaultRequest = mockApiRequest.getMockImplementation();
+    mockApiRequest.mockImplementation(async (path: string, options?: unknown) => {
+      if (path.includes("/access?action=PREVIEW")) {
+        return { url: "/materials/material-1/download?preview=1" };
+      }
+      if (!defaultRequest) throw new Error(`Unexpected API request: ${path}`);
+      return defaultRequest(path, options);
+    });
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:learner-mat-preview");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        blob: async () => new Blob(["%PDF"], { type: "application/pdf" }),
+      }),
+    );
+
+    renderWorkspace();
+    fireEvent.click(screen.getByText("Tài liệu"));
+    expect((await screen.findAllByText("Tài liệu đại số.pdf")).length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "Xem trước" }));
+
+    expect(screen.getByRole("button", { name: "Quay lại tài liệu" })).toBeInTheDocument();
+    expect(screen.getByText("Thư mục tài liệu")).toBeInTheDocument();
+    expect(openSpy).not.toHaveBeenCalled();
+
+    await waitFor(() => {
+      const iframe = document.querySelector('iframe[title="Tài liệu đại số.pdf"]');
+      expect(iframe).not.toBeNull();
+      expect(iframe).toHaveAttribute("src", "blob:learner-mat-preview");
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Quay lại tài liệu" }));
+    expect(screen.getByPlaceholderText("Tìm kiếm tài liệu...")).toBeInTheDocument();
   });
 });

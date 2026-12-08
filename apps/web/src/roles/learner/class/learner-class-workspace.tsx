@@ -10,6 +10,20 @@ import { canLearnerJoinSession } from "@/features/class-detail/live-session-util
 import { LectureSidebarNavigation } from "@/features/class-detail/lecture-sidebar-navigation";
 import { ClassFolderEntry } from "@/features/class-detail/class-folder-entry";
 import { ClassMaterialRow } from "@/features/class-detail/class-material-row";
+import { LectureRightSidebar } from "@/features/materials/lecture-right-sidebar";
+import { isMaterialAiQaSupported } from "@/features/materials/material-ai-tutor-panel";
+import {
+  MaterialViewerPage,
+  resolveMaterialMimeType,
+  type MaterialViewerItem,
+} from "@/features/materials/material-viewer-page";
+import {
+  ResourceSourceIcon,
+  detectResourceIconKind,
+  getResourceKindLabel,
+  getResourceShortBadge,
+  resolveShortMaterialFormat,
+} from "@/shared/ui/resource-source-icon";
 import {
   ArrowLeft,
   Calendar,
@@ -51,7 +65,12 @@ import type {
 import { apiRequest, downloadApiFile, previewApiFile } from "@/lib/api-client";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { isMaterialForClass, loadClassMaterials } from "@/lib/materials";
-import { getLectureEmbedUrl, getLectureSourceUrl, getLectureYoutubeId } from "@/lib/lecture-links";
+import {
+  detectLectureLinkPlatform,
+  getLectureEmbedUrl,
+  getLectureSourceUrl,
+  getLectureYoutubeId,
+} from "@/lib/lecture-links";
 import { useApp } from "@/providers/app-provider";
 import { useI18n } from "@/providers/i18n-provider";
 import { RichText } from "@/shared/ui/ui";
@@ -120,6 +139,9 @@ interface LectureItem {
   id: string;
   title: string;
   fileType: "mp4" | "mp3" | "pptx" | "pdf" | "other";
+  mimeType?: string;
+  sizeBytes?: number;
+  platform?: "YOUTUBE" | "FACEBOOK" | "DRIVE" | "DIRECT" | "INVALID";
   duration?: string;
   teacher: string;
   uploadedAt: string;
@@ -136,6 +158,8 @@ interface MaterialItem {
   id: string;
   title: string;
   fileType: string;
+  mimeType?: string;
+  sizeBytes?: number;
   size?: string;
   uploadedAt: string;
   folder?: string;
@@ -300,6 +324,13 @@ export function LearnerClassWorkspace({
     return () => window.removeEventListener("select-class-tab", handleExternalTabSelect);
   }, [handleSelectTab, item.id]);
 
+  // State trang xem chi tiết bài giảng và tài liệu độc lập (khai báo trước useEffect reset theo item.id)
+  const [selectedLectureForPage, setSelectedLectureForPage] = useState<LectureItem | null>(null);
+  const [lectureRightSidebarTab, setLectureRightSidebarTab] = useState<"playlist" | "ai">("playlist");
+  const [lecturePageFolder, setLecturePageFolder] = useState<string>("__ALL__");
+  const [selectedMaterialForPage, setSelectedMaterialForPage] = useState<MaterialItem | null>(null);
+  const [materialPageFolder, setMaterialPageFolder] = useState<string>("__ALL__");
+
   // Xóa dữ liệu theo lớp khi chuyển sang lớp khác để tránh hiển thị dữ liệu cũ giữa hai lớp.
   useEffect(() => {
     assignmentsLoadedClassRef.current = null;
@@ -311,6 +342,9 @@ export function LearnerClassWorkspace({
     setClassMaterials([]);
     setLearnerResults([]);
     setClassSessions([]);
+    setSelectedLectureForPage(null);
+    setLectureRightSidebarTab("playlist");
+    setSelectedMaterialForPage(null);
     setDataLoadError(null);
   }, [item.id]);
 
@@ -459,15 +493,11 @@ export function LearnerClassWorkspace({
     attempt: AttemptRecord;
   } | null>(null);
 
-  // State trang xem chi tiết bài giảng độc lập (3 cột theo ảnh minh họa)
-  const [selectedLectureForPage, setSelectedLectureForPage] = useState<LectureItem | null>(null);
-
   // Chỉ nạp danh sách đề thi/bài tập khi bài giảng đang mở thực sự có đính kèm bài tập/đề thi.
   useEffect(() => {
     if (!selectedLectureForPage?.attachedExamId && !selectedLectureForPage?.attachedExamTitle) return;
     void loadAssignmentsTab();
   }, [selectedLectureForPage?.attachedExamId, selectedLectureForPage?.attachedExamTitle, loadAssignmentsTab]);
-  const [lecturePageFolder, setLecturePageFolder] = useState<string>("__ALL__");
 
   // State thông báo toast hiện đại (thay thế hoàn toàn alert popup của trình duyệt)
   const [toast, setToast] = useState<{
@@ -766,6 +796,9 @@ export function LearnerClassWorkspace({
           id: mat.id,
           title: mat.name,
           fileType,
+          mimeType: mat.mimeType,
+          sizeBytes: mat.sizeBytes,
+          platform: sourceUrl ? detectLectureLinkPlatform(sourceUrl) : "DIRECT",
           teacher: teacherName,
           uploadedAt: mat.createdAt,
           folder: mat.folder || undefined,
@@ -795,25 +828,14 @@ export function LearnerClassWorkspace({
       const tags = Array.isArray(mat.tags) ? mat.tags : [];
       return !tags.some((tag) => /lecture|video|bài giảng/i.test(tag)) && !mime.startsWith("video/") && !mime.startsWith("audio/");
     }).map((mat) => {
-      const isPdf = (mat.mimeType || "").includes("pdf");
-      const isDoc =
-        (mat.mimeType || "").includes("word") ||
-        (mat.mimeType || "").includes("document");
-      const isXlsx =
-        (mat.mimeType || "").includes("sheet") ||
-        (mat.mimeType || "").includes("excel");
-      const fileType = isPdf
-        ? "pdf"
-        : isDoc
-          ? "doc"
-          : isXlsx
-            ? "xlsx"
-            : mat.name.split(".").at(-1)?.toLowerCase() || "file";
+      const fileType = resolveShortMaterialFormat(mat.name, mat.mimeType);
       const sizeMb = mat.sizeBytes / (1024 * 1024);
       return {
         id: mat.id,
         title: mat.name,
         fileType,
+        mimeType: mat.mimeType,
+        sizeBytes: mat.sizeBytes,
         size: sizeMb >= 1 ? `${sizeMb.toFixed(1)} MB` : `${Math.round(sizeMb * 1024)} KB`,
         uploadedAt: mat.createdAt,
         folder: mat.folder || undefined,
@@ -975,6 +997,35 @@ export function LearnerClassWorkspace({
       (selectedLectureForPage.attachedExamId && assignment.id === selectedLectureForPage.attachedExamId) ||
       (selectedLectureForPage.attachedExamTitle && assignment.title === selectedLectureForPage.attachedExamTitle),
     );
+    const resolvedLectureMime = resolveMaterialMimeType(
+      selectedLectureForPage.fileType,
+      selectedLectureForPage.mimeType ?? (selectedLectureForPage.sourceUrl ? "text/uri-list" : undefined),
+      selectedLectureForPage.title,
+    );
+    const canAskAiOnLecture = isMaterialAiQaSupported(
+      resolvedLectureMime,
+      selectedLectureForPage.title,
+      {
+        sourceUrl: selectedLectureForPage.sourceUrl,
+        youtubeId: selectedLectureForPage.youtubeId,
+      },
+    );
+    const lectureBadge = getResourceShortBadge(
+      detectResourceIconKind({
+        platform: selectedLectureForPage.platform,
+        sourceUrl: selectedLectureForPage.sourceUrl,
+        youtubeId: selectedLectureForPage.youtubeId,
+        fileName: selectedLectureForPage.title,
+        mimeType: selectedLectureForPage.mimeType,
+        fileType: selectedLectureForPage.fileType,
+      }),
+      selectedLectureForPage.title,
+      selectedLectureForPage.fileType,
+    );
+    const parsedLectureDate = new Date(selectedLectureForPage.uploadedAt);
+    const formattedLectureDate = Number.isNaN(parsedLectureDate.getTime())
+      ? selectedLectureForPage.uploadedAt
+      : parsedLectureDate.toLocaleDateString(locale);
 
     return (
       <div className="w-full px-5 sm:px-6 lg:px-8 py-5">
@@ -1043,18 +1094,55 @@ export function LearnerClassWorkspace({
           {/* CỘT 2: Ở GIỮA - BÀI GIẢNG, MÔ TẢ, BÀI TẬP & TÀI LIỆU ĐÍNH KÈM */}
           <main className="flex-1 min-w-0 space-y-4">
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-xs space-y-4">
-              {/* Header: Nút quay lại + Tên bài giảng + Ngày đăng (Không có thống kê đã xem/chưa xem) */}
+              {/* Header: Nút quay lại + Tên bài giảng (truncate ...) + Nút Hỏi đáp AI dạng icon-only */}
               <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 gap-3">
-                <button
-                  type="button"
-                  onClick={() => setSelectedLectureForPage(null)}
-                  className="inline-flex items-center gap-2 text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 hover:text-blue-600 transition-colors cursor-pointer min-w-0"
-                >
-                  <ArrowLeft size={18} className="shrink-0 text-slate-500" />
-                  <span className="truncate">{selectedLectureForPage.title}</span>
-                </button>
-                <div className="text-xs text-slate-400 shrink-0 font-medium">
-                  {selectedLectureForPage.uploadedAt}
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedLectureForPage(null)}
+                    title={selectedLectureForPage.title}
+                    className="inline-flex items-center gap-2 text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 hover:text-blue-600 transition-colors cursor-pointer min-w-0 max-w-full"
+                  >
+                    <ArrowLeft size={18} className="shrink-0 text-slate-500" />
+                    <span className="min-w-0 truncate">{selectedLectureForPage.title}</span>
+                  </button>
+                  <span
+                    className={`shrink-0 px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase ${lectureBadge.badgeClass}`}
+                  >
+                    {lectureBadge.label}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {canAskAiOnLecture && (
+                    <button
+                      type="button"
+                      aria-label="Hỏi đáp AI"
+                      aria-pressed={lectureRightSidebarTab === "ai"}
+                      title={lectureRightSidebarTab === "ai" ? "Đang mở Hỏi đáp AI" : "Hỏi đáp AI"}
+                      onClick={() =>
+                        setLectureRightSidebarTab((prev) => (prev === "ai" ? "playlist" : "ai"))
+                      }
+                      className={`inline-flex size-9 items-center justify-center rounded-xl shadow-xs transition-colors cursor-pointer ${
+                        lectureRightSidebarTab === "ai"
+                          ? "bg-indigo-600 text-white hover:bg-indigo-700"
+                          : "border border-indigo-200 dark:border-indigo-800/80 bg-indigo-50/70 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/70"
+                      }`}
+                    >
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="size-4 shrink-0"
+                      >
+                        <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
+                      </svg>
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -1087,6 +1175,18 @@ export function LearnerClassWorkspace({
                 </div>
               )}
 
+              {/* Thông tin tóm tắt ngày đăng & Bài tập đính kèm */}
+              {formattedLectureDate && (
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs text-slate-500 dark:text-slate-400">
+                  <span>
+                    Ngày đăng:{" "}
+                    <strong className="text-slate-900 dark:text-slate-100">
+                      {formattedLectureDate}
+                    </strong>
+                  </span>
+                </div>
+              )}
+
               {/* Phần Bài tập & Tài liệu đính kèm (chuẩn Ảnh 2 của người dùng) */}
               <div className="space-y-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
                 <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
@@ -1108,93 +1208,17 @@ export function LearnerClassWorkspace({
             </div>
           </main>
 
-          {/* CỘT 3: CỘT PHẢI - Ở TRÊN LÀ THƯ MỤC, Ở DƯỚI LÀ CÁC BÀI GIẢNG CỦA THƯ MỤC ĐÃ CHỌN */}
-          <aside className="w-full lg:w-80 shrink-0 space-y-4">
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-xs space-y-3">
-              {/* Bên trên: Thư mục */}
-              <div className="space-y-1.5 pb-3 border-b border-slate-100 dark:border-slate-800">
-                <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
-                  <Folder size={15} className="text-blue-600 fill-blue-500/20" />
-                  <span>Thư mục bài giảng</span>
-                </div>
-                <select
-                  value={lecturePageFolder}
-                  onChange={(e) => setLecturePageFolder(e.target.value)}
-                  className="w-full py-2 px-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer"
-                >
-                  <option value="__ALL__">Tất cả bài giảng</option>
-                  {lectureFolders.map((f) => (
-                    <option key={f} value={f}>
-                      {f}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Bên dưới: Các bài giảng của thư mục đã chọn (Playlist) */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
-                  <span className="font-bold text-slate-800 dark:text-slate-200 truncate">
-                    {lecturePageFolder === "__ALL__" ? "Tất cả bài giảng" : lecturePageFolder}
-                  </span>
-                  <span>{lecturePlaylist.length} bài giảng</span>
-                </div>
-
-                <div className="space-y-2 max-h-[520px] overflow-y-auto pr-0.5">
-                  {lecturePlaylist.map((lec) => {
-                    const isPlaying = lec.id === selectedLectureForPage.id;
-                    return (
-                      <div
-                        key={lec.id}
-                        onClick={() => setSelectedLectureForPage(lec)}
-                        className={`flex items-center gap-3 p-2.5 rounded-xl border transition-all cursor-pointer ${
-                          isPlaying
-                            ? "bg-blue-50/80 dark:bg-blue-950/40 border-blue-500 dark:border-blue-400 shadow-2xs"
-                            : "bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:border-blue-300 dark:hover:border-slate-700"
-                        }`}
-                      >
-                        {/* Thumbnail */}
-                        <div className="relative w-20 h-12 rounded-lg overflow-hidden bg-slate-900 shrink-0 border border-slate-200 dark:border-slate-800">
-                          {lec.youtubeId ? (
-                            <img
-                              src={`https://img.youtube.com/vi/${lec.youtubeId}/mqdefault.jpg`}
-                              alt={lec.title}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center bg-purple-900/60 text-purple-300">
-                              <Video size={16} />
-                            </div>
-                          )}
-                          {isPlaying && (
-                            <div className="absolute inset-0 bg-blue-600/40 grid place-items-center">
-                              <Play size={14} className="text-white fill-white animate-pulse" />
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Thông tin bài giảng */}
-                        <div className="min-w-0 flex-1 space-y-0.5">
-                          <strong
-                            className={`text-xs font-bold block truncate ${
-                              isPlaying
-                                ? "text-blue-700 dark:text-blue-400"
-                                : "text-slate-900 dark:text-slate-100"
-                            }`}
-                          >
-                            {lec.title}
-                          </strong>
-                          <p className="text-[10px] text-slate-400 truncate">
-                            {lec.fileType === "mp4" ? "Video bài giảng" : "Tài liệu học tập"}
-                          </p>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          </aside>
+          {/* CỘT 3: CỘT PHẢI - CHUYỂN ĐỔI DANH SÁCH BÀI GIẢNG & HỎI ĐÁP AI ĐA LƯỢT */}
+          <LectureRightSidebar
+            activeTab={lectureRightSidebarTab}
+            onChangeTab={setLectureRightSidebarTab}
+            activeLecture={selectedLectureForPage}
+            playlist={lecturePlaylist}
+            folders={lectureFolders}
+            selectedFolder={lecturePageFolder}
+            onSelectFolder={setLecturePageFolder}
+            onSelectLecture={setSelectedLectureForPage}
+          />
         </div>
 
         {/* MODAL LÀM BÀI KIỂM TRA TRONG TRANG BÀI GIẢNG */}
@@ -1203,6 +1227,67 @@ export function LearnerClassWorkspace({
         {/* THÔNG BÁO TOAST NỘI BỘ THAY THẾ TOÀN BỘ POPUP NATIVE */}
         {toastNotification}
       </div>
+    );
+  }
+
+  // TRANG CHI TIẾT XEM TÀI LIỆU (3 CỘT ĐỒNG BỘ TRANG BÀI GIẢNG)
+  if (selectedMaterialForPage) {
+    /** Chuyển item tài liệu của lớp học viên sang dữ liệu hiển thị cho trình xem. */
+    const toLearnerViewerItem = (mat: MaterialItem): MaterialViewerItem => ({
+      id: mat.id,
+      title: mat.title,
+      fileType: mat.fileType,
+      mimeType: mat.mimeType,
+      sizeBytes: mat.sizeBytes,
+      size: mat.size,
+      uploadedAt: new Date(mat.uploadedAt).toLocaleDateString(locale),
+      folder: mat.folder || "Tài liệu chung",
+      authorName: teacherName,
+      downloadsCount: mat.downloadsCount,
+    });
+    const viewerMaterials = materialsList.map(toLearnerViewerItem);
+    const activeViewerMaterial =
+      viewerMaterials.find((entry) => entry.id === selectedMaterialForPage.id) ??
+      toLearnerViewerItem(selectedMaterialForPage);
+
+    return (
+      <>
+        <MaterialViewerPage
+          material={activeViewerMaterial}
+          materials={viewerMaterials}
+          folders={materialFolders}
+          selectedFolder={materialPageFolder}
+          onSelectFolder={setMaterialPageFolder}
+          onSelectMaterial={(next) => {
+            const matched = materialsList.find((entry) => entry.id === next.id);
+            if (matched) setSelectedMaterialForPage(matched);
+          }}
+          onBack={() => setSelectedMaterialForPage(null)}
+          backLabel="Quay lại tài liệu"
+          allFolderLabel="Tất cả tài liệu"
+          onDownload={(target) => void downloadClassMaterial(target.id)}
+          classContext={{
+            name: item.name || item.code,
+            code: item.code,
+            shareUrl:
+              typeof window !== "undefined"
+                ? `${window.location.origin}/classes/${item.id}`
+                : `/classes/${item.id}`,
+            onCopyShareLink: async () => {
+              try {
+                await copyTextToClipboard(window.location.href);
+              } catch {
+                notify("Không thể sao chép liên kết lớp học.", "error");
+              }
+            },
+            onSelectTab: (tab) => {
+              setSelectedMaterialForPage(null);
+              handleSelectTab(tab);
+            },
+          }}
+        />
+        {toastNotification}
+      </>
     );
   }
 
@@ -1973,15 +2058,15 @@ export function LearnerClassWorkspace({
                             }`}
                           >
                             <div className="flex items-center gap-3 min-w-0 flex-1 pr-3">
-                              <div className={`size-8 rounded-lg text-white font-bold text-xs uppercase flex items-center justify-center shrink-0 shadow-xs ${
-                                lec.fileType === "mp4"
-                                  ? "bg-purple-600"
-                                  : lec.fileType === "mp3"
-                                    ? "bg-amber-600"
-                                    : "bg-rose-600"
-                              }`}>
-                                {lec.fileType}
-                              </div>
+                              <ResourceSourceIcon
+                                platform={lec.platform}
+                                sourceUrl={lec.sourceUrl}
+                                youtubeId={lec.youtubeId}
+                                fileName={lec.title}
+                                mimeType={lec.mimeType}
+                                fileType={lec.fileType}
+                                sizeClass="size-9"
+                              />
                               <div className="min-w-0 flex-1 space-y-1">
                                 <strong className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 block truncate">
                                   {lec.title}
@@ -2021,6 +2106,29 @@ export function LearnerClassWorkspace({
                         <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug">
                           {activeLectureItem.title}
                         </h4>
+                        <div className="inline-flex items-center gap-1.5 pt-0.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                          <ResourceSourceIcon
+                            platform={activeLectureItem.platform}
+                            sourceUrl={activeLectureItem.sourceUrl}
+                            youtubeId={activeLectureItem.youtubeId}
+                            fileName={activeLectureItem.title}
+                            mimeType={activeLectureItem.mimeType}
+                            fileType={activeLectureItem.fileType}
+                            sizeClass="size-5"
+                          />
+                          <span>
+                            {getResourceKindLabel(
+                              detectResourceIconKind({
+                                platform: activeLectureItem.platform,
+                                sourceUrl: activeLectureItem.sourceUrl,
+                                youtubeId: activeLectureItem.youtubeId,
+                                fileName: activeLectureItem.title,
+                                mimeType: activeLectureItem.mimeType,
+                                fileType: activeLectureItem.fileType,
+                              }),
+                            )}
+                          </span>
+                        </div>
                       </div>
 
 
@@ -2162,11 +2270,16 @@ export function LearnerClassWorkspace({
                           <ClassMaterialRow
                             key={mat.id}
                             fileType={mat.fileType}
+                            mimeType={mat.mimeType}
                             title={mat.title}
                             size={mat.size}
                             uploadedAt={new Date(mat.uploadedAt).toLocaleDateString(locale)}
                             selected={isSelected}
                             onSelect={() => setSelectedMaterialId(mat.id)}
+                            onDoubleClick={() => {
+                              setMaterialPageFolder(selectedMaterialFolder);
+                              setSelectedMaterialForPage(mat);
+                            }}
                             trailing={
                               mat.downloadsCount !== undefined ? (
                                 <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
@@ -2186,23 +2299,26 @@ export function LearnerClassWorkspace({
                   {activeMaterialItem ? (
                     <div className="space-y-4">
                       {/* Banner đen bo góc */}
-                      <div className="rounded-xl bg-slate-800 text-white py-2.5 px-4 flex items-center justify-center gap-2 shadow-sm">
-                        <FileText size={16} className="text-emerald-400" />
-                        <span className="text-sm font-bold">
+                      <div className="rounded-xl bg-slate-800 text-white py-2.5 px-4 flex items-center justify-center gap-2 shadow-sm min-w-0">
+                        <FileText size={16} className="text-emerald-400 shrink-0" />
+                        <span className="text-sm font-bold truncate">
                           {activeMaterialItem.fileType.toUpperCase()} · {activeMaterialItem.size}
                         </span>
                       </div>
 
-                      <div>
-                        <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                      <div className="min-w-0">
+                        <h4
+                          title={activeMaterialItem.title}
+                          className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate"
+                        >
                           {activeMaterialItem.title}
                         </h4>
                       </div>
 
                       <div className="space-y-2 text-xs">
-                        <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                          <span>Định dạng</span>
-                          <span className="font-semibold text-slate-900 dark:text-slate-100 uppercase">
+                        <div className="flex items-center justify-between gap-2 text-slate-600 dark:text-slate-300">
+                          <span className="shrink-0">Định dạng</span>
+                          <span className="font-semibold text-slate-900 dark:text-slate-100 uppercase truncate">
                             {activeMaterialItem.fileType}
                           </span>
                         </div>
@@ -2252,7 +2368,10 @@ export function LearnerClassWorkspace({
                       <div className="border-t border-slate-200 dark:border-slate-800 pt-3 flex items-center justify-between gap-2">
                         <button
                           type="button"
-                          onClick={() => previewClassMaterial(activeMaterialItem.id, activeMaterialItem.title)}
+                          onClick={() => {
+                            setMaterialPageFolder(selectedMaterialFolder);
+                            setSelectedMaterialForPage(activeMaterialItem);
+                          }}
                           className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900 text-blue-600 dark:text-blue-400 text-xs font-bold transition-colors cursor-pointer"
                         >
                           <Eye size={13} />

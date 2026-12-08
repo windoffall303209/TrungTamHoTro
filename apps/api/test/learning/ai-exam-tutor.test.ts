@@ -19,11 +19,14 @@ interface MockPresetCacheRow {
   id: string;
   questionId: string;
   contentHash: string;
+  parentCacheId: string | null;
   presetKey: string;
+  promptText: string | null;
   language: string;
   state: string;
   version: number;
   reply: string | null;
+  followUpPresets: unknown;
   model: string | null;
   leaseToken: string | null;
   leaseExpiresAt: Date | null;
@@ -36,6 +39,7 @@ interface MockTutorTurnRow {
   presetKey: string | null;
   userPrompt: string;
   aiReply: string;
+  followUpPresets: unknown;
   fromCache: boolean;
   model: string | null;
   createdAt: Date;
@@ -136,11 +140,24 @@ function createMockPrismaTutorHarness(): {
     aiTutorPresetCache: {
       findUnique: ({ where }: { where: { id: string } }): Promise<MockPresetCacheRow | null> =>
         Promise.resolve(structuredClone(presetCaches.get(where.id) ?? null)),
-      create: ({ data }: { data: Omit<MockPresetCacheRow, "reply" | "model"> }): Promise<MockPresetCacheRow> => {
+      create: ({
+        data,
+      }: {
+        data: Omit<MockPresetCacheRow, "reply" | "model" | "followUpPresets"> & {
+          followUpPresets?: unknown;
+        };
+      }): Promise<MockPresetCacheRow> => {
         if (presetCaches.has(data.id)) {
           return Promise.reject(Object.assign(new Error("Duplicate preset cache"), { code: "P2002" }));
         }
-        const created: MockPresetCacheRow = { ...structuredClone(data), reply: null, model: null };
+        const created: MockPresetCacheRow = {
+          ...structuredClone(data),
+          parentCacheId: data.parentCacheId ?? null,
+          promptText: data.promptText ?? null,
+          reply: null,
+          followUpPresets: Array.isArray(data.followUpPresets) ? structuredClone(data.followUpPresets) : null,
+          model: null,
+        };
         presetCaches.set(data.id, created);
         return Promise.resolve(structuredClone(created));
       },
@@ -155,10 +172,20 @@ function createMockPrismaTutorHarness(): {
         if (!current || current.version !== where.version) return Promise.resolve({ count: 0 });
         if (where.state && current.state !== where.state) return Promise.resolve({ count: 0 });
         if (where.leaseToken && current.leaseToken !== where.leaseToken) return Promise.resolve({ count: 0 });
+        const nextFollowUps =
+          "followUpPresets" in data
+            ? Array.isArray(data.followUpPresets)
+              ? structuredClone(data.followUpPresets)
+              : null
+            : current.followUpPresets;
         const next: MockPresetCacheRow = {
           ...current,
           state: typeof data.state === "string" ? data.state : current.state,
+          parentCacheId:
+            "parentCacheId" in data ? ((data.parentCacheId as string | null) ?? null) : current.parentCacheId,
+          promptText: "promptText" in data ? ((data.promptText as string | null) ?? null) : current.promptText,
           reply: "reply" in data ? (data.reply as string | null) : current.reply,
+          followUpPresets: nextFollowUps,
           model: "model" in data ? (data.model as string | null) : current.model,
           leaseToken: "leaseToken" in data ? (data.leaseToken as string | null) : current.leaseToken,
           leaseExpiresAt: "leaseExpiresAt" in data ? (data.leaseExpiresAt as Date | null) : current.leaseExpiresAt,
@@ -171,8 +198,23 @@ function createMockPrismaTutorHarness(): {
     examAttemptTutorTurn: {
       findMany: ({ where }: { where: { attemptId: string } }): Promise<MockTutorTurnRow[]> =>
         Promise.resolve(structuredClone(tutorTurns.filter((item) => item.attemptId === where.attemptId))),
-      create: ({ data }: { data: Omit<MockTutorTurnRow, "createdAt"> }): Promise<MockTutorTurnRow> => {
-        const row: MockTutorTurnRow = { ...structuredClone(data), createdAt: new Date() };
+      create: ({
+        data,
+      }: {
+        data: Omit<MockTutorTurnRow, "createdAt" | "followUpPresets"> & { followUpPresets?: unknown };
+      }): Promise<MockTutorTurnRow> => {
+        const row: MockTutorTurnRow = {
+          id: data.id,
+          attemptId: data.attemptId,
+          questionId: data.questionId,
+          presetKey: data.presetKey,
+          userPrompt: data.userPrompt,
+          aiReply: data.aiReply,
+          followUpPresets: Array.isArray(data.followUpPresets) ? structuredClone(data.followUpPresets) : null,
+          fromCache: data.fromCache,
+          model: data.model,
+          createdAt: new Date(),
+        };
         tutorTurns.push(row);
         return Promise.resolve(structuredClone(row));
       },
@@ -257,6 +299,20 @@ describe("Gia sư AI dẫn dắt theo câu hỏi (AiExamTutorService & SystemSer
     const guideSpy = vi.spyOn(aiProviders, "guideExamQuestion").mockImplementation((input) =>
       Promise.resolve({
         reply: `Hướng dẫn cho "${input.studentPrompt.slice(0, 24)}": Hãy phân tích bản chất từng phương thức HTTP.\n\n**Câu hỏi gợi mở:** Phương thức nào dùng để cập nhật một phần tài nguyên?`,
+        followUpOptions: [
+          {
+            label: "Phân biệt thay thế toàn bộ và một phần",
+            prompt: "Sự khác nhau cốt lõi giữa cập nhật toàn bộ bản ghi và cập nhật một phần trường dữ liệu là gì?",
+          },
+          {
+            label: "Tính chất lũy đẳng khi gọi lặp lại",
+            prompt: "Tính chất idempotent ảnh hưởng thế nào khi chọn phương thức cập nhật dữ liệu?",
+          },
+          {
+            label: "Cách kiểm tra payload gửi lên",
+            prompt: "Dựa vào cấu trúc body request trong đề bài, em nên nhận diện loại cập nhật ra sao?",
+          },
+        ],
         model: "gemini-2.5-flash",
       }),
     );
@@ -374,10 +430,26 @@ describe("Gia sư AI dẫn dắt theo câu hỏi (AiExamTutorService & SystemSer
     const guideSpy = vi
       .spyOn(aiProviders, "guideExamQuestion")
       .mockRejectedValueOnce(new ServiceUnavailableException("Provider tạm thời quá tải"))
-      .mockResolvedValueOnce({
-        reply: "Hãy phân tích tam thức thành nhân tử $(x - 2)(x - 3) = 0$.\n\n**Câu hỏi gợi mở:** Tích bằng 0 khi nào?",
-        model: "gemini-2.5-flash",
-      });
+      .mockImplementation((input) =>
+        Promise.resolve({
+          reply: `Gợi ý bậc ${input.history.length + 1}: Hãy phân tích tam thức $(x - 2)(x - 3) = 0$.\n\n**Câu hỏi gợi mở:** Tích bằng 0 khi nào?`,
+          followUpOptions: [
+            {
+              label: `Phân tích thừa số ở bậc ${input.history.length + 1}`,
+              prompt: `Ở bước ${input.history.length + 1}, làm sao tách hệ số -5x và +6 thành hai nhân tử?`,
+            },
+            {
+              label: `Kiểm tra điều kiện tích bằng 0 bậc ${input.history.length + 1}`,
+              prompt: `Sau bước ${input.history.length + 1}, khi $A \\cdot B = 0$ thì suy ra từng trường hợp thế nào?`,
+            },
+            {
+              label: `Thử lại nghiệm vào vế trái bậc ${input.history.length + 1}`,
+              prompt: `Ở bước ${input.history.length + 1}, cách thế ngược giá trị tìm được để tự kiểm tra dấu ra sao?`,
+            },
+          ],
+          model: "gemini-2.5-flash",
+        }),
+      );
 
     // Lần 1: Provider lỗi -> không trừ quota, bản ghi cache chuyển sang RETRY_AUTHORIZED để lần sau thử lại được.
     await expect(
@@ -400,7 +472,79 @@ describe("Gia sư AI dẫn dắt theo câu hỏi (AiExamTutorService & SystemSer
     });
     expect(turnB.turn.fromCache).toBe(true);
     expect(turnB.turn.aiReply).toBe(turnA.turn.aiReply);
+    expect(turnB.turn.followUpPresets).toHaveLength(3);
+    expect(turnB.turn.followUpPresets?.map((item) => item.key)).toEqual([
+      "FIRST_STEP.F1",
+      "FIRST_STEP.F2",
+      "FIRST_STEP.F3",
+    ]);
     expect(guideSpy).toHaveBeenCalledTimes(2);
+
+    // Lần 4 (Đa lượt nối tiếp): Học viên A bấm câu hỏi mẫu nối tiếp FIRST_STEP.F2 ở lượt 2 -> AI nhận đúng ngữ cảnh lượt 1 và lưu nhánh con vào DB.
+    const turnA2 = await tutor.askQuestionTutor("attempt-db-1", "q-db-math", "usr-learner-a", {
+      presetKey: "FIRST_STEP.F2",
+    });
+    expect(turnA2.turn.fromCache).toBe(false);
+    expect(turnA2.turn.presetKey).toBe("FIRST_STEP.F2");
+    expect(turnA2.turn.followUpPresets?.map((item) => item.key)).toEqual([
+      "FIRST_STEP.F2.F1",
+      "FIRST_STEP.F2.F2",
+      "FIRST_STEP.F2.F3",
+    ]);
+    expect(guideSpy).toHaveBeenCalledTimes(3);
+    expect(guideSpy.mock.calls[2]?.[0]).toMatchObject({
+      isPresetSharedCache: true,
+      history: [
+        {
+          userPrompt: turnA.turn.userPrompt,
+          aiReply: turnA.turn.aiReply,
+        },
+      ],
+    });
+
+    // Lần 5 (Đa lượt sâu bậc 3): Học viên A bấm tiếp FIRST_STEP.F2.F1 ở lượt 3 -> AI nhận chuỗi 2 lượt cha và lưu nhánh cháu vào DB.
+    const turnA3 = await tutor.askQuestionTutor("attempt-db-1", "q-db-math", "usr-learner-a", {
+      presetKey: "FIRST_STEP.F2.F1",
+    });
+    expect(turnA3.turn.fromCache).toBe(false);
+    expect(turnA3.turn.presetKey).toBe("FIRST_STEP.F2.F1");
+    expect(turnA3.turn.followUpPresets?.map((item) => item.key)).toEqual([
+      "FIRST_STEP.F2.F1.F1",
+      "FIRST_STEP.F2.F1.F2",
+      "FIRST_STEP.F2.F1.F3",
+    ]);
+    expect(guideSpy).toHaveBeenCalledTimes(4);
+    expect(guideSpy.mock.calls[3]?.[0]?.history).toHaveLength(2);
+
+    // Lần 6 & 7: Học viên B bấm theo đúng nhánh FIRST_STEP.F2 -> FIRST_STEP.F2.F1 -> trúng cache DB 100%, tốn 0 lượt gọi AI!
+    const turnB2 = await tutor.askQuestionTutor("attempt-db-2", "q-db-math", "usr-learner-b", {
+      presetKey: "FIRST_STEP.F2",
+    });
+    expect(turnB2.turn.fromCache).toBe(true);
+    expect(turnB2.turn.aiReply).toBe(turnA2.turn.aiReply);
+    expect(turnB2.turn.followUpPresets).toEqual(turnA2.turn.followUpPresets);
+
+    const turnB3 = await tutor.askQuestionTutor("attempt-db-2", "q-db-math", "usr-learner-b", {
+      presetKey: "FIRST_STEP.F2.F1",
+    });
+    expect(turnB3.turn.fromCache).toBe(true);
+    expect(turnB3.turn.aiReply).toBe(turnA3.turn.aiReply);
+    expect(turnB3.turn.followUpPresets).toEqual(turnA3.turn.followUpPresets);
+    expect(guideSpy).toHaveBeenCalledTimes(4);
+
+    // Tải lại trạng thái lượt làm bài từ DB vẫn khôi phục nguyên vẹn các nút lựa chọn mẫu nối tiếp ở từng lượt.
+    const reloadedStateB = await tutor.getAttemptTutorState("attempt-db-2", "usr-learner-b");
+    expect(reloadedStateB.threads["q-db-math"]).toHaveLength(3);
+    expect(reloadedStateB.threads["q-db-math"]?.[1]?.presetKey).toBe("FIRST_STEP.F2");
+    expect(reloadedStateB.threads["q-db-math"]?.[1]?.followUpPresets).toHaveLength(3);
+
+    // Chặn bấm nhánh con chưa có nút cha trong cache (ví dụ CONCEPT_HINT.F1 khi CONCEPT_HINT chưa từng được mở).
+    await system.updateSettings({ aiTutorMaxPerQuestion: 6, aiTutorMaxPerExam: 15 }, "usr-admin");
+    await expect(
+      tutor.askQuestionTutor("attempt-db-2", "q-db-math", "usr-learner-b", {
+        presetKey: "CONCEPT_HINT.F1",
+      }),
+    ).rejects.toThrow("Gợi ý mẫu trước đó chưa sẵn sàng");
   });
 
   it("chặn phản hồi AI làm lộ đáp án trực tiếp và tuyệt đối không gửi correctAnswers sang provider", async () => {
@@ -494,6 +638,50 @@ describe("Gia sư AI dẫn dắt theo câu hỏi (AiExamTutorService & SystemSer
     });
     expect(safeGuidance.reply).toContain("**Câu hỏi gợi mở:**");
     expect(safeGuidance.reply).not.toMatch(/Đáp án đúng là/i);
+    expect(safeGuidance.followUpOptions.length).toBeGreaterThanOrEqual(2);
+
+    // Chặn luôn trường hợp AI cài cắm lộ đáp án bên trong câu hỏi mẫu nối tiếp (followUpOptions).
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      guidingSteps: "Hãy xem phương thức nào chỉ gửi phần trường thay đổi.",
+                      followUpQuestion: "Em nhận ra sự khác biệt chưa?",
+                      followUpOptions: [
+                        {
+                          label: "Chọn phương án B ngay",
+                          prompt: "Có phải chọn phương án B là xong không?",
+                        },
+                      ],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+
+    await expect(
+      aiProviders.guideExamQuestion({
+        questionType: "SINGLE_CHOICE",
+        questionContent: "Phương thức HTTP nào cập nhật một phần tài nguyên?",
+        optionTexts: ["GET", "PATCH", "DELETE"],
+        history: [],
+        studentPrompt: "Gợi ý tiếp cho em.",
+        isPresetSharedCache: true,
+        language: "VI",
+      }),
+    ).rejects.toThrow(
+      "Phản hồi AI bị chặn để bảo đảm nguyên tắc không tiết lộ đáp án trực tiếp. Hãy đặt câu hỏi về cách làm bài.",
+    );
   });
 
   it("vẫn lấy được ngữ cảnh tạo đề AI cho lớp thiếu bản ghi courseVersion bằng cách kế thừa trực tiếp từ môn học", async () => {
@@ -579,6 +767,16 @@ describe("Gia sư AI dẫn dắt theo câu hỏi (AiExamTutorService & SystemSer
 
     const guideSpy = vi.spyOn(aiProviders, "guideExamQuestion").mockResolvedValue({
       reply: "Hãy xem xét tính bất biến của từng phương thức HTTP.\n\n**Câu hỏi gợi mở:** Phương thức nào an toàn khi gọi lặp lại?",
+      followUpOptions: [
+        {
+          label: "Ví dụ về phương thức an toàn",
+          prompt: "Cho em một tình huống minh họa về phương thức không làm thay đổi trạng thái máy chủ.",
+        },
+        {
+          label: "So sánh với phương thức ghi dữ liệu",
+          prompt: "Khi gửi cùng một yêu cầu hai lần liên tiếp thì điều gì xảy ra với trạng thái tài nguyên?",
+        },
+      ],
       model: "gemini-2.5-flash",
     });
 

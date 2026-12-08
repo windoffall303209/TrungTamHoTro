@@ -156,6 +156,10 @@ export function useSettingsModel() {
               settings.learnerEmailNotificationsEnabled,
             aiTutorMaxPerQuestion: settings.aiTutorMaxPerQuestion,
             aiTutorMaxPerExam: settings.aiTutorMaxPerExam,
+            aiMaterialQaMaxPerMaterial: settings.aiMaterialQaMaxPerMaterial,
+            aiMaterialQaMaxPerDay: settings.aiMaterialQaMaxPerDay,
+            aiLectureQaMaxPerLecture: settings.aiLectureQaMaxPerLecture,
+            aiLectureQaMaxPerDay: settings.aiLectureQaMaxPerDay,
           }),
         }),
       );
@@ -171,11 +175,15 @@ export function useSettingsModel() {
     }
   };
 
-  /** Kiểm tra và lưu riêng hạn mức hỏi đáp AI mỗi câu / mỗi đề ngay từ trang quản trị AI. */
+  /** Kiểm tra và lưu toàn bộ hạn mức hỏi đáp AI (bài tập, tài liệu và bài giảng) ngay từ trang quản trị AI. */
   const saveAiTutorQuota = async () => {
     if (!settings) return;
     const perQuestion = Math.trunc(Number(settings.aiTutorMaxPerQuestion));
     const perExam = Math.trunc(Number(settings.aiTutorMaxPerExam));
+    const perMaterial = Math.trunc(Number(settings.aiMaterialQaMaxPerMaterial));
+    const materialPerDay = Math.trunc(Number(settings.aiMaterialQaMaxPerDay));
+    const perLecture = Math.trunc(Number(settings.aiLectureQaMaxPerLecture));
+    const lecturePerDay = Math.trunc(Number(settings.aiLectureQaMaxPerDay));
     if (!Number.isInteger(perQuestion) || perQuestion < 1 || perQuestion > 20) {
       notify("Giới hạn hỏi AI mỗi câu phải từ 1 đến 20 lượt.", "error");
       return;
@@ -188,6 +196,36 @@ export function useSettingsModel() {
       notify("Giới hạn hỏi AI mỗi đề không được nhỏ hơn giới hạn của một câu hỏi.", "error");
       return;
     }
+    if (!Number.isInteger(perMaterial) || perMaterial < 1 || perMaterial > 100) {
+      notify("Giới hạn hỏi đáp AI mỗi tài liệu phải từ 1 đến 100 lượt.", "error");
+      return;
+    }
+    if (!Number.isInteger(materialPerDay) || materialPerDay < 1 || materialPerDay > 500) {
+      notify("Giới hạn hỏi đáp AI tài liệu mỗi ngày phải từ 1 đến 500 lượt.", "error");
+      return;
+    }
+    if (materialPerDay < perMaterial) {
+      notify(
+        "Giới hạn hỏi đáp AI tài liệu mỗi ngày không được nhỏ hơn giới hạn của một tài liệu.",
+        "error",
+      );
+      return;
+    }
+    if (!Number.isInteger(perLecture) || perLecture < 1 || perLecture > 100) {
+      notify("Giới hạn hỏi đáp AI mỗi bài giảng phải từ 1 đến 100 lượt.", "error");
+      return;
+    }
+    if (!Number.isInteger(lecturePerDay) || lecturePerDay < 1 || lecturePerDay > 500) {
+      notify("Giới hạn hỏi đáp AI bài giảng mỗi ngày phải từ 1 đến 500 lượt.", "error");
+      return;
+    }
+    if (lecturePerDay < perLecture) {
+      notify(
+        "Giới hạn hỏi đáp AI bài giảng mỗi ngày không được nhỏ hơn giới hạn của một bài giảng.",
+        "error",
+      );
+      return;
+    }
     setSaving(true);
     try {
       const updated = await apiRequest<Settings>("/system/settings", {
@@ -196,10 +234,14 @@ export function useSettingsModel() {
         body: JSON.stringify({
           aiTutorMaxPerQuestion: perQuestion,
           aiTutorMaxPerExam: perExam,
+          aiMaterialQaMaxPerMaterial: perMaterial,
+          aiMaterialQaMaxPerDay: materialPerDay,
+          aiLectureQaMaxPerLecture: perLecture,
+          aiLectureQaMaxPerDay: lecturePerDay,
         }),
       });
       setSettings(updated);
-      notify("Đã lưu hạn mức hỏi đáp AI cho bài tập.");
+      notify("Đã lưu hạn mức hỏi đáp AI.");
     } catch (error) {
       notify(
         error instanceof Error ? error.message : "Không lưu được hạn mức hỏi đáp AI.",

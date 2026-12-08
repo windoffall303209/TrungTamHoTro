@@ -1,38 +1,38 @@
 import type { ReactNode } from "react";
+import { ResourceSourceIcon } from "@/shared/ui/resource-source-icon";
 
 interface ClassMaterialRowProps {
   fileType: string;
+  mimeType?: string;
+  sourceUrl?: string;
   title: string;
   size?: string;
   uploadedAt: string;
   selected: boolean;
   onSelect: () => void;
+  onDoubleClick?: () => void;
   titleBadge?: ReactNode;
   trailing?: ReactNode;
-}
-
-/** Chọn màu nền nhãn định dạng tệp theo đuôi tài liệu học tập. */
-function resolveFileTypeBadgeClass(fileType: string): string {
-  if (fileType === "pdf") return "bg-rose-600";
-  if (fileType === "xlsx") return "bg-emerald-600";
-  if (fileType === "pptx") return "bg-amber-600";
-  return "bg-blue-600";
 }
 
 /** Hiển thị một hàng chọn học liệu dùng chung giữa giảng viên, học viên và quản lý. */
 export function ClassMaterialRow({
   fileType,
+  mimeType,
+  sourceUrl,
   title,
   size,
   uploadedAt,
   selected,
   onSelect,
+  onDoubleClick,
   titleBadge,
   trailing,
 }: ClassMaterialRowProps) {
   return (
     <div
       onClick={onSelect}
+      onDoubleClick={onDoubleClick}
       className={`flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer ${
         selected
           ? "bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-400 dark:border-emerald-500 shadow-2xs"
@@ -40,23 +40,29 @@ export function ClassMaterialRow({
       }`}
     >
       <div className="flex items-center gap-3 min-w-0 flex-1 pr-3">
-        <div
-          className={`size-8 rounded-lg text-white font-bold text-xs uppercase flex items-center justify-center shrink-0 shadow-xs ${resolveFileTypeBadgeClass(
-            fileType,
-          )}`}
-        >
-          {fileType}
-        </div>
+        <ResourceSourceIcon
+          fileName={title}
+          fileType={fileType}
+          mimeType={mimeType}
+          sourceUrl={sourceUrl}
+          sizeClass="size-9"
+        />
         <div className="min-w-0 flex-1 space-y-1">
           {titleBadge ? (
-            <div className="flex items-center gap-2">
-              <strong className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 block truncate">
+            <div className="flex items-center gap-2 min-w-0">
+              <strong
+                title={title}
+                className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 block truncate"
+              >
                 {title}
               </strong>
               {titleBadge}
             </div>
           ) : (
-            <strong className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 block truncate">
+            <strong
+              title={title}
+              className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 block truncate"
+            >
               {title}
             </strong>
           )}

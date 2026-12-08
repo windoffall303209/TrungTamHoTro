@@ -159,6 +159,26 @@ describe("instructor class workspace helpers", () => {
     expect(toMaterialDisplayItem({ ...material, name: "filename", folder: "", sizeBytes: 0, createdAt: "broken-date" })).toMatchObject({
       fileType: "mp4", size: "—", uploadedAt: "—", folder: "Tài liệu chung", visibility: "PUBLISHED",
     });
+    expect(
+      toMaterialDisplayItem({
+        ...material,
+        name: "test AI",
+        mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      }),
+    ).toMatchObject({
+      title: "test AI",
+      fileType: "docx",
+    });
+    expect(
+      toMaterialDisplayItem({
+        ...material,
+        name: "Bài 1. Giới thiệu đặc tả hệ thống rất dài không kèm đuôi tệp",
+        mimeType: "application/pdf",
+      }),
+    ).toMatchObject({
+      title: "Bài 1. Giới thiệu đặc tả hệ thống rất dài không kèm đuôi tệp",
+      fileType: "pdf",
+    });
     expect(toLectureItem(material, "Giảng viên")).toMatchObject({
       id: "material-1", title: "Bài giảng.mp4", sourceType: "LINK", youtubeId: "abc123",
       sourceUrl: "https://www.youtube.com/watch?v=abc123", platform: "YOUTUBE",

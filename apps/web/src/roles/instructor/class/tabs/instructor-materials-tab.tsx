@@ -16,16 +16,19 @@ import {
 } from "lucide-react";
 import { ClassFolderEntry } from "@/features/class-detail/class-folder-entry";
 import { ClassMaterialRow } from "@/features/class-detail/class-material-row";
+import { resolveShortMaterialFormat } from "@/shared/ui/resource-source-icon";
 import { filterClassResources, type MaterialDisplayItem } from "../instructor-class-workspace.helpers";
 
 export interface InstructorMaterialsTabProps {
   materials: MaterialDisplayItem[];
+  materialMimeTypes?: Record<string, string | undefined>;
   materialFolders: string[];
   selectedMaterialFolder: string;
   selectedMaterialId: string;
   canManageClassContent: boolean;
   onSelectFolder: (folder: string) => void;
   onSelectMaterialId: (id: string) => void;
+  onOpenMaterialPage: (material: MaterialDisplayItem) => void;
   onOpenAddMaterial: () => void;
   onOpenNewFolder: () => void;
   onDownloadMaterial: (id: string) => void;
@@ -38,12 +41,14 @@ export interface InstructorMaterialsTabProps {
 /** Tab Tài liệu tách độc lập, tự giữ state tìm kiếm/sắp xếp/thư mục để gõ lọc không re-render workspace cha. */
 export const InstructorMaterialsTab = memo(function InstructorMaterialsTab({
   materials,
+  materialMimeTypes,
   materialFolders,
   selectedMaterialFolder,
   selectedMaterialId,
   canManageClassContent,
   onSelectFolder,
   onSelectMaterialId,
+  onOpenMaterialPage,
   onOpenAddMaterial,
   onOpenNewFolder,
   onDownloadMaterial,
@@ -193,11 +198,13 @@ export const InstructorMaterialsTab = memo(function InstructorMaterialsTab({
                   <ClassMaterialRow
                     key={mat.id}
                     fileType={mat.fileType}
+                    mimeType={materialMimeTypes?.[mat.id]}
                     title={mat.title}
                     size={mat.size}
                     uploadedAt={mat.uploadedAt}
                     selected={isSelected}
                     onSelect={() => onSelectMaterialId(mat.id)}
+                    onDoubleClick={() => onOpenMaterialPage(mat)}
                     titleBadge={
                       mat.visibility === "HIDDEN" ? (
                         <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
@@ -214,66 +221,90 @@ export const InstructorMaterialsTab = memo(function InstructorMaterialsTab({
         </div>
 
         {/* CỘT 3: CHI TIẾT TÀI LIỆU */}
-        <div className="w-full lg:w-80 shrink-0 p-4 space-y-4 bg-slate-50/20 dark:bg-slate-900/20 flex flex-col justify-between">
+        <div className="w-full lg:w-80 shrink-0 p-4 space-y-4 bg-slate-50/20 dark:bg-slate-900/20 flex flex-col justify-between min-w-0">
           {activeMaterialItem ? (
-            <div className="space-y-4">
-              <div className="rounded-xl bg-slate-800 text-white py-2.5 px-4 flex items-center justify-center gap-2 shadow-sm">
-                <FileText size={16} className="text-emerald-400" />
-                <span className="text-sm font-bold">
-                  {activeMaterialItem.fileType.toUpperCase()} · {activeMaterialItem.size}
-                </span>
-              </div>
+            <div className="space-y-4 min-w-0">
+              {(() => {
+                const shortFormat = /^[a-z0-9]{1,8}$/i.test(activeMaterialItem.fileType)
+                  ? activeMaterialItem.fileType.toUpperCase()
+                  : resolveShortMaterialFormat(
+                      activeMaterialItem.title,
+                      materialMimeTypes?.[activeMaterialItem.id] || activeMaterialItem.fileType,
+                    ).toUpperCase();
+                return (
+                  <>
+                    <div className="rounded-xl bg-slate-800 text-white py-2.5 px-4 flex items-center justify-center gap-2 shadow-sm min-w-0">
+                      <FileText size={16} className="text-emerald-400 shrink-0" />
+                      <span className="text-sm font-bold truncate">
+                        {shortFormat} · {activeMaterialItem.size}
+                      </span>
+                    </div>
 
-              <div>
-                <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                  {activeMaterialItem.title}
-                </h4>
-              </div>
+                    <div className="min-w-0">
+                      <h4
+                        title={activeMaterialItem.title}
+                        className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate"
+                      >
+                        {activeMaterialItem.title}
+                      </h4>
+                    </div>
 
-              <div className="space-y-2 text-xs">
-                <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                  <span>Trạng thái</span>
-                  <span
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold ${
-                      activeMaterialItem.visibility === "HIDDEN"
-                        ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-                        : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                    }`}
-                  >
-                    {activeMaterialItem.visibility === "HIDDEN" ? (
-                      <>
-                        <EyeOff size={12} />
-                        <span>Đã ẩn</span>
-                      </>
-                    ) : (
-                      <>
-                        <Eye size={12} />
-                        <span>Đang hiển thị</span>
-                      </>
-                    )}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                  <span>Định dạng</span>
-                  <span className="font-semibold text-slate-900 dark:text-slate-100 uppercase">
-                    {activeMaterialItem.fileType}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                  <span>Dung lượng</span>
-                  <span className="font-semibold text-slate-900 dark:text-slate-100">
-                    {activeMaterialItem.size}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                  <span>Ngày tải lên</span>
-                  <span className="font-semibold text-slate-900 dark:text-slate-100">
-                    {activeMaterialItem.uploadedAt}
-                  </span>
-                </div>
-              </div>
+                    <div className="space-y-2 text-xs">
+                      <div className="flex items-center justify-between gap-2 text-slate-600 dark:text-slate-300">
+                        <span className="shrink-0">Trạng thái</span>
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${
+                            activeMaterialItem.visibility === "HIDDEN"
+                              ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                              : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                          }`}
+                        >
+                          {activeMaterialItem.visibility === "HIDDEN" ? (
+                            <>
+                              <EyeOff size={12} />
+                              <span>Đã ẩn</span>
+                            </>
+                          ) : (
+                            <>
+                              <Eye size={12} />
+                              <span>Đang hiển thị</span>
+                            </>
+                          )}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 text-slate-600 dark:text-slate-300">
+                        <span className="shrink-0">Định dạng</span>
+                        <span className="font-semibold text-slate-900 dark:text-slate-100 uppercase truncate">
+                          {shortFormat}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 text-slate-600 dark:text-slate-300">
+                        <span className="shrink-0">Dung lượng</span>
+                        <span className="font-semibold text-slate-900 dark:text-slate-100">
+                          {activeMaterialItem.size}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 text-slate-600 dark:text-slate-300">
+                        <span className="shrink-0">Ngày tải lên</span>
+                        <span className="font-semibold text-slate-900 dark:text-slate-100">
+                          {activeMaterialItem.uploadedAt}
+                        </span>
+                      </div>
+                    </div>
+                  </>
+                );
+              })()}
 
               <div className="pt-2 space-y-1.5">
+                <button
+                  type="button"
+                  onClick={() => onOpenMaterialPage(activeMaterialItem)}
+                  className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                >
+                  <span>Xem tài liệu</span>
+                  <Eye size={15} className="shrink-0" />
+                </button>
+
                 <button
                   type="button"
                   onClick={() => onDownloadMaterial(activeMaterialItem.id)}

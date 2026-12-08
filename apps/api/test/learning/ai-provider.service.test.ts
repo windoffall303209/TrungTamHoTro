@@ -682,4 +682,181 @@ describe("AI provider configuration and image scanning", () => {
     const fourthHeaders = new Headers(readFetchOptions(fetchMock.mock.calls[3]).headers);
     expect(fourthHeaders.get("x-goog-api-key")).toBe("gemini-healthy-3333");
   });
+
+  it("bảo toàn ký hiệu LaTeX đơn gạch chéo (\\frac, \\text, \\sqrt) trong JSON phản hồi và tự thử lại khi answerDirectDocumentFile gặp 503 tạm thời", async () => {
+    const service = new AiProviderService(undefined, config);
+    const configured = await service.configure(
+      {
+        provider: "GEMINI",
+        model: "gemini-2.5-flash",
+        enabled: true,
+        isDefault: true,
+        apiKey: "gemini-latex-direct-key",
+      },
+      "usr-admin",
+    );
+    await service.configureTask("DOCUMENT_QA", { providerId: configured.id, model: "gemini-2.5-flash" }, "usr-admin");
+
+    // Giả lập JSON thô từ LLM chứa \frac và \text chỉ có 1 dấu backslash (nếu JSON.parse trực tiếp sẽ bị biến thành \x0c và \t).
+    const rawUnescapedLatexJson = String.raw`{
+      "answer": "Phép cộng phân số ($\frac{3}{8} + \frac{2}{8}$) và đổi đơn vị ($5\text{m}7\text{cm}$) cùng căn bậc hai ($\sqrt{16} = 4$).",
+      "insufficientContext": false,
+      "citations": [
+        { "page": 1, "excerpt": "Bài 3: Tính 3/8 + 2/8. Bài 4: Đổi 5m 7cm ra cm." }
+      ],
+      "followUpOptions": [
+        { "label": "Xem chi tiết Câu 3", "prompt": "Giải thích quy tắc cộng hai phân số cùng mẫu số ở Câu 3." },
+        { "label": "Xem chi tiết Câu 4", "prompt": "Cách đổi 5m 7cm sang đơn vị xăng-ti-mét như thế nào?" },
+        { "label": "Xem chi tiết Câu 5", "prompt": "Công thức tính diện tích hình chữ nhật trong phiếu là gì?" }
+      ]
+    }`;
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("{}", { status: 503 }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                finishReason: "STOP",
+                content: { parts: [{ text: rawUnescapedLatexJson }] },
+              },
+            ],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await service.answerDirectDocumentFile({
+      file: {
+        name: "Phieu-toan-lop-4.pdf",
+        mimeType: "application/pdf",
+        buffer: Buffer.from("%PDF-1.4 sample", "latin1"),
+      },
+      question: "Tóm tắt nội dung cốt lõi của phiếu bài tập này.",
+      maxPageHint: 5,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(result.answer).toContain(String.raw`$\frac{3}{8} + \frac{2}{8}$`);
+    expect(result.answer).toContain(String.raw`$5\text{m}7\text{cm}$`);
+    expect(result.answer).toContain(String.raw`$\sqrt{16} = 4$`);
+    expect(result.answer).not.toContain("\u000c");
+    expect(result.answer).not.toContain("\t");
+    expect(result.citations).toEqual([
+      {
+        id: "direct-p1-1",
+        page: 1,
+        text: "Bài 3: Tính 3/8 + 2/8. Bài 4: Đổi 5m 7cm ra cm.",
+      },
+    ]);
+    expect(result.followUpOptions).toHaveLength(3);
+  });
+
+  it("truyền trực tiếp file_data.file_uri cho bài giảng YouTube công khai trong answerDirectDocumentFile", async () => {
+    const service = new AiProviderService(undefined, config);
+    const configured = await service.configure(
+      {
+        provider: "GEMINI",
+        model: "gemini-2.5-flash",
+        enabled: true,
+        isDefault: true,
+        apiKey: "gemini-youtube-lecture-key",
+      },
+      "usr-admin",
+    );
+    await service.configureTask("DOCUMENT_QA", { providerId: configured.id, model: "gemini-2.5-flash" }, "usr-admin");
+
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              finishReason: "STOP",
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      answer: "Bài giảng giải thích định nghĩa giới hạn dãy số và quy tắc kẹp.",
+                      insufficientContext: false,
+                      citations: [
+                        { page: 1, excerpt: "[01:20] Định nghĩa giới hạn hữu hạn của dãy số." },
+                        { page: 2, excerpt: "[06:45] Ví dụ áp dụng định lý kẹp cho dãy lượng giác." },
+                      ],
+                      followUpOptions: [
+                        { label: "Điều kiện áp dụng định lý kẹp", prompt: "Khi nào áp dụng được định lý kẹp ở phút 06:45?" },
+                        { label: "Ví dụ minh họa ở đầu video", prompt: "Phân tích lại ví dụ mở đầu ở phút 01:20." },
+                        { label: "Tóm tắt công thức giới hạn cơ bản", prompt: "Bài giảng nêu các giới hạn cơ bản nào?" },
+                      ],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const youtubeUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+    const result = await service.answerDirectDocumentFile({
+      youtubeUrl,
+      question: "Tóm tắt nội dung cốt lõi của bài giảng video này.",
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const sentBody = readJsonBody(fetchMock.mock.calls[0]) as {
+      contents?: Array<{ parts?: Array<{ file_data?: { mime_type?: string; file_uri?: string } }> }>;
+    };
+    expect(sentBody.contents?.[0]?.parts?.[0]?.file_data).toEqual({
+      mime_type: "video/mp4",
+      file_uri: youtubeUrl,
+    });
+    expect(result.citations).toHaveLength(2);
+    expect(result.citations[0]?.text).toContain("[01:20]");
+    expect(result.followUpOptions).toHaveLength(3);
+  });
+
+  it("ưu tiên cấu hình model LECTURE_QA độc lập và tự kế thừa DOCUMENT_QA khi chưa gán riêng", async () => {
+    const service = new AiProviderService(undefined, config);
+    const gemini = await service.configure(
+      {
+        provider: "GEMINI",
+        model: "gemini-2.5-flash",
+        enabled: true,
+        isDefault: true,
+        apiKey: "gemini-lecture-routing-key",
+      },
+      "usr-admin",
+    );
+
+    await service.configureTask(
+      "DOCUMENT_QA",
+      { providerId: gemini.id, model: "gemini-2.5-flash" },
+      "usr-admin",
+    );
+    await expect(service.resolveLectureQaTask()).resolves.toEqual({
+      providerId: gemini.id,
+      model: "gemini-2.5-flash",
+    });
+
+    await service.configureTask(
+      "LECTURE_QA",
+      { providerId: gemini.id, model: "gemini-2.5-pro" },
+      "usr-admin",
+    );
+    await expect(service.resolveLectureQaTask()).resolves.toEqual({
+      providerId: gemini.id,
+      model: "gemini-2.5-pro",
+    });
+    const configs = await service.getTaskConfigs();
+    expect(configs.LECTURE_QA).toEqual({
+      providerId: gemini.id,
+      model: "gemini-2.5-pro",
+    });
+  });
 });
