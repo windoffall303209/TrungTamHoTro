@@ -20,7 +20,7 @@ Backend áp dụng quyền theo vai trò, quan hệ với lớp và trạng thá
 
 - Trước khi khởi động bản cập nhật này trên database ứng dụng, chạy `pnpm db:deploy`.
 - `GET /admin/users` trả `{ items, total, active, locked, page, pageSize }`, không còn trả mảng trực tiếp. Query `page` từ 1–10000, `pageSize` từ 1–50, `query` tối đa 200 ký tự; tìm kiếm không phân biệt hoa thường.
-- Tải học liệu kiểm tra checksum trên tệp tạm trước khi stream; tối đa 4 lượt đồng thời mỗi tiến trình, 500 MiB mỗi tệp. Máy chạy API cần đủ dung lượng tạm.
+- Tải học liệu từ lưu trữ cục bộ được stream trực tiếp: checksum SHA-256 tính trên luồng đọc (lưu đệm 5 phút), không tạo tệp tạm, hỗ trợ HTTP Range 206/416. Với Cloudinary, yêu cầu Range đọc thẳng từ kho; tải toàn bộ tệp vẫn kiểm checksum trên tệp tạm (tối đa 500 MiB) nên máy chạy API cần đủ dung lượng tạm. Tối đa 128 lượt tải đồng thời mỗi tiến trình (`DOWNLOAD_CONCURRENCY`).
 - Test API và Playwright dùng `WIND_TEST_DB_NAME` (mặc định `trung_tam_giang_day_test`), bắt buộc hậu tố `_test`. Chuẩn bị riêng bằng `pnpm --filter @wind-of-fall/api db:test:prepare`; không dùng dữ liệu thật trong database test.
 - Test API luôn dùng lưu trữ cục bộ tại `apps/api/test/results/storage` và tắt antivirus, bất kể `STORAGE_PROVIDER`/`ANTIVIRUS_PROVIDER` trong `.env`; không gọi Cloudinary/ClamAV và không ghi vào thư mục dữ liệu phát triển.
 - Playwright khởi động server riêng ở cổng 3300/4400; chỉ tái sử dụng server có sẵn khi đặt `PLAYWRIGHT_REUSE_SERVER=1`.
@@ -416,7 +416,7 @@ Chạy ngày 09/12/2026 trên nhánh `dev`, Node.js 24.23.0, pnpm 11.19.0, Postg
 ### Vận hành sau hardening
 
 - Web dùng CSP nonce riêng cho mỗi request và không cache HTML dùng chung. Reverse proxy phải giữ CSP/header gốc; inline CSS vẫn được cho phép cho React/KaTeX, inline JavaScript không được cho phép trong production.
-- Upload học liệu giữ trần 500 MB nhưng ghi xuống thư mục tạm, tối đa 2 upload đồng thời **mỗi process**; request vượt năng lực nhận HTTP 429. Cần cấp đủ dung lượng đĩa tạm và cấu hình body/request timeout ở reverse proxy.
+- Upload học liệu giữ trần 500 MB nhưng ghi xuống thư mục tạm, tối đa 8 upload đồng thời **mỗi process** (`UPLOAD_CONCURRENCY`); request vượt năng lực nhận HTTP 429. Cần cấp đủ dung lượng đĩa tạm và cấu hình body/request timeout ở reverse proxy.
 - Backup/restore dùng tệp custom-format `.dump`, checksum tăng dần và kiểm tra kích thước trước restore. Tệp tạm được dọn khi tác vụ kết thúc; khi máy/process bị kill cứng, vận hành cần đối soát thư mục `wind-private-*` trong temp của tài khoản dịch vụ trước khi dọn tệp còn sót.
 - Outbox dùng lease 5 phút. Job quá 8 lần thử hoặc retry không chắc chắn ngoài cửa sổ 23 giờ từ lúc tạo event chuyển `DEAD_LETTER`; phải đối soát provider trước khi gửi lại, không tự đổi hàng loạt về `PENDING`.
 - `GET /materials` trả tối đa 50 bản ghi/trang (tham số `page`). Client cần tổng số và bộ lọc dùng `GET /materials/search`; giao diện đã chuyển sang phân trang server, không tải toàn bộ kho.
