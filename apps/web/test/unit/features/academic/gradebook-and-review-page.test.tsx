@@ -143,6 +143,7 @@ const sampleSubmissions: AssignmentSubmission[] = [
 
 describe("Gradebook UI, question parser, document viewer, and essay review page", () => {
   beforeEach(() => {
+    window.sessionStorage.clear();
     mocks.apiRequest.mockReset();
     mocks.downloadApiFile.mockReset().mockResolvedValue(undefined);
     mocks.push.mockReset();
@@ -392,6 +393,43 @@ describe("Gradebook UI, question parser, document viewer, and essay review page"
 
     fireEvent.click(screen.getByRole("button", { name: "Học sinh tiếp theo" }));
     expect(await screen.findByRole("img", { name: "hinh-ve-b.png" })).toBeInTheDocument();
+  });
+
+  it("hỗ trợ lọc nhanh Chỉ chờ chấm trên thanh chọn học sinh của AssignmentSubmissionReviewScreen", async () => {
+    mocks.apiRequest.mockImplementation(async (path: string) => {
+      if (path === "/classes") return [sampleClass];
+      if (path.startsWith("/academic/assignments?classId=")) return [sampleAssignment];
+      if (path === "/instructor/assignments/asg-1/submissions") return sampleSubmissions;
+      if (path === "/instructor/classes/cls-1/learners") return [];
+      if (path.includes("/preview-content")) {
+        return {
+          kind: "html",
+          fileName: "bai-lam-a.docx",
+          mimeType: sampleSubmissions[0]!.attachments[0]!.mimeType,
+          html: "<p>Nội dung Word của Nguyễn Văn A</p>",
+          warnings: [],
+        };
+      }
+      return [];
+    });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        blob: async () => new Blob(["img"], { type: "image/png" }),
+      }),
+    );
+
+    render(<AssignmentSubmissionReviewScreen classId="cls-1" assignmentId="asg-1" initialSubmissionId="sub-b" />);
+    expect(await screen.findByRole("img", { name: "hinh-ve-b.png" })).toBeInTheDocument();
+
+    const pendingBtn = screen.getByRole("button", { name: "Chờ chấm (1)" });
+    fireEvent.click(pendingBtn);
+    expect(pendingBtn).toHaveAttribute("aria-pressed", "true");
+    // Chuyển tự động từ Trần Thị B (đã chấm) sang Nguyễn Văn A (đang chờ chấm).
+    expect(await screen.findByText("Nội dung Word của Nguyễn Văn A")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Học sinh tiếp theo" })).toBeDisabled();
   });
 
   it("hiển thị đúng dòng Phần trắc nghiệm : ? / 7 và Phần tự luận : ? / 3, bước tăng 0.25 và cho phép gõ số lẻ từ bàn phím", async () => {
