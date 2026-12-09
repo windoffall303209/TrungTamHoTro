@@ -108,8 +108,12 @@ suite("Business concurrency on dedicated test database", () => {
     exportJobId = queued.id;
     expect(queued).toMatchObject({ status: "PENDING", attempts: 0, progress: 0 });
 
-    await system.drainOperationalJobs();
-    const completed = await prisma.operationalJob.findUniqueOrThrow({ where: { kind: "EXPORT", id: queued.id } });
+    // Hàng đợi dùng chung DB kiểm thử nên có thể còn job cũ đứng trước; drain theo lượt cho tới khi job này được xử lý.
+    let completed = await prisma.operationalJob.findUniqueOrThrow({ where: { kind: "EXPORT", id: queued.id } });
+    for (let round = 0; round < 10 && completed.status === "PENDING"; round += 1) {
+      await system.drainOperationalJobs();
+      completed = await prisma.operationalJob.findUniqueOrThrow({ where: { kind: "EXPORT", id: queued.id } });
+    }
     expect(completed).toMatchObject({ status: "COMPLETED", attempts: 1, progress: 100 });
     expect(completed.objectKey).toBeTruthy();
     expect(completed.checksum).toMatch(/^sha256:[a-f0-9]{64}$/);

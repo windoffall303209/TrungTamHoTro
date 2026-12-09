@@ -245,7 +245,15 @@ describe.skipIf(!enabled)("Bảng điểm tổng hợp theo từng bài (điểm
       score: 9.5,
       status: "GRADED",
       attemptCount: 3,
+      attemptId: `att-2-${suffix}`,
     });
+
+    // Học viên chỉ nhận điểm, không nhận mã lượt làm bài dùng để mở bài của người chấm.
+    const learnerView = await service.gradebook("class-web-01", learnerSession);
+    const learnerCell = learnerView.rows
+      .find((item) => item.learnerId === learnerSession.user.id)
+      ?.cells?.find((item) => item.assessmentId === examId);
+    expect(learnerCell).toEqual({ assessmentId: examId, score: 9.5, status: "GRADED", attemptCount: 3 });
   });
 
   it("học viên chỉ thấy dòng điểm của mình hoặc điểm ẩn danh của bạn, quản lý đọc được sổ điểm", async () => {

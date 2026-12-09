@@ -265,7 +265,8 @@ describe("E01 Streaming download, HTTP Range (206/416), disconnect cleanup & 50 
       expect(results).toHaveLength(50);
       expect(results.every((r) => r.bytes === payload.length && r.checksum === expectedSha)).toBe(true);
       expect(tempAfter - tempBefore).toBe(0);
-      expect(getActiveDownloadCount()).toBe(0);
+      // Client đọc xong byte cuối có thể trước khi server nhận sự kiện đóng luồng, nên chờ bộ đếm giải phóng.
+      await expect.poll(() => getActiveDownloadCount(), { timeout: 2_000 }).toBe(0);
       // Nếu buffer toàn tệp như cũ (50 × 8 MB = 400 MB), heap tăng vọt; streaming giữ chênh lệch thấp.
       expect(heapAfter - heapBefore).toBeLessThan(150 * 1024 * 1024);
     } finally {

@@ -175,7 +175,7 @@ export function resolveObjectPath(
 ): string {
   const root = resolve(
     serviceContext.config?.get("STORAGE_ROOT", { infer: true }) ??
-      "../TestDoAn-data",
+      (process.env.STORAGE_ROOT || "../TestDoAn-data"),
   );
   const target = resolve(root, objectKey);
   if (target !== root && !target.startsWith(`${root}${sep}`))

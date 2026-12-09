@@ -98,16 +98,18 @@ describe("C07 Gradebook payload deduplication & DB-scoped filtering", () => {
     expect(compactBytes).toBeLessThan(legacyBytes * 0.3);
     expect(reductionPct).toBeGreaterThan(70);
 
-    // Xác minh truy vấn Prisma không kéo `attempts` full row (chỉ select learnerId/status/score).
+    // Xác minh truy vấn Prisma không kéo `attempts` full row (chỉ select các cột cần cho ô điểm và liên kết mở bài).
     const queryArg = findUnique.mock.calls[0]?.[0] as {
       select: {
         exams: { select: { attempts: { select: Record<string, boolean> } } };
       };
     };
     expect(queryArg.select.exams.select.attempts.select).toEqual({
+      id: true,
       learnerId: true,
       status: true,
       score: true,
+      submittedAt: true,
     });
   });
 
