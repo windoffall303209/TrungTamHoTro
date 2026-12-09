@@ -56,9 +56,25 @@ export function AssignmentGradingDialog({
           <AssignmentAiGrading
             assignment={reviewing}
             submission={grading}
+            hasExistingDraft={
+              feedback.trim().length > 0 ||
+              Object.values(rubricScores).some((score) => Number(score) > 0)
+            }
             onUse={(scores, nextFeedback) => {
               setRubricScores(scores);
               setFeedback(nextFeedback);
+            }}
+            onApplyScores={(scores) => {
+              setRubricScores(scores);
+            }}
+            onApplyFeedback={(nextFeedback) => {
+              setFeedback(nextFeedback);
+            }}
+            onApplyCriterion={(criterionId, score) => {
+              setRubricScores({
+                ...rubricScores,
+                [criterionId]: score,
+              });
             }}
           />
         ) : null}
