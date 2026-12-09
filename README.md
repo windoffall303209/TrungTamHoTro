@@ -21,7 +21,9 @@ Backend áp dụng quyền theo vai trò, quan hệ với lớp và trạng thá
 - Trước khi khởi động bản cập nhật này trên database ứng dụng, chạy `pnpm db:deploy`.
 - `GET /admin/users` trả `{ items, total, active, locked, page, pageSize }`, không còn trả mảng trực tiếp. Query `page` từ 1–10000, `pageSize` từ 1–50, `query` tối đa 200 ký tự; tìm kiếm không phân biệt hoa thường.
 - Tải học liệu kiểm tra checksum trên tệp tạm trước khi stream; tối đa 4 lượt đồng thời mỗi tiến trình, 500 MiB mỗi tệp. Máy chạy API cần đủ dung lượng tạm.
-- Test API và Playwright dùng `WIND_TEST_DB_NAME` (mặc định `trung_tam_giang_day_test`), bắt buộc hậu tố `_test`. Chuẩn bị riêng bằng `pnpm --filter @wind-of-fall/api db:test:prepare`; không dùng dữ liệu thật trong database test. Playwright khởi động server riêng ở cổng 3300/4400 và không tái sử dụng server có sẵn.
+- Test API và Playwright dùng `WIND_TEST_DB_NAME` (mặc định `trung_tam_giang_day_test`), bắt buộc hậu tố `_test`. Chuẩn bị riêng bằng `pnpm --filter @wind-of-fall/api db:test:prepare`; không dùng dữ liệu thật trong database test.
+- Test API luôn dùng lưu trữ cục bộ tại `apps/api/test/results/storage` và tắt antivirus, bất kể `STORAGE_PROVIDER`/`ANTIVIRUS_PROVIDER` trong `.env`; không gọi Cloudinary/ClamAV và không ghi vào thư mục dữ liệu phát triển.
+- Playwright khởi động server riêng ở cổng 3300/4400; chỉ tái sử dụng server có sẵn khi đặt `PLAYWRIGHT_REUSE_SERVER=1`.
 
 ### Khóa học, lớp và học liệu
 
@@ -29,7 +31,7 @@ Backend áp dụng quyền theo vai trò, quan hệ với lớp và trạng thá
 - Phân công giảng viên chính/đồng giảng viên, bàn giao trách nhiệm và kiểm tra trùng lịch thực tế.
 - Ghi danh thủ công hoặc hàng loạt, giới hạn sĩ số, ghi danh muộn và gỡ/ghi danh lại an toàn.
 - Không gian lớp tập trung: tổng quan, học tập, đánh giá, thành viên và trao đổi.
-- Kho tài liệu tổ chức theo khóa học, môn học và lớp; hỗ trợ kiểm duyệt, ẩn, cách ly và thu hồi.
+- Kho tài liệu tổ chức theo khóa học, môn học và lớp; giảng viên công bố trực tiếp hoặc ẩn học liệu, tệp nghi nhiễm bị cách ly tự động và thay tệp sẽ xóa tệp cũ.
 - Tệp được kiểm tra MIME, kích thước, checksum và quyền trước khi tải; liên kết tải có thời hạn.
 
 ### Bài tập, đề thi và kết quả
@@ -38,7 +40,7 @@ Backend áp dụng quyền theo vai trò, quan hệ với lớp và trạng thá
 - Bài nộp hỗ trợ nội dung trực tiếp và tối đa 5 tệp; điểm và nhận xét mới nhất được lưu trên bài nộp.
 - Ngân hàng câu hỏi hỗ trợ một đáp án, nhiều đáp án, đúng/sai, điền ngắn và tự luận.
 - Câu hỏi và ảnh được phiên bản hóa; đề nháp có thể sửa trực tiếp nội dung, lựa chọn, đáp án và điểm từng câu.
-- Đề được phát hành để học viên làm bài; bảng điểm lấy lượt đã chấm mới nhất theo thứ tự làm bài.
+- Giảng viên phát hành đề sau khi hệ thống kiểm tra cấu trúc và xác nhận các câu chưa duyệt; quản lý trung tâm chỉ xem trước đề (có ghi audit). Sổ điểm lấy lượt đã chấm có điểm cao nhất của mỗi học viên.
 - Học viên được tự động lưu đáp án, tự động nộp theo đồng hồ server và không tạo lượt nộp trùng.
 - Kết quả, gradebook, báo cáo tiến độ và phúc khảo sử dụng cùng quy tắc nghiệp vụ.
 
@@ -64,12 +66,14 @@ Backend áp dụng quyền theo vai trò, quan hệ với lớp và trạng thá
 ### AI có kiểm soát
 
 - Hỗ trợ Gemini, OpenAI, NVIDIA NIM và provider Custom tương thích OpenAI.
-- Admin quản lý API key, provider/model riêng cho sinh đề, quét ảnh, OCR tài liệu, hỏi đáp, bộ ôn tập và chấm bài.
+- Admin quản lý API key, provider/model riêng cho bảy tác vụ: quét ảnh đề, sinh đề, OCR tài liệu, hỏi đáp tài liệu và bộ ôn tập, hỏi đáp bài giảng, gợi ý chấm bài và gia sư AI; đặt hạn mức hỏi đáp AI theo học liệu và theo ngày.
 - Có thể tải danh sách model theo chính API key hiện tại hoặc nhập model thủ công; danh sách được chuẩn hóa và giới hạn kích thước.
 - Tạo đề theo số lượng, ma trận loại câu, độ khó, ngôn ngữ và ngữ cảnh tài liệu của khóa học.
 - Khi không có tài liệu phù hợp, luồng sinh đề có thể dùng tìm kiếm Internet nếu provider/tác vụ được cấu hình hỗ trợ.
-- Kết quả sinh đề được sửa trực tiếp trước khi duyệt; hệ thống kiểm tra ma trận, cấu trúc đáp án và câu hỏi trùng.
+- Kết quả sinh đề được sửa trực tiếp trước khi phát hành; hệ thống kiểm tra ma trận, cấu trúc đáp án và câu hỏi trùng.
 - Hỏi đáp tài liệu trả nguồn trích dẫn, ghim đúng phiên bản và lưu lịch sử riêng theo người dùng.
+- Hỏi đáp bài giảng/học liệu đọc văn bản, DOCX, PPTX (nội dung slide và ghi chú), PDF và ảnh; PDF dài trên 15 trang, video, âm thanh và liên kết YouTube được gửi trực tiếp tới Gemini (tệp tối đa 12 MB). Cây câu hỏi gợi ý (tối đa 20 tầng) được lưu đệm dùng chung giữa người học.
+- Gia sư AI theo phương pháp gợi mở: giảng viên bật cho từng đề, học viên hỏi trong lúc đang làm bài và nhận gợi ý thay vì đáp án; có hạn mức theo câu và theo đề.
 - Bộ ôn tập tạo tóm tắt và flashcard, cho phép sửa, phát hành và thu hồi mà không đổi snapshot đã phát hành.
 - Chấm AI theo rubric từ văn bản, TXT, DOCX, PDF, PNG, JPEG và WebP; DOCX được đọc cục bộ, PDF/ảnh dùng OCR.
 - Gợi ý AI không tự lưu điểm: giảng viên phải xem nguồn, xác nhận và chủ động áp dụng.
@@ -116,11 +120,11 @@ Các tác vụ sinh đề, OCR, hỏi đáp, bộ ôn tập và chấm bài dùn
 | Workspace | pnpm monorepo |
 
 ```text
-TestDoAn/
+TrungTamHoTro/
 ├── apps/
 │   ├── api/
 │   │   ├── prisma/             # Schema, migration và seed PostgreSQL
-│   │   ├── scripts/            # Công cụ database thử độc lập
+│   │   ├── scripts/            # Database thử độc lập, benchmark và explain truy vấn
 │   │   ├── src/auth/           # Session, OAuth, xác minh, MFA và RBAC
 │   │   ├── src/identity/       # Người dùng, vai trò và quyền
 │   │   ├── src/domains/
@@ -137,12 +141,9 @@ TestDoAn/
 │       ├── src/shared/         # UI, auth và layout dùng chung
 │       ├── src/components/     # Thành phần cũ đang chờ phân loại, không thêm mới
 │       ├── src/i18n/            # Runtime và catalog Việt–Anh
-│       └── e2e/                # Playwright E2E
+│       └── test/               # Vitest (unit) và Playwright (e2e)
 ├── packages/contracts/         # Hợp đồng dùng chung
-├── docs/                       # Tài liệu kỹ thuật chuyên đề
-├── scripts/                    # Load test và công cụ workspace
-├── CHECK_TASKS.md              # Trạng thái triển khai và nghiệm thu
-├── BUSINESS_FLOW_REVIEW.md     # Rà soát luồng nghiệp vụ
+├── scripts/                    # Load test và kiểm tra chú thích
 └── .env.example                # Mẫu cấu hình không chứa API key thật
 ```
 
@@ -333,10 +334,10 @@ Các integration test ghi dữ liệu chỉ được chạy trên database có h
 corepack pnpm --filter @wind-of-fall/api db:test:prepare
 ```
 
-Reset database thử yêu cầu xác nhận rõ ràng:
+Reset database thử (xóa và tạo lại, áp migration và seed; script đã kèm cờ `--confirm`):
 
 ```powershell
-corepack pnpm --filter @wind-of-fall/api db:test:reset -- --confirm
+corepack pnpm --filter @wind-of-fall/api db:test:reset
 ```
 
 Không chạy lệnh reset hoặc migration của dự án trên database chứa dữ liệu ngoài Wind EDU.
@@ -363,11 +364,43 @@ corepack pnpm --filter @wind-of-fall/web i18n:check
 
 Khi kiểm tra một thay đổi có ghi database, phải dùng `trung_tam_giang_day_test`, không dùng database local đang chứa dữ liệu kiểm thử thủ công.
 
+Lưu ý khi chạy E2E:
+
+- Cài trình duyệt một lần: `corepack pnpm --filter @wind-of-fall/web exec playwright install chromium firefox`.
+- Dừng `corepack pnpm dev` trước khi chạy `test:e2e`. Next.js 16 chỉ cho một `next dev` trong cùng thư mục, nên server web của Playwright (cổng 3300) sẽ không khởi động được nếu dev server đang chạy.
+- Ba cấu hình trình duyệt: Chromium desktop, Chromium di động (Pixel 7) và Firefox desktop.
+
+Đo tải nộp bài (cần build API trước, tự khởi động API riêng ở cổng 4406):
+
+```powershell
+corepack pnpm build
+cd apps/api
+node scripts/benchmark-exam-500.mjs --database trung_tam_giang_day_test
+```
+
+Kịch bản mô phỏng 500 học viên làm đề 50 câu nhiều loại, nộp với 100 yêu cầu đồng thời, gửi lại một số yêu cầu nộp để kiểm tra idempotency rồi đối soát số lượt làm và câu trả lời trong database.
+
+Bộ test sao lưu/khôi phục PostgreSQL chỉ chạy khi `PG_DUMP_PATH` và `PG_RESTORE_PATH` là đường dẫn tuyệt đối tồn tại trên máy (ví dụ `/usr/lib/postgresql/18/bin/pg_dump`); nếu chỉ ghi tên lệnh, bộ test này được bỏ qua.
+
+### Kết quả kiểm chứng gần nhất
+
+Chạy ngày 09/12/2026 trên nhánh `dev`, Node.js 24.23.0, pnpm 11.19.0, PostgreSQL 18, máy Intel Core i7-3770 (8 luồng), database `trung_tam_giang_day_test` được reset trước mỗi nhóm kiểm thử.
+
+| Bước | Kết quả |
+| --- | --- |
+| `comments:check` | 2837/2837 hàm và phương thức có chú thích trong 536 tệp |
+| `lint`, `typecheck` | Đạt |
+| Test API (Vitest + PostgreSQL thật) | 145/145 tệp; 1081 ca đạt, 3 ca bỏ qua theo thiết kế (ca chỉ áp dụng cho một trong hai miền chấm bài/bộ ôn tập), 0 lỗi |
+| Test web (Vitest + Testing Library) | 90/90 tệp; 498/498 ca đạt |
+| `build` | Đạt |
+| `i18n:check` | Giao diện 3897/3897 chuỗi, thông báo API 765/765 chuỗi đã có bản dịch |
+| E2E (Playwright) | 51/51 ca đạt trên Chromium desktop, Chromium di động và Firefox (khoảng 21 phút) |
+| Đo tải nộp bài | 500/500 lượt nộp thành công trong 6,88 giây (72,7 lượt/giây); p50 1331 ms, p95 1518 ms, p99 2034 ms, tối đa 2141 ms; 10/10 lượt gửi lại trả đúng kết quả cũ; đối soát 500 lượt làm, 25.000 câu trả lời, 0 sai lệch |
+
+Đăng nhập và bắt đầu bài cho 500 học viên mất 6,77 giây trước khi đo pha nộp bài. Kết quả đo tải phản ánh một máy cá nhân với PostgreSQL cục bộ, không thay thế đo tải trên cấu hình production.
+
 ## Tài liệu dự án
 
-- [Checklist triển khai và bằng chứng nghiệm thu](CHECK_TASKS.md)
-- [Rà soát toàn bộ luồng nghiệp vụ](BUSINESS_FLOW_REVIEW.md)
-- [Đánh giá luồng chấm AI](docs/ai-grading-review.md)
 - [Định hướng sản phẩm web](apps/web/PRODUCT.md)
 - [Quy chuẩn giao diện web](apps/web/DESIGN.md)
 
