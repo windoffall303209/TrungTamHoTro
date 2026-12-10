@@ -48,8 +48,3 @@ export function localDateTimeToIso(value: string): string {
   if (!parsed) throw new Error("Thời gian nhập vào không hợp lệ.");
   return parsed.toISOString();
 }
-
-/** Chuẩn hóa tên tệp sang Unicode NFC để hiển thị và đối chiếu đồng nhất giữa macOS, Windows và Linux. */
-export function normalizeDisplayFileName(value: string): string {
-  return value.normalize("NFC");
-}

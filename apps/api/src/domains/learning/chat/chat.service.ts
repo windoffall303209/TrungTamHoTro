@@ -946,35 +946,6 @@ export class ChatService {
     return { mutedUntil: mutedUntil?.toISOString() };
   }
 
-  /** Đọc tệp chat sau khi đối chiếu membership, thời điểm rời nhóm và metadata tin. */
-  async readAttachment(
-    messageId: string,
-    attachmentId: string,
-    session: AuthenticatedSession,
-  ): Promise<{ buffer: Buffer; fileName: string; mimeType: string }> {
-    const attachment = await this.prisma.chatMessageAttachment.findFirst({
-      where: { id: attachmentId, messageId },
-      include: { message: true },
-    });
-    if (!attachment) throw new NotFoundException("Không tìm thấy tệp chat.");
-    const membership = await this.resolveMembership(
-      attachment.message.conversationId,
-      session.user.id,
-    );
-    if (
-      membership.removedAt &&
-      attachment.message.createdAt > membership.removedAt
-    )
-      throw new NotFoundException(
-        "Không tìm thấy tệp chat trong phạm vi truy cập.",
-      );
-    return {
-      buffer: await this.objectStorage.get(attachment.objectKey),
-      fileName: attachment.originalName,
-      mimeType: attachment.mimeType,
-    };
-  }
-
   /** Mở luồng tải tệp chat có hỗ trợ HTTP Range sau khi đối chiếu membership và thời điểm rời nhóm. */
   async readAttachmentStream(
     messageId: string,

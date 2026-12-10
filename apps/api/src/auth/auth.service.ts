@@ -29,7 +29,7 @@ const PASSWORD_RESET_MAX_PER_HOUR = 5;
 // Bỏ các ký tự dễ nhầm (0/O, 1/I/L) để người dùng chép tay mã khôi phục chính xác.
 const RECOVERY_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
-type EmailOtpType = "ACCOUNT_SETUP_OTP" | "PASSWORD_CHANGE_OTP" | "EMAIL_CHANGE_OTP" | "MFA_LOGIN_OTP" | "MFA_DISABLE_OTP";
+type EmailOtpType = "ACCOUNT_SETUP_OTP" | "EMAIL_CHANGE_OTP" | "MFA_LOGIN_OTP" | "MFA_DISABLE_OTP";
 /** Nhân tố xác thực lại do người dùng nhập trước thao tác nhạy cảm trên tài khoản. */
 export interface StepUpInput { currentPassword?: string; mfaCode?: string }
 /** Yếu tố xác nhận ở bước cuối tắt xác thực hai bước: TOTP, mã khôi phục hoặc mã OTP email. */
@@ -586,7 +586,7 @@ export class AuthService {
           where: {
             userId,
             id: { not: otp.id },
-            type: { in: ["EMAIL_VERIFICATION", "PASSWORD_RESET", "PASSWORD_CHANGE_OTP", "EMAIL_CHANGE_OTP", "MFA_LOGIN", "MFA_LOGIN_OTP", "MFA_DISABLE", "MFA_DISABLE_OTP"] },
+            type: { in: ["EMAIL_VERIFICATION", "PASSWORD_RESET", "EMAIL_CHANGE_OTP", "MFA_LOGIN", "MFA_LOGIN_OTP", "MFA_DISABLE", "MFA_DISABLE_OTP"] },
             consumedAt: null,
           },
           data: { consumedAt: now },

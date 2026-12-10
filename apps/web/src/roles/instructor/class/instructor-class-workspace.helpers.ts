@@ -1,6 +1,6 @@
 import { translateText } from "@/i18n/catalog";
 import { activeLocale } from "@/i18n/runtime";
-import type { Assignment, GradebookRow, Material, Question } from "@/lib/learning-types";
+import type { GradebookRow, Material, Question } from "@/lib/learning-types";
 import { detectLectureLinkPlatform, getLectureSourceUrl, getLectureYoutubeId } from "@/lib/lecture-links";
 import { resolveShortMaterialFormat } from "@/shared/ui/resource-source-icon";
 export { detectLectureLinkPlatform, getLectureEmbedUrl, getLectureYoutubeId } from "@/lib/lecture-links";
@@ -292,14 +292,5 @@ export function exportGradebookCsv(
     rows.map((row) => [row.learnerName, row.learnerEmail ?? "", row.examEarned, row.examPossible,
       row.assignmentEarned, row.assignmentPossible, row.totalPercent, row.awaitingGrade, row.notSubmitted]),
     fileName,
-  );
-}
-
-/** Xuất danh sách bài tập thực tế thay vì thông báo giả về tệp Excel. */
-export function exportAssignmentsCsv(rows: Assignment[], className: string): void {
-  exportCsv(
-    ["Mã bài tập", "Tiêu đề", "Trạng thái", "Hạn nộp", "Điểm tối đa", "Mô tả", "Hướng dẫn", "Phiên bản"],
-    rows.map((row) => [row.id, row.title, row.status, row.dueAt, row.maxScore, row.description, row.instructions, row.version]),
-    `bai-tap-${className.replace(/[^a-zA-Z0-9_-]/g, "-")}.csv`,
   );
 }

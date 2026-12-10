@@ -3,15 +3,13 @@ import { hasPermission } from "@/lib/access-control";
 import { apiRequest } from "@/lib/api-client";
 import { useApp } from "@/providers/app-provider";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AiProvider,
-  AiProviderType,
   Backup,
   Health,
   Integration,
   ModelCatalog,
-  ModelOption,
   Settings,
   StorageOverview,
 } from "./settings.shared";
@@ -46,26 +44,6 @@ export function useSettingsModel() {
     OPENAI: [],
   });
 
-  const [editingAi, setEditingAi] = useState<AiProvider | null>(null);
-
-  const [aiEditorOpen, setAiEditorOpen] = useState(false);
-
-  const [aiForm, setAiForm] = useState({
-    provider: "GEMINI" as AiProviderType,
-    name: "",
-    model: "gemini-3.8-flash",
-    baseUrl: "",
-    apiKey: "",
-    enabled: true,
-    isDefault: false,
-  });
-
-  const [discoveredModels, setDiscoveredModels] = useState<ModelOption[]>([]);
-
-  const [modelMode, setModelMode] = useState<"catalog" | "manual">("catalog");
-
-  const [loadingModels, setLoadingModels] = useState(false);
-
   const [saving, setSaving] = useState(false);
 
   const [configuring, setConfiguring] = useState<Integration | null>(null);
@@ -75,11 +53,6 @@ export function useSettingsModel() {
     webhookUrl: "",
   });
   const loadRequestId = useRef(0);
-  const modelRequestId = useRef(0);
-
-  useEffect(() => () => {
-    modelRequestId.current += 1;
-  }, [aiEditorOpen, editingAi?.id]);
 
   /** Nạp cấu hình hệ thống, tích hợp và nhà cung cấp AI theo quyền quản trị. */
   const load = useCallback(async () => {
@@ -399,121 +372,6 @@ export function useSettingsModel() {
     }
   };
 
-  /** Mở editor với cấu hình đã che bí mật hoặc mẫu mặc định của nhà cung cấp mới. */
-  const openAiEditor = (
-    item?: AiProvider,
-    provider: AiProviderType = "CUSTOM",
-  ) => {
-    modelRequestId.current += 1;
-    setLoadingModels(false);
-    const target = item ?? null;
-    setEditingAi(target);
-    setAiEditorOpen(true);
-    setDiscoveredModels([]);
-    setModelMode(
-      (target?.provider ?? provider) === "CUSTOM" ? "manual" : "catalog",
-    );
-    setAiForm({
-      provider: target?.provider ?? provider,
-      name: target?.provider === "CUSTOM" ? target.name : "",
-      model:
-        target?.model ??
-        (provider === "GEMINI"
-          ? "gemini-3.8-flash"
-          : provider === "NVIDIA_NIM"
-            ? "meta/muse-glimmer-30b"
-            : provider === "OPENAI"
-              ? "gpt-5.6-terra"
-              : ""),
-      baseUrl: target?.baseUrl ?? "",
-      apiKey: "",
-      enabled: target?.enabled ?? true,
-      isDefault: target?.isDefault ?? false,
-    });
-  };
-
-  /** Tải danh sách model mà API key hiện tại nhìn thấy và không tự thay lựa chọn của quản trị viên. */
-  const loadProviderModels = async () => {
-    const requestId = ++modelRequestId.current;
-    if (!editingAi?.id) {
-      notify(
-        "Hãy lưu cấu hình và API key trước khi tải danh sách model.",
-        "info",
-      );
-      return;
-    }
-    setLoadingModels(true);
-    try {
-      const models = await apiRequest<ModelOption[]>(
-        `/system/ai-providers/${editingAi.id}/models`,
-        { roleCode: session.roleCode },
-      );
-      if (requestId !== modelRequestId.current) return;
-      setDiscoveredModels(models);
-      setModelMode("catalog");
-      notify(`Đã tải ${models.length} model từ ${editingAi.name}.`);
-    } catch (error) {
-      if (requestId === modelRequestId.current) {
-        notify(
-          error instanceof Error
-            ? error.message
-            : "Không tải được danh sách model từ nhà cung cấp.",
-          "error",
-        );
-      }
-    } finally {
-      if (requestId === modelRequestId.current) setLoadingModels(false);
-    }
-  };
-
-  /** Kết hợp kết quả live hoặc gợi ý tích hợp và giữ model hiện tại để tránh thay đổi cấu hình âm thầm. */
-  const availableModelOptions = useMemo(() => {
-    const source = discoveredModels.length
-      ? discoveredModels
-      : aiForm.provider === "CUSTOM"
-        ? []
-        : modelCatalog[aiForm.provider];
-    if (!aiForm.model || source.some((model) => model.value === aiForm.model))
-      return source;
-    return [
-      {
-        value: aiForm.model,
-        label: aiForm.model,
-        description: "Model đang được cấu hình; hãy kiểm tra lại khả dụng.",
-      },
-      ...source,
-    ];
-  }, [aiForm.model, aiForm.provider, discoveredModels, modelCatalog]);
-
-  /** Lưu nhà cung cấp AI và chỉ thay API key khi quản trị viên nhập khóa mới. */
-  const saveAiProvider = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setSaving(true);
-    try {
-      await apiRequest("/system/ai-providers", {
-        method: "POST",
-        roleCode: session.roleCode,
-        body: JSON.stringify({
-          id: editingAi?.id,
-          ...aiForm,
-          apiKey: aiForm.apiKey || undefined,
-        }),
-      });
-      notify("Đã lưu cấu hình AI. Khóa bí mật đã được mã hóa.");
-      setAiEditorOpen(false);
-      setEditingAi(null);
-      setAiForm((current) => ({ ...current, apiKey: "" }));
-      await load();
-    } catch (error) {
-      notify(
-        error instanceof Error ? error.message : "Không lưu được cấu hình AI.",
-        "error",
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
-
   /** Gọi phép thử ngắn để xác nhận endpoint, model và khóa AI hoạt động. */
   const testAiProvider = async (item: AiProvider) => {
     try {
@@ -562,16 +420,6 @@ export function useSettingsModel() {
     storage,
     aiProviders,
     modelCatalog,
-    editingAi,
-    setEditingAi,
-    aiEditorOpen,
-    setAiEditorOpen,
-    aiForm,
-    setAiForm,
-    discoveredModels,
-    modelMode,
-    setModelMode,
-    loadingModels,
     saving,
     configuring,
     setConfiguring,
@@ -586,10 +434,6 @@ export function useSettingsModel() {
     backup,
     saveLearnerEmailNotifications,
     saveAiTutorQuota,
-    openAiEditor,
-    loadProviderModels,
-    availableModelOptions,
-    saveAiProvider,
     testAiProvider,
     removeAiProvider,
     reload: load,

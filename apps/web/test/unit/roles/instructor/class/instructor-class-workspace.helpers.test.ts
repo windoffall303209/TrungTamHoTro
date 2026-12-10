@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Assignment, GradebookRow, Material, Question } from "@/lib/learning-types";
+import type { GradebookRow, Material, Question } from "@/lib/learning-types";
 import {
   detectLectureLinkPlatform,
-  exportAssignmentsCsv,
   exportGradebookCsv,
   filterClassQuestions,
   filterClassResources,
@@ -215,28 +214,20 @@ describe("instructor class workspace helpers", () => {
       examEarned: -3, examPossible: 10, assignmentEarned: 6, assignmentPossible: 10,
       totalPercent: 15, awaitingGrade: 0, notSubmitted: 1,
     } as GradebookRow], "Toán 1");
-    exportAssignmentsCsv([{
-      id: "assignment-1", title: "@HYPERLINK", status: "PUBLISHED",
-      dueAt: "2026-10-20", maxScore: 10, description: "A,B", instructions: "ghi\" chú", version: 1,
-    } as Assignment], "Lớp 1");
 
-    expect(click).toHaveBeenCalledTimes(2);
+    expect(click).toHaveBeenCalledTimes(1);
     expect(append.mock.calls.map(([link]) => (link as HTMLAnchorElement).download)).toEqual([
-      "bang-diem-To-n-1.csv", "bai-tap-L-p-1.csv",
+      "bang-diem-To-n-1.csv",
     ]);
     expect(document.querySelectorAll("a[download]")).toHaveLength(0);
     vi.runAllTimers();
-    expect(revokeObjectURL).toHaveBeenCalledTimes(2);
+    expect(revokeObjectURL).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
 
     const gradebookText = await readBlob(blobs[0]!);
-    const assignmentText = await readBlob(blobs[1]!);
     expect(gradebookText).toContain('"\'=SUM(1,2)"');
     expect(gradebookText).toContain('"hello""@example.com"');
     expect(gradebookText).toContain('"-3"');
-    expect(assignmentText).toContain('"\'@HYPERLINK"');
-    expect(assignmentText).toContain('"A,B"');
-    expect(assignmentText).toContain('"ghi"" chú"');
   });
 
   it("xuất CSV bảng điểm theo từng cột bài kiểm tra và điểm trung bình khi có assessments", async () => {

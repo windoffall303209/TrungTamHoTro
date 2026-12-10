@@ -39,7 +39,6 @@ export interface MiniChatMessage {
   createdAtIso?: string;
   clientMessageId?: string;
   isLike?: boolean;
-  imageUrl?: string;
   status?: "sending" | "failed";
 }
 
@@ -352,15 +351,6 @@ function SingleMiniChatWindow({
               <div className={`flex flex-col ${isMe ? "items-end" : "items-start"} max-w-[78%]`}>
                 {msg.isLike ? (
                   <div className="my-1 text-3xl leading-none animate-bounce">👍</div>
-                ) : msg.imageUrl ? (
-                  <div className="rounded-2xl overflow-hidden border border-slate-700 shadow-md my-1">
-                    { }
-                    <img
-                      src={msg.imageUrl}
-                      alt="Ảnh đính kèm tin nhắn"
-                      className="max-h-48 object-cover rounded-2xl"
-                    />
-                  </div>
                 ) : (
                   <div
                     className={`px-3 py-2 rounded-2xl text-xs leading-relaxed whitespace-pre-wrap break-words ${
