@@ -28,6 +28,14 @@ interface OutboxRecipient {
 
 const MAX_OUTBOX_ATTEMPTS = 8;
 const IDEMPOTENCY_WINDOW_MS = 23 * 60 * 60_000;
+const STAFF_ROLE_CODES = new Set(["INSTRUCTOR", "CENTER_MANAGER", "SYSTEM_ADMIN"]);
+
+/** Xác định người nhận chỉ có vai trò học viên (không kiêm giảng viên, quản lý hoặc quản trị). */
+function isLearnerOnlyRecipient(recipient: OutboxRecipient): boolean {
+  if (!Array.isArray(recipient.roles)) return false;
+  const roleCodes = recipient.roles.map((entry) => entry.role?.code ?? "");
+  return roleCodes.includes("LEARNER") && !roleCodes.some((code) => STAFF_ROLE_CODES.has(code));
+}
 
 /** Chạy danh sách tác vụ bất đồng bộ với giới hạn song song chặt chẽ (không vượt quá concurrency). */
 async function runWithBoundedConcurrency<TItem>(
@@ -99,6 +107,7 @@ export class OutboxDeliveryService implements OnModuleInit, OnModuleDestroy {
     const startedAt = performance.now();
     let delivered = 0;
     let failed = 0;
+    let skipped = 0;
     const batchLimit = Number.isFinite(limit) ? Math.max(1, Math.min(Math.trunc(limit), 100)) : 25;
     const workerConcurrency = Number.isFinite(concurrency)
       ? Math.max(1, Math.min(Math.trunc(concurrency), 20))
@@ -129,9 +138,10 @@ export class OutboxDeliveryService implements OnModuleInit, OnModuleDestroy {
         const outcome = await this.deliverClaimedItem(item, recipientsById, learnerEmailEnabled);
         delivered += outcome.delivered;
         failed += outcome.failed;
+        skipped += outcome.skipped;
       });
 
-      return { processed: delivered + failed, delivered, failed };
+      return { processed: delivered + failed + skipped, delivered, failed };
     } finally {
       this.metrics?.recordWorkerRun("outbox", delivered, failed, performance.now() - startedAt);
       this.draining = false;
@@ -289,7 +299,7 @@ export class OutboxDeliveryService implements OnModuleInit, OnModuleDestroy {
     item: ClaimedOutboxDelivery,
     recipientsById: Map<string, OutboxRecipient> | null,
     learnerEmailEnabled: boolean,
-  ): Promise<{ delivered: number; failed: number }> {
+  ): Promise<{ delivered: number; failed: number; skipped: number }> {
     const owned = {
       id: item.id,
       status: "PROCESSING",
@@ -309,28 +319,36 @@ export class OutboxDeliveryService implements OnModuleInit, OnModuleDestroy {
             },
           });
       if (!recipient || !["ACTIVE", "PENDING"].includes(recipient.status)) {
-        throw new Error("Người nhận không còn hoạt động.");
+        const skippedResult = await this.prisma.outboxDelivery.updateMany({
+          where: owned,
+          data: {
+            status: "SKIPPED",
+            lastError: "Người nhận không còn hoạt động.",
+          },
+        });
+        return { delivered: 0, failed: 0, skipped: skippedResult.count };
       }
-      const isLearner =
-        Array.isArray(recipient.roles) &&
-        recipient.roles.some((r) => r.role?.code === "LEARNER");
-      if (isLearner && !learnerEmailEnabled && item.eventType === "NOTIFICATION_CREATED") {
-        const skipped = await this.prisma.outboxDelivery.updateMany({
+      if (
+        isLearnerOnlyRecipient(recipient) &&
+        !learnerEmailEnabled &&
+        item.eventType === "NOTIFICATION_CREATED"
+      ) {
+        const skippedResult = await this.prisma.outboxDelivery.updateMany({
           where: owned,
           data: {
             status: "SKIPPED",
             lastError: "Thông báo email tới học viên đang tắt theo Cấu hình hệ thống.",
           },
         });
-        return { delivered: 0, failed: skipped.count };
+        return { delivered: 0, failed: 0, skipped: skippedResult.count };
       }
       // Tài khoản vừa cấp chưa có email: bỏ qua thay vì thử gửi lại nhiều lần.
       if (!recipient.email) {
-        const skipped = await this.prisma.outboxDelivery.updateMany({
+        const skippedResult = await this.prisma.outboxDelivery.updateMany({
           where: owned,
           data: { status: "SKIPPED", lastError: "Người nhận chưa cập nhật email." },
         });
-        return { delivered: 0, failed: skipped.count };
+        return { delivered: 0, failed: 0, skipped: skippedResult.count };
       }
       const payload = (item.payload && typeof item.payload === "object"
         ? item.payload
@@ -352,7 +370,7 @@ export class OutboxDeliveryService implements OnModuleInit, OnModuleDestroy {
           lastError: null,
         },
       });
-      return { delivered: completed.count, failed: 0 };
+      return { delivered: completed.count, failed: 0, skipped: 0 };
     } catch (error) {
       const delayMinutes = Math.min(2 ** item.attempts, 360);
       const rejected = await this.prisma.outboxDelivery.updateMany({
@@ -363,7 +381,7 @@ export class OutboxDeliveryService implements OnModuleInit, OnModuleDestroy {
           lastError: (error instanceof Error ? error.message : "Gửi email thất bại.").slice(0, 500),
         },
       });
-      return { delivered: 0, failed: rejected.count };
+      return { delivered: 0, failed: rejected.count, skipped: 0 };
     }
   }
 

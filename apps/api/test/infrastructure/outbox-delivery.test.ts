@@ -116,11 +116,38 @@ describe("outbox lease recovery", () => {
     });
     const result = await f.service.drain();
     expect(result.delivered).toBe(0);
-    expect(result.failed).toBe(1);
+    expect(result.failed).toBe(0);
     expect(f.email.send).not.toHaveBeenCalled();
     const updateCall = f.updateMany.mock.calls.find((c) => c[0].data?.status === "SKIPPED");
     expect(updateCall).toBeDefined();
     expect(updateCall![0].data.status).toBe("SKIPPED");
+  });
+
+  it("still delivers notification emails to multi-role staff who also hold LEARNER", async () => {
+    const f = fixture("PENDING", 0);
+    f.candidate.eventType = "NOTIFICATION_CREATED";
+    f.prisma.user.findUnique.mockResolvedValueOnce({
+      email: "instructor-learner@wind.edu.vn",
+      status: "ACTIVE",
+      roles: [{ role: { code: "LEARNER" } }, { role: { code: "INSTRUCTOR" } }],
+    });
+    const result = await f.service.drain();
+    expect(result).toEqual({ processed: 1, delivered: 1, failed: 0 });
+    expect(f.email.send).toHaveBeenCalledTimes(1);
+  });
+
+  it("immediately marks delivery as SKIPPED instead of retrying when recipient is inactive", async () => {
+    const f = fixture("PENDING", 0);
+    f.prisma.user.findUnique.mockResolvedValueOnce({
+      email: "locked@wind.edu.vn",
+      status: "LOCKED",
+      roles: [{ role: { code: "INSTRUCTOR" } }],
+    });
+    const result = await f.service.drain();
+    expect(result).toEqual({ processed: 1, delivered: 0, failed: 0 });
+    expect(f.email.send).not.toHaveBeenCalled();
+    const updateCall = f.updateMany.mock.calls.find((c) => c[0].data?.status === "SKIPPED");
+    expect(updateCall).toBeDefined();
   });
 
   it("aborts drain without skipping learner notification emails when reading platform settings fails transiently", async () => {

@@ -25,6 +25,7 @@ import { Observable } from "rxjs";
 import { DatabaseEventsService } from "../../../database/database-events.service.js";
 import { assertSafeUpload } from "../../../infrastructure/file-signature.js";
 import { normalizeMultipartFileName } from "../../../infrastructure/file-transfer.js";
+import { isPrismaUniqueConstraintError } from "../../../infrastructure/prisma-errors.js";
 
 type ConversationRow = Prisma.ChatConversationGetPayload<{
   include: {
@@ -752,6 +753,29 @@ export class ChatService {
       await Promise.allSettled(
         stored.map((file) => this.objectStorage.remove(file.objectKey)),
       );
+      if (isPrismaUniqueConstraintError(error)) {
+        const duplicated = await this.prisma.chatMessage.findUnique({
+          where: {
+            senderId_clientMessageId: {
+              senderId: session.user.id,
+              clientMessageId: input.clientMessageId,
+            },
+          },
+          include: {
+            sender: true,
+            replyTo: { include: { sender: true } },
+            attachments: true,
+            mentions: true,
+          },
+        });
+        if (duplicated) {
+          if (duplicated.conversationId !== conversationId)
+            throw new ConflictException(
+              "Mã gửi lại đã được dùng cho hội thoại khác.",
+            );
+          return this.mapMessageForActor(duplicated, session.user.id);
+        }
+      }
       throw error;
     }
   }
