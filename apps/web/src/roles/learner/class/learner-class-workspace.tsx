@@ -485,6 +485,7 @@ export function LearnerClassWorkspace({
   const [removedEssayAttachmentIds, setRemovedEssayAttachmentIds] = useState<string[]>([]);
   const [essayError, setEssayError] = useState<string | null>(null);
   const [essaySubmitting, setEssaySubmitting] = useState(false);
+  const [confirmEssaySubmitOpen, setConfirmEssaySubmitOpen] = useState(false);
 
   // State quản lý xem lại bài làm & lịch sử nhiều lần nộp bài
   const [selectedAttemptForReview, setSelectedAttemptForReview] = useState<{
@@ -581,6 +582,7 @@ export function LearnerClassWorkspace({
 
   /** Đóng hộp thoại bài tự luận và xóa danh sách tệp tạm chưa lưu. */
   const closeEssayAssignment = () => {
+    setConfirmEssaySubmitOpen(false);
     setActiveEssayAssignment(null);
     setEssayFiles([]);
     setRemovedEssayAttachmentIds([]);
@@ -595,6 +597,7 @@ export function LearnerClassWorkspace({
         showToast("Không tìm thấy bài tập trong dữ liệu lớp. Hãy tải lại trang.", { type: "warning" });
         return;
       }
+      setConfirmEssaySubmitOpen(false);
       setActiveEssayAssignment(source);
       setEssayContent(source.submission?.content ?? "");
       setEssayFiles([]);
@@ -635,14 +638,29 @@ export function LearnerClassWorkspace({
     setEssayError(null);
   };
 
-  /** Nộp nội dung và tệp lên API bài tập cùng revision để tránh ghi đè bài đã sửa. */
-  const submitEssayAssignment = async (event: FormEvent<HTMLFormElement>) => {
+  /** Kiểm tra bài tự luận hợp lệ rồi mở hộp thoại xác nhận tránh bấm nhầm khi nộp bài. */
+  const submitEssayAssignment = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!activeEssayAssignment || essaySubmitting) return;
     const keptAttachmentIds = (activeEssayAssignment.submission?.attachments ?? [])
       .filter((file) => !removedEssayAttachmentIds.includes(file.id))
       .map((file) => file.id);
     if (!essayContent.trim() && essayFiles.length === 0 && keptAttachmentIds.length === 0) {
+      setEssayError("Cần nhập nội dung hoặc đính kèm ít nhất một tệp.");
+      return;
+    }
+    setEssayError(null);
+    setConfirmEssaySubmitOpen(true);
+  };
+
+  /** Nộp nội dung và tệp lên API bài tập cùng revision sau khi học viên đã xác nhận. */
+  const executeSubmitEssayAssignment = async () => {
+    if (!activeEssayAssignment || essaySubmitting) return;
+    const keptAttachmentIds = (activeEssayAssignment.submission?.attachments ?? [])
+      .filter((file) => !removedEssayAttachmentIds.includes(file.id))
+      .map((file) => file.id);
+    if (!essayContent.trim() && essayFiles.length === 0 && keptAttachmentIds.length === 0) {
+      setConfirmEssaySubmitOpen(false);
       setEssayError("Cần nhập nội dung hoặc đính kèm ít nhất một tệp.");
       return;
     }
@@ -660,12 +678,14 @@ export function LearnerClassWorkspace({
         method: "POST",
         body,
       });
+      setConfirmEssaySubmitOpen(false);
       setActiveEssayAssignment(null);
       setEssayFiles([]);
       setRemovedEssayAttachmentIds([]);
       showToast("Đã lưu bài nộp tự luận.", { type: "success" });
       await loadClassData();
     } catch (error) {
+      setConfirmEssaySubmitOpen(false);
       setEssayError(error instanceof Error ? error.message : "Không nộp được bài tập. Hãy thử lại.");
     } finally {
       setEssaySubmitting(false);
@@ -2444,7 +2464,7 @@ export function LearnerClassWorkspace({
                       </div>
                     )}
                   </div>
-                  <form id="essay-submission-form" onSubmit={(event) => void submitEssayAssignment(event)} className="lg:col-span-7 space-y-4">
+                  <form id="essay-submission-form" onSubmit={submitEssayAssignment} className="lg:col-span-7 space-y-4">
                     <div>
                       <label htmlFor="essay-submission-content" className="mb-2 block text-sm font-semibold text-slate-800 dark:text-slate-100">Nội dung bài làm</label>
                       <textarea id="essay-submission-content" value={essayContent} onChange={(event) => setEssayContent(event.target.value)} disabled={!editable || essaySubmitting} rows={14} className="w-full resize-y rounded-2xl border border-slate-300 bg-white p-4 text-base leading-relaxed text-slate-900 focus-visible:outline-2 focus-visible:outline-sky-500 disabled:opacity-70 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100" placeholder="Nhập nội dung bài làm của bạn…" />
@@ -2542,6 +2562,46 @@ export function LearnerClassWorkspace({
                 <button type="button" disabled={essaySubmitting} onClick={closeEssayAssignment} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">Đóng</button>
                 {editable && <button type="submit" form="essay-submission-form" disabled={essaySubmitting} className="rounded-lg bg-sky-600 px-5 py-2 text-sm font-semibold text-white hover:bg-sky-700 disabled:cursor-wait disabled:opacity-60">{essaySubmitting ? "Đang lưu bài…" : activeEssayAssignment.submission ? "Lưu bài nộp" : "Nộp bài"}</button>}
               </footer>
+              {confirmEssaySubmitOpen && (
+                <div className="fixed inset-0 z-[100001] flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
+                  <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="confirm-essay-submit-title"
+                    className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-2xl space-y-4 dark:border-slate-800 dark:bg-[#1a1b22]"
+                  >
+                    <h3 id="confirm-essay-submit-title" className="text-lg font-bold text-slate-900 dark:text-slate-100">
+                      Xác nhận nộp bài tự luận
+                    </h3>
+                    <p className="text-sm text-slate-600 dark:text-slate-400">
+                      {activeEssayAssignment.submission
+                        ? "Bạn có chắc chắn muốn lưu và nộp lại bài làm này không?"
+                        : "Bạn có chắc chắn muốn nộp bài tập này không?"}
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Nội dung: {essayContent.trim() ? `${essayContent.trim().length} ký tự` : "Không nhập chữ"} · Tệp đính kèm: {keptAttachments.length + essayFiles.length} tệp.
+                    </p>
+                    <div className="flex gap-2.5 pt-2">
+                      <button
+                        type="button"
+                        disabled={essaySubmitting}
+                        onClick={() => void executeSubmitEssayAssignment()}
+                        className="flex-1 rounded-xl bg-emerald-600 py-2.5 text-xs sm:text-sm font-bold text-white shadow-xs transition-colors hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+                      >
+                        {essaySubmitting ? "Đang lưu bài…" : "Xác nhận nộp bài"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={essaySubmitting}
+                        onClick={() => setConfirmEssaySubmitOpen(false)}
+                        className="flex-1 rounded-xl bg-slate-100 py-2.5 text-xs sm:text-sm font-bold text-slate-700 transition-colors hover:bg-slate-200 disabled:opacity-50 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 cursor-pointer"
+                      >
+                        Kiểm tra lại
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
             </section>
           </div>
         );

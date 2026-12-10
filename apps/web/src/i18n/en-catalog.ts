@@ -3,6 +3,20 @@ import generatedTemplateEnglishCatalog from "./generated-template-en.json";
 
 const curatedEnglishCatalog: Record<string, string> = {
   // Bản dịch chuẩn hóa song ngữ Việt - Anh và các chuỗi bổ sung còn thiếu
+  "Xác nhận nộp bài": "Confirm submission",
+  "Xác nhận nộp bài tự luận": "Confirm essay submission",
+  "Kiểm tra kỹ câu trả lời trước khi xác nhận nộp bài.": "Review your answers carefully before confirming submission.",
+  "câu hỏi. Bạn có chắc chắn muốn nộp bài không?": "questions. Are you sure you want to submit?",
+  "Sau khi nộp bài bạn không thể chỉnh sửa lại câu trả lời.": "Once submitted, you cannot edit your answers.",
+  "câu chưa trả lời. Sau khi nộp bài bạn không thể chỉnh sửa lại câu trả lời.": "unanswered questions. Once submitted, you cannot edit your answers.",
+  "Bạn có chắc chắn muốn nộp bài tập này không?": "Are you sure you want to submit this assignment?",
+  "Bạn có chắc chắn muốn lưu và nộp lại bài làm này không?": "Are you sure you want to save and resubmit this assignment?",
+  "Nội dung:": "Content:",
+  "Không nhập chữ": "No text entered",
+  "ký tự": "characters",
+  "{{0}} ký tự": "{{0}} characters",
+  "· Tệp đính kèm:": "· Attachments:",
+  "tệp.": "file(s).",
   "Hạn nộp bài": "Submission deadline",
   "Tự chọn từng câu hỏi trong ngân hàng để đưa vào đề.": "Manually select individual questions from the bank to include.",
   "trong đề có thể dùng tối đa hạn mức riêng.": "in an exam can reach their per-question quota ceiling.",

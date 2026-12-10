@@ -78,8 +78,18 @@ export default function ExamsScreen() {
   const [tutorLoading, setTutorLoading] = useState(false);
   const [tutorError, setTutorError] = useState<string | null>(null);
   const [openTutorQuestions, setOpenTutorQuestions] = useState<Record<string, boolean>>({});
+  const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
   const activeAttemptId = attempt?.status === "IN_PROGRESS" ? attempt.id : null;
   const tutorEnabled = Boolean(activeExam?.aiTutorEnabled && activeAttemptId);
+  const answeredQuestionCount = attemptQuestions.filter(
+    (question) =>
+      (attempt?.answers[question.id]?.length ?? 0) > 0 ||
+      Boolean(answerDrafts[question.id]?.trim()),
+  ).length;
+
+  useEffect(() => {
+    if (!activeAttemptId) setConfirmSubmitOpen(false);
+  }, [activeAttemptId]);
 
   /** Tải lịch sử hỏi đáp và hạn mức gia sư AI cho lượt thi đang mở trên trang đề thi. */
   const loadAttemptTutor = useCallback(async (targetAttemptId: string) => {
@@ -183,7 +193,7 @@ export default function ExamsScreen() {
               ) : null}
             </div>
             {attempt.status === "IN_PROGRESS" ? (
-              <Button onClick={() => void submit()}>
+              <Button onClick={() => setConfirmSubmitOpen(true)}>
                 <Send size={16} />
                 Nộp bài
               </Button>
@@ -605,6 +615,44 @@ export default function ExamsScreen() {
         </form>
       </Modal>
       <ExamPreviewDialog model={model} />
+      <Modal
+        open={confirmSubmitOpen && Boolean(activeAttemptId)}
+        onClose={() => {
+          if (!saving) setConfirmSubmitOpen(false);
+        }}
+        title="Xác nhận nộp bài"
+        description="Kiểm tra kỹ câu trả lời trước khi xác nhận nộp bài."
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-[var(--ink-soft)]">
+            Bạn đã hoàn thành <strong>{answeredQuestionCount}/{attemptQuestions.length}</strong> câu hỏi. Bạn có chắc chắn muốn nộp bài không?
+          </p>
+          <p className="text-xs text-[var(--ink-muted)]">
+            Sau khi nộp bài bạn không thể chỉnh sửa lại câu trả lời.
+          </p>
+          <div className="flex flex-wrap justify-end gap-2 pt-2">
+            <Button
+              disabled={saving}
+              onClick={() => setConfirmSubmitOpen(false)}
+              type="button"
+              variant="secondary"
+            >
+              Kiểm tra lại
+            </Button>
+            <Button
+              loading={saving}
+              onClick={async () => {
+                await submit();
+                setConfirmSubmitOpen(false);
+              }}
+              type="button"
+            >
+              <Send size={15} />
+              Xác nhận nộp bài
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

@@ -191,11 +191,13 @@ export function ExamTakingModal({
   const [submissionWarning, setSubmissionWarning] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
+  const isSubmittedRef = useRef(false);
   const autoSubmitAttemptedRef = useRef(false);
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
   const answersRef = useRef<Record<number, string>>({});
   const multiAnswersRef = useRef<Record<number, string[]>>({});
   const essayAnswersRef = useRef<Record<number, string>>({});
+  const touchedQuestionIdsRef = useRef<Set<string>>(new Set());
   const essaySaveTimers = useRef<Record<number, ReturnType<typeof setTimeout>>>({});
 
   // Trạng thái modal xác nhận
@@ -307,9 +309,11 @@ export function ExamTakingModal({
               const restored: Record<number, string> = {};
               const restoredMulti: Record<number, string[]> = {};
               const restoredEssays: Record<number, string> = {};
+              const restoredTouched = new Set<string>();
               mapped.forEach((question, index) => {
                 const savedValues = resumedAnswers[String(question.id)] ?? [];
                 if (!savedValues.length) return;
+                restoredTouched.add(String(question.id));
                 if (question.type === "MULTIPLE_CHOICE" && question.options.length) {
                   const keysPicked = savedValues
                     .map((val) => question.options.find((option) => option.value === val)?.key)
@@ -332,6 +336,7 @@ export function ExamTakingModal({
               answersRef.current = restored;
               multiAnswersRef.current = restoredMulti;
               essayAnswersRef.current = restoredEssays;
+              touchedQuestionIdsRef.current = restoredTouched;
               setAnswers(restored);
               setMultiAnswers(restoredMulti);
               setEssayTextAnswers(restoredEssays);
@@ -379,8 +384,10 @@ export function ExamTakingModal({
     setSubmissionWarning(null);
     setIsSubmitting(false);
     submittingRef.current = false;
+    isSubmittedRef.current = false;
     autoSubmitAttemptedRef.current = false;
     saveQueueRef.current = Promise.resolve();
+    touchedQuestionIdsRef.current = new Set();
     setFlagged({});
     setCurrentIdx(0);
     setReviewFilter("all");
@@ -478,8 +485,9 @@ export function ExamTakingModal({
 
   /** Chọn đáp án cho câu hỏi hiện tại (hỗ trợ cả chọn một và chọn nhiều) và lưu tạm nếu có lượt thi. */
   const handleSelectOption = (key: string) => {
-    if (isSubmitted || submittingRef.current) return;
+    if (isSubmitted || isSubmittedRef.current || submittingRef.current) return;
     const question = questions[currentIdx];
+    if (question) touchedQuestionIdsRef.current.add(String(question.id));
     if (question?.type === "MULTIPLE_CHOICE") {
       const currentKeys = multiAnswersRef.current[currentIdx] ?? [];
       const nextKeys = currentKeys.includes(key)
@@ -519,8 +527,9 @@ export function ExamTakingModal({
 
   /** Xếp hàng thao tác lưu để các lần chọn nhanh không ghi đè đáp án mới bằng phản hồi cũ. */
   const queueAnswerSave = (questionId: string, values: string[]) => {
-    if (!attemptId || isInstructorPreview) return;
+    if (!attemptId || isInstructorPreview || isSubmittedRef.current || submittingRef.current) return;
     const save = saveQueueRef.current.catch(() => undefined).then(async () => {
+      if (isSubmittedRef.current || submittingRef.current) return;
       await apiRequest(`/learner/exam-attempts/${attemptId}/answers`, {
         method: "PATCH",
         body: JSON.stringify({ questionId, answers: values }),
@@ -539,7 +548,15 @@ export function ExamTakingModal({
     if (pending) clearTimeout(pending);
     delete essaySaveTimers.current[index];
     const question = questions[index];
-    if (!question || question.options.length || !attemptId || isInstructorPreview || submittingRef.current) return;
+    if (
+      !question ||
+      question.options.length ||
+      !attemptId ||
+      isInstructorPreview ||
+      submittingRef.current ||
+      isSubmittedRef.current
+    )
+      return;
     const text = essayAnswersRef.current[index]?.trim();
     queueAnswerSave(String(question.id), text ? [text] : []);
   };
@@ -548,6 +565,10 @@ export function ExamTakingModal({
   const scheduleEssaySave = (index: number) => {
     const pending = essaySaveTimers.current[index];
     if (pending) clearTimeout(pending);
+    if (submittingRef.current || isSubmittedRef.current) {
+      delete essaySaveTimers.current[index];
+      return;
+    }
     essaySaveTimers.current[index] = setTimeout(() => saveEssayNow(index), 1500);
   };
 
@@ -572,8 +593,11 @@ export function ExamTakingModal({
 
   /** Thực hiện nộp bài, dừng đồng hồ vĩnh viễn và chuyển sang giao diện kết quả hoàn toàn khác */
   const handleSubmitExam = useCallback(async () => {
-    if (submittingRef.current || isSubmitted) return;
+    if (submittingRef.current || isSubmitted || isSubmittedRef.current) return;
     submittingRef.current = true;
+    // Hủy toàn bộ timer lưu tự luận đang chờ để tránh bắn PATCH sau khi đã bắt đầu nộp bài.
+    for (const timer of Object.values(essaySaveTimers.current)) clearTimeout(timer);
+    essaySaveTimers.current = {};
     setIsSubmitting(true);
     setSubmitError(null);
     try {
@@ -588,21 +612,29 @@ export function ExamTakingModal({
           pendingSaveFailed = true;
           console.error("Lưu câu trả lời trước khi nộp thất bại.", error);
         }
-        // Gửi gộp đáp án mới nhất cùng lệnh nộp thay vì N request PATCH tuần tự (đề 45–50 câu từng chạm rate limit).
+        // Gửi gộp đáp án mới nhất (bao gồm cả câu vừa bị xóa trắng) cùng lệnh nộp thay vì N request PATCH tuần tự.
         const finalAnswers: Array<{ questionId: string; answers: string[] }> = [];
         for (const [index, question] of questions.entries()) {
+          const questionKey = String(question.id);
+          const wasTouched = touchedQuestionIdsRef.current.has(questionKey);
           if (question.type === "MULTIPLE_CHOICE" && question.options.length) {
             const values = (multiAnswersRef.current[index] ?? [])
               .map((key) => question.options.find((option) => option.key === key)?.value)
               .filter((value): value is string => Boolean(value));
-            if (values.length) finalAnswers.push({ questionId: String(question.id), answers: values });
+            if (values.length || wasTouched) {
+              finalAnswers.push({ questionId: questionKey, answers: values });
+            }
             continue;
           }
           const selected = answersRef.current[index];
           const answer = question.options.length
             ? question.options.find((option) => option.key === selected)?.value
             : essayAnswersRef.current[index]?.trim();
-          if (answer) finalAnswers.push({ questionId: String(question.id), answers: [answer] });
+          if (answer) {
+            finalAnswers.push({ questionId: questionKey, answers: [answer] });
+          } else if (wasTouched) {
+            finalAnswers.push({ questionId: questionKey, answers: [] });
+          }
         }
         if (remainingNow() <= 0 && pendingSaveFailed) {
           setSubmissionWarning("Một số câu trả lời chưa được máy chủ xác nhận trước khi hết giờ. Kết quả chỉ tính những câu đã lưu thành công.");
@@ -700,6 +732,7 @@ export function ExamTakingModal({
         completedSeconds: Math.max(1, initialDurationSeconds - remainingNow()),
         reviewAvailable: canReviewAfterSubmit,
       });
+      isSubmittedRef.current = true;
       setIsSubmitted(true);
       setConfirmSubmitModalOpen(false);
       onSubmitted?.({ score, total: totalScore });
@@ -1246,7 +1279,9 @@ export function ExamTakingModal({
                     <textarea
                       value={essayTextAnswers[currentIdx] || ""}
                       onChange={(e) => {
+                        if (isSubmitted || isSubmittedRef.current || submittingRef.current) return;
                         const val = e.target.value;
+                        touchedQuestionIdsRef.current.add(String(currentQ.id));
                         const next = { ...essayAnswersRef.current, [currentIdx]: val };
                         essayAnswersRef.current = next;
                         setEssayTextAnswers(next);
@@ -1562,6 +1597,11 @@ export function ExamTakingModal({
             <p className="text-sm text-slate-600 dark:text-slate-400">
               Bạn đã hoàn thành <strong>{answeredCount}/{questions.length}</strong> câu hỏi. Bạn có chắc chắn muốn nộp bài ngay bây giờ?
             </p>
+            {unansweredCount > 0 && (
+              <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">
+                Còn {unansweredCount} câu chưa trả lời. Sau khi nộp bài bạn không thể chỉnh sửa lại câu trả lời.
+              </p>
+            )}
             {submitError && <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">{submitError}</p>}
             <div className="flex gap-2.5 pt-2">
               <button

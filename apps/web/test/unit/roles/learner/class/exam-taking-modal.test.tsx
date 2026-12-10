@@ -389,4 +389,65 @@ describe("ExamTakingModal learner attempt lifecycle", () => {
     expect(screen.getByText("Câu đúng (1)")).toBeInTheDocument();
     expect(screen.getByText("Câu sai / Bỏ trống (1)")).toBeInTheDocument();
   });
+
+  it("gửi mảng rỗng cho câu đã xóa trắng khi nộp bài và hủy timer lưu tự luận đang chờ (BUG-004)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const submittedPayloads: Array<{ answers?: Array<{ questionId: string; answers: string[] }> }> = [];
+    mockApiRequest.mockImplementation((path: string, init?: { method?: string; body?: string }) => {
+      if (path === "/learner/exams/exam-clear/attempts") {
+        return Promise.resolve({
+          id: "attempt-clear-1",
+          startedAt: new Date().toISOString(),
+          serverTime: new Date().toISOString(),
+          answers: { "q-essay": ["Nội dung cũ đã lưu"] },
+        });
+      }
+      if (path === "/learner/exams/exam-clear/questions") {
+        return Promise.resolve([
+          { id: "q-essay", type: "ESSAY", content: "Viết đoạn phân tích", options: [], correctAnswers: [] },
+        ]);
+      }
+      if (path === "/learner/exam-attempts/attempt-clear-1/submit" && init?.method === "POST") {
+        submittedPayloads.push(
+          JSON.parse(init.body ?? "{}") as {
+            answers?: Array<{ questionId: string; answers: string[] }>;
+          },
+        );
+        return Promise.resolve({ status: "SUBMITTED" });
+      }
+      return Promise.resolve({});
+    });
+
+    try {
+      render(
+        <ExamTakingModal
+          open
+          exam={{ id: "exam-clear", title: "Đề tự luận", durationMinutes: 15, totalScore: 10 }}
+          onClose={vi.fn()}
+        />,
+      );
+      fireEvent.click(await screen.findByRole("button", { name: "Bắt đầu làm bài" }));
+      const textarea = (await screen.findByPlaceholderText(/Gõ nội dung câu trả lời/)) as HTMLTextAreaElement;
+      expect(textarea.value).toBe("Nội dung cũ đã lưu");
+
+      // Xóa trắng nội dung và nộp ngay trước khi timer debounce 1,5s kịp bắn PATCH.
+      fireEvent.change(textarea, { target: { value: "" } });
+      fireEvent.click(screen.getByRole("button", { name: /^Nộp bài$/ }));
+      fireEvent.click(screen.getByRole("button", { name: "Nộp bài ngay" }));
+
+      expect(await screen.findByText("Đã nộp bài")).toBeInTheDocument();
+      expect(submittedPayloads[0]?.answers).toEqual([{ questionId: "q-essay", answers: [] }]);
+
+      const patchCallsBefore = mockApiRequest.mock.calls.filter(
+        ([url, init]) => url === "/learner/exam-attempts/attempt-clear-1/answers" && init?.method === "PATCH",
+      ).length;
+      await vi.advanceTimersByTimeAsync(2000);
+      const patchCallsAfter = mockApiRequest.mock.calls.filter(
+        ([url, init]) => url === "/learner/exam-attempts/attempt-clear-1/answers" && init?.method === "PATCH",
+      ).length;
+      expect(patchCallsAfter).toBe(patchCallsBefore);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
