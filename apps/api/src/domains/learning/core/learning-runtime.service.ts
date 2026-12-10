@@ -117,9 +117,6 @@ export class LearningRuntimeService {
       get materialFiles() {
         return state.materialFiles;
       },
-      get progressInterventions() {
-        return state.progressInterventions;
-      },
       get instructorRoles() {
         return state.instructorRoles;
       },
@@ -204,15 +201,10 @@ export class LearningRuntimeService {
       mapRegradeRequest: (row) => result_mapping_ops.mapRegradeRequest(row),
       mapTopic: (row) => engagement_mapping_ops.mapTopic(ctx, row),
       mapPost: (row) => engagement_mapping_ops.mapPost(row),
-      mapProgressIntervention: (row) => engagement_mapping_ops.mapProgressIntervention(ctx, row),
-      progressInterventionHistory: (value) =>
-        engagement_mapping_ops.progressInterventionHistory(value),
       reportingPeriod: (fromInput, toInput) => report_rules_ops.reportingPeriod(fromInput, toInput),
-      validateRiskThresholds: (thresholds) => report_rules_ops.validateRiskThresholds(thresholds),
       validateTimezone: (timezone) => report_rules_ops.validateTimezone(timezone),
       percentage: (numerator, denominator) => report_rules_ops.percentage(numerator, denominator),
       latestDate: (values) => report_rules_ops.latestDate(values),
-      buildLearnerProgress: (input) => report_rules_ops.buildLearnerProgress(input),
       buildProviderUrls: (provider, token) => providers_ops.buildProviderUrls(provider, token),
       seededOrder: (values, seed) => providers_ops.seededOrder(values, seed),
       resolveExamScoreAllocations: (questionIds, totalScore, allocations) =>

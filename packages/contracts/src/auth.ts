@@ -149,7 +149,6 @@ export interface IdentityChangeImpact {
   }>;
   openWork: {
     regrades: number;
-    interventions: number;
     supportTickets: number;
     upcomingSessions: number;
   };

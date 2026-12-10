@@ -2,10 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { AuthenticatedSession } from "../../src/auth/auth.service.js";
 import type { AcademicServiceContext } from "../../src/domains/learning/academic/academic.context.js";
 import { gradebook } from "../../src/domains/learning/operations/academic/academic-grading.js";
-import { buildLearnerProgress } from "../../src/domains/learning/operations/reports/learning-report-rules.js";
 
 const past = new Date(Date.now() - 86_400_000);
-const thresholds = { scoreBelow: 50, completionBelow: 60, inactiveDays: 7 };
 
 /** Lớp giả: một đề thang 10 đạt 10, một bài tập thang 100 đạt 50 và một bài tập đang ẩn đã quá hạn chưa nộp. */
 function context(): AcademicServiceContext {
@@ -33,13 +31,5 @@ describe("Thống nhất công thức điểm", () => {
     expect(row!.notSubmitted).toBe(0);
     // Chỉ chứa 2 ô có điểm (bài ẩn chưa nộp được lược bỏ ở ma trận thưa).
     expect(row!.cells).toHaveLength(2);
-  });
-
-  it("không gắn nguy cơ khi lớp chưa có bài đánh giá nào", () => {
-    const progress = buildLearnerProgress({ learnerId: "usr-l1", materialCompletionRate: 0, assessmentCompletionRate: 0, averageScore: 0, lastActivityAt: undefined, interventions: [], thresholds, scoredItems: 0, totalAssessments: 0 });
-    expect(progress.riskLevel).toBe("LOW");
-    expect(progress.riskReasons).toEqual([]);
-    const atRisk = buildLearnerProgress({ learnerId: "usr-l1", materialCompletionRate: 0, assessmentCompletionRate: 0, averageScore: 0, lastActivityAt: undefined, interventions: [], thresholds, scoredItems: 2, totalAssessments: 2 });
-    expect(atRisk.riskLevel).toBe("HIGH");
   });
 });

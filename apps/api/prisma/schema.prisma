@@ -86,13 +86,6 @@ enum SessionStatus {
   CANCELLED
 }
 
-enum InterventionStatus {
-  OPEN
-  IN_PROGRESS
-  DONE
-  CANCELLED
-}
-
 enum TicketStatus {
   OPEN
   IN_PROGRESS
@@ -189,9 +182,6 @@ model User {
   closedAssignments        Assignment[]        @relation("AssignmentCloser")
   assignedInstructorSlots  ClassInstructor[]   @relation("InstructorAssigner")
   chatMentions             ChatMessageMention[] @relation("ChatMentionedUser")
-  learnerInterventions     ProgressIntervention[] @relation("InterventionLearner")
-  ownedInterventions       ProgressIntervention[] @relation("InterventionOwner")
-  createdInterventions     ProgressIntervention[] @relation("InterventionCreator")
   questions                Question[]          @relation("QuestionAuthor")
   examAttempts             ExamAttempt[]       @relation("AttemptLearner")
   forumTopics              ForumTopic[]        @relation("TopicAuthor")
@@ -406,7 +396,6 @@ model LearningClass {
   announcements ClassAnnouncement[]
   feedPosts     ClassFeedPost[]
   chatConversation ChatConversation?
-  progressInterventions ProgressIntervention[]
   createdAt     DateTime          @default(now()) @map("created_at")
   updatedAt     DateTime          @updatedAt @map("updated_at")
 
@@ -1156,35 +1145,6 @@ model AuditLog {
   @@index([requestId])
   // Expression GIN index audit_logs_search_text_trgm_idx is managed by SQL migration 20261125050000.
   @@map("audit_logs")
-}
-
-model ProgressIntervention {
-  id          String             @id @default(cuid())
-  classId     String             @map("class_id") @db.VarChar(191)
-  learnerId   String             @map("learner_id") @db.VarChar(191)
-  ownerId     String             @map("owner_id") @db.VarChar(191)
-  createdById String             @map("created_by_id") @db.VarChar(191)
-  title       String             @db.VarChar(255)
-  notes       String?            @db.Text
-  dueAt       DateTime           @map("due_at")
-  status      InterventionStatus @default(OPEN)
-  outcome     String?            @db.Text
-  cancellationReason String?     @map("cancellation_reason") @db.VarChar(1000)
-  acceptedAt  DateTime?          @map("accepted_at")
-  completedAt DateTime?          @map("completed_at")
-  handoffHistory Json            @default("[]") @map("handoff_history")
-  createdAt   DateTime           @default(now()) @map("created_at")
-  updatedAt   DateTime           @updatedAt @map("updated_at")
-  class       LearningClass      @relation(fields: [classId], references: [id], onDelete: Cascade)
-  learner     User               @relation("InterventionLearner", fields: [learnerId], references: [id], onDelete: Restrict)
-  owner       User               @relation("InterventionOwner", fields: [ownerId], references: [id], onDelete: Restrict)
-  createdBy   User               @relation("InterventionCreator", fields: [createdById], references: [id], onDelete: Restrict)
-
-  @@index([classId, learnerId, status])
-  @@index([learnerId])
-  @@index([createdById])
-  @@index([ownerId, dueAt])
-  @@map("progress_interventions")
 }
 
 model OutboxDelivery {

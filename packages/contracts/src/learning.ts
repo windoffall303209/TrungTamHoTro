@@ -1,5 +1,5 @@
 import type { RoleCode } from "./auth.js";
-import type { ByteSizeNumber, DecimalNumber, IsoDateTimeString } from "./primitives.js";
+import type { ByteSizeNumber, IsoDateTimeString } from "./primitives.js";
 
 export type PublishStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED";
 export type ClassStatus = "DRAFT" | "ACTIVE" | "CLOSED";
@@ -241,56 +241,6 @@ export interface LearningNotification {
   classId?: string;
   readAt?: IsoDateTimeString;
   createdAt: IsoDateTimeString;
-}
-
-export interface RiskThresholds {
-  scoreBelow: number;
-  completionBelow: number;
-}
-
-export interface ProgressIntervention {
-  id: string;
-  classId: string;
-  learnerId: string;
-  ownerId: string;
-  createdById: string;
-  title: string;
-  notes?: string;
-  dueAt: IsoDateTimeString;
-  status: "OPEN" | "IN_PROGRESS" | "DONE" | "CANCELLED";
-  outcome?: string;
-  cancellationReason?: string;
-  acceptedAt?: IsoDateTimeString;
-  completedAt?: IsoDateTimeString;
-  history: Array<{
-    fromOwnerId: string;
-    toOwnerId: string;
-    reason: string;
-    actorId: string;
-    createdAt: IsoDateTimeString;
-  }>;
-  createdAt: IsoDateTimeString;
-}
-
-export interface LearnerProgress {
-  learnerId: string;
-  materialCompletionRate: number;
-  assessmentCompletionRate: number;
-  averageScore: DecimalNumber;
-  lastActivityAt?: IsoDateTimeString;
-  riskLevel: "LOW" | "MEDIUM" | "HIGH";
-  riskReasons: string[];
-  interventions: ProgressIntervention[];
-}
-
-export interface ClassProgressReport {
-  classId: string;
-  classCode: string;
-  from: IsoDateTimeString;
-  to: IsoDateTimeString;
-  thresholds: RiskThresholds;
-  learners: LearnerProgress[];
-  generatedAt: IsoDateTimeString;
 }
 
 export interface OperationalReport {

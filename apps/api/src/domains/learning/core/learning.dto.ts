@@ -598,40 +598,6 @@ export class CompleteRecordingDto {
   @IsOptional() @IsString() @MinLength(5) @MaxLength(500) errorMessage?: string;
 }
 
-/** Bộ ngưỡng lọc dùng khi tổng hợp tiến độ lớp và phát hiện học viên cần hỗ trợ. */
-export class ProgressQueryDto {
-  @IsOptional() @IsDateString() from?: string;
-  @IsOptional() @IsDateString() to?: string;
-  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) scoreBelow = 50;
-  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) completionBelow =
-    60;
-}
-
-export class CreateProgressInterventionDto {
-  @IsString() @IsNotEmpty() learnerId!: string;
-  @IsString() @IsNotEmpty() assigneeId!: string;
-  @IsString() @MinLength(3) @MaxLength(255) title!: string;
-  @IsOptional() @IsString() @MaxLength(2000) notes?: string;
-  @IsDateString() dueAt!: string;
-}
-
-export class UpdateProgressInterventionDto {
-  @IsIn(["IN_PROGRESS", "DONE", "CANCELLED"]) status!:
-    | "IN_PROGRESS"
-    | "DONE"
-    | "CANCELLED";
-  @IsOptional() @IsString() @MinLength(5) @MaxLength(2000) outcome?: string;
-  @IsOptional()
-  @IsString()
-  @MaxLength(1000)
-  cancellationReason?: string;
-}
-
-export class TransferProgressInterventionDto {
-  @IsString() @IsNotEmpty() assigneeId!: string;
-  @IsOptional() @IsString() @MaxLength(1000) reason?: string;
-}
-
 /** Nội dung phiếu hỗ trợ và mức ưu tiên do người dùng gửi. */
 export class CreateTicketDto {
   @IsUUID() clientRequestId!: string;

@@ -11,7 +11,7 @@ import {
   SystemService,
 } from "../../system/core/system.service.js";
 import { AttemptWithAnswers, ClassWithMembers, ExamWithQuestions, ForumPostWithRelations, MaterialAccessAction, MaterialSearchResult, MaterialSummaryBucket, MemoryQuestionImage, SupportTicketWithAttachments, UploadedMaterialFile } from "./learning.shared.js";
-import type { ClassClosureReadiness, CourseVersionSnapshot, ExamAnalytics, ExamAttempt, ForumPost, ForumTopic, InstructorRole, LearnerExamSummary, LearnerProgress, LearnerResult, LearningClass, LearningCourse, LearningExam, LearningMaterial, LearningNotification, LearningQuestion, LiveSession, ProgressIntervention, RegradeRequest, RiskThresholds, SupportTicket, TicketComment } from "./learning.types.js";
+import type { ClassClosureReadiness, CourseVersionSnapshot, ExamAnalytics, ExamAttempt, ForumPost, ForumTopic, InstructorRole, LearnerExamSummary, LearnerResult, LearningClass, LearningCourse, LearningExam, LearningMaterial, LearningNotification, LearningQuestion, LiveSession, RegradeRequest, SupportTicket, TicketComment } from "./learning.types.js";
 
 /** Hợp đồng nội bộ của các nhóm nghiệp vụ; trạng thái vẫn thuộc một phiên bản service duy nhất. */
 export interface LearningServiceContext {
@@ -33,7 +33,6 @@ export interface LearningServiceContext {
   ticketComments: TicketComment[];
   supportAttachmentFiles: Map<string, string>;
   materialFiles: Map<string, { objectKey: string; checksum: string }>;
-  progressInterventions: ProgressIntervention[];
   instructorRoles: Map<string, InstructorRole>;
   prisma: PrismaService | undefined;
   config: ConfigService<Environment, true> | undefined;
@@ -173,25 +172,13 @@ export interface LearningServiceContext {
       | Prisma.ForumPostGetPayload<Record<string, never>>
       | ForumPostWithRelations,
   ): ForumPost;
-  mapProgressIntervention(
-    row: Prisma.ProgressInterventionGetPayload<Record<string, never>>,
-  ): ProgressIntervention;
-  progressInterventionHistory(
-    value: Prisma.JsonValue,
-  ): ProgressIntervention["history"];
   reportingPeriod(
     fromInput?: string,
     toInput?: string,
   ): { from: Date; to: Date };
-  validateRiskThresholds(thresholds: RiskThresholds): void;
   validateTimezone(timezone: string): void;
   percentage(numerator: number, denominator: number): number;
   latestDate(values: Date[]): string | undefined;
-  buildLearnerProgress(
-    input: Omit<LearnerProgress, "riskLevel" | "riskReasons"> & {
-      thresholds: RiskThresholds; scoredItems?: number; totalAssessments?: number;
-    },
-  ): LearnerProgress;
   buildProviderUrls(
     provider: LiveSession["provider"],
     token: string,

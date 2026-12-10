@@ -318,10 +318,5 @@ describe.skipIf(!(process.env.DB_NAME ?? "").endsWith("_test"))("nghi·ªám thu v√
     await expect(academic.gradebook(ids.classB, lrnA)).rejects.toMatchObject({ status: 403 });
     expect((await academic.gradebook(ids.classA, mgr)).rows).toHaveLength(1);
     expect((await academic.gradebook(ids.classB, mgr)).rows).toHaveLength(1);
-
-    expect((await learning.getClassProgress(ids.classA, {}, ids.instructorA, "INSTRUCTOR")).classId).toBe(ids.classA);
-    await expect(learning.getClassProgress(ids.classB, {}, ids.instructorA, "INSTRUCTOR")).rejects.toMatchObject({ status: 404 });
-    await expect(learning.getClassProgress(ids.classA, {}, ids.learnerA, "LEARNER")).rejects.toMatchObject({ status: 403 });
-    expect((await learning.getClassProgress(ids.classB, {}, ids.manager, "CENTER_MANAGER")).classId).toBe(ids.classB);
   });
 });
