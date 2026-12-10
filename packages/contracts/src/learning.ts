@@ -365,8 +365,7 @@ export interface ChatMessageView {
 
 export interface ChatConversationView {
   id: string;
-  type: "DIRECT" | "CLASS";
-  classId?: string;
+  type: "DIRECT";
   title: string;
   members: ChatMemberView[];
   lastMessage?: ChatMessageView;

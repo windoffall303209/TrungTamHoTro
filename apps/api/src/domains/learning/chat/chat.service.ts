@@ -28,7 +28,6 @@ import { normalizeMultipartFileName } from "../../../infrastructure/file-transfe
 
 type ConversationRow = Prisma.ChatConversationGetPayload<{
   include: {
-    class: true;
     members: { include: { user: true } };
     messages: {
       include: {
@@ -61,7 +60,7 @@ type DirectoryClassRow = Prisma.LearningClassGetPayload<{
   };
 }>;
 type ConversationMembershipRow = Prisma.ChatConversationMemberGetPayload<{
-  include: { conversation: { include: { class: true } } };
+  include: { conversation: true };
 }>;
 type ChatStreamCursor = { sequence: bigint };
 
@@ -100,11 +99,8 @@ interface SqlChatMemberJson {
 
 interface SqlConversationSummaryRow {
   id: string;
-  type: "DIRECT" | "CLASS";
-  classId: string | null;
+  type: "DIRECT";
   updatedAt: Date | string;
-  className: string | null;
-  classStatus: string | null;
   actorStatus: "ACTIVE" | "REMOVED";
   actorMutedUntil: Date | string | null;
   unreadCount: number;
@@ -332,7 +328,7 @@ export class ChatService {
         );
       // Fast-path: hội thoại riêng đã tồn tại và cả hai thành viên đều ACTIVE với đúng roleSnapshot -> bỏ qua transaction ghi.
       const existingView = await this.loadSingleConversationSql(
-        { kind: "directKey", value: directKey },
+        directKey,
         session.user.id,
       );
       if (existingView) {
@@ -371,7 +367,7 @@ export class ChatService {
               role_snapshot = EXCLUDED.role_snapshot
       `;
       const createdView = await this.loadSingleConversationSql(
-        { kind: "directKey", value: directKey },
+        directKey,
         session.user.id,
       );
       if (createdView) return createdView;
@@ -424,69 +420,7 @@ export class ChatService {
     return this.mapConversation(row, session.user.id);
   }
 
-  /** Mở hội thoại lớp; ưu tiên đọc nhanh khi hội thoại đã tồn tại và chỉ khởi tạo (kèm trigger membership) lần đầu. */
-  async openClass(
-    session: AuthenticatedSession,
-    classId: string,
-  ): Promise<ChatConversationView> {
-    if (!(await this.canJoinClassConversation(classId, session.user.id)))
-      throw new NotFoundException("Không tìm thấy lớp được phép trò chuyện.");
-    if (typeof this.prisma.$queryRaw === "function") {
-      // Fast-path: bỏ qua BEGIN/upsert/COMMIT khi hội thoại lớp đã được tạo từ trước.
-      const existing = await this.loadSingleConversationSql(
-        { kind: "classId", value: classId },
-        session.user.id,
-      );
-      if (existing) return existing;
-      await this.prisma.chatConversation
-        .create({
-          data: {
-            id: `conversation-${randomUUID()}`,
-            type: "CLASS",
-            classId,
-            createdById: session.user.id,
-          },
-          select: { id: true },
-        })
-        .catch((error: unknown) => {
-          // Hai phiên có thể cùng tạo hội thoại đầu tiên của lớp trước khi thấy bản ghi của nhau.
-          if (
-            !(error instanceof Prisma.PrismaClientKnownRequestError) ||
-            error.code !== "P2002"
-          ) {
-            throw error;
-          }
-        });
-      const created = await this.loadSingleConversationSql(
-        { kind: "classId", value: classId },
-        session.user.id,
-      );
-      if (created) return created;
-    }
-    const conversation = await this.prisma.chatConversation.upsert({
-      where: { classId },
-      update: {},
-      select: { id: true },
-      create: {
-        id: `conversation-${randomUUID()}`,
-        type: "CLASS",
-        classId,
-        createdById: session.user.id,
-      },
-    }).catch(async (error: unknown) => {
-      // Hai phiên có thể cùng tạo hội thoại đầu tiên của lớp trước khi thấy bản ghi của nhau.
-      if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") throw error;
-      const existing = await this.prisma.chatConversation.findUnique({ where: { classId }, select: { id: true } });
-      if (!existing) throw error;
-      return existing;
-    });
-    return this.mapConversation(
-      await this.loadConversation(this.prisma, conversation.id),
-      session.user.id,
-    );
-  }
-
-  /** Liệt kê hội thoại của thành viên, tính chưa đọc và tin mới nhất trong 1 truy vấn SQL (giữ fallback cho unit test mock). */
+  /** Liệt kê hội thoại riêng 1-1 của thành viên, tính chưa đọc và tin mới nhất trong 1 truy vấn SQL (giữ fallback cho unit test mock). */
   async listConversations(
     session: AuthenticatedSession,
   ): Promise<ChatConversationView[]> {
@@ -495,9 +429,8 @@ export class ChatService {
       return this.mapSqlConversationSummaries(rows, session.user.id);
     }
     const rows = await this.prisma.chatConversation.findMany({
-      where: { members: { some: { userId: session.user.id } } },
+      where: { type: "DIRECT", members: { some: { userId: session.user.id } } },
       include: {
-        class: true,
         members: { include: { user: true } },
         messages: {
           orderBy: { createdAt: "desc" },
@@ -666,10 +599,6 @@ export class ChatService {
     if (membership.status !== "ACTIVE")
       throw new ConflictException(
         "Bạn đã rời hội thoại và chỉ còn quyền đọc lịch sử.",
-      );
-    if (membership.conversation.class?.status === "CLOSED")
-      throw new ConflictException(
-        "Lớp đã đóng; hội thoại lớp chỉ cho phép đọc.",
       );
     await this.validateFiles(files);
     const content = input.content?.trim() ?? "";
@@ -1117,26 +1046,7 @@ export class ChatService {
     });
   }
 
-  /** Kiểm tra user đang là giảng viên hoặc học viên hoạt động của lớp. */
-  private async canJoinClassConversation(
-    classId: string,
-    userId: string,
-  ): Promise<boolean> {
-    return Boolean(
-      await this.prisma.learningClass.findFirst({
-        where: {
-          id: classId,
-          OR: [
-            { instructors: { some: { instructorId: userId } } },
-            { enrollments: { some: { learnerId: userId, status: "ACTIVE" } } },
-          ],
-        },
-        select: { id: true },
-      }),
-    );
-  }
-
-  /** Đọc trạng thái thành viên tối gọn (không join class/conversation) cho các đường đọc chỉ cần status và removedAt. */
+  /** Đọc trạng thái thành viên tối gọn cho các đường đọc chỉ cần status và removedAt. */
   private async resolveMembershipLite(
     conversationId: string,
     userId: string,
@@ -1230,16 +1140,13 @@ export class ChatService {
     return { actorRole, targetRole };
   }
 
-  /** Tải toàn bộ danh sách hội thoại của actor kèm thành viên, tin cuối và số tin chưa đọc trong 1 truy vấn SQL. */
+  /** Tải toàn bộ danh sách hội thoại riêng 1-1 của actor kèm thành viên, tin cuối và số tin chưa đọc trong 1 truy vấn SQL. */
   private loadConversationSummariesSql(actorId: string): Promise<SqlConversationSummaryRow[]> {
     return this.prisma.$queryRaw<SqlConversationSummaryRow[]>`
       SELECT
         c.id,
         c.type::text AS "type",
-        c.class_id AS "classId",
         c.updated_at AS "updatedAt",
-        lc.name AS "className",
-        lc.status::text AS "classStatus",
         me.status::text AS "actorStatus",
         me.muted_until AS "actorMutedUntil",
         (
@@ -1312,175 +1219,92 @@ export class ChatService {
         ) AS "lastMessageJson"
       FROM chat_conversation_members me
       JOIN chat_conversations c ON c.id = me.conversation_id
-      LEFT JOIN learning_classes lc ON lc.id = c.class_id
       WHERE me.user_id = ${actorId}
+        AND c.type = 'DIRECT'::"ChatConversationType"
       ORDER BY c.updated_at DESC
     `;
   }
 
-  /** Tải đúng một hội thoại theo directKey hoặc classId trong 1 truy vấn SQL cho đường mở hội thoại nhanh. */
+  /** Tải đúng một hội thoại riêng theo directKey trong 1 truy vấn SQL cho đường mở hội thoại nhanh. */
   private async loadSingleConversationSql(
-    lookup: { kind: "directKey" | "classId"; value: string },
+    directKey: string,
     actorId: string,
   ): Promise<ChatConversationView | null> {
-    const rows =
-      lookup.kind === "directKey"
-        ? await this.prisma.$queryRaw<SqlConversationSummaryRow[]>`
-            SELECT
-              c.id,
-              c.type::text AS "type",
-              c.class_id AS "classId",
-              c.updated_at AS "updatedAt",
-              lc.name AS "className",
-              lc.status::text AS "classStatus",
-              COALESCE(me.status::text, 'ACTIVE') AS "actorStatus",
-              me.muted_until AS "actorMutedUntil",
-              0::int AS "unreadCount",
-              COALESCE((
-                SELECT json_agg(
-                  json_build_object(
-                    'userId', cm.user_id,
-                    'displayName', u.display_name,
-                    'avatarObjectKey', u.avatar_object_key,
-                    'avatarUpdatedAt', u.avatar_updated_at,
-                    'roleCode', cm.role_snapshot,
-                    'status', cm.status::text
-                  )
+    const rows = await this.prisma.$queryRaw<SqlConversationSummaryRow[]>`
+      SELECT
+        c.id,
+        c.type::text AS "type",
+        c.updated_at AS "updatedAt",
+        COALESCE(me.status::text, 'ACTIVE') AS "actorStatus",
+        me.muted_until AS "actorMutedUntil",
+        0::int AS "unreadCount",
+        COALESCE((
+          SELECT json_agg(
+            json_build_object(
+              'userId', cm.user_id,
+              'displayName', u.display_name,
+              'avatarObjectKey', u.avatar_object_key,
+              'avatarUpdatedAt', u.avatar_updated_at,
+              'roleCode', cm.role_snapshot,
+              'status', cm.status::text
+            )
+          )
+          FROM chat_conversation_members cm
+          JOIN users u ON u.id = cm.user_id
+          WHERE cm.conversation_id = c.id
+        ), '[]'::json) AS "membersJson",
+        (
+          SELECT json_build_object(
+            'id', lm.id,
+            'conversationId', lm.conversation_id,
+            'senderId', lm.sender_id,
+            'senderName', su.display_name,
+            'senderAvatarObjectKey', su.avatar_object_key,
+            'senderAvatarUpdatedAt', su.avatar_updated_at,
+            'clientMessageId', lm.client_message_id,
+            'content', lm.content,
+            'contextType', lm.context_type,
+            'contextId', lm.context_id,
+            'createdAt', lm.created_at,
+            'replyTo', CASE WHEN rm.id IS NOT NULL THEN json_build_object(
+              'id', rm.id,
+              'senderName', rsu.display_name,
+              'content', left(rm.content, 160)
+            ) ELSE NULL END,
+            'attachments', COALESCE((
+              SELECT json_agg(
+                json_build_object(
+                  'id', att.id,
+                  'originalName', att.original_name,
+                  'mimeType', att.mime_type,
+                  'sizeBytes', att.size_bytes::text
                 )
-                FROM chat_conversation_members cm
-                JOIN users u ON u.id = cm.user_id
-                WHERE cm.conversation_id = c.id
-              ), '[]'::json) AS "membersJson",
-              (
-                SELECT json_build_object(
-                  'id', lm.id,
-                  'conversationId', lm.conversation_id,
-                  'senderId', lm.sender_id,
-                  'senderName', su.display_name,
-                  'senderAvatarObjectKey', su.avatar_object_key,
-                  'senderAvatarUpdatedAt', su.avatar_updated_at,
-                  'clientMessageId', lm.client_message_id,
-                  'content', lm.content,
-                  'contextType', lm.context_type,
-                  'contextId', lm.context_id,
-                  'createdAt', lm.created_at,
-                  'replyTo', CASE WHEN rm.id IS NOT NULL THEN json_build_object(
-                    'id', rm.id,
-                    'senderName', rsu.display_name,
-                    'content', left(rm.content, 160)
-                  ) ELSE NULL END,
-                  'attachments', COALESCE((
-                    SELECT json_agg(
-                      json_build_object(
-                        'id', att.id,
-                        'originalName', att.original_name,
-                        'mimeType', att.mime_type,
-                        'sizeBytes', att.size_bytes::text
-                      )
-                      ORDER BY att.created_at ASC
-                    )
-                    FROM chat_message_attachments att
-                    WHERE att.message_id = lm.id
-                  ), '[]'::json),
-                  'mentionedUserIds', COALESCE((
-                    SELECT json_agg(mn.mentioned_user_id)
-                    FROM chat_message_mentions mn
-                    WHERE mn.message_id = lm.id
-                  ), '[]'::json)
-                )
-                FROM chat_messages lm
-                JOIN users su ON su.id = lm.sender_id
-                LEFT JOIN chat_messages rm ON rm.id = lm.reply_to_id
-                LEFT JOIN users rsu ON rsu.id = rm.sender_id
-                WHERE lm.conversation_id = c.id
-                ORDER BY lm.created_at DESC
-                LIMIT 1
-              ) AS "lastMessageJson"
-            FROM chat_conversations c
-            LEFT JOIN learning_classes lc ON lc.id = c.class_id
-            LEFT JOIN chat_conversation_members me
-              ON me.conversation_id = c.id AND me.user_id = ${actorId}
-            WHERE c.direct_key = ${lookup.value}
-            LIMIT 1
-          `
-        : await this.prisma.$queryRaw<SqlConversationSummaryRow[]>`
-            SELECT
-              c.id,
-              c.type::text AS "type",
-              c.class_id AS "classId",
-              c.updated_at AS "updatedAt",
-              lc.name AS "className",
-              lc.status::text AS "classStatus",
-              COALESCE(me.status::text, 'ACTIVE') AS "actorStatus",
-              me.muted_until AS "actorMutedUntil",
-              0::int AS "unreadCount",
-              COALESCE((
-                SELECT json_agg(
-                  json_build_object(
-                    'userId', cm.user_id,
-                    'displayName', u.display_name,
-                    'avatarObjectKey', u.avatar_object_key,
-                    'avatarUpdatedAt', u.avatar_updated_at,
-                    'roleCode', cm.role_snapshot,
-                    'status', cm.status::text
-                  )
-                )
-                FROM chat_conversation_members cm
-                JOIN users u ON u.id = cm.user_id
-                WHERE cm.conversation_id = c.id
-              ), '[]'::json) AS "membersJson",
-              (
-                SELECT json_build_object(
-                  'id', lm.id,
-                  'conversationId', lm.conversation_id,
-                  'senderId', lm.sender_id,
-                  'senderName', su.display_name,
-                  'senderAvatarObjectKey', su.avatar_object_key,
-                  'senderAvatarUpdatedAt', su.avatar_updated_at,
-                  'clientMessageId', lm.client_message_id,
-                  'content', lm.content,
-                  'contextType', lm.context_type,
-                  'contextId', lm.context_id,
-                  'createdAt', lm.created_at,
-                  'replyTo', CASE WHEN rm.id IS NOT NULL THEN json_build_object(
-                    'id', rm.id,
-                    'senderName', rsu.display_name,
-                    'content', left(rm.content, 160)
-                  ) ELSE NULL END,
-                  'attachments', COALESCE((
-                    SELECT json_agg(
-                      json_build_object(
-                        'id', att.id,
-                        'originalName', att.original_name,
-                        'mimeType', att.mime_type,
-                        'sizeBytes', att.size_bytes::text
-                      )
-                      ORDER BY att.created_at ASC
-                    )
-                    FROM chat_message_attachments att
-                    WHERE att.message_id = lm.id
-                  ), '[]'::json),
-                  'mentionedUserIds', COALESCE((
-                    SELECT json_agg(mn.mentioned_user_id)
-                    FROM chat_message_mentions mn
-                    WHERE mn.message_id = lm.id
-                  ), '[]'::json)
-                )
-                FROM chat_messages lm
-                JOIN users su ON su.id = lm.sender_id
-                LEFT JOIN chat_messages rm ON rm.id = lm.reply_to_id
-                LEFT JOIN users rsu ON rsu.id = rm.sender_id
-                WHERE lm.conversation_id = c.id
-                ORDER BY lm.created_at DESC
-                LIMIT 1
-              ) AS "lastMessageJson"
-            FROM chat_conversations c
-            LEFT JOIN learning_classes lc ON lc.id = c.class_id
-            LEFT JOIN chat_conversation_members me
-              ON me.conversation_id = c.id AND me.user_id = ${actorId}
-            WHERE c.class_id = ${lookup.value}
-            LIMIT 1
-          `;
+                ORDER BY att.created_at ASC
+              )
+              FROM chat_message_attachments att
+              WHERE att.message_id = lm.id
+            ), '[]'::json),
+            'mentionedUserIds', COALESCE((
+              SELECT json_agg(mn.mentioned_user_id)
+              FROM chat_message_mentions mn
+              WHERE mn.message_id = lm.id
+            ), '[]'::json)
+          )
+          FROM chat_messages lm
+          JOIN users su ON su.id = lm.sender_id
+          LEFT JOIN chat_messages rm ON rm.id = lm.reply_to_id
+          LEFT JOIN users rsu ON rsu.id = rm.sender_id
+          WHERE lm.conversation_id = c.id
+          ORDER BY lm.created_at DESC
+          LIMIT 1
+        ) AS "lastMessageJson"
+      FROM chat_conversations c
+      LEFT JOIN chat_conversation_members me
+        ON me.conversation_id = c.id AND me.user_id = ${actorId}
+      WHERE c.direct_key = ${directKey}
+        AND c.type = 'DIRECT'::"ChatConversationType"
+      LIMIT 1
+    `;
     if (!rows.length) return null;
     const mapped = await this.mapSqlConversationSummaries(rows, actorId);
     return mapped[0] ?? null;
@@ -1520,16 +1344,12 @@ export class ChatService {
       const updatedAt = toDateValue(row.updatedAt) ?? new Date();
       return {
         id: row.id,
-        type: row.type,
-        classId: row.classId ?? undefined,
-        title:
-          row.type === "CLASS"
-            ? (row.className ?? "Hội thoại lớp")
-            : (other?.displayName ?? "Hội thoại"),
+        type: "DIRECT",
+        title: other?.displayName ?? "Hội thoại",
         members,
         lastMessage: lastMsg ? this.mapSqlMessageJson(lastMsg, contextMap) : undefined,
         unreadCount: Number(row.unreadCount ?? 0),
-        readOnly: row.actorStatus === "REMOVED" || row.classStatus === "CLOSED",
+        readOnly: row.actorStatus === "REMOVED",
         mutedUntil: mutedUntil?.toISOString(),
         updatedAt: updatedAt.toISOString(),
       };
@@ -1777,23 +1597,23 @@ export class ChatService {
     };
   }
 
-  /** Đọc projection membership được cập nhật cùng transaction ghi danh/phân công. */
+  /** Đọc trạng thái thành viên của hội thoại riêng 1-1. */
   private async resolveMembership(
     conversationId: string,
     userId: string,
   ): Promise<ConversationMembershipRow> {
     const membership = await this.prisma.chatConversationMember.findUnique({
       where: { conversationId_userId: { conversationId, userId } },
-      include: { conversation: { include: { class: true } } },
+      include: { conversation: true },
     });
-    if (!membership)
+    if (!membership || (membership.conversation && membership.conversation.type !== "DIRECT"))
       throw new NotFoundException(
         "Không tìm thấy hội thoại trong phạm vi truy cập.",
       );
     return membership;
   }
 
-  /** Nạp đầy đủ dữ liệu cần ánh xạ một hội thoại. */
+  /** Nạp đầy đủ dữ liệu cần ánh xạ một hội thoại riêng 1-1. */
   private loadConversation(
     database: PrismaService | Prisma.TransactionClient,
     conversationId: string,
@@ -1801,7 +1621,6 @@ export class ChatService {
     return database.chatConversation.findUniqueOrThrow({
       where: { id: conversationId },
       include: {
-        class: true,
         members: { include: { user: true } },
         messages: {
           orderBy: { createdAt: "desc" },
@@ -1871,12 +1690,8 @@ export class ChatService {
     const other = row.members.find((member) => member.userId !== actorId);
     return {
       id: row.id,
-      type: row.type,
-      classId: row.classId ?? undefined,
-      title:
-        row.type === "CLASS"
-          ? (row.class?.name ?? "Hội thoại lớp")
-          : (other?.user.displayName ?? "Hội thoại"),
+      type: "DIRECT",
+      title: other?.user.displayName ?? "Hội thoại",
       members: row.members.map((member) => ({
         userId: member.userId,
         displayName: member.user.displayName,
@@ -1888,7 +1703,7 @@ export class ChatService {
         ? await this.mapMessageForActor(row.messages[0], actorId)
         : undefined,
       unreadCount,
-      readOnly: actor?.status === "REMOVED" || row.class?.status === "CLOSED",
+      readOnly: actor?.status === "REMOVED",
       mutedUntil: actor?.mutedUntil?.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };

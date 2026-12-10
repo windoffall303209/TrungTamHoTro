@@ -670,7 +670,7 @@ export function MiniChatWidget() {
           apiRequest<
             Array<{
               id: string;
-              type: "DIRECT" | "CLASS";
+              type: "DIRECT";
               title?: string;
               unreadCount?: number;
               members: Array<{ userId: string; displayName: string; roleCode?: string; avatarUrl?: string }>;

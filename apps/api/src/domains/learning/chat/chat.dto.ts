@@ -15,10 +15,6 @@ export class OpenDirectConversationDto {
   @IsString() @MinLength(1) @MaxLength(191) userId!: string;
 }
 
-export class OpenClassConversationDto {
-  @IsString() @MinLength(1) @MaxLength(191) classId!: string;
-}
-
 export class SendChatMessageDto {
   @IsString() @MinLength(1) @MaxLength(100) clientMessageId!: string;
   @IsOptional() @IsString() @MaxLength(5_000) content?: string;

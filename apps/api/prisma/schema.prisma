@@ -141,7 +141,6 @@ enum AssignmentSubmissionStatus {
 
 enum ChatConversationType {
   DIRECT
-  CLASS
 }
 
 enum ChatMemberStatus {
@@ -395,7 +394,6 @@ model LearningClass {
   assignments   Assignment[]
   announcements ClassAnnouncement[]
   feedPosts     ClassFeedPost[]
-  chatConversation ChatConversation?
   createdAt     DateTime          @default(now()) @map("created_at")
   updatedAt     DateTime          @updatedAt @map("updated_at")
 
@@ -1175,11 +1173,9 @@ model OutboxDelivery {
 model ChatConversation {
   messageSequence BigInt @default(0) @map("message_sequence")
   id          String               @id @default(cuid())
-  type        ChatConversationType
-  classId     String?              @unique @map("class_id")
+  type        ChatConversationType @default(DIRECT)
   directKey   String?              @unique @map("direct_key") @db.VarChar(383)
   createdById String               @map("created_by_id") @db.VarChar(191)
-  class       LearningClass?       @relation(fields: [classId], references: [id], onDelete: Cascade)
   members     ChatConversationMember[]
   messages    ChatMessage[]
   createdAt   DateTime             @default(now()) @map("created_at")
@@ -1190,7 +1186,6 @@ model ChatConversation {
 }
 
 model ChatConversationMember {
-  // CLASS membership is maintained by transactional triggers in 20261124070000_chat_membership_projection.
   conversationId String           @map("conversation_id")
   userId         String           @map("user_id")
   roleSnapshot   String           @map("role_snapshot") @db.VarChar(50)
