@@ -8,7 +8,7 @@ import type { Observable } from "rxjs";
 import { defer, finalize } from "rxjs";
 import { DatabaseEventsService, type SnapshotStreamEvent } from "../../../database/database-events.service.js";
 import { MetricsService } from "../../../observability/metrics.service.js";
-import type { AuthenticatedSession } from "../../../auth/auth.service.js";
+import { AuthService, type AuthenticatedSession } from "../../../auth/auth.service.js";
 import { CurrentSession } from "../../../auth/current-session.decorator.js";
 import { RequireAuthentication, RequirePermissions } from "../../../auth/require-permissions.decorator.js";
 import { fileContentDisposition, normalizeMultipartFileName } from "../../../infrastructure/file-transfer.js";
@@ -26,6 +26,7 @@ export class EngagementController {
     private readonly learning: EngagementSupportService,
     @Optional() private readonly databaseEvents?: DatabaseEventsService,
     @Optional() private readonly metrics?: MetricsService,
+    @Optional() private readonly auth?: AuthService,
   ) {}
 
   @Get("forum/topics") @RequirePermissions("forum:view")
@@ -103,9 +104,9 @@ export class EngagementController {
     const events = this.databaseEvents;
     return defer(() => {
       const release = this.metrics?.trackSseConnection("notifications");
-      return events
-        .watchSnapshot("notification", session.user.id, () => this.learning.listNotifications(session.user.id))
-        .pipe(finalize(() => release?.()));
+      const stream$ = events.watchSnapshot("notification", session.user.id, () => this.learning.listNotifications(session.user.id));
+      const guarded$ = this.auth ? this.auth.guardSseStream(session, stream$) : stream$;
+      return guarded$.pipe(finalize(() => release?.()));
     });
   }
 

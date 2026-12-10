@@ -55,6 +55,18 @@ const environmentSchema = z.object({
 
 export type Environment = z.infer<typeof environmentSchema>;
 
+/** Phát hiện chuỗi bí mật mẫu/mặc định không an toàn khi triển khai production. */
+function isPlaceholderSecret(value: string): boolean {
+  const normalized = value.trim().toLowerCase();
+  return (
+    normalized === "development-storage-signing-key-change-me" ||
+    normalized === "local-development-storage-key-change-me" ||
+    normalized === "development-auth-encryption-key-change-me" ||
+    normalized === "local-development-auth-encryption-key-change-me" ||
+    /(?:change[-_]?me|placeholder|example)/i.test(normalized)
+  );
+}
+
 /**
  * Chuẩn hóa và xác thực toàn bộ biến môi trường trước khi ứng dụng khởi động.
  * Ngoài schema cơ bản, hàm kiểm tra các nhóm cấu hình phải xuất hiện đồng thời và
@@ -75,6 +87,7 @@ export function validateEnvironment(config: Record<string, unknown>): Environmen
   parseTrustProxy(environment.TRUST_PROXY);
   if (environment.NODE_ENV === "production") {
     const missing: string[] = [];
+    if (!environment.DATABASE_CONNECT_ON_START) missing.push("DATABASE_CONNECT_ON_START=true");
     if (environment.STORAGE_PROVIDER === "cloudinary") {
       if (!environment.CLOUDINARY_CLOUD_NAME) missing.push("CLOUDINARY_CLOUD_NAME");
       if (!environment.CLOUDINARY_API_KEY) missing.push("CLOUDINARY_API_KEY");
@@ -82,10 +95,13 @@ export function validateEnvironment(config: Record<string, unknown>): Environmen
     }
     if (!environment.RESEND_API_KEY) missing.push("RESEND_API_KEY");
     if (!environment.RESEND_FROM) missing.push("RESEND_FROM");
-    if (environment.STORAGE_SIGNING_SECRET === "development-storage-signing-key-change-me") missing.push("STORAGE_SIGNING_SECRET");
-    if (environment.AUTH_ENCRYPTION_SECRET === "development-auth-encryption-key-change-me") missing.push("AUTH_ENCRYPTION_SECRET");
+    if (isPlaceholderSecret(environment.STORAGE_SIGNING_SECRET)) missing.push("STORAGE_SIGNING_SECRET");
+    if (isPlaceholderSecret(environment.AUTH_ENCRYPTION_SECRET)) missing.push("AUTH_ENCRYPTION_SECRET");
     if (environment.ANTIVIRUS_PROVIDER !== "clamav") missing.push("ANTIVIRUS_PROVIDER=clamav");
     if (missing.length) throw new Error(`Thiếu cấu hình production bắt buộc: ${missing.join(", ")}`);
+    if (environment.LIVE_PROVIDER_SIMULATED_FAILURES.trim()) {
+      throw new Error("Không được cấu hình LIVE_PROVIDER_SIMULATED_FAILURES ở môi trường production.");
+    }
     if (/@resend\.dev[>\s]*$/i.test(environment.RESEND_FROM)) {
       throw new Error("RESEND_FROM production phải dùng domain đã xác minh, không dùng resend.dev.");
     }

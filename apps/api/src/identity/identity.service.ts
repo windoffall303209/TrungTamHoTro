@@ -15,6 +15,7 @@ import {
   type RoleCode,
 } from "../auth/permissions.js";
 import { PrismaService } from "../database/prisma.service.js";
+import { AuthService } from "../auth/auth.service.js";
 import type {
   CreateUserDto,
   UserListQueryDto,
@@ -119,7 +120,10 @@ export class IdentityService {
   ];
 
 
-  constructor(@Optional() private readonly prisma?: PrismaService) {}
+  constructor(
+    @Optional() private readonly prisma?: PrismaService,
+    @Optional() private readonly auth?: AuthService,
+  ) {}
 
   /** Quyền cốt lõi SYSTEM_ADMIN luôn phải giữ để không tự khóa vĩnh viễn trang phân quyền/quản trị. */
   private static readonly ADMIN_CORE_PERMISSIONS = ["role:view", "role:update", "user:view", "user:update", "user:suspend", "system:configure"] as const;
@@ -383,7 +387,8 @@ export class IdentityService {
   ): Promise<IdentityUser> {
     const prisma = this.database();
     if (prisma) {
-      return prisma.$transaction(async (transaction) => {
+      let sessionsRevoked = false;
+      const mapped = await prisma.$transaction(async (transaction) => {
         const current = await transaction.user.findUnique({
           where: { id: userId },
           include: { roles: { include: { role: true } } },
@@ -474,6 +479,7 @@ export class IdentityService {
           include: { roles: { include: { role: true } } },
         });
         if (changesAccess) {
+          sessionsRevoked = true;
           await transaction.authSession.updateMany({
             where: { userId, revokedAt: null },
             data: { revokedAt: new Date() },
@@ -501,6 +507,8 @@ export class IdentityService {
         });
         return this.mapUser(updated);
       });
+      if (sessionsRevoked) this.auth?.notifySessionRevoked({ userId });
+      return mapped;
     }
 
     const user = this.users.find((item) => item.id === userId);

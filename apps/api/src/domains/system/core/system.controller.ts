@@ -9,7 +9,7 @@ import { ApiTags } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateNested } from "class-validator";
 import { parseOptionalQueryString, parsePageQuery, type PaginatedResult } from "../../../common/pagination.js";
-import type { AuthenticatedSession } from "../../../auth/auth.service.js";
+import { AuthService, type AuthenticatedSession } from "../../../auth/auth.service.js";
 import { CurrentSession } from "../../../auth/current-session.decorator.js";
 import { RequirePermissions } from "../../../auth/require-permissions.decorator.js";
 import {
@@ -72,18 +72,19 @@ export class SystemController {
     private readonly outbox: OutboxDeliveryService,
     @Optional() private readonly databaseEvents?: DatabaseEventsService,
     @Optional() private readonly metrics?: MetricsService,
+    @Optional() private readonly auth?: AuthService,
   ) {}
   /** Chỉ báo dữ liệu vận hành thay đổi; client đọc lại qua các endpoint kiểm quyền hiện hành. */
   @Sse("operations/events") @RequirePermissions("system:configure")
-  watchOperations(): Observable<SnapshotStreamEvent<{ revision: number }>> {
+  watchOperations(@CurrentSession() session?: AuthenticatedSession): Observable<SnapshotStreamEvent<{ revision: number }>> {
     if (!this.databaseEvents) throw new Error("Database event listener is unavailable.");
     const events = this.databaseEvents;
     return defer(() => {
       const release = this.metrics?.trackSseConnection("operations");
       let revision = 0;
-      return events
-        .watchSnapshot("job", "operations", () => Promise.resolve({ revision: ++revision }))
-        .pipe(finalize(() => release?.()));
+      const stream$ = events.watchSnapshot("job", "operations", () => Promise.resolve({ revision: ++revision }));
+      const guarded$ = this.auth && session ? this.auth.guardSseStream(session, stream$) : stream$;
+      return guarded$.pipe(finalize(() => release?.()));
     });
   }
   /** Đọc cấu hình hệ thống hiện hành. */

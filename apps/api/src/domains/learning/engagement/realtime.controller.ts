@@ -1,6 +1,6 @@
 import { BadRequestException, Controller, ForbiddenException, Optional, Query, Sse } from "@nestjs/common";
 import { catchError, defer, filter, finalize, interval, map, merge, of, type Observable } from "rxjs";
-import type { AuthenticatedSession } from "../../../auth/auth.service.js";
+import { AuthService, type AuthenticatedSession } from "../../../auth/auth.service.js";
 import { CurrentSession } from "../../../auth/current-session.decorator.js";
 import { RequireAuthentication } from "../../../auth/require-permissions.decorator.js";
 import { DatabaseEventsService } from "../../../database/database-events.service.js";
@@ -50,6 +50,7 @@ export class RealtimeController {
     private readonly learning: EngagementSupportService,
     private readonly events: DatabaseEventsService,
     @Optional() private readonly metrics?: MetricsService,
+    @Optional() private readonly auth?: AuthService,
   ) {}
 
   /** Cursor nằm trong từng subscription chat; client reconnect phải gửi lại toàn bộ cursor riêng, không dùng ID SSE toàn cục. */
@@ -89,7 +90,9 @@ export class RealtimeController {
     }
     return defer(() => {
       const release = this.metrics?.trackSseConnection("realtime");
-      return merge(...sources).pipe(finalize(() => release?.()));
+      const stream$ = merge(...sources);
+      const guarded$ = this.auth ? this.auth.guardSseStream(session, stream$) : stream$;
+      return guarded$.pipe(finalize(() => release?.()));
     });
   }
 }

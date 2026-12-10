@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Injectable, Logger, NotFoundException, Optional, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
+import { Observable, Subject } from "rxjs";
 import { PrismaService } from "../database/prisma.service.js";
 import type { Environment } from "../config/environment.js";
 import { EmailDeliveryService } from "../infrastructure/email-delivery.service.js";
@@ -118,6 +119,7 @@ export interface AccountSetupInput { setupToken: string; challengeId: string; em
 /** Điều phối toàn bộ vòng đời xác thực: mật khẩu, MFA, phiên, CSRF và hồ sơ tài khoản. */
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
+  private readonly sessionRevokedEvents = new Subject<{ sessionId?: string; userId?: string; keepSessionId?: string }>();
   private readonly encryptionSecret: string;
   private readonly issuer: string;
   private readonly webOrigin: string;
@@ -351,6 +353,7 @@ export class AuthService {
       await transaction.authSession.updateMany({ where: { userId: row.userId, revokedAt: null }, data: { revokedAt: now } });
       await transaction.accountToken.updateMany({ where: { userId: row.userId, type: "PASSWORD_RESET", consumedAt: null }, data: { consumedAt: now } });
     });
+    this.notifySessionRevoked({ userId: row.userId });
     return { reset: true };
   }
 
@@ -572,8 +575,10 @@ export class AuthService {
    */
   async confirmEmailChange(userId: string, challengeId: string, rawEmail: string, code: string, stepUp: StepUpInput = {}, currentSessionId?: string): Promise<AccountProfile> {
     await this.assertStepUp(userId, stepUp, true);
-    const { previousEmail, nextEmail } = await this.validateTargetNewEmail(userId, rawEmail);
+    // Không kiểm tra trùng email trước khi xác minh OTP để bảo toàn cơ chế chống dò địa chỉ email (decoy challenge).
+    const { previousEmail, nextEmail } = await this.validateTargetNewEmail(userId, rawEmail, false);
     const otp = await this.verifyEmailOtp(challengeId, userId, nextEmail, code, "EMAIL_CHANGE_OTP", "", true);
+    await this.assertEmailAvailable(userId, nextEmail);
     const now = new Date();
     try {
       await this.prisma.$transaction(async (transaction) => {
@@ -609,6 +614,7 @@ export class AuthService {
           },
         });
       });
+      this.notifySessionRevoked({ userId, keepSessionId: currentSessionId });
     } catch (error) {
       if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
         throw new ConflictException("Email này đã được liên kết với một tài khoản khác.");
@@ -676,6 +682,7 @@ export class AuthService {
       await transaction.auditLog.create({ data: { actorId: userId, action: "PASSWORD_CHANGED", entityType: "user", entityId: userId, context: { verificationMethod: "PASSWORD" } } });
       return { revokedSessions: revoked.count };
     });
+    this.notifySessionRevoked({ userId, keepSessionId: currentSessionId });
     if (user.email && user.emailVerifiedAt) {
       await this.notifySecurityEvent(
         user.email.toLowerCase(),
@@ -827,12 +834,96 @@ export class AuthService {
     if (sessionId === currentSessionId) throw new BadRequestException("Hãy dùng chức năng đăng xuất để đóng phiên hiện tại.");
     const result = await this.prisma.authSession.updateMany({ where: { id: sessionId, userId, revokedAt: null }, data: { revokedAt: new Date() } });
     if (!result.count) throw new NotFoundException("Phiên đăng nhập không còn tồn tại.");
+    this.notifySessionRevoked({ sessionId });
   }
 
   /** Thu hồi toàn bộ phiên khác của người dùng trong một lệnh cập nhật. */
   async revokeOtherSessions(userId: string, currentSessionId: string): Promise<{ revokedSessions: number }> {
     const result = await this.prisma.authSession.updateMany({ where: { userId, id: { not: currentSessionId }, revokedAt: null }, data: { revokedAt: new Date() } });
+    if (result.count > 0) this.notifySessionRevoked({ userId, keepSessionId: currentSessionId });
     return { revokedSessions: result.count };
+  }
+
+  /** Phát tín hiệu nội bộ đóng tức thì các luồng SSE thuộc phiên hoặc người dùng vừa bị thu hồi. */
+  notifySessionRevoked(scope: { sessionId?: string; userId?: string; keepSessionId?: string }): void {
+    this.sessionRevokedEvents.next(scope);
+  }
+
+  /** Kiểm tra nhanh phiên đăng nhập và trạng thái tài khoản còn hiệu lực trên CSDL hay không. */
+  async isSessionActive(sessionId: string, userId: string): Promise<boolean> {
+    if (!this.prisma.isStartupConnectionEnabled()) return true;
+    const row = await this.prisma.authSession.findFirst({
+      where: {
+        id: sessionId,
+        userId,
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
+        user: { status: "ACTIVE" },
+      },
+      select: { id: true },
+    });
+    return Boolean(row);
+  }
+
+  /** Bảo vệ luồng SSE đang mở: đóng ngay khi phiên bị thu hồi, tài khoản bị khóa hoặc hết hạn. */
+  guardSseStream<T>(session: AuthenticatedSession, source$: Observable<T>, checkIntervalMs = 15_000): Observable<T> {
+    return new Observable<T>((subscriber) => {
+      let closed = false;
+      let checking = false;
+      /** Đóng luồng SSE hiện tại và ngừng đẩy thêm sự kiện. */
+      const terminate = (): void => {
+        if (closed) return;
+        closed = true;
+        subscriber.complete();
+      };
+      const revocationSub = this.sessionRevokedEvents.subscribe((event) => {
+        if (event.sessionId && event.sessionId === session.sessionId) {
+          terminate();
+          return;
+        }
+        if (event.userId && event.userId === session.user.id && event.keepSessionId !== session.sessionId) {
+          terminate();
+        }
+      });
+      const sourceSub = source$.subscribe({
+        next: (value) => {
+          if (!closed) subscriber.next(value);
+        },
+        error: (error: unknown) => {
+          if (!closed) {
+            closed = true;
+            subscriber.error(error);
+          }
+        },
+        complete: () => {
+          if (!closed) {
+            closed = true;
+            subscriber.complete();
+          }
+        },
+      });
+      const timer = setInterval(() => {
+        if (closed || checking) return;
+        checking = true;
+        void this.isSessionActive(session.sessionId, session.user.id)
+          .then((active) => {
+            if (!active) terminate();
+          })
+          .catch(() => {
+            // Bỏ qua lỗi mạng thoáng qua; chu kỳ kế tiếp sẽ kiểm tra lại.
+          })
+          .finally(() => {
+            checking = false;
+          });
+      }, checkIntervalMs);
+      timer.unref();
+      return () => {
+        closed = true;
+        clearInterval(timer);
+        revocationSub.unsubscribe();
+        sourceSub.unsubscribe();
+      };
+    });
   }
 
   /** Băm token cookie để tìm phiên, kiểm tra hạn/trạng thái và áp dụng vai trò được yêu cầu trong một truy vấn JOIN duy nhất. */
@@ -897,7 +988,10 @@ export class AuthService {
   /** Thu hồi phiên tương ứng token cookie; bỏ qua an toàn khi DB khởi động bị tắt. */
   async logout(token: string | undefined): Promise<void> {
     if (!token || !this.prisma.isStartupConnectionEnabled()) return;
-    await this.prisma.authSession.updateMany({ where: { tokenHash: this.hashToken(token), revokedAt: null }, data: { revokedAt: new Date() } });
+    const tokenHash = this.hashToken(token);
+    const existing = await this.prisma.authSession.findUnique({ where: { tokenHash }, select: { id: true } });
+    await this.prisma.authSession.updateMany({ where: { tokenHash, revokedAt: null }, data: { revokedAt: new Date() } });
+    if (existing) this.notifySessionRevoked({ sessionId: existing.id });
   }
 
   /** Trích session token từ chuỗi Cookie mà không phụ thuộc middleware cookie-parser. */

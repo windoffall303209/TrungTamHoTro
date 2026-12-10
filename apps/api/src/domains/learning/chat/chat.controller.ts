@@ -21,7 +21,7 @@ import type { Request, Response } from "express";
 import { rethrowWithRangeHeaders, sendRangedStreamableFile } from "../../../infrastructure/http-range-stream.js";
 import { FilesInterceptor } from "@nestjs/platform-express";
 import { ApiTags } from "@nestjs/swagger";
-import type { AuthenticatedSession } from "../../../auth/auth.service.js";
+import { AuthService, type AuthenticatedSession } from "../../../auth/auth.service.js";
 import { CurrentSession } from "../../../auth/current-session.decorator.js";
 import { RequireAuthentication } from "../../../auth/require-permissions.decorator.js";
 import { MuteConversationDto, OpenDirectConversationDto, SendChatMessageDto } from "./chat.dto.js";
@@ -46,6 +46,7 @@ export class ChatController {
   constructor(
     private readonly chat: ChatService,
     @Optional() private readonly metrics?: MetricsService,
+    @Optional() private readonly auth?: AuthService,
   ) {}
 
   /** Tìm người dùng trong phạm vi quan hệ lớp hiện tại. */
@@ -95,9 +96,9 @@ export class ChatController {
   ): Observable<ChatStreamEvent> {
     return defer(() => {
       const release = this.metrics?.trackSseConnection("chat");
-      return this.chat
-        .watchMessages(conversationId, session, lastEventId)
-        .pipe(finalize(() => release?.()));
+      const stream$ = this.chat.watchMessages(conversationId, session, lastEventId);
+      const guarded$ = this.auth ? this.auth.guardSseStream(session, stream$) : stream$;
+      return guarded$.pipe(finalize(() => release?.()));
     });
   }
 
