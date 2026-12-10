@@ -3,13 +3,15 @@
 import { FormEvent, Suspense, useCallback, useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import QRCode from "qrcode";
 import {
   Camera,
   Check,
   ChevronRight,
   Copy,
+  Eye,
+  EyeOff,
   KeyRound,
   Laptop,
   LoaderCircle,
@@ -24,7 +26,7 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/shared/ui/page-header";
 import { Button, Field, Modal, inputClass } from "@/shared/ui/ui";
-import { apiRequest } from "@/lib/api-client";
+import { ApiError, apiRequest } from "@/lib/api-client";
 import type { AccountProfile, AccountSession } from "@/lib/app-types";
 import { useApp } from "@/providers/app-provider";
 import { UserAvatar } from "@/shared/ui/user-avatar";
@@ -58,9 +60,11 @@ function parseValidEmail(value: string): string | null {
 
 /** Nội dung chính của trang tài khoản, hỗ trợ tách riêng 2 tab: Thông tin cá nhân và Bảo mật. */
 function AccountContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const initialTab = searchParams.get("tab") === "security" ? "security" : "profile";
   const [activeTab, setActiveTab] = useState<"profile" | "security">(initialTab);
+  const [mfaNeedsEmailNotice, setMfaNeedsEmailNotice] = useState(false);
 
   const { notify, refreshSession } = useApp();
   const { t, formatDateTime, locale, setLocale } = useI18n();
@@ -91,6 +95,7 @@ function AccountContent() {
   const emailPasswordInputRef = useRef<HTMLInputElement | null>(null);
   const emailDraftInputRef = useRef<HTMLInputElement | null>(null);
   const emailOtpInputRef = useRef<HTMLInputElement | null>(null);
+  const emailSectionRef = useRef<HTMLDivElement | null>(null);
   const loadRequestId = useRef(0);
 
   // Trạng thái ảnh đại diện.
@@ -103,6 +108,10 @@ function AccountContent() {
   const [passwordCurrent, setPasswordCurrent] = useState("");
   const [passwords, setPasswords] = useState({ newPassword: "", confirmPassword: "" });
   const [passwordError, setPasswordError] = useState("");
+  const [showPasswordFields, setShowPasswordFields] = useState({ current: false, next: false, confirm: false });
+  const passwordCurrentInputId = useId();
+  const passwordNewInputId = useId();
+  const passwordConfirmInputId = useId();
 
   // Trạng thái bật/tắt 2FA và mã khôi phục.
   const [mfaSetup, setMfaSetup] = useState<{ secret: string; otpauthUri: string } | null>(null);
@@ -228,11 +237,27 @@ function AccountContent() {
   const emailResendSeconds = Math.max(0, Math.ceil((emailResendAt - clock) / 1000));
   const mfaDisableResendSeconds = Math.max(0, Math.ceil((mfaDisableResendAt - clock) / 1000));
 
+  /** Chuyển tab hiển thị và đồng bộ tham số URL để trạng thái tab luôn nhất quán. */
+  function switchTab(nextTab: "profile" | "security") {
+    setActiveTab(nextTab);
+    router.replace(`/account?tab=${nextTab}`, { scroll: false });
+  }
+
+  /** Thông báo yêu cầu xác minh email và chuyển người dùng sang tab Thông tin cá nhân để tự xác minh. */
+  function redirectToEmailVerificationForMfa() {
+    setMfaNeedsEmailNotice(true);
+    notify("Vui lòng xác minh email trong phần Thông tin cá nhân trước khi bật xác thực hai bước.", "error");
+    switchTab("profile");
+    window.requestAnimationFrame(() => {
+      emailSectionRef.current?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+    });
+  }
+
   /** Mở hộp thoại nổi đổi email từ bước xác nhận mật khẩu hiện tại (hoặc bước nhập email nếu không có mật khẩu). */
   function openEmailModal() {
     const firstStep = profile.hasPassword ? "password" : "email";
     setEmailModalStep(firstStep);
-    setEmailDraft("");
+    setEmailDraft(profile.email && !profile.emailVerifiedAt ? profile.email : "");
     setEmailOtp(null);
     setEmailOtpCode("");
     setEmailError("");
@@ -317,7 +342,7 @@ function AccountContent() {
       emailDraftInputRef.current?.focus();
       return;
     }
-    if (profile.email && normalized === profile.email.toLowerCase()) {
+    if (profile.email && profile.emailVerifiedAt && normalized === profile.email.toLowerCase()) {
       setEmailError("Email mới phải khác email hiện tại của tài khoản.");
       emailDraftInputRef.current?.focus();
       return;
@@ -396,6 +421,7 @@ function AccountContent() {
         }),
       });
       setProfile(updated);
+      setMfaNeedsEmailNotice(false);
       setEmailResendAt(0);
       setEmailModalOpen(false);
       setEmailModalStep(updated.hasPassword ? "password" : "email");
@@ -533,6 +559,7 @@ function AccountContent() {
       setPasswords({ newPassword: "", confirmPassword: "" });
       setPasswordCurrent("");
       setPasswordError("");
+      setShowPasswordFields({ current: false, next: false, confirm: false });
       setSessions((prev) => prev.filter((item) => item.current));
       notify("Đổi mật khẩu thành công. Các phiên khác đã được đóng.", "success");
     } catch (error) {
@@ -559,9 +586,13 @@ function AccountContent() {
     setMfaError("");
   }
 
-  /** Bắt đầu thiết lập TOTP và mở hộp thoại nổi kết nối ứng dụng xác thực. */
+  /** Bắt đầu thiết lập TOTP; nếu email chưa xác minh thì thông báo và chuyển hướng sang phần Thông tin cá nhân. */
   async function startMfa() {
     if (mfaStarting) return;
+    if (!profile.email || !profile.emailVerifiedAt) {
+      redirectToEmailVerificationForMfa();
+      return;
+    }
     setMfaStarting(true);
     setMfaError("");
     setMfaManualMode(false);
@@ -572,6 +603,15 @@ function AccountContent() {
       setMfaSetup(setup);
       setMfaCode("");
     } catch (error) {
+      if (
+        error instanceof ApiError
+        && typeof error.details === "object"
+        && error.details !== null
+        && (error.details as Record<string, unknown>).code === "EMAIL_VERIFICATION_REQUIRED"
+      ) {
+        redirectToEmailVerificationForMfa();
+        return;
+      }
       notify(error instanceof Error ? error.message : "Không thể khởi tạo MFA.", "error");
     } finally {
       setMfaStarting(false);
@@ -939,7 +979,7 @@ function AccountContent() {
       <div className="flex border-b border-slate-200 dark:border-slate-800 gap-2">
         <button
           type="button"
-          onClick={() => setActiveTab("profile")}
+          onClick={() => switchTab("profile")}
           className={`flex items-center gap-2 px-4 py-2.5 text-sm font-bold border-b-2 transition-all cursor-pointer ${
             activeTab === "profile"
               ? "border-blue-600 text-blue-600 dark:text-blue-400"
@@ -952,7 +992,7 @@ function AccountContent() {
 
         <button
           type="button"
-          onClick={() => setActiveTab("security")}
+          onClick={() => switchTab("security")}
           className={`flex items-center gap-2 px-4 py-2.5 text-sm font-bold border-b-2 transition-all cursor-pointer ${
             activeTab === "security"
               ? "border-blue-600 text-blue-600 dark:text-blue-400"
@@ -1040,7 +1080,14 @@ function AccountContent() {
               <span className="mt-1 block text-xs text-slate-600">Tên định danh cố định không thể sửa.</span>
             </Field>
 
-            <div>
+            <div
+              className={
+                mfaNeedsEmailNotice && (!profile.email || !profile.emailVerifiedAt)
+                  ? "rounded-xl border border-amber-300 dark:border-amber-700/80 bg-amber-50/70 dark:bg-amber-950/30 p-3 -m-3 transition-colors"
+                  : undefined
+              }
+              ref={emailSectionRef}
+            >
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300" htmlFor={emailInputId}>
                 Email
               </label>
@@ -1064,7 +1111,7 @@ function AccountContent() {
                   variant="secondary"
                 >
                   <Pencil size={14} />
-                  Sửa
+                  {profile.emailVerifiedAt ? "Sửa" : "Xác minh"}
                 </Button>
               </div>
               <span className="mt-1 flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
@@ -1077,6 +1124,14 @@ function AccountContent() {
                   <span>Chưa xác minh</span>
                 )}
               </span>
+              {mfaNeedsEmailNotice && (!profile.email || !profile.emailVerifiedAt) ? (
+                <p
+                  className="mt-2 text-xs font-semibold text-amber-800 dark:text-amber-300"
+                  role="status"
+                >
+                  Bạn cần xác minh địa chỉ email trước khi bật xác thực hai bước (2FA).
+                </p>
+              ) : null}
             </div>
 
             <Field label="Số điện thoại">
@@ -1171,7 +1226,7 @@ function AccountContent() {
                     ? "Sau khi bật, bạn sẽ nhận 10 mã khôi phục dùng khi mất quyền truy cập ứng dụng xác thực."
                     : "Hãy xác minh email trong phần tài khoản trước khi bật xác thực hai bước."}
                 </p>
-                <Button disabled={!profile.email || !profile.emailVerifiedAt} loading={mfaStarting} onClick={() => void startMfa()} variant="secondary">
+                <Button disabled={loading} loading={mfaStarting} onClick={() => void startMfa()} variant="secondary">
                   <KeyRound size={15} />
                   Kích hoạt xác thực 2 bước ngay
                 </Button>
@@ -1651,56 +1706,98 @@ function AccountContent() {
 
             <form className="mt-5 space-y-4 max-w-xl" onSubmit={(e) => void changePassword(e)}>
               {profile.hasPassword ? (
-                <Field label="Mật khẩu hiện tại">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300" htmlFor={passwordCurrentInputId}>
+                    Mật khẩu hiện tại
+                  </label>
+                  <div className="relative mt-1.5">
+                    <input
+                      autoComplete="current-password"
+                      className={`${inputClass} pr-10`}
+                      id={passwordCurrentInputId}
+                      maxLength={128}
+                      onChange={(e) => {
+                        setPasswordCurrent(e.target.value);
+                        if (passwordError) setPasswordError("");
+                      }}
+                      required
+                      type={showPasswordFields.current ? "text" : "password"}
+                      value={passwordCurrent}
+                    />
+                    <button
+                      aria-label={t(showPasswordFields.current ? "Ẩn mật khẩu hiện tại" : "Hiện mật khẩu hiện tại")}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 grid size-7 place-items-center rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                      onClick={() => setShowPasswordFields((prev) => ({ ...prev, current: !prev.current }))}
+                      type="button"
+                    >
+                      {showPasswordFields.current ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300" htmlFor={passwordNewInputId}>
+                  Mật khẩu mới
+                </label>
+                <div className="relative mt-1.5">
                   <input
-                    autoComplete="current-password"
-                    className={inputClass}
+                    autoComplete="new-password"
+                    className={`${inputClass} pr-10`}
+                    id={passwordNewInputId}
                     maxLength={128}
+                    minLength={8}
                     onChange={(e) => {
-                      setPasswordCurrent(e.target.value);
+                      setPasswords({ ...passwords, newPassword: e.target.value });
                       if (passwordError) setPasswordError("");
                     }}
                     required
-                    type="password"
-                    value={passwordCurrent}
+                    type={showPasswordFields.next ? "text" : "password"}
+                    value={passwords.newPassword}
                   />
-                </Field>
-              ) : null}
-
-              <Field label="Mật khẩu mới">
-                <input
-                  autoComplete="new-password"
-                  className={inputClass}
-                  maxLength={128}
-                  minLength={8}
-                  onChange={(e) => {
-                    setPasswords({ ...passwords, newPassword: e.target.value });
-                    if (passwordError) setPasswordError("");
-                  }}
-                  required
-                  type="password"
-                  value={passwords.newPassword}
-                />
+                  <button
+                    aria-label={t(showPasswordFields.next ? "Ẩn mật khẩu mới" : "Hiện mật khẩu mới")}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 grid size-7 place-items-center rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                    onClick={() => setShowPasswordFields((prev) => ({ ...prev, next: !prev.next }))}
+                    type="button"
+                  >
+                    {showPasswordFields.next ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
                 <span className="mt-1 block text-[11px] text-slate-600 dark:text-slate-400">
                   Tối thiểu 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.
                 </span>
-              </Field>
+              </div>
 
-              <Field label="Nhập lại mật khẩu mới">
-                <input
-                  autoComplete="new-password"
-                  className={inputClass}
-                  maxLength={128}
-                  minLength={8}
-                  onChange={(e) => {
-                    setPasswords({ ...passwords, confirmPassword: e.target.value });
-                    if (passwordError) setPasswordError("");
-                  }}
-                  required
-                  type="password"
-                  value={passwords.confirmPassword}
-                />
-              </Field>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300" htmlFor={passwordConfirmInputId}>
+                  Nhập lại mật khẩu mới
+                </label>
+                <div className="relative mt-1.5">
+                  <input
+                    autoComplete="new-password"
+                    className={`${inputClass} pr-10`}
+                    id={passwordConfirmInputId}
+                    maxLength={128}
+                    minLength={8}
+                    onChange={(e) => {
+                      setPasswords({ ...passwords, confirmPassword: e.target.value });
+                      if (passwordError) setPasswordError("");
+                    }}
+                    required
+                    type={showPasswordFields.confirm ? "text" : "password"}
+                    value={passwords.confirmPassword}
+                  />
+                  <button
+                    aria-label={t(showPasswordFields.confirm ? "Ẩn mật khẩu xác nhận" : "Hiện mật khẩu xác nhận")}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 grid size-7 place-items-center rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                    onClick={() => setShowPasswordFields((prev) => ({ ...prev, confirm: !prev.confirm }))}
+                    type="button"
+                  >
+                    {showPasswordFields.confirm ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+              </div>
 
               {passwordError ? (
                 <p className="rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2.5 text-xs font-semibold text-rose-700 dark:text-rose-400" role="alert">

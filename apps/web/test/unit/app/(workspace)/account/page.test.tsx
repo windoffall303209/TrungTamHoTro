@@ -1,13 +1,23 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadEnglishCatalog, translateText } from "@/i18n/catalog";
 import type { AccountProfile, AccountSession } from "@/lib/app-types";
 import AccountPage from "../../../../../src/app/(workspace)/account/page";
 
-const { apiMock, notifyMock } = vi.hoisted(() => ({ apiMock: vi.fn(), notifyMock: vi.fn() }));
+const { apiMock, notifyMock, replaceMock } = vi.hoisted(() => ({ apiMock: vi.fn(), notifyMock: vi.fn(), replaceMock: vi.fn() }));
 
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
-vi.mock("@/lib/api-client", () => ({ apiRequest: apiMock }));
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ replace: replaceMock }),
+}));
+vi.mock("@/lib/api-client", () => ({
+  ApiError: class ApiError extends Error {
+    constructor(message: string, public readonly status: number, public readonly details?: unknown) {
+      super(message);
+    }
+  },
+  apiRequest: apiMock,
+}));
 vi.mock("@/providers/app-provider", () => ({
   useApp: () => ({ notify: notifyMock, refreshSession: vi.fn() }),
 }));
@@ -45,6 +55,7 @@ describe("AccountPage request lifecycle", () => {
     sessions.length = 0;
     apiMock.mockReset();
     notifyMock.mockReset();
+    replaceMock.mockReset();
     apiMock.mockImplementation((path: string) => {
       if (path === "/account/profile") {
         const request = deferred<AccountProfile>();
@@ -434,7 +445,7 @@ describe("AccountPage request lifecycle", () => {
     const step1Dialog = await screen.findByRole("dialog", { name: "Tắt xác thực hai bước" });
     expect(step1Dialog).toBeInTheDocument();
 
-    const disablePwdInput = screen.getByLabelText("Mật khẩu hiện tại", { selector: "input[id]" });
+    const disablePwdInput = within(step1Dialog).getByLabelText("Mật khẩu hiện tại");
     fireEvent.change(disablePwdInput, { target: { value: "Wrong#Pass2026" } });
     fireEvent.click(screen.getByRole("button", { name: "Tiếp tục" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Mật khẩu hiện tại không chính xác.");
@@ -589,13 +600,30 @@ describe("AccountPage request lifecycle", () => {
     expect(screen.queryByText("10.0.0.2")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Đóng mọi phiên khác|Đăng xuất tất cả/ })).not.toBeInTheDocument();
 
-    // Đổi mật khẩu trực tiếp không cần nhập email hay mã OTP.
+    // Đổi mật khẩu trực tiếp không cần nhập email hay mã OTP và hỗ trợ bật/tắt hiển thị cho từng ô mật khẩu.
     expect(screen.queryByLabelText("Email xác thực để nhận mã OTP")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Mã OTP 6 số")).not.toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText("Mật khẩu hiện tại"), { target: { value: "Wrong#Pass2026" } });
-    fireEvent.change(screen.getByLabelText(/^Mật khẩu mới/), { target: { value: "StrongPass#2026" } });
-    fireEvent.change(screen.getByLabelText("Nhập lại mật khẩu mới"), { target: { value: "StrongPass#2026" } });
+    const currentPwdField = screen.getByLabelText("Mật khẩu hiện tại");
+    const newPwdField = screen.getByLabelText("Mật khẩu mới");
+    const confirmPwdField = screen.getByLabelText("Nhập lại mật khẩu mới");
+    expect(currentPwdField).toHaveAttribute("type", "password");
+    expect(newPwdField).toHaveAttribute("type", "password");
+    expect(confirmPwdField).toHaveAttribute("type", "password");
+
+    fireEvent.click(screen.getByRole("button", { name: "Hiện mật khẩu hiện tại" }));
+    fireEvent.click(screen.getByRole("button", { name: "Hiện mật khẩu mới" }));
+    fireEvent.click(screen.getByRole("button", { name: "Hiện mật khẩu xác nhận" }));
+    expect(currentPwdField).toHaveAttribute("type", "text");
+    expect(newPwdField).toHaveAttribute("type", "text");
+    expect(confirmPwdField).toHaveAttribute("type", "text");
+
+    fireEvent.click(screen.getByRole("button", { name: "Ẩn mật khẩu mới" }));
+    expect(newPwdField).toHaveAttribute("type", "password");
+
+    fireEvent.change(currentPwdField, { target: { value: "Wrong#Pass2026" } });
+    fireEvent.change(newPwdField, { target: { value: "StrongPass#2026" } });
+    fireEvent.change(confirmPwdField, { target: { value: "StrongPass#2026" } });
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /Xác nhận đổi mật khẩu/ }));
@@ -617,5 +645,30 @@ describe("AccountPage request lifecycle", () => {
         }),
       }),
     );
+  });
+
+  it("thông báo và chuyển hướng sang tab Thông tin cá nhân khi bật 2FA nhưng chưa xác minh email", async () => {
+    render(<AccountPage />);
+    await waitFor(() => expect(profiles).toHaveLength(1));
+    await act(async () => {
+      profiles[0]!.resolve({ ...makeProfile("Unverified User"), email: "unverified@wind.edu.vn", emailVerifiedAt: null });
+      sessions[0]!.resolve([]);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Bảo mật" }));
+    const enableButton = screen.getByRole("button", { name: /Kích hoạt xác thực 2 bước ngay/ });
+    expect(enableButton).not.toBeDisabled();
+
+    fireEvent.click(enableButton);
+
+    expect(notifyMock).toHaveBeenCalledWith(
+      "Vui lòng xác minh email trong phần Thông tin cá nhân trước khi bật xác thực hai bước.",
+      "error",
+    );
+    expect(replaceMock).toHaveBeenCalledWith("/account?tab=profile", { scroll: false });
+    expect(screen.getByRole("heading", { name: "Thông tin cá nhân" })).toBeInTheDocument();
+    expect(screen.getByText("Bạn cần xác minh địa chỉ email trước khi bật xác thực hai bước (2FA).")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Xác minh" })).toBeInTheDocument();
+    expect(apiMock).not.toHaveBeenCalledWith("/account/mfa/setup", expect.anything());
   });
 });

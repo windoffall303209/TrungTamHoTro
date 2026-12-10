@@ -2,6 +2,14 @@ import generatedEnglishCatalog from "./generated-en.json";
 import generatedTemplateEnglishCatalog from "./generated-template-en.json";
 
 const curatedEnglishCatalog: Record<string, string> = {
+  "Hiện mật khẩu hiện tại": "Show current password",
+  "Ẩn mật khẩu hiện tại": "Hide current password",
+  "Hiện mật khẩu mới": "Show new password",
+  "Ẩn mật khẩu mới": "Hide new password",
+  "Hiện mật khẩu xác nhận": "Show confirm password",
+  "Ẩn mật khẩu xác nhận": "Hide confirm password",
+  "Vui lòng xác minh email trong phần Thông tin cá nhân trước khi bật xác thực hai bước.": "Please verify your email in Personal Information before enabling two-factor authentication.",
+  "Bạn cần xác minh địa chỉ email trước khi bật xác thực hai bước (2FA).": "You need to verify your email address before enabling two-factor authentication (2FA).",
   "Nhập mật khẩu hiện tại để tiếp tục thay đổi địa chỉ email": "Enter your current password to continue changing your email address",
   "Xác nhận tắt xác thực hai bước": "Confirm disabling two-factor authentication",
   "Nhập mật khẩu hiện tại để tiếp tục tắt xác thực hai bước": "Enter your current password to continue disabling two-factor authentication",

@@ -539,12 +539,12 @@ export class AuthService {
     return this.getProfile(userId);
   }
 
-  /** Chuẩn hóa email mới, xác nhận tài khoản tồn tại, email khác hiện tại và (khi requireAvailable) chưa bị tài khoản khác dùng. */
+  /** Chuẩn hóa email mới, xác nhận tài khoản tồn tại, khác email đã xác minh hiện tại và (khi requireAvailable) chưa bị tài khoản khác dùng. */
   private async validateTargetNewEmail(userId: string, rawEmail: string, requireAvailable = true): Promise<{ previousEmail: string | null; nextEmail: string }> {
-    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true } });
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true, emailVerifiedAt: true } });
     if (!user) throw new NotFoundException("Không tìm thấy tài khoản.");
     const nextEmail = rawEmail.trim().toLowerCase();
-    if (user.email?.toLowerCase() === nextEmail) {
+    if (user.email?.toLowerCase() === nextEmail && user.emailVerifiedAt) {
       throw new BadRequestException("Email mới phải khác email hiện tại của tài khoản.");
     }
     if (requireAvailable) await this.assertEmailAvailable(userId, nextEmail);
@@ -616,7 +616,7 @@ export class AuthService {
       throw error;
     }
 
-    if (previousEmail) {
+    if (previousEmail && previousEmail.toLowerCase() !== nextEmail) {
       await this.notifySecurityEvent(previousEmail, "Email tài khoản Wind EDU vừa được thay đổi",
         `Email đăng nhập của tài khoản Wind EDU đã được đổi sang ${this.maskEmail(nextEmail)}. Các phiên đăng nhập khác đã bị đăng xuất.\n\nNếu không phải bạn thực hiện, hãy liên hệ quản trị viên trung tâm ngay để khóa tài khoản.`,
         `email-changed/${otp.id}`);
@@ -1353,9 +1353,15 @@ export class AuthService {
     return `${local.slice(0, 2)}${"*".repeat(Math.max(1, local.length - 2))}@${domain}`;
   }
 
-  /** Lấy email đã xác thực của tài khoản; chưa có thì không thể nhận OTP đổi mật khẩu. */
+  /** Lấy email đã xác thực của tài khoản; chưa có hoặc chưa xác minh thì chặn thao tác yêu cầu email xác thực. */
   private verifiedEmail(user: { email: string | null; emailVerifiedAt: Date | null }): string {
-    if (!user.email || !user.emailVerifiedAt) throw new BadRequestException("Hãy xác minh email của tài khoản để tiếp tục.");
+    if (!user.email || !user.emailVerifiedAt) {
+      throw new BadRequestException({
+        statusCode: 400,
+        code: "EMAIL_VERIFICATION_REQUIRED",
+        message: "Hãy xác minh email của tài khoản để tiếp tục.",
+      });
+    }
     return user.email.toLowerCase();
   }
 

@@ -446,4 +446,51 @@ describe("cập nhật hồ sơ và email tài khoản", () => {
     expect(revokedQueries).toHaveLength(1);
     expect(sentEmails).toHaveLength(1);
   });
+
+  it("chặn khởi tạo 2FA khi email chưa xác minh với mã EMAIL_VERIFICATION_REQUIRED và cho phép gửi OTP xác minh chính email chưa xác minh", async () => {
+    const currentPassword = "Current-Pass-2026!";
+    const passwordHash = await hashPassword(currentPassword);
+    const sentEmails: Array<{ to: string; text: string }> = [];
+    const prisma = {
+      user: {
+        findUnique: vi.fn(({ where }: { where: { id?: string; email?: string } }) => {
+          if (where.email) return Promise.resolve({ id: "usr-unverified" });
+          return Promise.resolve({
+            id: "usr-unverified",
+            username: "unverified",
+            email: "unverified@wind.edu.vn",
+            emailVerifiedAt: null,
+            passwordHash,
+            mfaEnabledAt: null,
+            mfaSecretEncrypted: null,
+          });
+        }),
+      },
+      accountToken: {
+        findFirst: vi.fn().mockResolvedValue(null),
+        count: vi.fn().mockResolvedValue(0),
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+        create: vi.fn().mockResolvedValue({ id: "otp-unverified" }),
+      },
+      $transaction: vi.fn((arg: unknown) => (Array.isArray(arg) ? Promise.all(arg) : Promise.resolve(arg))),
+    } as unknown as PrismaService;
+    const emailDelivery = {
+      send: vi.fn((input: { to: string; text: string }) => {
+        sentEmails.push(input);
+        return Promise.resolve({ provider: "resend" as const, providerMessageId: "msg-v", acceptedAt: new Date().toISOString() });
+      }),
+    } as unknown as EmailDeliveryService;
+
+    const service = new AuthService(prisma, emailDelivery, {} as ObjectStorageService, makeConfig());
+
+    await expect(service.startMfaSetup("usr-unverified")).rejects.toMatchObject({
+      status: 400,
+      response: { code: "EMAIL_VERIFICATION_REQUIRED", message: "Hãy xác minh email của tài khoản để tiếp tục." },
+    });
+
+    const otpChallenge = await service.sendEmailChangeOtp("usr-unverified", "unverified@wind.edu.vn", { currentPassword });
+    expect(otpChallenge.email).toBe("unverified@wind.edu.vn");
+    expect(sentEmails).toHaveLength(1);
+    expect(sentEmails[0]?.to).toBe("unverified@wind.edu.vn");
+  });
 });
