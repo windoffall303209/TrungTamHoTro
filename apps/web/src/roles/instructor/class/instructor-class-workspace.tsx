@@ -4862,7 +4862,7 @@ export function InstructorClassWorkspace({
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Mức độ độ khó:
+                    Mức độ khó:
                   </label>
                   <select
                     value={editingQuestionData.difficulty}
@@ -5215,7 +5215,7 @@ export function InstructorClassWorkspace({
                       <span>1. Chọn thủ công</span>
                     </div>
                     <p className="text-[11px] text-slate-500 leading-tight">
-                      Tự tay tick chọn từng câu hỏi trong ngân hàng đưa vào đề.
+                      Tự chọn từng câu hỏi trong ngân hàng để đưa vào đề.
                     </p>
                   </button>
 

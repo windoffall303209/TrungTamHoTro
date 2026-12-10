@@ -1029,7 +1029,7 @@ export function ManagerClassWorkspace({
                       className="text-xs"
                     >
                       <Upload size={14} />
-                      <span>Ghi danh sỉ</span>
+                      <span>Ghi danh hàng loạt</span>
                     </Button>
                     <Button onClick={() => setEnrollModalOpen(true)} className="text-xs">
                       <UserPlus size={14} />
@@ -2028,7 +2028,7 @@ export function ManagerClassWorkspace({
       <Modal
         open={bulkModalOpen}
         onClose={() => setBulkModalOpen(false)}
-        title="Ghi danh sỉ học viên"
+        title="Ghi danh hàng loạt học viên"
         description="Nhập danh sách mã tài khoản học viên (phân cách bằng dấu phẩy hoặc xuống dòng)."
       >
         <form

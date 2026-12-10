@@ -314,10 +314,10 @@ export function useTeachingModel() {
   const releaseRegrade = async (request: RegradeRequest) => {
     try {
       await apiRequest<RegradeRequest>(`/instructor/regrade-requests/${request.id}/release`, { method: "POST", roleCode: session.roleCode });
-      notify("Đã nhả yêu cầu phúc khảo về hàng đợi.");
+      notify("Đã trả yêu cầu phúc khảo về hàng đợi.");
       await load();
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Không nhả được yêu cầu phúc khảo.", "error");
+      notify(error instanceof Error ? error.message : "Không thể trả yêu cầu phúc khảo về hàng đợi.", "error");
     }
   };
 

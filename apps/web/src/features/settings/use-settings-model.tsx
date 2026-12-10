@@ -306,11 +306,11 @@ export function useSettingsModel() {
         method: "POST",
         roleCode: session.roleCode,
       });
-      notify("Health check tích hợp thành công.");
+      notify("Kiểm tra kết nối tích hợp thành công.");
       await load();
     } catch (error) {
       notify(
-        error instanceof Error ? error.message : "Health check thất bại.",
+        error instanceof Error ? error.message : "Kiểm tra kết nối thất bại.",
         "error",
       );
       await load();

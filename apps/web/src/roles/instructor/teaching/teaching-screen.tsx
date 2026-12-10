@@ -435,7 +435,7 @@ export default function TeachingScreen() {
                       ) : null}
                       {request.status === "IN_REVIEW" && request.assignedToId === session.user.id ? (
                         <Button onClick={() => void releaseRegrade(request)} variant="ghost">
-                          Nhả yêu cầu
+                          Trả về hàng đợi
                         </Button>
                       ) : null}
                     </article>

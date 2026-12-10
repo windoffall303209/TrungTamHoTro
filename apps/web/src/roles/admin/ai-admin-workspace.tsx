@@ -472,7 +472,7 @@ export function AiAdminWorkspace({
                     )}{" "}
                     câu hỏi
                   </strong>{" "}
-                  trong đề có thể dùng kịch trần hạn mức riêng.
+                  trong đề có thể dùng tối đa hạn mức riêng.
                 </p>
               </div>
 

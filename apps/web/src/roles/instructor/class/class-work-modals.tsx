@@ -1829,7 +1829,7 @@ export function ClassAssignmentEditModal({
 
             <div className={usesStandardSections ? "sm:col-span-2" : ""}>
               <label htmlFor="edit-assignment-due" className="mb-1 block font-bold text-slate-700 dark:text-slate-300">
-                Hạn nộp bài (Deadline)
+                Hạn nộp bài
               </label>
               <input
                 id="edit-assignment-due"
