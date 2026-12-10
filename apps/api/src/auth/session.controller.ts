@@ -6,7 +6,7 @@ import { AuthService, type AuthenticatedSession } from "./auth.service.js";
 import { AuthRateLimit } from "./auth-rate-limit.js";
 import { CurrentSession } from "./current-session.decorator.js";
 import { RequireAuthentication } from "./require-permissions.decorator.js";
-import { AccountSetupOtpDto, ChangePasswordDto, ChangeVerificationEmailDto, CompleteAccountSetupDto, ConfirmEmailChangeDto, DisableMfaDto, DisableMfaPasswordDto, EmailChangeOtpDto, ForgotPasswordDto, LoginDto, MfaCodeDto, MfaLoginDto, MfaRecoveryLoginDto, PasswordChangeOtpDto, RegenerateRecoveryCodesDto, ResendVerificationDto, ResetPasswordDto, UpdateProfileDto, VerificationStatusDto, VerifyEmailCodeDto, VerifyEmailDto } from "./auth.dto.js";
+import { AccountSetupOtpDto, ChangePasswordDto, ChangeVerificationEmailDto, CompleteAccountSetupDto, ConfirmEmailChangeDto, DisableMfaDto, DisableMfaEmailOtpDto, DisableMfaPasswordDto, EmailChangeOtpDto, ForgotPasswordDto, LoginDto, MfaCodeDto, MfaEmailRequestDto, MfaEmailVerifyDto, MfaLoginDto, MfaRecoveryLoginDto, RegenerateRecoveryCodesDto, ResendVerificationDto, ResetPasswordDto, UpdateProfileDto, VerificationStatusDto, VerifyCurrentPasswordDto, VerifyEmailCodeDto, VerifyEmailDto, VerifyPendingEmailPasswordDto } from "./auth.dto.js";
 import { USER_FILE_CSP } from "../infrastructure/file-signature.js";
 import { AllowDuringMaintenance } from "../domains/system/operations/allow-during-maintenance.decorator.js";
 
@@ -64,6 +64,24 @@ export class SessionController {
     return { ...result.session, csrfToken: result.csrfToken };
   }
 
+  @Post("mfa/email/send") @AllowDuringMaintenance()
+  @AuthRateLimit()
+  @HttpCode(200)
+  /** Gửi mã OTP 6 chữ số về email đã xác minh khi người dùng quên 2FA và quên mã khôi phục. */
+  sendMfaEmailOtp(@Body() input: MfaEmailRequestDto): Promise<object> {
+    return this.auth.sendMfaLoginOtp(input.challengeToken);
+  }
+
+  @Post("mfa/email/verify") @AllowDuringMaintenance()
+  @AuthRateLimit()
+  @HttpCode(200)
+  /** Hoàn tất đăng nhập hai bước bằng mã OTP đã gửi về email đã xác minh của tài khoản. */
+  async verifyMfaEmailOtp(@Body() input: MfaEmailVerifyDto, @Req() request: Request, @Res({ passthrough: true }) response: Response): Promise<object> {
+    const result = await this.auth.completeMfaEmailLogin(input.challengeToken, input.challengeId, input.code, input.rememberMe, this.context(request));
+    this.setSessionCookie(response, result.token, result.maxAgeMs);
+    return { ...result.session, csrfToken: result.csrfToken };
+  }
+
   @Post("forgot-password") @AllowDuringMaintenance()
   @AuthRateLimit()
   @HttpCode(202)
@@ -98,6 +116,14 @@ export class SessionController {
   /** Gửi lại xác minh theo luồng công khai mà không tiết lộ trạng thái tài khoản. */
   resendPublicVerification(@Body() input: ResendVerificationDto): Promise<{ accepted: true; verificationId?: string }> {
     return this.auth.resendPublicVerification(input.identifier, input.verificationId);
+  }
+
+  @Post("verification-email/verify-password")
+  @AuthRateLimit()
+  @HttpCode(200)
+  /** Kiểm tra mật khẩu hiện tại trước khi chuyển sang bước nhập email mới trong luồng xác minh email. */
+  verifyPendingVerificationPassword(@Body() input: VerifyPendingEmailPasswordDto): Promise<{ verified: true }> {
+    return this.auth.verifyPendingVerificationPassword(input.verificationId, input.password);
   }
 
   @Post("verification-email/change")
@@ -202,6 +228,13 @@ export class AccountController {
     return this.auth.updateProfile(session.user.id, input);
   }
 
+  @Post("email/verify-password")
+  @HttpCode(200)
+  /** Xác thực mật khẩu hiện tại trước khi mở bước nhập địa chỉ email mới. */
+  async verifyEmailChangePassword(@CurrentSession() session: AuthenticatedSession, @Body() input: VerifyCurrentPasswordDto): Promise<{ verified: true }> {
+    return this.auth.verifyCurrentPassword(session.user.id, input.currentPassword);
+  }
+
   @Post("email/otp")
   @HttpCode(200)
   /** Xác thực lại mật khẩu hiện tại rồi gửi mã OTP 6 chữ số tới địa chỉ email mới trước khi cập nhật tài khoản. */
@@ -215,17 +248,10 @@ export class AccountController {
     return this.auth.confirmEmailChange(session.user.id, input.challengeId, input.email, input.code, { currentPassword: input.currentPassword, mfaCode: input.mfaCode }, session.sessionId);
   }
 
-  @Post("password/otp")
-  @HttpCode(200)
-  /** Xác thực lại mật khẩu hiện tại rồi gửi mã OTP đổi mật khẩu tới email đã xác thực của tài khoản. */
-  async sendPasswordChangeOtp(@CurrentSession() session: AuthenticatedSession, @Body() input: PasswordChangeOtpDto): Promise<object> {
-    return this.auth.sendPasswordChangeOtp(session.user.id, input.email, { currentPassword: input.currentPassword });
-  }
-
   @Patch("password")
-  /** Đổi mật khẩu sau khi xác thực lại mật khẩu + TOTP và mã OTP email; giữ lại phiên đang thao tác. */
+  /** Đổi mật khẩu sau khi xác thực mật khẩu hiện tại; thu hồi mọi phiên khác và giữ lại phiên đang thao tác. */
   async changePassword(@CurrentSession() session: AuthenticatedSession, @Body() input: ChangePasswordDto): Promise<object> {
-    return this.auth.changePassword(session.user.id, session.sessionId, input.challengeId, input.code, input.newPassword, { currentPassword: input.currentPassword, mfaCode: input.mfaCode });
+    return this.auth.changePassword(session.user.id, session.sessionId, input.newPassword, { currentPassword: input.currentPassword });
   }
 
   @Get("sessions")
@@ -277,9 +303,20 @@ export class AccountController {
     return this.auth.startDisableMfa(session.user.id, input.password);
   }
 
+  @Post("mfa/disable/email-otp")
+  @HttpCode(200)
+  /** Gửi mã OTP 6 chữ số về email đã xác minh cho phiên tắt MFA khi người dùng quên 2FA và mã khôi phục. */
+  async sendDisableMfaEmailOtp(@CurrentSession() session: AuthenticatedSession, @Body() input: DisableMfaEmailOtpDto): Promise<object> {
+    return this.auth.sendDisableMfaEmailOtp(session.user.id, input.challengeToken);
+  }
+
   @Delete("mfa")
-  /** Xác minh TOTP lần cuối rồi xóa bí mật MFA. */
+  /** Xác minh TOTP, mã khôi phục hoặc mã OTP email rồi xóa bí mật MFA. */
   async disableMfa(@CurrentSession() session: AuthenticatedSession, @Body() input: DisableMfaDto): Promise<{ disabled: true }> {
-    return this.auth.disableMfa(session.user.id, input.challengeToken, input.code);
+    return this.auth.disableMfa(session.user.id, input.challengeToken, {
+      code: input.code,
+      challengeId: input.challengeId,
+      recoveryCode: input.recoveryCode,
+    });
   }
 }

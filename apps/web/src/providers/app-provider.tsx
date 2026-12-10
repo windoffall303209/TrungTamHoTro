@@ -20,13 +20,20 @@ const emptySession: SessionData = {
 interface ToastState { id: number; message: string; tone: "success" | "error" | "info" }
 interface LoginInput { username: string; password: string; rememberMe: boolean }
 interface AccountSetupStart { setupToken: string; username: string }
+interface MfaEmailChallenge {
+  challengeId: string;
+  email: string;
+  expiresInSeconds: number;
+  resendAfterSeconds: number;
+}
 interface AppContextValue {
   session: SessionData;
   authenticated: boolean;
   authLoading: boolean;
   authError: string;
   login: (input: LoginInput) => Promise<{ requiresMfa: boolean; challengeToken?: string; accountSetup?: AccountSetupStart }>;
-  completeMfa: (challengeToken: string, value: string, rememberMe: boolean, method?: "totp" | "recovery") => Promise<void>;
+  requestMfaEmailOtp: (challengeToken: string) => Promise<MfaEmailChallenge>;
+  completeMfa: (challengeToken: string, value: string, rememberMe: boolean, method?: "totp" | "recovery" | "email", emailChallengeId?: string) => Promise<void>;
   logout: () => Promise<void>;
   setRole: (role: RoleCode) => Promise<void>;
   refreshSession: () => Promise<boolean>;
@@ -112,10 +119,31 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     adoptSession(result);
     return { requiresMfa: false };
   }, [adoptSession]);
-  /** Hoàn tất MFA bằng mã TOTP hoặc một mã khôi phục dùng một lần rồi lưu phiên trả về. */
-  const completeMfa = useCallback(async (challengeToken: string, value: string, rememberMe: boolean, method: "totp" | "recovery" = "totp") => {
-    const path = method === "recovery" ? "/auth/mfa/recovery" : "/auth/mfa/verify";
-    const body = method === "recovery" ? { challengeToken, recoveryCode: value, rememberMe } : { challengeToken, code: value, rememberMe };
+  /** Gửi mã OTP 6 chữ số về email đã xác minh khi người dùng quên 2FA và mã khôi phục. */
+  const requestMfaEmailOtp = useCallback(async (challengeToken: string) => {
+    return apiRequest<MfaEmailChallenge>("/auth/mfa/email/send", {
+      method: "POST",
+      body: JSON.stringify({ challengeToken }),
+    });
+  }, []);
+  /** Hoàn tất MFA bằng mã TOTP, mã khôi phục hoặc mã OTP gửi về email rồi lưu phiên trả về. */
+  const completeMfa = useCallback(async (
+    challengeToken: string,
+    value: string,
+    rememberMe: boolean,
+    method: "totp" | "recovery" | "email" = "totp",
+    emailChallengeId?: string,
+  ) => {
+    const path = method === "recovery"
+      ? "/auth/mfa/recovery"
+      : method === "email"
+        ? "/auth/mfa/email/verify"
+        : "/auth/mfa/verify";
+    const body = method === "recovery"
+      ? { challengeToken, recoveryCode: value, rememberMe }
+      : method === "email"
+        ? { challengeToken, challengeId: emailChallengeId, code: value, rememberMe }
+        : { challengeToken, code: value, rememberMe };
     adoptSession(await apiRequest<SessionData>(path, { method: "POST", body: JSON.stringify(body) }));
   }, [adoptSession]);
   /** Thu hồi phiên server và luôn xóa state client kể cả request thất bại. */
@@ -138,7 +166,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }, 3600);
   }, []);
 
-  const value = useMemo(() => ({ session, authenticated: Boolean(session.sessionId), authLoading, authError, login, completeMfa, logout, setRole, refreshSession, notify }), [authError, authLoading, completeMfa, login, logout, notify, refreshSession, session, setRole]);
+  const value = useMemo(() => ({ session, authenticated: Boolean(session.sessionId), authLoading, authError, login, requestMfaEmailOtp, completeMfa, logout, setRole, refreshSession, notify }), [authError, authLoading, completeMfa, login, logout, notify, refreshSession, requestMfaEmailOtp, session, setRole]);
   return (
     <AppContext.Provider value={value}>
       {children}

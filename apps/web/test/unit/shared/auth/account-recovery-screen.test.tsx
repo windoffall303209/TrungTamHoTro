@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AccountRecoveryScreen } from "../../../../src/shared/auth/account-recovery-screen";
 import { apiRequest } from "@/lib/api-client";
@@ -98,5 +98,36 @@ describe("AccountRecoveryScreen polling", () => {
       writeStorage.mockRestore();
       warn.mockRestore();
     }
+  });
+
+  it("yêu cầu nhập mật khẩu hiện tại trước rồi mới hiện bước nhập email mới khi đổi email xác thực", async () => {
+    window.history.replaceState({}, "", "/verify-email?verificationId=challenge-5&email=old@wind.edu.vn");
+    vi.mocked(apiRequest).mockImplementation((path: string) => {
+      if (path.startsWith("/auth/verification-status")) return Promise.resolve({ verified: false, expired: false }) as never;
+      if (path === "/auth/verification-email/verify-password") return Promise.resolve({ verified: true }) as never;
+      return Promise.resolve({}) as never;
+    });
+
+    render(<AccountRecoveryScreen mode="verify" />);
+    await act(async () => { await Promise.resolve(); });
+
+    fireEvent.click(screen.getByRole("button", { name: /Đổi email xác thực/ }));
+    expect(screen.getByLabelText("Mật khẩu hiện tại")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Email mới")).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Mật khẩu hiện tại"), { target: { value: "Current#2026" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Tiếp tục" }));
+    });
+
+    expect(apiRequest).toHaveBeenCalledWith(
+      "/auth/verification-email/verify-password",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ verificationId: "challenge-5", password: "Current#2026" }),
+      }),
+    );
+    expect(screen.getByLabelText("Email mới")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Mật khẩu hiện tại")).not.toBeInTheDocument();
   });
 });

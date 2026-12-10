@@ -30,16 +30,17 @@ export class ApiError extends Error {
 /** Gửi request JSON kèm cookie, role và CSRF; bóc envelope và phát sự kiện khi phiên hết hạn. */
 export async function apiRequest<T>(
   path: string,
-  options: RequestInit & { roleCode?: RoleCode } = {},
+  options: RequestInit & { roleCode?: RoleCode; preserveSessionOnUnauthorized?: boolean } = {},
 ): Promise<T> {
-  const headers = new Headers(options.headers);
+  const { roleCode, preserveSessionOnUnauthorized, ...fetchOptions } = options;
+  const headers = new Headers(fetchOptions.headers);
   headers.set("accept", "application/json");
   headers.set("accept-language", activeLocale());
-  if (options.roleCode) headers.set("x-role-code", options.roleCode);
-  if (options.body && !(options.body instanceof FormData) && !headers.has("content-type")) headers.set("content-type", "application/json");
-  if (options.method && !["GET", "HEAD", "OPTIONS"].includes(options.method.toUpperCase()) && csrfToken) headers.set("x-csrf-token", csrfToken);
+  if (roleCode) headers.set("x-role-code", roleCode);
+  if (fetchOptions.body && !(fetchOptions.body instanceof FormData) && !headers.has("content-type")) headers.set("content-type", "application/json");
+  if (fetchOptions.method && !["GET", "HEAD", "OPTIONS"].includes(fetchOptions.method.toUpperCase()) && csrfToken) headers.set("x-csrf-token", csrfToken);
 
-  const response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers, cache: "no-store", credentials: "include" });
+  const response = await fetch(`${API_BASE_URL}${path}`, { ...fetchOptions, headers, cache: "no-store", credentials: "include" });
   const rawBody = await response.text();
   let payload: ApiPayload<T> | undefined;
   if (rawBody.trim()) {
@@ -51,8 +52,13 @@ export async function apiRequest<T>(
   }
   if (!response.ok) {
     const error = payload && "error" in payload ? payload.error : undefined;
-    if (response.status === 401) csrfToken = "";
-    if (response.status === 401 && typeof window !== "undefined" && !path.startsWith("/auth/")) {
+    const errorDetails = typeof error?.details === "object" && error.details !== null
+      ? (error.details as Record<string, unknown>)
+      : undefined;
+    const isStepUpFailure = errorDetails?.code === "STEP_UP_VERIFICATION_FAILED";
+    const shouldExpireSession = response.status === 401 && !preserveSessionOnUnauthorized && !isStepUpFailure;
+    if (shouldExpireSession) csrfToken = "";
+    if (shouldExpireSession && typeof window !== "undefined" && !path.startsWith("/auth/")) {
       window.dispatchEvent(new Event("wind-edu:unauthorized"));
     }
     throw new ApiError(await translateTextAsync(error?.message ?? "Không thể xử lý yêu cầu.", activeLocale()), response.status, error?.details);

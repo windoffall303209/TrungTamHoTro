@@ -235,10 +235,17 @@ describe("AccountPage request lifecycle", () => {
     }
   });
 
-  it("mặc định khóa ô email, mở hộp thoại khi bấm Sửa, gửi mã xác minh và cập nhật email mới", async () => {
+  it("mặc định khóa ô email, mở hộp thoại 3 bước (mật khẩu -> email mới -> mã xác thực) và cập nhật email mới", async () => {
     const originalImplementation = apiMock.getMockImplementation()!;
     const updatedProfile = { ...makeProfile("Initial"), email: "newemail@wind.edu.vn" };
     apiMock.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === "/account/email/verify-password" && init?.method === "POST") {
+        const body = JSON.parse(String(init.body ?? "{}")) as { currentPassword?: string };
+        if (body.currentPassword === "Wrong#Pass2026") {
+          return Promise.reject(new Error("Mật khẩu hiện tại không chính xác."));
+        }
+        return Promise.resolve({ verified: true });
+      }
       if (path === "/account/email/otp" && init?.method === "POST") {
         return Promise.resolve({
           challengeId: "challenge-email-0001",
@@ -270,16 +277,38 @@ describe("AccountPage request lifecycle", () => {
     expect(emailInput).toHaveAttribute("readonly");
     expect(emailInput).toHaveValue("user@example.com");
 
+    // Bước 1: chỉ hiển thị ô mật khẩu hiện tại, không ghép chung với ô email mới.
     fireEvent.click(screen.getByRole("button", { name: "Sửa" }));
+    expect(await screen.findByRole("dialog", { name: "Xác nhận mật khẩu" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Email mới")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Mã gồm 6 chữ số")).not.toBeInTheDocument();
+
+    const passwordInput = screen.getByLabelText("Mật khẩu hiện tại");
+    fireEvent.change(passwordInput, { target: { value: "Wrong#Pass2026" } });
+    fireEvent.click(screen.getByRole("button", { name: "Tiếp tục" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Mật khẩu hiện tại không chính xác.");
+    expect(screen.getByRole("dialog", { name: "Xác nhận mật khẩu" })).toBeInTheDocument();
+
+    fireEvent.change(passwordInput, { target: { value: "Current#Pass2026" } });
+    fireEvent.click(screen.getByRole("button", { name: "Tiếp tục" }));
+
+    await waitFor(() => {
+      expect(apiMock).toHaveBeenCalledWith(
+        "/account/email/verify-password",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({ currentPassword: "Current#Pass2026" }),
+        }),
+      );
+    });
+
+    // Bước 2: chỉ hiển thị ô nhập email mới (không còn ô mật khẩu).
     expect(await screen.findByRole("dialog", { name: "Thay đổi địa chỉ email" })).toBeInTheDocument();
-    expect(screen.queryByText(/Bước \d \/ 2/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Mật khẩu hiện tại")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Mã gồm 6 chữ số")).not.toBeInTheDocument();
 
     const newEmailInput = screen.getByLabelText("Email mới");
     fireEvent.change(newEmailInput, { target: { value: "  NewEmail@Wind.edu.vn  " } });
-    // Chưa nhập mật khẩu hiện tại thì không cho gửi mã đổi email.
-    expect(screen.getByRole("button", { name: "Gửi mã xác minh" })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText("Mật khẩu hiện tại"), { target: { value: "Current#Pass2026" } });
     fireEvent.click(screen.getByRole("button", { name: "Gửi mã xác minh" }));
 
     await waitFor(() => {
@@ -291,8 +320,9 @@ describe("AccountPage request lifecycle", () => {
         }),
       );
     });
+
+    // Bước 3: chỉ hiển thị ô nhập mã xác thực 6 chữ số.
     expect(await screen.findByRole("dialog", { name: "Xác minh địa chỉ email mới" })).toBeInTheDocument();
-    expect(screen.queryByText(/Bước \d \/ 2/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Email mới")).not.toBeInTheDocument();
     expect(screen.getByText(/Mã xác minh 6 chữ số đã được gửi tới:/)).toBeInTheDocument();
 
@@ -326,14 +356,14 @@ describe("AccountPage request lifecycle", () => {
     expect(emailInput).toBeDisabled();
     expect(emailInput).toHaveValue("newemail@wind.edu.vn");
     expect(screen.getByRole("button", { name: "Sửa" })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Bảo mật" }));
-    expect(screen.getByLabelText("Email xác thực để nhận mã OTP")).toHaveValue("newemail@wind.edu.vn");
   });
 
   it("cho phép quay lại bước nhập email từ bước xác minh OTP", async () => {
     const originalImplementation = apiMock.getMockImplementation()!;
     apiMock.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === "/account/email/verify-password" && init?.method === "POST") {
+        return Promise.resolve({ verified: true });
+      }
       if (path === "/account/email/otp" && init?.method === "POST") {
         return Promise.resolve({
           challengeId: "challenge-email-back",
@@ -350,8 +380,10 @@ describe("AccountPage request lifecycle", () => {
     await finishLoad(0, "Initial");
 
     fireEvent.click(screen.getByRole("button", { name: "Sửa" }));
-    fireEvent.change(screen.getByLabelText("Email mới"), { target: { value: "typo@wind.edu.vn" } });
-    fireEvent.change(screen.getByLabelText("Mật khẩu hiện tại"), { target: { value: "Current#Pass2026" } });
+    fireEvent.change(await screen.findByLabelText("Mật khẩu hiện tại"), { target: { value: "Current#Pass2026" } });
+    fireEvent.click(screen.getByRole("button", { name: "Tiếp tục" }));
+
+    fireEvent.change(await screen.findByLabelText("Email mới"), { target: { value: "typo@wind.edu.vn" } });
     fireEvent.click(screen.getByRole("button", { name: "Gửi mã xác minh" }));
 
     expect(await screen.findByRole("dialog", { name: "Xác minh địa chỉ email mới" })).toBeInTheDocument();
@@ -362,13 +394,29 @@ describe("AccountPage request lifecycle", () => {
     expect(screen.queryByLabelText("Mã gồm 6 chữ số")).not.toBeInTheDocument();
   });
 
-  it("yêu cầu mã TOTP khi đổi mật khẩu trên tài khoản đã bật xác thực hai bước", async () => {
+  it("mở hộp thoại nổi tắt 2FA từng bước, hỗ trợ gửi mã về email và giữ nguyên hộp thoại khi nhập sai", async () => {
     const originalImplementation = apiMock.getMockImplementation()!;
     apiMock.mockImplementation((path: string, init?: RequestInit) => {
-      if (path === "/account/password/otp" && init?.method === "POST") {
-        return Promise.resolve({ challengeId: "chg-mfa", email: "user@example.com", expiresInSeconds: 300, resendAfterSeconds: 60 });
+      if (path === "/account/mfa/disable-challenge" && init?.method === "POST") {
+        const body = JSON.parse(String(init.body ?? "{}")) as { password?: string };
+        if (body.password === "Wrong#Pass2026") {
+          return Promise.reject(new Error("Mật khẩu hiện tại không chính xác."));
+        }
+        return Promise.resolve({ challengeToken: "disable-challenge-token-1234567890", expiresInSeconds: 300 });
       }
-      if (path === "/account/password" && init?.method === "PATCH") return Promise.resolve({ revokedSessions: 0 });
+      if (path === "/account/mfa/disable/email-otp" && init?.method === "POST") {
+        return Promise.resolve({
+          challengeId: "disable-email-otp-001",
+          email: "us**@example.com",
+          expiresInSeconds: 300,
+          resendAfterSeconds: 60,
+        });
+      }
+      if (path === "/account/mfa" && init?.method === "DELETE") {
+        const body = JSON.parse(String(init.body ?? "{}")) as { code?: string; challengeId?: string };
+        if (body.code === "000000") return Promise.reject(new Error("Mã OTP không chính xác."));
+        return Promise.resolve({ disabled: true });
+      }
       return originalImplementation(path);
     });
 
@@ -381,38 +429,54 @@ describe("AccountPage request lifecycle", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Bảo mật" }));
     expect(screen.getByText("7/10")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Mật khẩu hiện tại"), { target: { value: "Current#Pass2026" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Tắt xác thực hai bước" }));
+    const step1Dialog = await screen.findByRole("dialog", { name: "Tắt xác thực hai bước" });
+    expect(step1Dialog).toBeInTheDocument();
+
+    const disablePwdInput = screen.getByLabelText("Mật khẩu hiện tại", { selector: "input[id]" });
+    fireEvent.change(disablePwdInput, { target: { value: "Wrong#Pass2026" } });
+    fireEvent.click(screen.getByRole("button", { name: "Tiếp tục" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Mật khẩu hiện tại không chính xác.");
+    expect(screen.getByRole("dialog", { name: "Tắt xác thực hai bước" })).toBeInTheDocument();
+
+    fireEvent.change(disablePwdInput, { target: { value: "Current#Pass2026" } });
+    fireEvent.click(screen.getByRole("button", { name: "Tiếp tục" }));
+
+    expect(await screen.findByRole("dialog", { name: "Xác nhận tắt xác thực hai bước" })).toBeInTheDocument();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Gửi mã OTP xác nhận/ }));
+      fireEvent.click(screen.getByRole("button", { name: "Quên 2FA và mã khôi phục? Gửi mã về email" }));
     });
-    await waitFor(() => expect(screen.getByLabelText(/^Mật khẩu mới/)).toBeInTheDocument());
-    fireEvent.change(screen.getByLabelText(/^Mật khẩu mới/), { target: { value: "StrongPass#2026" } });
-    fireEvent.change(screen.getByLabelText("Nhập lại mật khẩu mới"), { target: { value: "StrongPass#2026" } });
-    fireEvent.change(screen.getByLabelText("Mã OTP 6 số"), { target: { value: "654321" } });
-    const submit = screen.getByRole("button", { name: /Xác nhận đổi mật khẩu/ });
-    expect(submit).toBeDisabled();
-    fireEvent.change(screen.getByLabelText("Mã xác thực 6 số"), { target: { value: "112233" } });
-    expect(submit).not.toBeDisabled();
+    expect(screen.getByText("us**@example.com")).toBeInTheDocument();
+
+    const codeInput = screen.getByLabelText("Mã xác thực qua email");
+    fireEvent.change(codeInput, { target: { value: "000000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận tắt 2FA" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Mã OTP không chính xác.");
+    expect(screen.getByRole("dialog", { name: "Xác nhận tắt xác thực hai bước" })).toBeInTheDocument();
+
+    fireEvent.change(codeInput, { target: { value: "778899" } });
     await act(async () => {
-      fireEvent.click(submit);
+      fireEvent.click(screen.getByRole("button", { name: "Xác nhận tắt 2FA" }));
     });
 
     expect(apiMock).toHaveBeenCalledWith(
-      "/account/password",
+      "/account/mfa",
       expect.objectContaining({
-        method: "PATCH",
+        method: "DELETE",
         body: JSON.stringify({
-          challengeId: "chg-mfa",
-          code: "654321",
-          newPassword: "StrongPass#2026",
-          currentPassword: "Current#Pass2026",
-          mfaCode: "112233",
+          challengeToken: "disable-challenge-token-1234567890",
+          challengeId: "disable-email-otp-001",
+          code: "778899",
         }),
       }),
     );
+    await waitFor(() => expect(profiles).toHaveLength(2));
+    await finishLoad(1, "Initial");
+    expect(screen.queryByRole("dialog", { name: "Xác nhận tắt xác thực hai bước" })).not.toBeInTheDocument();
   });
 
-  it("có đầy đủ bản dịch tiếng Anh cho chuỗi xác thực lại và mã khôi phục", () => {
+  it("có đầy đủ bản dịch tiếng Anh cho chuỗi xác thực lại, hộp thoại tắt 2FA và mã khôi phục", () => {
     const keys = [
       "Vui lòng nhập mật khẩu hiện tại.",
       "Mã khôi phục xác thực hai bước",
@@ -423,6 +487,11 @@ describe("AccountPage request lifecycle", () => {
       "Tạo mã mới",
       "Dùng mã khôi phục",
       "Mã khôi phục",
+      "Xác nhận tắt xác thực hai bước",
+      "Nhập mật khẩu hiện tại để tiếp tục tắt xác thực hai bước",
+      "Quên 2FA và mã khôi phục? Gửi mã về email",
+      "Quay lại bảo mật tài khoản",
+      "Đăng xuất tất cả",
     ];
     for (const key of keys) {
       expect(translateText(key, "en-US")).not.toBe(key);
@@ -431,6 +500,8 @@ describe("AccountPage request lifecycle", () => {
 
   it("có đầy đủ bản dịch tiếng Anh cho toàn bộ chuỗi giao diện modal đổi email", () => {
     const requiredKeys = [
+      "Xác nhận mật khẩu",
+      "Nhập mật khẩu hiện tại để tiếp tục thay đổi địa chỉ email",
       "Thay đổi địa chỉ email",
       "Xác minh địa chỉ email mới",
       "Nhập địa chỉ email mới để nhận mã xác minh gồm 6 chữ số",
@@ -455,7 +526,7 @@ describe("AccountPage request lifecycle", () => {
     }
   });
 
-  it("gọi đúng endpoint OTP đổi mật khẩu, PATCH mật khẩu và đăng xuất các phiên khác", async () => {
+  it("đặt đổi mật khẩu ở dưới cùng không cần OTP email và hiển thị liên kết gọn Thiết bị đăng nhập sang /account/sessions", async () => {
     const originalImplementation = apiMock.getMockImplementation()!;
     apiMock.mockImplementation((path: string, init?: RequestInit) => {
       if (path === "/account/sessions" && !init?.method) {
@@ -463,18 +534,11 @@ describe("AccountPage request lifecycle", () => {
         sessions.push(request);
         return request.promise;
       }
-      if (path === "/account/password/otp" && init?.method === "POST") {
-        return Promise.resolve({
-          challengeId: "chg-123",
-          email: "user@example.com",
-          expiresInSeconds: 300,
-          resendAfterSeconds: 60,
-        });
-      }
       if (path === "/account/password" && init?.method === "PATCH") {
-        return Promise.resolve({ revokedSessions: 1 });
-      }
-      if (path === "/account/sessions/revoke-others" && init?.method === "POST") {
+        const body = JSON.parse(String(init.body ?? "{}")) as { currentPassword?: string };
+        if (body.currentPassword === "Wrong#Pass2026") {
+          return Promise.reject(new Error("Mật khẩu hiện tại không chính xác."));
+        }
         return Promise.resolve({ revokedSessions: 1 });
       }
       return originalImplementation(path);
@@ -509,24 +573,36 @@ describe("AccountPage request lifecycle", () => {
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Bảo mật" }));
-    fireEvent.change(screen.getByLabelText("Mật khẩu hiện tại"), { target: { value: "Current#Pass2026" } });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Gửi mã OTP xác nhận/ }));
-    });
 
-    expect(apiMock).toHaveBeenCalledWith(
-      "/account/password/otp",
-      expect.objectContaining({
-        method: "POST",
-        body: JSON.stringify({ email: "user@example.com", currentPassword: "Current#Pass2026" }),
-      }),
-    );
+    // Kiểm tra thứ tự các phân vùng: 2FA -> Thiết bị đăng nhập -> Đổi mật khẩu (dưới cùng).
+    const headings = screen.getAllByRole("heading", { level: 2 }).map((el) => el.textContent ?? "");
+    expect(headings).toEqual([
+      "Xác thực hai bước (2FA)",
+      "Thiết bị đăng nhập (2)",
+      "Đổi mật khẩu",
+    ]);
 
-    await waitFor(() => expect(screen.getByLabelText(/^Mật khẩu mới/)).toBeInTheDocument());
+    // Danh sách thiết bị không hiển thị trực tiếp và nút "Đăng xuất tất cả" được thay bằng liên kết sang /account/sessions.
+    const sessionsLink = screen.getByRole("link", { name: "Thiết bị đăng nhập (2)" });
+    expect(sessionsLink).toHaveAttribute("href", "/account/sessions");
+    expect(screen.getByText("Kiểm tra và quản lý các thiết bị đang đăng nhập vào tài khoản của bạn.")).toBeInTheDocument();
+    expect(screen.queryByText("10.0.0.2")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Đóng mọi phiên khác|Đăng xuất tất cả/ })).not.toBeInTheDocument();
+
+    // Đổi mật khẩu trực tiếp không cần nhập email hay mã OTP.
+    expect(screen.queryByLabelText("Email xác thực để nhận mã OTP")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Mã OTP 6 số")).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Mật khẩu hiện tại"), { target: { value: "Wrong#Pass2026" } });
     fireEvent.change(screen.getByLabelText(/^Mật khẩu mới/), { target: { value: "StrongPass#2026" } });
     fireEvent.change(screen.getByLabelText("Nhập lại mật khẩu mới"), { target: { value: "StrongPass#2026" } });
-    fireEvent.change(screen.getByLabelText("Mã OTP 6 số"), { target: { value: "654321" } });
 
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Xác nhận đổi mật khẩu/ }));
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent("Mật khẩu hiện tại không chính xác.");
+
+    fireEvent.change(screen.getByLabelText("Mật khẩu hiện tại"), { target: { value: "Current#Pass2026" } });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /Xác nhận đổi mật khẩu/ }));
     });
@@ -536,20 +612,10 @@ describe("AccountPage request lifecycle", () => {
       expect.objectContaining({
         method: "PATCH",
         body: JSON.stringify({
-          challengeId: "chg-123",
-          code: "654321",
           newPassword: "StrongPass#2026",
           currentPassword: "Current#Pass2026",
         }),
       }),
-    );
-
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Đóng mọi phiên khác/ }));
-    });
-    expect(apiMock).toHaveBeenCalledWith(
-      "/account/sessions/revoke-others",
-      expect.objectContaining({ method: "POST" }),
     );
   });
 });
