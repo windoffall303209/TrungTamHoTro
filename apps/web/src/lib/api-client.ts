@@ -2,7 +2,7 @@ import type { ApiEnvelope } from "@wind-of-fall/contracts";
 import type { RoleCode } from "./app-types";
 import { loadEnglishCatalog, translateText, translateTextAsync, type SupportedLocale } from "@/i18n/catalog";
 import { activeLocale } from "@/i18n/runtime";
-import { detachOpener, safePreviewBlob } from "@/lib/safe-content";
+import { detachOpener, isSafePreviewImage, safePreviewBlob } from "@/lib/safe-content";
 
 type ApiPayload<T> = ApiEnvelope<T> | { error?: { message?: string; details?: unknown } };
 
@@ -221,23 +221,28 @@ function renderPreviewWindow(previewWindow: Window, file: { blobUrl: string; fil
     frame.src = file.blobUrl;
     frame.title = `${translateText("Bản xem trước", locale)} ${file.fileName}`;
     main.appendChild(frame);
-  } else if (file.mimeType.startsWith("image/")) {
+  } else if (isSafePreviewImage(file.mimeType)) {
     const image = doc.createElement("img");
     image.src = file.blobUrl;
     image.alt = file.fileName;
     main.appendChild(image);
-  } else if (file.mimeType === "video/mp4") {
+  } else if (file.mimeType === "video/mp4" || file.mimeType === "video/webm") {
     const video = doc.createElement("video");
     video.src = file.blobUrl;
     video.controls = true;
     main.appendChild(video);
+  } else if (file.mimeType.startsWith("audio/")) {
+    const audio = doc.createElement("audio");
+    audio.src = file.blobUrl;
+    audio.controls = true;
+    main.appendChild(audio);
   } else {
     const message = doc.createElement("section");
     message.className = "unsupported";
     const heading = doc.createElement("h1");
     heading.textContent = translateText("Định dạng này không xem trực tiếp được", locale);
     const detail = doc.createElement("p");
-    detail.textContent = translateText("Tệp Word đã được lưu an toàn. Hãy chọn “Tải xuống” để mở bằng Microsoft Word hoặc ứng dụng tương thích.", locale);
+    detail.textContent = translateText("Định dạng tệp này không hỗ trợ xem trực tiếp. Hãy chọn “Tải xuống” để mở bằng ứng dụng tương thích.", locale);
     message.append(heading, detail);
     main.appendChild(message);
   }

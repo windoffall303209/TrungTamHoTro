@@ -40,7 +40,7 @@ import * as storage_ops from "../operations/storage/learning-storage.js";
 @Injectable()
 /** Cung cấp ngữ cảnh hạ tầng dùng chung (Prisma, storage, antivirus, system) và ranh giới bộ nhớ kiểm thử cho các domain service đào tạo. */
 export class LearningRuntimeService {
-  private readonly receiptFallbackSecret = randomBytes(32).toString("hex");
+  private readonly receiptSecret: string;
   readonly memoryState: LearningMemoryState;
   readonly context: LearningServiceContext;
 
@@ -52,6 +52,14 @@ export class LearningRuntimeService {
     @Optional() private readonly system?: SystemService,
     @Optional() customMemoryState?: LearningMemoryState,
   ) {
+    const configuredSecret = config?.get("AUTH_ENCRYPTION_SECRET", { infer: true })?.trim();
+    const nodeEnv = config?.get("NODE_ENV", { infer: true }) ?? process.env.NODE_ENV;
+    if (nodeEnv === "production" && !configuredSecret) {
+      throw new Error(
+        "Cần cấu hình AUTH_ENCRYPTION_SECRET ở môi trường production để ký biên nhận nộp bài.",
+      );
+    }
+    this.receiptSecret = configuredSecret || randomBytes(32).toString("hex");
     // Chỉ nạp fixture mẫu khi chạy kiểm thử không có kết nối DB thật; môi trường DB thật cấp phát trạng thái rỗng.
     const dbActive = Boolean(prisma?.isStartupConnectionEnabled?.());
     this.memoryState =
@@ -63,7 +71,7 @@ export class LearningRuntimeService {
   /** Dựng đối tượng LearningServiceContext nối trực tiếp tới các operation và hạ tầng dùng chung. */
   private buildContext(): LearningServiceContext {
     const state = this.memoryState;
-    const { prisma, config, objectStorage, antivirus, system, receiptFallbackSecret } = this;
+    const { prisma, config, objectStorage, antivirus, system, receiptSecret } = this;
     const ctx: LearningServiceContext = {
       get courses() {
         return state.courses;
@@ -195,8 +203,7 @@ export class LearningRuntimeService {
         result_mapping_ops.submissionReceipt(
           attempt,
           submittedAt,
-          config?.get("AUTH_ENCRYPTION_SECRET", { infer: true }) ||
-            receiptFallbackSecret,
+          receiptSecret,
         ),
       mapRegradeRequest: (row) => result_mapping_ops.mapRegradeRequest(row),
       mapTopic: (row) => engagement_mapping_ops.mapTopic(ctx, row),

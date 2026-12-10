@@ -3,6 +3,9 @@ import generatedTemplateEnglishCatalog from "./generated-template-en.json";
 
 const curatedEnglishCatalog: Record<string, string> = {
   // Bản dịch chuẩn hóa song ngữ Việt - Anh và các chuỗi bổ sung còn thiếu
+  "Cơ sở dữ liệu chưa sẵn sàng.": "The database is not ready.",
+  "Không tải được bình luận.": "Could not load comments.",
+  "Định dạng tệp này không hỗ trợ xem trực tiếp. Hãy chọn “Tải xuống” để mở bằng ứng dụng tương thích.": "This file format does not support direct preview. Select “Download” to open it with a compatible application.",
   "Xác nhận nộp bài": "Confirm submission",
   "Xác nhận nộp bài tự luận": "Confirm essay submission",
   "Kiểm tra kỹ câu trả lời trước khi xác nhận nộp bài.": "Review your answers carefully before confirming submission.",

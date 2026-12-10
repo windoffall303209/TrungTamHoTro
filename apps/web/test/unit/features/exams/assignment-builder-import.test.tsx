@@ -124,3 +124,46 @@ it("cho phép sửa điểm từng câu hỏi tự luận theo bước nhảy 0,
   expect(Number((screen.getAllByLabelText("Điểm câu hỏi")[0] as HTMLInputElement).value)).toBe(5.25);
   expect(screen.getByText(/2 câu · Tổng 10\.25 điểm/)).toBeVisible();
 });
+
+it("tính đúng số câu bỏ qua khi quét tệp và hỗ trợ điểm nhỏ hơn 0,25 không nhảy ngược lên 0,25 (BUG-015)", async () => {
+  expect(stepScoreByQuarter(0.2, -1, 0.01, 1000, 0.25)).toBe(0.01);
+  api.mockResolvedValueOnce({ maxFileSizeMb: 12, allowedMimeTypes: [] }).mockResolvedValueOnce({
+    questions: [
+      {
+        type: "TRUE_FALSE",
+        content: "Trái đất quay quanh Mặt trời?",
+        options: ["Đúng", "Sai"],
+        correctAnswers: ["Đúng"],
+      },
+      {
+        type: "MULTIPLE_CHOICE",
+        content: "Chọn nhiều đáp án đúng",
+        options: ["A", "B", "C"],
+        correctAnswers: ["A", "B"],
+      },
+    ],
+  });
+
+  render(
+    <AssignmentBuilderModal
+      open
+      onClose={vi.fn()}
+      initialType="MULTIPLE_CHOICE"
+      initialMethod="AI"
+      targetClassName="Địa lý 10"
+      onSaveAssignment={vi.fn()}
+    />,
+  );
+
+  fireEvent.change(screen.getByLabelText(/Chọn tệp để AI đọc/), {
+    target: { files: [new File(["Đề hỗn hợp"], "de.txt", { type: "text/plain" })] },
+  });
+
+  expect(await screen.findByText(/1 câu · Tổng 10 điểm/)).toBeVisible();
+  expect(
+    screen.getByText(/1 câu nhiều đáp án, đúng\/sai hoặc trả lời ngắn chưa được đưa vào đề này\./),
+  ).toBeVisible();
+  const scoreInput = screen.getByLabelText("Điểm câu hỏi") as HTMLInputElement;
+  expect(scoreInput.min).toBe("0.01");
+  expect(scoreInput.step).toBe("any");
+});

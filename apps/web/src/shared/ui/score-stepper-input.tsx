@@ -112,7 +112,7 @@ export function ScoreStepperInput({
         type="number"
         min={min}
         max={max}
-        step={step}
+        step="any"
         disabled={disabled}
         placeholder={placeholder}
         value={focused ? draft : value === "" ? "" : String(value)}

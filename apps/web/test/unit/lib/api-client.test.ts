@@ -160,4 +160,51 @@ describe("previewApiFile resource cleanup", () => {
     expect(createObjectURL).not.toHaveBeenCalled();
     expect(popup.close).not.toHaveBeenCalled();
   });
+
+  it("chặn render SVG thành thẻ img, hỗ trợ audio và dùng thông báo chung cho định dạng không hỗ trợ (BUG-017)", async () => {
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:preview-check");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+
+    // 1. Tệp SVG không được render thành thẻ <img> và không hiển thị sai là tệp Word
+    const svgPopup = {
+      closed: false,
+      document: document.implementation.createHTMLDocument(""),
+      addEventListener: vi.fn(),
+      focus: vi.fn(),
+      close: vi.fn(),
+    } as unknown as Window;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response("<svg></svg>", {
+          status: 200,
+          headers: { "content-type": "image/svg+xml" },
+        }),
+      ),
+    );
+    await previewApiFile("/materials/svg", "LEARNER", "bieu-do.svg", svgPopup);
+    expect(svgPopup.document.querySelector("img")).toBeNull();
+    expect(svgPopup.document.body.textContent).toContain("Định dạng tệp này không hỗ trợ xem trực tiếp");
+    expect(svgPopup.document.body.textContent).not.toContain("Microsoft Word");
+
+    // 2. Tệp audio/mpeg hiển thị thẻ <audio controls>
+    const audioPopup = {
+      closed: false,
+      document: document.implementation.createHTMLDocument(""),
+      addEventListener: vi.fn(),
+      focus: vi.fn(),
+      close: vi.fn(),
+    } as unknown as Window;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response("audio", {
+          status: 200,
+          headers: { "content-type": "audio/mpeg" },
+        }),
+      ),
+    );
+    await previewApiFile("/materials/audio", "LEARNER", "bai-nghe.mp3", audioPopup);
+    expect(audioPopup.document.querySelector("audio")).not.toBeNull();
+  });
 });
