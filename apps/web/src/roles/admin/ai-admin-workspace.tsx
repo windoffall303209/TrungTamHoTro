@@ -53,7 +53,7 @@ const TOP_ROW_PROVIDERS: ReadonlyArray<{
 
 const DEFAULT_MODEL_BY_PROVIDER: Record<AiProviderType, string> = {
   GEMINI: "gemini-2.5-flash",
-  NVIDIA_NIM: "meta/llama-3.2-11b-vision-instruct",
+  NVIDIA_NIM: "nvidia/nemotron-nano-12b-v2-vl",
   OPENAI: "gpt-4o-mini",
   CUSTOM: "",
 };

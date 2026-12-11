@@ -1268,14 +1268,22 @@ export class AiProviderService {
         : await fetchProviderEndpoint(provider.baseUrl!, {
             method: "POST",
             headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
-            body: JSON.stringify({ model: provider.model, stream: false, messages: [{ role: "user", content: "Reply with exactly OK." }] }),
+            body: JSON.stringify({
+              model: provider.model,
+              stream: false,
+              ...(provider.provider === "NVIDIA_NIM" ? { max_tokens: 128 } : {}),
+              messages: [{ role: "user", content: "Reply with exactly OK." }],
+            }),
             signal: AbortSignal.timeout(30_000),
           }).catch(() => { throw new ServiceUnavailableException("Không thể kết nối nhà cung cấp AI để kiểm tra."); });
       const payload = await response.json().catch(() => undefined) as Record<string, unknown> | undefined;
       if (!response.ok) throwProviderHttpError(response.status, "kiểm tra kết nối", payload);
+      const choiceMessage = (payload?.choices as Array<{ message?: { content?: unknown; reasoning_content?: unknown } }> | undefined)?.[0]?.message;
       const output = provider.provider === "GEMINI"
         ? extractGeminiOutputText(payload ?? {})
-        : ((payload?.choices as Array<{ message?: { content?: unknown } }> | undefined)?.[0]?.message?.content);
+        : (typeof choiceMessage?.content === "string" && choiceMessage.content.trim()
+            ? choiceMessage.content
+            : choiceMessage?.reasoning_content);
       if (typeof output !== "string" || !output.trim()) throw new ServiceUnavailableException("Provider kết nối được nhưng không trả về nội dung kiểm tra.");
     });
   }

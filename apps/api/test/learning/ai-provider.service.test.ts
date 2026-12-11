@@ -168,7 +168,7 @@ describe("AI provider configuration and image scanning", () => {
     const catalog = new AiProviderService(undefined, config).getCatalog();
 
     expect(catalog.GEMINI.map((item) => item.value)).toEqual(expect.arrayContaining(["gemini-2.5-flash", "gemini-3.1-pro-preview", "gemini-2.5-pro"]));
-    expect(catalog.NVIDIA_NIM.map((item) => item.value)).toEqual(expect.arrayContaining(["meta/llama-3.2-11b-vision-instruct", "nvidia/nemotron-nano-12b-v2-vl", "meta/llama-3.2-90b-vision-instruct"]));
+    expect(catalog.NVIDIA_NIM.map((item) => item.value)).toEqual(expect.arrayContaining(["nvidia/nemotron-nano-12b-v2-vl", "meta/llama-4-maverick-17b-128e-instruct", "meta/llama-3.3-70b-instruct"]));
     expect(catalog.OPENAI.map((item) => item.value)).toEqual(expect.arrayContaining(["gpt-4.1", "gpt-4o-mini"]));
     // Tên model hư cấu từng làm mặc định đã bị gỡ khỏi danh mục.
     expect(JSON.stringify(catalog)).not.toMatch(/gemini-3\.8-flash|muse-glimmer|gpt-5\.6-terra/);
@@ -339,6 +339,35 @@ describe("AI provider configuration and image scanning", () => {
     expect(await service.listModels(provider.id)).toEqual([{ value: discoveredModel, label: discoveredModel, description: "Provider owner: account-owner" }]);
     expect(fetchMock.mock.calls[0]?.[0]).toBe(expectedUrl);
     expect(Object.fromEntries(new Headers(readFetchOptions(fetchMock.mock.calls[0]).headers))).toEqual({ accept: "application/json", authorization: "Bearer compatible-model-list-secret" });
+  });
+
+  it("filters out non-chat NVIDIA NIM models, surfaces HTTP 410 clearly, and accepts reasoning_content in connection probe", async () => {
+    const service = new AiProviderService(undefined, config);
+    const provider = await service.configure({ provider: "NVIDIA_NIM", model: "nvidia/nemotron-nano-12b-v2-vl", apiKey: "nvapi-test-secret", enabled: true }, "usr-admin");
+
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      data: [
+        { id: "nvidia/nv-embedqa-e5-v5" },
+        { id: "nvidia/llama-3.2-nv-rerankqa-1b-v2" },
+        { id: "stabilityai/stable-diffusion-3-medium" },
+        { id: "nvidia/nemotron-nano-12b-v2-vl" },
+        { id: "meta/llama-3.3-70b-instruct" },
+      ],
+    }), { status: 200 })));
+    const discovered = await service.listModels(provider.id);
+    expect(discovered.map((m) => m.value)).toEqual([
+      "meta/llama-3.3-70b-instruct",
+      "nvidia/nemotron-nano-12b-v2-vl",
+    ]);
+
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ detail: "Gone" }), { status: 410 })));
+    await expect(service.test(provider.id, "usr-admin")).rejects.toThrow("Model đã ngừng phục vụ");
+
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      choices: [{ message: { content: null, reasoning_content: "OK" } }],
+    }), { status: 200 })));
+    const healthy = await service.test(provider.id, "usr-admin");
+    expect(healthy.healthStatus).toBe("HEALTHY");
   });
 
   it.each([
