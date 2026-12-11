@@ -9,6 +9,13 @@ import type { RoleCode } from "@/lib/app-types";
 import type { Exam, ExamAttempt, Question } from "@/lib/learning-types";
 import { useApp } from "@/providers/app-provider";
 import { ScoreStepperInput } from "@/shared/ui/score-stepper-input";
+import { FieldError, withInputError } from "@/shared/ui/ui";
+import {
+  sanitizeIntegerInput,
+  sanitizeSingleLineInput,
+  validateIntegerRange,
+  validateTextLength,
+} from "@wind-of-fall/contracts";
 import type { ClassQuestion } from "../instructor-class-workspace.helpers";
 import {
   QUESTION_TYPE_LABELS,
@@ -51,6 +58,12 @@ export function ClassExamEditModal({
   const [balanceTargetScore, setBalanceTargetScore] = useState(10);
   const [questions, setQuestions] = useState<EditableExamQuestion[]>([]);
   const [selectedBankQuestionId, setSelectedBankQuestionId] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<{
+    title?: string;
+    closeAt?: string;
+    durationMinutes?: string;
+    attemptLimit?: string;
+  }>({});
 
   useEffect(() => {
     if (!exam) return;
@@ -187,29 +200,26 @@ export function ClassExamEditModal({
   const handleSave = async () => {
     if (saving || loading) return;
     const trimmedTitle = title.trim();
-    if (trimmedTitle.length < 3 || trimmedTitle.length > 255) {
-      notify("Tên bài tập cần từ 3 đến 255 ký tự.", "error");
-      return;
-    }
     const parsedOpen = parseLocalDateTimeInput(openAt);
     const parsedClose = parseLocalDateTimeInput(closeAt);
     const openMs = parsedOpen ? parsedOpen.getTime() : NaN;
     const closeMs = parsedClose ? parsedClose.getTime() : NaN;
     const classEndMs = classEndAt ? Date.parse(classEndAt) : NaN;
-    if (!Number.isFinite(openMs) || !Number.isFinite(closeMs) || closeMs <= openMs) {
-      notify("Thời gian đóng đề phải hợp lệ và muộn hơn thời gian mở.", "error");
-      return;
-    }
-    if (Number.isFinite(classEndMs) && closeMs > classEndMs) {
-      notify("Hạn nộp không được vượt quá ngày kết thúc lớp.", "error");
-      return;
-    }
-    if (!Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 600) {
-      notify("Thời lượng phải là số nguyên từ 1 đến 600 phút.", "error");
-      return;
-    }
-    if (!Number.isInteger(attemptLimit) || attemptLimit < 1 || attemptLimit > 10) {
-      notify("Số lần làm bài phải từ 1 đến 10.", "error");
+    const nextFieldErrors = {
+      title: validateTextLength(trimmedTitle, 3, 255, "Tiêu đề bài tập") || undefined,
+      closeAt:
+        !Number.isFinite(openMs) || !Number.isFinite(closeMs) || closeMs <= openMs
+          ? "Thời gian đóng đề phải hợp lệ và muộn hơn thời gian mở."
+          : Number.isFinite(classEndMs) && closeMs > classEndMs
+            ? "Hạn nộp không được vượt quá ngày kết thúc lớp."
+            : undefined,
+      durationMinutes:
+        validateIntegerRange(durationMinutes, 1, 600, "Thời lượng (phút)") || undefined,
+      attemptLimit:
+        validateIntegerRange(attemptLimit, 1, 10, "Số lần làm bài tối đa") || undefined,
+    };
+    setFieldErrors(nextFieldErrors);
+    if (Object.values(nextFieldErrors).some(Boolean)) {
       return;
     }
     if (questions.length === 0) {
@@ -416,12 +426,24 @@ export function ClassExamEditModal({
                     Tiêu đề bài tập <span className="text-rose-500">*</span>
                   </label>
                   <input
+                    aria-invalid={Boolean(fieldErrors.title) || undefined}
                     id="edit-exam-title"
                     type="text"
+                    maxLength={255}
                     value={title}
-                    onChange={(event) => setTitle(event.target.value)}
-                    className={fieldClass}
+                    onChange={(event) => {
+                      const cleaned = sanitizeSingleLineInput(event.target.value, 255);
+                      setTitle(cleaned);
+                      if (fieldErrors.title) {
+                        setFieldErrors((prev) => ({
+                          ...prev,
+                          title: validateTextLength(cleaned, 3, 255, "Tiêu đề bài tập") || undefined,
+                        }));
+                      }
+                    }}
+                    className={withInputError(fieldClass, fieldErrors.title)}
                   />
+                  <FieldError message={fieldErrors.title} />
                 </div>
 
                 <div>
@@ -432,7 +454,10 @@ export function ClassExamEditModal({
                     id="edit-exam-open"
                     type="datetime-local"
                     value={openAt}
-                    onChange={(event) => setOpenAt(event.target.value)}
+                    onChange={(event) => {
+                      setOpenAt(event.target.value);
+                      if (fieldErrors.closeAt) setFieldErrors((prev) => ({ ...prev, closeAt: undefined }));
+                    }}
                     className={fieldClass}
                   />
                 </div>
@@ -442,12 +467,17 @@ export function ClassExamEditModal({
                     Hạn nộp / Đóng đề
                   </label>
                   <input
+                    aria-invalid={Boolean(fieldErrors.closeAt) || undefined}
                     id="edit-exam-close"
                     type="datetime-local"
                     value={closeAt}
-                    onChange={(event) => setCloseAt(event.target.value)}
-                    className={fieldClass}
+                    onChange={(event) => {
+                      setCloseAt(event.target.value);
+                      if (fieldErrors.closeAt) setFieldErrors((prev) => ({ ...prev, closeAt: undefined }));
+                    }}
+                    className={withInputError(fieldClass, fieldErrors.closeAt)}
                   />
+                  <FieldError message={fieldErrors.closeAt} />
                 </div>
 
                 <div>
@@ -455,15 +485,25 @@ export function ClassExamEditModal({
                     Thời lượng (phút)
                   </label>
                   <input
+                    aria-invalid={Boolean(fieldErrors.durationMinutes) || undefined}
                     id="edit-exam-duration"
-                    type="number"
-                    min={1}
-                    max={600}
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={3}
                     disabled={hasAttempts}
-                    value={durationMinutes}
-                    onChange={(event) => setDurationMinutes(Number(event.target.value))}
-                    className={`${fieldClass} disabled:opacity-60`}
+                    value={durationMinutes || ""}
+                    onChange={(event) => {
+                      const digits = sanitizeIntegerInput(event.target.value, 3);
+                      setDurationMinutes(digits ? Number(digits) : 0);
+                      setFieldErrors((prev) => ({
+                        ...prev,
+                        durationMinutes:
+                          validateIntegerRange(digits, 1, 600, "Thời lượng (phút)") || undefined,
+                      }));
+                    }}
+                    className={withInputError(`${fieldClass} disabled:opacity-60`, fieldErrors.durationMinutes)}
                   />
+                  <FieldError message={fieldErrors.durationMinutes} />
                 </div>
 
                 <div>
@@ -471,14 +511,24 @@ export function ClassExamEditModal({
                     Số lần làm bài tối đa
                   </label>
                   <input
+                    aria-invalid={Boolean(fieldErrors.attemptLimit) || undefined}
                     id="edit-exam-attempts"
-                    type="number"
-                    min={1}
-                    max={10}
-                    value={attemptLimit}
-                    onChange={(event) => setAttemptLimit(Number(event.target.value))}
-                    className={fieldClass}
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={2}
+                    value={attemptLimit || ""}
+                    onChange={(event) => {
+                      const digits = sanitizeIntegerInput(event.target.value, 2);
+                      setAttemptLimit(digits ? Number(digits) : 0);
+                      setFieldErrors((prev) => ({
+                        ...prev,
+                        attemptLimit:
+                          validateIntegerRange(digits, 1, 10, "Số lần làm bài tối đa") || undefined,
+                      }));
+                    }}
+                    className={withInputError(fieldClass, fieldErrors.attemptLimit)}
                   />
+                  <FieldError message={fieldErrors.attemptLimit} />
                 </div>
               </div>
 

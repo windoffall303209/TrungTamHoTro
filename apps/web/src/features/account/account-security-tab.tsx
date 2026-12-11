@@ -17,7 +17,19 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import type { AccountProfile, AccountSession } from "@/lib/app-types";
-import { Button, Field, Modal, inputClass } from "@/shared/ui/ui";
+import {
+  sanitizeOtpInput,
+  sanitizeRecoveryCodeInput,
+  validateConfirmPassword,
+  validateStrongPassword,
+} from "@wind-of-fall/contracts";
+import { Button, Field, FieldError, Modal, inputClass, withInputError } from "@/shared/ui/ui";
+
+export interface PasswordFieldErrors {
+  current?: string;
+  next?: string;
+  confirm?: string;
+}
 
 export interface AccountSecurityTabProps {
   profile: AccountProfile;
@@ -87,6 +99,8 @@ export interface AccountSecurityTabProps {
   setPasswords: Dispatch<SetStateAction<{ newPassword: string; confirmPassword: string }>>;
   passwordError: string;
   setPasswordError: Dispatch<SetStateAction<string>>;
+  passwordFieldErrors: PasswordFieldErrors;
+  setPasswordFieldErrors: Dispatch<SetStateAction<PasswordFieldErrors>>;
   showPasswordFields: { current: boolean; next: boolean; confirm: boolean };
   setShowPasswordFields: Dispatch<
     SetStateAction<{ current: boolean; next: boolean; confirm: boolean }>
@@ -166,6 +180,8 @@ export function AccountSecurityTab({
   setPasswords,
   passwordError,
   setPasswordError,
+  passwordFieldErrors,
+  setPasswordFieldErrors,
   showPasswordFields,
   setShowPasswordFields,
   passwordCurrentInputId,
@@ -559,7 +575,9 @@ export function AccountSecurityTab({
                     onChange={(event) => {
                       const raw = event.target.value;
                       setMfaDisableCode(
-                        mfaDisableMethod === "recovery" ? raw.toUpperCase() : raw.replace(/\D/g, ""),
+                        mfaDisableMethod === "recovery"
+                          ? sanitizeRecoveryCodeInput(raw)
+                          : sanitizeOtpInput(raw),
                       );
                       if (mfaDisableError) setMfaDisableError("");
                     }}
@@ -699,7 +717,7 @@ export function AccountSecurityTab({
           </div>
         </div>
 
-        <form className="mt-5 space-y-4 max-w-xl" onSubmit={(e) => void onChangePassword(e)}>
+        <form className="mt-5 space-y-4 max-w-xl" noValidate onSubmit={(e) => void onChangePassword(e)}>
           {profile.hasPassword ? (
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300" htmlFor={passwordCurrentInputId}>
@@ -707,13 +725,19 @@ export function AccountSecurityTab({
               </label>
               <div className="relative mt-1.5">
                 <input
+                  aria-invalid={Boolean(passwordFieldErrors.current) || undefined}
                   autoComplete="current-password"
-                  className={`${inputClass} pr-10`}
+                  className={withInputError(`${inputClass} pr-10`, passwordFieldErrors.current)}
                   id={passwordCurrentInputId}
                   maxLength={128}
                   onChange={(e) => {
-                    setPasswordCurrent(e.target.value);
+                    const nextVal = e.target.value;
+                    setPasswordCurrent(nextVal);
                     if (passwordError) setPasswordError("");
+                    setPasswordFieldErrors((prev) => ({
+                      ...prev,
+                      current: nextVal ? undefined : prev.current,
+                    }));
                   }}
                   required
                   type={showPasswordFields.current ? "text" : "password"}
@@ -728,6 +752,7 @@ export function AccountSecurityTab({
                   {showPasswordFields.current ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
+              <FieldError message={passwordFieldErrors.current} />
             </div>
           ) : null}
 
@@ -737,14 +762,34 @@ export function AccountSecurityTab({
             </label>
             <div className="relative mt-1.5">
               <input
+                aria-invalid={Boolean(passwordFieldErrors.next) || undefined}
                 autoComplete="new-password"
-                className={`${inputClass} pr-10`}
+                className={withInputError(`${inputClass} pr-10`, passwordFieldErrors.next)}
                 id={passwordNewInputId}
                 maxLength={128}
                 minLength={8}
+                onBlur={() =>
+                  setPasswordFieldErrors((prev) => ({
+                    ...prev,
+                    next: passwords.newPassword
+                      ? validateStrongPassword(passwords.newPassword) || undefined
+                      : undefined,
+                  }))
+                }
                 onChange={(e) => {
-                  setPasswords({ ...passwords, newPassword: e.target.value });
+                  const nextVal = e.target.value;
+                  setPasswords({ ...passwords, newPassword: nextVal });
                   if (passwordError) setPasswordError("");
+                  setPasswordFieldErrors((prev) => ({
+                    ...prev,
+                    next:
+                      prev.next || nextVal.length > 0
+                        ? validateStrongPassword(nextVal) || undefined
+                        : undefined,
+                    confirm: passwords.confirmPassword
+                      ? validateConfirmPassword(nextVal, passwords.confirmPassword) || undefined
+                      : prev.confirm,
+                  }));
                 }}
                 required
                 type={showPasswordFields.next ? "text" : "password"}
@@ -759,6 +804,7 @@ export function AccountSecurityTab({
                 {showPasswordFields.next ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
             </div>
+            <FieldError message={passwordFieldErrors.next} />
             <span className="mt-1 block text-[11px] text-slate-600 dark:text-slate-400">
               Tối thiểu 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.
             </span>
@@ -770,14 +816,31 @@ export function AccountSecurityTab({
             </label>
             <div className="relative mt-1.5">
               <input
+                aria-invalid={Boolean(passwordFieldErrors.confirm) || undefined}
                 autoComplete="new-password"
-                className={`${inputClass} pr-10`}
+                className={withInputError(`${inputClass} pr-10`, passwordFieldErrors.confirm)}
                 id={passwordConfirmInputId}
                 maxLength={128}
                 minLength={8}
+                onBlur={() =>
+                  setPasswordFieldErrors((prev) => ({
+                    ...prev,
+                    confirm: passwords.confirmPassword
+                      ? validateConfirmPassword(passwords.newPassword, passwords.confirmPassword) || undefined
+                      : undefined,
+                  }))
+                }
                 onChange={(e) => {
-                  setPasswords({ ...passwords, confirmPassword: e.target.value });
+                  const nextConfirm = e.target.value;
+                  setPasswords({ ...passwords, confirmPassword: nextConfirm });
                   if (passwordError) setPasswordError("");
+                  setPasswordFieldErrors((prev) => ({
+                    ...prev,
+                    confirm:
+                      prev.confirm || nextConfirm.length > 0
+                        ? validateConfirmPassword(passwords.newPassword, nextConfirm) || undefined
+                        : undefined,
+                  }));
                 }}
                 required
                 type={showPasswordFields.confirm ? "text" : "password"}
@@ -792,6 +855,7 @@ export function AccountSecurityTab({
                 {showPasswordFields.confirm ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
             </div>
+            <FieldError message={passwordFieldErrors.confirm} />
           </div>
 
           {passwordError ? (

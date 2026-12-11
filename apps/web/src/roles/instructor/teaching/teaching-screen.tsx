@@ -8,7 +8,9 @@ import {
   inputClass,
   Pagination,
   StatusBadge,
+  withInputError,
 } from "@/shared/ui/ui";
+import { sanitizeUrlInput, validateUrl } from "@wind-of-fall/contracts";
 import { activeLocale } from "@/i18n/runtime";
 import { CheckCircle2, ChevronRight, ClipboardCheck, Link2, MessageCircle, RotateCcw, Scale } from "lucide-react";
 import Link from "next/link";
@@ -481,14 +483,47 @@ export default function TeachingScreen() {
                   value={recording.sessionId}
                 />
               </Field>
-              <Field label="URL bản ghi">
+              <Field
+                error={
+                  recording.recordingUrl
+                    ? validateUrl(recording.recordingUrl, {
+                        required: true,
+                        allowHttpLocal: true,
+                        fieldLabel: "URL bản ghi",
+                      }) || undefined
+                    : undefined
+                }
+                label="URL bản ghi"
+              >
                 <input
-                  className={inputClass}
+                  aria-invalid={
+                    Boolean(
+                      recording.recordingUrl &&
+                        validateUrl(recording.recordingUrl, {
+                          required: true,
+                          allowHttpLocal: true,
+                          fieldLabel: "URL bản ghi",
+                        }),
+                    ) || undefined
+                  }
+                  className={withInputError(
+                    inputClass,
+                    recording.recordingUrl &&
+                      validateUrl(recording.recordingUrl, {
+                        required: true,
+                        allowHttpLocal: true,
+                        fieldLabel: "URL bản ghi",
+                      }),
+                  )}
+                  maxLength={1000}
                   required
                   type="url"
                   value={recording.recordingUrl}
                   onChange={(e) =>
-                    setRecording({ ...recording, recordingUrl: e.target.value })
+                    setRecording({
+                      ...recording,
+                      recordingUrl: sanitizeUrlInput(e.target.value, 1000),
+                    })
                   }
                 />
               </Field>

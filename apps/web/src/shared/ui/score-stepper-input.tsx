@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Minus, Plus } from "lucide-react";
+import { sanitizeDecimalInput } from "@wind-of-fall/contracts";
 
 export interface ScoreStepperInputProps {
   id?: string;
@@ -109,10 +110,11 @@ export function ScoreStepperInput({
       <input
         id={id}
         aria-label={ariaLabel}
-        type="number"
+        type="text"
+        inputMode="decimal"
         min={min}
         max={max}
-        step="any"
+        step={min > 0 && min < step ? "any" : step}
         disabled={disabled}
         placeholder={placeholder}
         value={focused ? draft : value === "" ? "" : String(value)}
@@ -128,11 +130,10 @@ export function ScoreStepperInput({
         }}
         onClick={(event) => event.stopPropagation()}
         onChange={(event) => {
-          const raw = event.target.value;
-          setDraft(raw);
-          const normalized = raw.trim().replace(",", ".");
-          const parsed = normalized === "" ? NaN : Number(normalized);
-          onChange(Number.isFinite(parsed) ? parsed : 0, raw);
+          const sanitized = sanitizeDecimalInput(event.target.value, 2, 10);
+          setDraft(sanitized);
+          const parsed = sanitized === "" || sanitized === "." ? NaN : Number(sanitized);
+          onChange(Number.isFinite(parsed) ? parsed : 0, sanitized);
         }}
         className={inputStyles}
       />

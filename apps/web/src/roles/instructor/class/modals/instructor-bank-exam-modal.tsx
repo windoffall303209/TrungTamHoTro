@@ -2,7 +2,13 @@
 
 import { toggleVisibleExamQuestions } from "@/lib/exam-question-selection";
 import { ScoreStepperInput } from "@/shared/ui/score-stepper-input";
-import { RichText } from "@/shared/ui/ui";
+import { FieldError, RichText, withInputError } from "@/shared/ui/ui";
+import {
+  sanitizeIntegerInput,
+  sanitizeSingleLineInput,
+  validateIntegerRange,
+  validateTextLength,
+} from "@wind-of-fall/contracts";
 import {
   ArrowLeft,
   ChevronDown,
@@ -202,14 +208,26 @@ export function ManualExamFromBankModal({
               </label>
               <input
                 type="text"
+                maxLength={255}
                 placeholder={
                   bankBuilderAssignmentType === "ESSAY"
                     ? "Ví dụ: Bài tập tự luận chương 1..."
                     : "Ví dụ: Kiểm tra 15 phút Toán học số 1..."
                 }
                 value={manualExamTitle}
-                onChange={(e) => onSetTitle(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 font-medium"
+                onChange={(e) => onSetTitle(sanitizeSingleLineInput(e.target.value, 255))}
+                className={withInputError(
+                  "w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 font-medium",
+                  manualExamTitle.trim().length > 0 &&
+                    validateTextLength(manualExamTitle, 3, 255, "Tiêu đề"),
+                )}
+              />
+              <FieldError
+                message={
+                  manualExamTitle.trim().length > 0
+                    ? validateTextLength(manualExamTitle, 3, 255, "Tiêu đề")
+                    : ""
+                }
               />
             </div>
 
@@ -219,12 +237,21 @@ export function ManualExamFromBankModal({
                   Thời lượng (phút):
                 </label>
                 <input
-                  type="number"
-                  min={5}
-                  max={180}
-                  value={manualExamDuration}
-                  onChange={(e) => onSetDuration(Number(e.target.value))}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 font-bold"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={3}
+                  value={manualExamDuration || ""}
+                  onChange={(e) => {
+                    const digits = sanitizeIntegerInput(e.target.value, 3);
+                    onSetDuration(digits ? Number(digits) : 0);
+                  }}
+                  className={withInputError(
+                    "w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 font-bold",
+                    validateIntegerRange(manualExamDuration || "", 5, 180, "Thời lượng"),
+                  )}
+                />
+                <FieldError
+                  message={validateIntegerRange(manualExamDuration || "", 5, 180, "Thời lượng")}
                 />
               </div>
             )}
@@ -644,15 +671,32 @@ export function ManualExamFromBankModal({
                     : `Tổng số lượng câu trắc nghiệm trong đề (khả dụng ${scopedPublishedBankQuestions.length} câu đã xuất bản):`}
                 </label>
                 <input
-                  type="number"
-                  min={1}
-                  max={Math.max(1, scopedPublishedBankQuestions.length)}
-                  value={aiCriteriaQuestionCount}
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={3}
+                  value={aiCriteriaQuestionCount || ""}
                   onChange={(e) => {
-                    onSetAiCriteriaQuestionCount(Number(e.target.value));
+                    const digits = sanitizeIntegerInput(e.target.value, 3);
+                    onSetAiCriteriaQuestionCount(digits ? Number(digits) : 0);
                     onClearAiCriteriaPreview();
                   }}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold"
+                  className={withInputError(
+                    "w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold",
+                    validateIntegerRange(
+                      aiCriteriaQuestionCount || "",
+                      1,
+                      Math.max(1, scopedPublishedBankQuestions.length),
+                      "Số lượng câu",
+                    ),
+                  )}
+                />
+                <FieldError
+                  message={validateIntegerRange(
+                    aiCriteriaQuestionCount || "",
+                    1,
+                    Math.max(1, scopedPublishedBankQuestions.length),
+                    "Số lượng câu",
+                  )}
                 />
               </div>
 
@@ -705,12 +749,13 @@ export function ManualExamFromBankModal({
                   </span>
                   <div className="flex items-center gap-1 mt-1">
                     <input
-                      type="number"
-                      min={0}
-                      max={100}
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={3}
                       value={aiRatioBasic}
                       onChange={(e) => {
-                        onSetAiRatioBasic(Number(e.target.value));
+                        const digits = sanitizeIntegerInput(e.target.value, 3);
+                        onSetAiRatioBasic(Math.min(100, digits ? Number(digits) : 0));
                         onClearAiCriteriaPreview();
                       }}
                       disabled={aiCriteriaPreset !== "CUSTOM"}
@@ -726,12 +771,13 @@ export function ManualExamFromBankModal({
                   </span>
                   <div className="flex items-center gap-1 mt-1">
                     <input
-                      type="number"
-                      min={0}
-                      max={100}
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={3}
                       value={aiRatioMedium}
                       onChange={(e) => {
-                        onSetAiRatioMedium(Number(e.target.value));
+                        const digits = sanitizeIntegerInput(e.target.value, 3);
+                        onSetAiRatioMedium(Math.min(100, digits ? Number(digits) : 0));
                         onClearAiCriteriaPreview();
                       }}
                       disabled={aiCriteriaPreset !== "CUSTOM"}
@@ -747,12 +793,13 @@ export function ManualExamFromBankModal({
                   </span>
                   <div className="flex items-center gap-1 mt-1">
                     <input
-                      type="number"
-                      min={0}
-                      max={100}
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={3}
                       value={aiRatioHard}
                       onChange={(e) => {
-                        onSetAiRatioHard(Number(e.target.value));
+                        const digits = sanitizeIntegerInput(e.target.value, 3);
+                        onSetAiRatioHard(Math.min(100, digits ? Number(digits) : 0));
                         onClearAiCriteriaPreview();
                       }}
                       disabled={aiCriteriaPreset !== "CUSTOM"}
@@ -768,12 +815,13 @@ export function ManualExamFromBankModal({
                   </span>
                   <div className="flex items-center gap-1 mt-1">
                     <input
-                      type="number"
-                      min={0}
-                      max={100}
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={3}
                       value={aiRatioVeryHard}
                       onChange={(e) => {
-                        onSetAiRatioVeryHard(Number(e.target.value));
+                        const digits = sanitizeIntegerInput(e.target.value, 3);
+                        onSetAiRatioVeryHard(Math.min(100, digits ? Number(digits) : 0));
                         onClearAiCriteriaPreview();
                       }}
                       disabled={aiCriteriaPreset !== "CUSTOM"}
@@ -886,12 +934,31 @@ export function ManualExamFromBankModal({
                     : `Số lượng câu trắc nghiệm cần bốc ngẫu nhiên (tối đa ${scopedPublishedBankQuestions.length} câu đã xuất bản):`}
                 </label>
                 <input
-                  type="number"
-                  min={1}
-                  max={Math.max(1, scopedPublishedBankQuestions.length)}
-                  value={randomQuestionCount}
-                  onChange={(e) => onSetRandomQuestionCount(Number(e.target.value))}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={3}
+                  value={randomQuestionCount || ""}
+                  onChange={(e) => {
+                    const digits = sanitizeIntegerInput(e.target.value, 3);
+                    onSetRandomQuestionCount(digits ? Number(digits) : 0);
+                  }}
+                  className={withInputError(
+                    "w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold",
+                    validateIntegerRange(
+                      randomQuestionCount || "",
+                      1,
+                      Math.max(1, scopedPublishedBankQuestions.length),
+                      "Số lượng câu",
+                    ),
+                  )}
+                />
+                <FieldError
+                  message={validateIntegerRange(
+                    randomQuestionCount || "",
+                    1,
+                    Math.max(1, scopedPublishedBankQuestions.length),
+                    "Số lượng câu",
+                  )}
                 />
               </div>
 

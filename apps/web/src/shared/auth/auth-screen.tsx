@@ -20,7 +20,17 @@ import { useApp } from "@/providers/app-provider";
 import { LanguageSwitcher } from "@/shared/layout/language-switcher";
 import { ThemeToggle } from "@/shared/layout/theme-toggle";
 import { BrandLogo } from "@/shared/ui/brand-logo";
+import { FieldError, withInputError } from "@/shared/ui/ui";
 import { safeInternalPath } from "@/lib/safe-content";
+import {
+  sanitizeLoginIdentifierInput,
+  sanitizeOtpInput,
+  sanitizeRecoveryCodeInput,
+  validateLoginIdentifier,
+  validateOtpCode,
+  validateRecoveryCode,
+  VALIDATION_MESSAGES,
+} from "@wind-of-fall/contracts";
 
 const fieldClass =
   "mt-1.5 min-h-10 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 px-3.5 text-sm text-slate-900 dark:text-slate-100 outline-none transition placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/15 shadow-2xs";
@@ -35,6 +45,11 @@ export function AuthScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<{
+    username?: string;
+    password?: string;
+    mfaValue?: string;
+  }>({});
   const [notice, setNotice] = useState("");
   const [challengeToken, setChallengeToken] = useState("");
   const [mfaValue, setMfaValue] = useState("");
@@ -107,6 +122,26 @@ export function AuthScreen() {
     if (challengeToken && mfaMethod === "email" && !mfaEmailOtp) {
       await sendEmailFallbackOtp();
       return;
+    }
+    if (challengeToken) {
+      const mfaErr =
+        mfaMethod === "recovery"
+          ? validateRecoveryCode(mfaValue)
+          : validateOtpCode(mfaValue);
+      setFieldErrors({ mfaValue: mfaErr || undefined });
+      if (mfaErr) return;
+    } else {
+      const usernameErr = validateLoginIdentifier(username);
+      const passwordErr = !password
+        ? VALIDATION_MESSAGES.passwordRequired
+        : password.length < 8 || password.length > 128
+          ? VALIDATION_MESSAGES.passwordLength
+          : "";
+      setFieldErrors({
+        username: usernameErr || undefined,
+        password: passwordErr || undefined,
+      });
+      if (usernameErr || passwordErr) return;
     }
     setSubmitting(true);
     try {
@@ -239,7 +274,7 @@ export function AuthScreen() {
             </p>
           ) : null}
 
-          <form className="mt-6 space-y-4" onSubmit={(event) => void submit(event)}>
+          <form className="mt-6 space-y-4" noValidate onSubmit={(event) => void submit(event)}>
             {challengeToken ? (
               <>
                 {mfaMethod === "email" ? (
@@ -269,9 +304,10 @@ export function AuthScreen() {
                       : "Mã xác thực"}
                   <span className="relative block">
                     <input
+                      aria-invalid={Boolean(fieldErrors.mfaValue) || undefined}
                       autoComplete={mfaMethod === "recovery" ? "off" : "one-time-code"}
                       autoFocus
-                      className={`${fieldClass} pr-10 font-mono tracking-widest`}
+                      className={withInputError(`${fieldClass} pr-10 font-mono tracking-widest`, fieldErrors.mfaValue)}
                       disabled={mfaMethod === "email" && !mfaEmailOtp}
                       inputMode={mfaMethod === "recovery" ? "text" : "numeric"}
                       key={mfaMethod}
@@ -279,8 +315,19 @@ export function AuthScreen() {
                       maxLength={mfaMethod === "recovery" ? 24 : 6}
                       onChange={(event) => {
                         const raw = event.target.value;
-                        setMfaValue(mfaMethod === "recovery" ? raw.toUpperCase() : raw.replace(/\D/g, ""));
+                        const cleaned =
+                          mfaMethod === "recovery"
+                            ? sanitizeRecoveryCodeInput(raw)
+                            : sanitizeOtpInput(raw);
+                        setMfaValue(cleaned);
                         if (error) setError("");
+                        if (fieldErrors.mfaValue) {
+                          const nextErr =
+                            mfaMethod === "recovery"
+                              ? validateRecoveryCode(cleaned)
+                              : validateOtpCode(cleaned);
+                          setFieldErrors((prev) => ({ ...prev, mfaValue: nextErr || undefined }));
+                        }
                       }}
                       placeholder={mfaMethod === "recovery" ? "XXXXX-XXXXX" : "000000"}
                       required={mfaMethod !== "email" || Boolean(mfaEmailOtp)}
@@ -291,6 +338,7 @@ export function AuthScreen() {
                       size={16}
                     />
                   </span>
+                  <FieldError className="normal-case tracking-normal" message={fieldErrors.mfaValue} />
                 </label>
 
                 {mfaMethod === "email" ? (
@@ -356,18 +404,36 @@ export function AuthScreen() {
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                   Tài khoản
                   <input
+                    aria-invalid={Boolean(fieldErrors.username) || undefined}
                     autoCapitalize="none"
                     autoComplete="username"
-                    className={fieldClass}
+                    className={withInputError(fieldClass, fieldErrors.username)}
                     maxLength={191}
                     minLength={4}
-                    onChange={(event) => setUsername(event.target.value.toLowerCase())}
+                    onBlur={() =>
+                      setFieldErrors((prev) => ({
+                        ...prev,
+                        username: username ? validateLoginIdentifier(username) || undefined : prev.username,
+                      }))
+                    }
+                    onChange={(event) => {
+                      const cleaned = sanitizeLoginIdentifierInput(event.target.value).toLowerCase();
+                      setUsername(cleaned);
+                      if (error) setError("");
+                      if (fieldErrors.username) {
+                        setFieldErrors((prev) => ({
+                          ...prev,
+                          username: validateLoginIdentifier(cleaned) || undefined,
+                        }));
+                      }
+                    }}
                     placeholder="admin@wind.edu.vn"
                     required
                     spellCheck={false}
                     value={username}
                   />
-                  <span className="mt-1 block text-[11px] font-normal text-slate-400">
+                  <FieldError className="normal-case tracking-normal" message={fieldErrors.username} />
+                  <span className="mt-1 block text-[11px] font-normal normal-case tracking-normal text-slate-400">
                     Đăng nhập bằng tên tài khoản hoặc địa chỉ email.
                   </span>
                 </label>
@@ -376,10 +442,24 @@ export function AuthScreen() {
                   Mật khẩu
                   <span className="relative block">
                     <input
+                      aria-invalid={Boolean(fieldErrors.password) || undefined}
                       autoComplete="current-password"
-                      className={`${fieldClass} pr-10`}
+                      className={withInputError(`${fieldClass} pr-10`, fieldErrors.password)}
+                      maxLength={128}
                       minLength={8}
-                      onChange={(event) => setPassword(event.target.value)}
+                      onChange={(event) => {
+                        const nextVal = event.target.value;
+                        setPassword(nextVal);
+                        if (error) setError("");
+                        if (fieldErrors.password) {
+                          const nextErr = !nextVal
+                            ? VALIDATION_MESSAGES.passwordRequired
+                            : nextVal.length < 8
+                              ? VALIDATION_MESSAGES.passwordLength
+                              : "";
+                          setFieldErrors((prev) => ({ ...prev, password: nextErr || undefined }));
+                        }
+                      }}
                       placeholder="Tối thiểu 8 ký tự"
                       required
                       type={showPassword ? "text" : "password"}
@@ -394,6 +474,7 @@ export function AuthScreen() {
                       {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                     </button>
                   </span>
+                  <FieldError className="normal-case tracking-normal" message={fieldErrors.password} />
                 </label>
 
                 <div className="flex items-center justify-between gap-4 pt-1">

@@ -21,7 +21,13 @@ import {
   Modal,
   Pagination,
   StatusBadge,
+  withInputError,
 } from "@/shared/ui/ui";
+import {
+  sanitizeUsernameInput,
+  validateUsername,
+  VALIDATION_MESSAGES,
+} from "@wind-of-fall/contracts";
 import { ApiError, apiRequest } from "@/lib/api-client";
 import { hasEveryPermission, hasPermission } from "@/lib/access-control";
 import type { IdentityUser, RoleCode } from "@/lib/app-types";
@@ -111,6 +117,11 @@ export default function UsersPage() {
   const [impact, setImpact] = useState<IdentityChangeImpact | null>(null);
   const [handoffUserId, setHandoffUserId] = useState("");
   const [form, setForm] = useState<UserForm>(emptyForm);
+  const [formErrors, setFormErrors] = useState<{
+    username?: string;
+    initialPassword?: string;
+    roleCodes?: string;
+  }>({});
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [totals, setTotals] = useState({ total: 0, active: 0, locked: 0 });
@@ -173,6 +184,7 @@ export default function UsersPage() {
   /** Mở hộp thoại tạo với biểu mẫu người dùng rỗng. */
   const openCreate = () => {
     setForm(emptyForm);
+    setFormErrors({});
     setShowPassword(false);
     setCreateOpen(true);
   };
@@ -185,6 +197,7 @@ export default function UsersPage() {
     setEditStatus(status);
     setImpact(null);
     setHandoffUserId("");
+    setFormErrors({});
     setForm({
       username: user.username,
       roleCodes: user.roleCodes?.length ? user.roleCodes : [user.roleCode],
@@ -195,6 +208,21 @@ export default function UsersPage() {
   /** Tạo tài khoản chưa xác thực với tên đăng nhập, mật khẩu tạm và các vai trò ban đầu. */
   const createUser = async (event: React.FormEvent) => {
     event.preventDefault();
+    const nextErrors = {
+      username: validateUsername(form.username) || undefined,
+      initialPassword:
+        !form.initialPassword
+          ? VALIDATION_MESSAGES.passwordRequired
+          : form.initialPassword.length < 8 || form.initialPassword.length > 128
+            ? VALIDATION_MESSAGES.passwordLength
+            : undefined,
+      roleCodes:
+        form.roleCodes.length === 0 ? "Vui lòng chọn ít nhất một vai trò sử dụng." : undefined,
+    };
+    setFormErrors(nextErrors);
+    if (nextErrors.username || nextErrors.initialPassword || nextErrors.roleCodes) {
+      return;
+    }
     setSaving(true);
     try {
       await apiRequest<IdentityUser>("/admin/users", {
@@ -224,6 +252,11 @@ export default function UsersPage() {
   const updateUser = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!editing) return;
+    if (form.roleCodes.length === 0) {
+      setFormErrors({ roleCodes: "Vui lòng chọn ít nhất một vai trò sử dụng." });
+      return;
+    }
+    setFormErrors({});
     setSaving(true);
     try {
       const changesAccess =
@@ -273,41 +306,66 @@ export default function UsersPage() {
   const formContent = (
     creating: boolean,
   ) => (
-    <form className="space-y-5" onSubmit={(event) => void (creating ? createUser(event) : updateUser(event))}>
+    <form className="space-y-5" noValidate onSubmit={(event) => void (creating ? createUser(event) : updateUser(event))}>
       {creating ? (
         <>
-          <Field label="Tài khoản">
+          <Field error={formErrors.username} label="Tài khoản">
             <input
+              aria-invalid={Boolean(formErrors.username) || undefined}
               autoCapitalize="none"
               autoComplete="username"
-              className={inputClass}
+              className={withInputError(inputClass, formErrors.username)}
               maxLength={32}
               minLength={4}
-              onChange={(event) =>
-                setForm((current) => ({
-                  ...current,
-                  username: event.target.value.toLowerCase(),
+              onBlur={() =>
+                setFormErrors((prev) => ({
+                  ...prev,
+                  username: form.username ? validateUsername(form.username) || undefined : prev.username,
                 }))
               }
+              onChange={(event) => {
+                const cleaned = sanitizeUsernameInput(event.target.value);
+                setForm((current) => ({
+                  ...current,
+                  username: cleaned,
+                }));
+                if (formErrors.username || cleaned.length > 0) {
+                  setFormErrors((prev) => ({
+                    ...prev,
+                    username: validateUsername(cleaned) || undefined,
+                  }));
+                }
+              }}
               pattern="[A-Za-z0-9][A-Za-z0-9._\-]{3,31}"
               required
               spellCheck={false}
               value={form.username}
             />
           </Field>
-          <Field label="Mật khẩu tạm thời">
+          <Field error={formErrors.initialPassword} label="Mật khẩu tạm thời">
             <span className="relative block">
               <input
+                aria-invalid={Boolean(formErrors.initialPassword) || undefined}
                 autoComplete="new-password"
-                className={`${inputClass} pr-12`}
+                className={withInputError(`${inputClass} pr-12`, formErrors.initialPassword)}
                 maxLength={128}
                 minLength={8}
-                onChange={(event) =>
+                onChange={(event) => {
+                  const nextVal = event.target.value;
                   setForm((current) => ({
                     ...current,
-                    initialPassword: event.target.value,
-                  }))
-                }
+                    initialPassword: nextVal,
+                  }));
+                  if (formErrors.initialPassword) {
+                    setFormErrors((prev) => ({
+                      ...prev,
+                      initialPassword:
+                        nextVal.length >= 8 && nextVal.length <= 128
+                          ? undefined
+                          : VALIDATION_MESSAGES.passwordLength,
+                    }));
+                  }
+                }}
                 required
                 type={showPassword ? "text" : "password"}
                 value={form.initialPassword}
@@ -324,7 +382,7 @@ export default function UsersPage() {
           </Field>
         </>
       ) : null}
-      <Field label="Vai trò sử dụng">
+      <Field error={formErrors.roleCodes} label="Vai trò sử dụng">
         <div className="grid gap-2 sm:grid-cols-2">
           {assignableRoles.map((role) => (
             <label className="flex min-h-11 items-center gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 px-3 py-2 text-sm font-bold" key={role.code}>
@@ -337,6 +395,9 @@ export default function UsersPage() {
                     const roleCodes = event.target.checked
                       ? [...current.roleCodes, role.code]
                       : current.roleCodes.filter((code) => code !== role.code);
+                    if (roleCodes.length > 0 && formErrors.roleCodes) {
+                      setFormErrors((prev) => ({ ...prev, roleCodes: undefined }));
+                    }
                     return { ...current, roleCodes };
                   });
                 }}

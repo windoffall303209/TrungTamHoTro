@@ -9,6 +9,12 @@ import type { RoleCode } from "@/lib/app-types";
 import type { Assignment, Material } from "@/lib/learning-types";
 import { useApp } from "@/providers/app-provider";
 import { ScoreStepperInput } from "@/shared/ui/score-stepper-input";
+import { FieldError, withInputError } from "@/shared/ui/ui";
+import {
+  sanitizeMultilineInput,
+  sanitizeSingleLineInput,
+  validateTextLength,
+} from "@wind-of-fall/contracts";
 import { fieldClass } from "./class-work-modals.shared";
 
 /** Modal chỉnh sửa bài tập tự luận hoàn chỉnh (không yêu cầu mô tả thừa, hỗ trợ sửa tệp đề đính kèm). */
@@ -40,6 +46,11 @@ export function ClassAssignmentEditModal({
   const [replacementFile, setReplacementFile] = useState<File | null>(null);
   const [removeSourceMaterial, setRemoveSourceMaterial] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<{
+    title?: string;
+    dueAt?: string;
+    instructions?: string;
+  }>({});
 
   useEffect(() => {
     if (!assignment) return;
@@ -99,20 +110,20 @@ export function ClassAssignmentEditModal({
     const trimmedInstructions = instructions.trim();
     const parsedDue = parseLocalDateTimeInput(dueAt);
     const classEndMs = classEndAt ? Date.parse(classEndAt) : NaN;
-    if (trimmedTitle.length < 3 || trimmedTitle.length > 255) {
-      notify("Tiêu đề bài tập cần từ 3 đến 255 ký tự.", "error");
-      return;
-    }
-    if (trimmedInstructions.length < 5 || trimmedInstructions.length > 10_000) {
-      notify("Nội dung đề bài / hướng dẫn cần từ 5 đến 10.000 ký tự.", "error");
-      return;
-    }
-    if (!parsedDue || parsedDue.getTime() <= Date.now()) {
-      notify("Hạn nộp phải nằm ở tương lai.", "error");
-      return;
-    }
-    if (Number.isFinite(classEndMs) && parsedDue.getTime() > classEndMs) {
-      notify("Hạn nộp không được vượt quá ngày kết thúc lớp.", "error");
+    const nextFieldErrors = {
+      title: validateTextLength(trimmedTitle, 3, 255, "Tiêu đề bài tập") || undefined,
+      instructions:
+        validateTextLength(trimmedInstructions, 5, 10_000, "Nội dung đề bài / hướng dẫn") ||
+        undefined,
+      dueAt:
+        !parsedDue || parsedDue.getTime() <= Date.now()
+          ? "Hạn nộp phải nằm ở tương lai."
+          : Number.isFinite(classEndMs) && parsedDue.getTime() > classEndMs
+            ? "Hạn nộp không được vượt quá ngày kết thúc lớp."
+            : undefined,
+    };
+    setFieldErrors(nextFieldErrors);
+    if (nextFieldErrors.title || nextFieldErrors.instructions || nextFieldErrors.dueAt || !parsedDue) {
       return;
     }
 
@@ -288,13 +299,25 @@ export function ClassAssignmentEditModal({
               Tiêu đề bài tập <span className="text-rose-500">*</span>
             </label>
             <input
+              aria-invalid={Boolean(fieldErrors.title) || undefined}
               id="edit-assignment-title"
               type="text"
+              maxLength={255}
               disabled={isClosed}
               value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              className={fieldClass}
+              onChange={(event) => {
+                const cleaned = sanitizeSingleLineInput(event.target.value, 255);
+                setTitle(cleaned);
+                if (fieldErrors.title) {
+                  setFieldErrors((prev) => ({
+                    ...prev,
+                    title: validateTextLength(cleaned, 3, 255, "Tiêu đề bài tập") || undefined,
+                  }));
+                }
+              }}
+              className={withInputError(fieldClass, fieldErrors.title)}
             />
+            <FieldError message={fieldErrors.title} />
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
@@ -320,13 +343,18 @@ export function ClassAssignmentEditModal({
                 Hạn nộp bài
               </label>
               <input
+                aria-invalid={Boolean(fieldErrors.dueAt) || undefined}
                 id="edit-assignment-due"
                 type="datetime-local"
                 disabled={isClosed}
                 value={dueAt}
-                onChange={(event) => setDueAt(event.target.value)}
-                className={fieldClass}
+                onChange={(event) => {
+                  setDueAt(event.target.value);
+                  if (fieldErrors.dueAt) setFieldErrors((prev) => ({ ...prev, dueAt: undefined }));
+                }}
+                className={withInputError(fieldClass, fieldErrors.dueAt)}
               />
+              <FieldError message={fieldErrors.dueAt} />
             </div>
           </div>
 
@@ -411,13 +439,27 @@ export function ClassAssignmentEditModal({
               Nội dung đề bài / Hướng dẫn làm bài <span className="text-rose-500">*</span>
             </label>
             <textarea
+              aria-invalid={Boolean(fieldErrors.instructions) || undefined}
               id="edit-assignment-instructions"
               rows={5}
+              maxLength={10_000}
               disabled={isClosed}
               value={instructions}
-              onChange={(event) => setInstructions(event.target.value)}
-              className={`${fieldClass} resize-y`}
+              onChange={(event) => {
+                const cleaned = sanitizeMultilineInput(event.target.value, 10_000);
+                setInstructions(cleaned);
+                if (fieldErrors.instructions) {
+                  setFieldErrors((prev) => ({
+                    ...prev,
+                    instructions:
+                      validateTextLength(cleaned, 5, 10_000, "Nội dung đề bài / hướng dẫn") ||
+                      undefined,
+                  }));
+                }
+              }}
+              className={withInputError(`${fieldClass} resize-y`, fieldErrors.instructions)}
             />
+            <FieldError message={fieldErrors.instructions} />
           </div>
 
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 space-y-2 bg-slate-50/50 dark:bg-slate-800/30">

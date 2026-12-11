@@ -671,4 +671,65 @@ describe("AccountPage request lifecycle", () => {
     expect(screen.getByRole("button", { name: "Xác minh" })).toBeInTheDocument();
     expect(apiMock).not.toHaveBeenCalledWith("/account/mfa/setup", expect.anything());
   });
+
+  it("tự xóa ký tự không hợp lệ khi gõ họ tên/SĐT, báo lỗi đỏ tại dòng sai và không còn hai ô múi giờ/ngôn ngữ", async () => {
+    const originalImplementation = apiMock.getMockImplementation()!;
+    apiMock.mockImplementation((path: string, init?: RequestInit) => {
+      if (path === "/account/profile" && init?.method === "PATCH") {
+        const body = JSON.parse(String(init.body ?? "{}")) as { displayName: string; phone: string };
+        return Promise.resolve({ ...makeProfile(body.displayName), phone: body.phone });
+      }
+      return originalImplementation(path);
+    });
+
+    render(<AccountPage />);
+    await waitFor(() => expect(profiles).toHaveLength(1));
+    await finishLoad(0, "Nguyễn Văn An");
+
+    expect(screen.queryByLabelText("Múi giờ")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Ngôn ngữ hiển thị")).not.toBeInTheDocument();
+
+    const nameInput = screen.getByLabelText("Họ và tên");
+    const phoneInput = screen.getByLabelText("Số điện thoại");
+
+    fireEvent.change(nameInput, { target: { value: "Nguyễn Văn 123@! An" } });
+    expect(nameInput).toHaveValue("Nguyễn Văn An");
+
+    fireEvent.change(phoneInput, { target: { value: "090abc1234!567" } });
+    expect(phoneInput).toHaveValue("0901234567");
+
+    // Nhập giá trị không đủ độ dài -> báo lỗi đỏ trực tiếp tại dòng và không gọi API PATCH.
+    fireEvent.change(nameInput, { target: { value: "A" } });
+    fireEvent.change(phoneInput, { target: { value: "1234" } });
+    fireEvent.click(screen.getByRole("button", { name: /Lưu thay đổi/ }));
+
+    expect(
+      screen.getByText("Họ và tên chỉ được chứa chữ cái và khoảng trắng, từ 2 đến 150 ký tự."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Số điện thoại chỉ gồm chữ số (tùy chọn dấu + ở đầu) và dài từ 9 đến 15 chữ số."),
+    ).toBeInTheDocument();
+    expect(apiMock).not.toHaveBeenCalledWith(
+      "/account/profile",
+      expect.objectContaining({ method: "PATCH" }),
+    );
+
+    // Sửa lại hợp lệ -> gửi đúng displayName & phone đã chuẩn hóa.
+    fireEvent.change(nameInput, { target: { value: "Trần Thị Bảo Châu" } });
+    fireEvent.change(phoneInput, { target: { value: "+84901234567" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Lưu thay đổi/ }));
+    });
+
+    expect(apiMock).toHaveBeenCalledWith(
+      "/account/profile",
+      expect.objectContaining({
+        method: "PATCH",
+        body: JSON.stringify({
+          displayName: "Trần Thị Bảo Châu",
+          phone: "+84901234567",
+        }),
+      }),
+    );
+  });
 });

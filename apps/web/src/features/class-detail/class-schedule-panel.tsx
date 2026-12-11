@@ -34,6 +34,8 @@ import {
   type SessionFormValues,
 } from "./live-session-utils";
 import { detachOpener, safeExternalUrl } from "@/lib/safe-content";
+import { sanitizeSingleLineInput, sanitizeUrlInput } from "@wind-of-fall/contracts";
+import { withInputError } from "@/shared/ui/ui";
 
 export interface ClassSchedulePanelProps {
   classItem: LearningClass;
@@ -757,22 +759,28 @@ export function ClassSchedulePanel({
                   Tên buổi học <span className="text-rose-500">*</span>
                 </label>
                 <input
+                  aria-invalid={Boolean(fieldErrors.title) || undefined}
                   id="class-session-title"
                   type="text"
                   required
+                  maxLength={255}
                   value={formValues.title}
                   onChange={(event) => {
+                    const cleaned = sanitizeSingleLineInput(event.target.value, 255);
                     setFormValues((prev) => ({
                       ...prev,
-                      title: event.target.value,
+                      title: cleaned,
                     }));
                     setFieldErrors((prev) => ({ ...prev, title: undefined }));
                   }}
                   placeholder="VD: Buổi 01: Hướng dẫn chuyên đề"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 font-medium"
+                  className={withInputError(
+                    "w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 font-medium",
+                    fieldErrors.title,
+                  )}
                 />
                 {fieldErrors.title ? (
-                  <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400">
+                  <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400" role="alert">
                     {fieldErrors.title}
                   </p>
                 ) : null}
@@ -864,14 +872,17 @@ export function ClassSchedulePanel({
                   Link Google Meet <span className="text-rose-500">*</span>
                 </label>
                 <input
+                  aria-invalid={Boolean(fieldErrors.meetingUrl) || undefined}
                   id="class-session-meet-url"
                   type="url"
                   required
+                  maxLength={1000}
                   value={formValues.meetingUrl}
                   onChange={(event) => {
+                    const cleaned = sanitizeUrlInput(event.target.value, 1000);
                     setFormValues((prev) => ({
                       ...prev,
-                      meetingUrl: event.target.value,
+                      meetingUrl: cleaned,
                     }));
                     setFieldErrors((prev) => ({
                       ...prev,
@@ -879,10 +890,13 @@ export function ClassSchedulePanel({
                     }));
                   }}
                   placeholder="https://meet.google.com/abc-defg-hij"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100"
+                  className={withInputError(
+                    "w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100",
+                    fieldErrors.meetingUrl,
+                  )}
                 />
                 {fieldErrors.meetingUrl ? (
-                  <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400">
+                  <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400" role="alert">
                     {fieldErrors.meetingUrl}
                   </p>
                 ) : (

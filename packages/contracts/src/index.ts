@@ -27,3 +27,4 @@ export * from "./exam.js";
 export * from "./academic.js";
 export * from "./learning.js";
 export * from "./system.js";
+export * from "./validation.js";

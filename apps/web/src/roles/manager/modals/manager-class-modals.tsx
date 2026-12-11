@@ -1,7 +1,13 @@
 "use client";
 
-import type React from "react";
+import React, { useState } from "react";
 import { ImagePlus, Trash2 } from "lucide-react";
+import {
+  sanitizeIntegerInput,
+  sanitizeSingleLineInput,
+  validateIntegerRange,
+  validateTextLength,
+} from "@wind-of-fall/contracts";
 import type { RemoveTarget } from "@/features/class-detail/class-detail.shared";
 import type {
   ClassClosureReadiness,
@@ -10,7 +16,7 @@ import type {
   LearningClass,
 } from "@/lib/learning-types";
 import { ClassAvatar } from "@/shared/ui/class-avatar";
-import { Button, Field, Modal, inputClass } from "@/shared/ui/ui";
+import { Button, Field, Modal, inputClass, withInputError } from "@/shared/ui/ui";
 import { UserPicker } from "@/shared/ui/user-picker";
 
 export interface ManagerClassSettingsForm {
@@ -117,6 +123,21 @@ export function ManagerClassModals({
   onCloseRemoveTarget,
   onRemoveMember,
 }: ManagerClassModalsProps) {
+  const [settingsErrors, setSettingsErrors] = useState<{ name?: string; capacity?: string }>({});
+
+  /** Kiểm tra tên lớp và sức chứa trước khi lưu cài đặt lớp học. */
+  const handleSubmitSettings = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const nextErrors = {
+      name: validateTextLength(settingsForm.name, 2, 200, "Tên lớp học") || undefined,
+      capacity:
+        validateIntegerRange(settingsForm.capacity, 1, 1000, "Sức chứa tối đa") || undefined,
+    };
+    setSettingsErrors(nextErrors);
+    if (nextErrors.name || nextErrors.capacity) return;
+    await onSaveSettings(event);
+  };
+
   return (
     <>
       <Modal
@@ -125,7 +146,7 @@ export function ManagerClassModals({
         title="Cài đặt lớp học"
         description="Chỉnh sửa các thông số vận hành và thiết lập của lớp học này."
       >
-        <form onSubmit={(e) => void onSaveSettings(e)} className="space-y-4">
+        <form noValidate onSubmit={(e) => void handleSubmitSettings(e)} className="space-y-4">
           <Field label="Ảnh đại diện lớp học">
             <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-3">
               <ClassAvatar
@@ -172,25 +193,45 @@ export function ManagerClassModals({
             </div>
           </Field>
 
-          <Field label="Tên lớp học">
+          <Field error={settingsErrors.name} label="Tên lớp học">
             <input
-              className={inputClass}
+              aria-invalid={Boolean(settingsErrors.name) || undefined}
+              className={withInputError(inputClass, settingsErrors.name)}
               required
               minLength={2}
+              maxLength={200}
               value={settingsForm.name}
-              onChange={(e) => setSettingsForm({ ...settingsForm, name: e.target.value })}
+              onChange={(e) => {
+                const cleaned = sanitizeSingleLineInput(e.target.value, 200);
+                setSettingsForm({ ...settingsForm, name: cleaned });
+                if (settingsErrors.name || cleaned.trim().length > 0) {
+                  setSettingsErrors((prev) => ({
+                    ...prev,
+                    name: validateTextLength(cleaned, 2, 200, "Tên lớp học") || undefined,
+                  }));
+                }
+              }}
             />
           </Field>
 
-          <Field label="Sức chứa tối đa (học viên)">
+          <Field error={settingsErrors.capacity} label="Sức chứa tối đa (học viên)">
             <input
-              type="number"
-              min={1}
-              max={1000}
-              className={inputClass}
+              aria-invalid={Boolean(settingsErrors.capacity) || undefined}
+              type="text"
+              inputMode="numeric"
+              maxLength={4}
+              className={withInputError(inputClass, settingsErrors.capacity)}
               required
-              value={settingsForm.capacity}
-              onChange={(e) => setSettingsForm({ ...settingsForm, capacity: Number(e.target.value) })}
+              value={settingsForm.capacity || ""}
+              onChange={(e) => {
+                const digits = sanitizeIntegerInput(e.target.value, 4);
+                const num = digits ? Number(digits) : 0;
+                setSettingsForm({ ...settingsForm, capacity: num });
+                setSettingsErrors((prev) => ({
+                  ...prev,
+                  capacity: validateIntegerRange(digits, 1, 1000, "Sức chứa tối đa") || undefined,
+                }));
+              }}
             />
           </Field>
 

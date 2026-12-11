@@ -2,6 +2,7 @@
 
 import { Link as LinkIcon, UploadCloud, X } from "lucide-react";
 import type { ChangeEvent } from "react";
+import { sanitizeSingleLineInput, sanitizeUrlInput } from "@wind-of-fall/contracts";
 import {
   getLectureYoutubeId,
   type AttachableClassWork,
@@ -202,9 +203,10 @@ export function AddLectureModal({
                 <div className="relative">
                   <input
                     type="url"
+                    maxLength={1000}
                     placeholder="https://www.youtube.com/watch?v=..."
                     value={lectureInputUrl}
-                    onChange={(e) => onLinkChange(e.target.value)}
+                    onChange={(e) => onLinkChange(sanitizeUrlInput(e.target.value, 1000))}
                     className={`w-full px-3 py-2 pr-9 rounded-xl border text-xs ${
                       lectureUrlError
                         ? "border-rose-500 bg-rose-50/20 text-rose-700"
@@ -262,9 +264,10 @@ export function AddLectureModal({
               </label>
               <input
                 type="text"
+                maxLength={255}
                 placeholder="Ví dụ: Bài giảng số 1..."
                 value={lectureFormTitle}
-                onChange={(e) => onSetLectureFormTitle(e.target.value)}
+                onChange={(e) => onSetLectureFormTitle(sanitizeSingleLineInput(e.target.value, 255))}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium"
               />
             </div>
@@ -443,9 +446,10 @@ export function EditLectureModal({
                 <div className="relative">
                   <input
                     type="url"
+                    maxLength={1000}
                     placeholder="https://www.youtube.com/watch?v=..."
                     value={editLectureInputUrl}
-                    onChange={(e) => onEditLinkChange(e.target.value)}
+                    onChange={(e) => onEditLinkChange(sanitizeUrlInput(e.target.value, 1000))}
                     className={`w-full px-3 py-2 pr-9 rounded-xl border text-xs ${
                       editLectureUrlError
                         ? "border-rose-500 bg-rose-50/20 text-rose-700"
@@ -518,8 +522,9 @@ export function EditLectureModal({
               </label>
               <input
                 type="text"
+                maxLength={255}
                 value={editLectureFormTitle}
-                onChange={(e) => onSetEditLectureFormTitle(e.target.value)}
+                onChange={(e) => onSetEditLectureFormTitle(sanitizeSingleLineInput(e.target.value, 255))}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-slate-100"
               />
             </div>

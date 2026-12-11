@@ -22,12 +22,18 @@ import {
 } from "class-validator";
 import { Transform, Type } from "class-transformer";
 import { OmitType } from "@nestjs/swagger";
+import { FOLDER_NAME_REGEX, TERM_REGEX, VALIDATION_MESSAGES } from "@wind-of-fall/contracts";
 import type { AiTutorPresetKey, LearningQuestion, MaterialAiPresetKey } from "./learning.types.js";
 
 /** Từ khóa tùy chọn để tìm đoạn trong tài liệu đã được kiểm tra quyền. */
 export class ClassFolderDto {
   @IsIn(["lectures", "materials", "assignments"]) kind!: string;
-  @IsString() @MinLength(1) @MaxLength(255) name!: string;
+  @Transform(({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value))
+  @IsString()
+  @MinLength(1)
+  @MaxLength(120)
+  @Matches(FOLDER_NAME_REGEX, { message: VALIDATION_MESSAGES.folderNameInvalid })
+  name!: string;
 }
 
 /** Nội dung và đáp án sửa trong một đề nháp cụ thể. */
@@ -59,8 +65,15 @@ function normalizeOptionalLabel(value: unknown): unknown {
 
 /** Dữ liệu tạo khóa học và phiên bản nội dung đầu tiên. */
 export class CreateCourseDto {
-  @IsString() @MinLength(2) @MaxLength(50) code!: string;
+  @Transform(({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value))
+  @IsString()
+  @MinLength(2)
+  @MaxLength(50)
+  @Matches(/^[A-Za-z0-9][A-Za-z0-9._-]{1,49}$/, { message: VALIDATION_MESSAGES.entityCodeInvalid })
+  code!: string;
+  @Transform(({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value))
   @IsString() @MinLength(3) @MaxLength(200) name!: string;
+  @Transform(({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value))
   @IsString() @MinLength(10) description!: string;
   @Transform(({ value }: { value: unknown }) => normalizeOptionalLabel(value))
   @IsOptional() @IsString() @MinLength(1) @MaxLength(100) grade?: string;
@@ -87,9 +100,16 @@ export class ArchiveCourseDto {
 export class CreateClassDto {
   @Transform(({ value }: { value: unknown }) => normalizeOptionalLabel(value))
   @IsOptional() @IsString() @MinLength(1) @MaxLength(191) courseId?: string;
-  @IsString() @MinLength(2) code!: string;
-  @IsString() @MinLength(2) name!: string;
-  @IsString() term!: string;
+  @Transform(({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value))
+  @IsString()
+  @MinLength(2)
+  @MaxLength(50)
+  @Matches(/^[A-Za-z0-9][A-Za-z0-9._-]{1,49}$/, { message: VALIDATION_MESSAGES.entityCodeInvalid })
+  code!: string;
+  @Transform(({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value))
+  @IsString() @MinLength(2) @MaxLength(200) name!: string;
+  @Transform(({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value))
+  @IsString() @Matches(TERM_REGEX, { message: VALIDATION_MESSAGES.termInvalid }) term!: string;
   @Transform(({ value }: { value: unknown }) => normalizeOptionalLabel(value))
   @IsOptional() @IsString() @MinLength(1) @MaxLength(100) grade?: string;
   @Transform(({ value }: { value: unknown }) => normalizeOptionalLabel(value))

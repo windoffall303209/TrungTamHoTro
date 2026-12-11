@@ -1,4 +1,6 @@
+import { Transform } from "class-transformer";
 import { IsBoolean, IsEmail, IsIn, IsOptional, IsString, Length, Matches } from "class-validator";
+import { FULL_NAME_REGEX, VALIDATION_MESSAGES } from "@wind-of-fall/contracts";
 
 /** Dữ liệu đăng nhập; lớp validation chặn dữ liệu sai trước khi AuthService kiểm tra thông tin bí mật. */
 export class LoginDto {
@@ -50,21 +52,30 @@ export class CompleteAccountSetupDto extends AccountSetupOtpDto {
 
 /** Các trường hồ sơ người dùng được phép tự cập nhật trực tiếp (không bao gồm tên đăng nhập và email chưa xác minh). */
 export class UpdateProfileDto {
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === "string" ? value.trim().replace(/ {2,}/g, " ") : value,
+  )
   @IsString()
-  @Length(2, 150, { message: "Họ tên phải có từ 2 đến 150 ký tự." })
+  @Length(2, 150, { message: VALIDATION_MESSAGES.fullNameInvalid })
+  @Matches(FULL_NAME_REGEX, { message: VALIDATION_MESSAGES.fullNameInvalid })
   displayName!: string;
 
   @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === "string" ? value.trim() : value,
+  )
   @IsString()
-  @Length(0, 30, { message: "Số điện thoại không được vượt quá 30 ký tự." })
-  @Matches(/^$|^[+\d][\d\s().-]{7,29}$/, { message: "Số điện thoại không đúng định dạng." })
+  @Length(0, 16, { message: VALIDATION_MESSAGES.phoneInvalid })
+  @Matches(/^$|^\+?\d{9,15}$/, { message: VALIDATION_MESSAGES.phoneInvalid })
   phone?: string;
 
+  @IsOptional()
   @IsIn(["Asia/Bangkok", "Asia/Ho_Chi_Minh", "UTC"], { message: "Múi giờ chưa được hỗ trợ." })
-  timezone!: string;
+  timezone?: string;
 
+  @IsOptional()
   @IsIn(["vi-VN", "en-US"], { message: "Ngôn ngữ chưa được hỗ trợ." })
-  locale!: string;
+  locale?: string;
 }
 
 /** Mật khẩu hiện tại để xác thực lại chủ tài khoản trước thao tác nhạy cảm; bỏ trống khi tài khoản chưa có mật khẩu. */

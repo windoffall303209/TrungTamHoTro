@@ -521,21 +521,24 @@ export class AuthService {
     };
   }
 
-  /** Cập nhật trường hồ sơ cho phép (họ tên, SĐT, múi giờ, ngôn ngữ; giữ cố định username và email). */
+  /** Cập nhật trường hồ sơ cho phép (họ tên, SĐT; giữ cố định username, email và giá trị mặc định múi giờ/ngôn ngữ khi không gửi). */
   async updateProfile(
     userId: string,
-    input: { displayName: string; phone?: string; timezone: string; locale: string },
+    input: { displayName: string; phone?: string; timezone?: string; locale?: string },
   ): Promise<AccountProfile> {
-    const current = await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
+    const current = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, timezone: true, locale: true },
+    });
     if (!current) throw new NotFoundException("Không tìm thấy tài khoản.");
 
     await this.prisma.user.update({
       where: { id: userId },
       data: {
-        displayName: input.displayName.trim(),
+        displayName: input.displayName.trim().replace(/ {2,}/g, " "),
         phone: input.phone?.trim() || null,
-        timezone: input.timezone,
-        locale: input.locale,
+        timezone: input.timezone ?? current.timezone,
+        locale: input.locale ?? current.locale,
       },
     });
 
