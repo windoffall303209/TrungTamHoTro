@@ -34,6 +34,7 @@ import { getLectureSourceUrl } from "@/lib/lecture-links";
 import { ResourceSourceIcon } from "@/shared/ui/resource-source-icon";
 import { apiRequest, downloadApiFile } from "@/lib/api-client";
 import {
+  formatFileSize,
   loadMaterialSummary,
   searchMaterialsPage,
   type MaterialSummaryBucket,
@@ -104,10 +105,7 @@ function isLectureContent(tags: readonly string[], mimeType = ""): boolean {
 
 // Hiển thị dung lượng tệp từ số byte thật do API trả về.
 function formatMaterialSize(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes < 0) return "Không rõ";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return formatFileSize(bytes);
 }
 
 // Phân loại biểu tượng theo MIME và phần mở rộng của tên tệp thật.

@@ -13,6 +13,7 @@ import {
   validateUrl,
 } from "@wind-of-fall/contracts";
 import { activeLocale } from "@/i18n/runtime";
+import { formatFileSize } from "@/lib/materials";
 import {
   Activity,
   ArrowLeft,
@@ -684,8 +685,10 @@ export default function SettingsScreen() {
                   Phân bổ lưu trữ
                 </h2>
                 <p className="text-xs text-slate-500">
-                  {(storage.usedBytes / 1_000_000).toFixed(1)} /{" "}
-                  {(storage.quotaBytes / 1_000_000).toFixed(0)} MB đã dùng
+                  {storage.usedBytes > 0 && storage.usedBytes < 1_000_000
+                    ? formatFileSize(storage.usedBytes)
+                    : `${(storage.usedBytes / 1_000_000).toFixed(1)} MB`}{" "}
+                  / {(storage.quotaBytes / 1_000_000).toFixed(0)} MB đã dùng
                 </p>
               </div>
             </div>
@@ -708,7 +711,9 @@ export default function SettingsScreen() {
                       {item.classCode} · {item.className}
                     </p>
                     <p className="text-xs font-bold text-sky-700">
-                      {(item.usedBytes / 1_000_000).toFixed(1)} MB
+                      {item.usedBytes > 0 && item.usedBytes < 1_000_000
+                        ? formatFileSize(item.usedBytes)
+                        : `${(item.usedBytes / 1_000_000).toFixed(1)} MB`}
                     </p>
                   </div>
                   <p className="mt-1 text-xs text-slate-500">

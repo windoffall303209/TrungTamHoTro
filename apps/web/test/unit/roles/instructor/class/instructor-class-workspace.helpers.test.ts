@@ -162,11 +162,23 @@ describe("instructor class workspace helpers", () => {
       toMaterialDisplayItem({
         ...material,
         name: "test AI",
+        sizeBytes: 38_058,
         mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       }),
     ).toMatchObject({
       title: "test AI",
       fileType: "docx",
+      size: "37.2 KB",
+    });
+    expect(
+      toMaterialDisplayItem({
+        ...material,
+        name: "short-note.txt",
+        sizeBytes: 420,
+        mimeType: "text/plain",
+      }),
+    ).toMatchObject({
+      size: "420 B",
     });
     expect(
       toMaterialDisplayItem({

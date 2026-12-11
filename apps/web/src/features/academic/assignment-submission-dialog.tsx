@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
 import { SubmissionFile } from "@/features/academic/submission-file";
+import { formatFileSize } from "@/lib/materials";
 import { Button, Field, inputClass, Modal } from "@/shared/ui/ui";
 import {
   FileText,
@@ -201,7 +202,7 @@ export function AssignmentSubmissionDialog({
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-bold">{file.name}</p>
                   <p className="text-xs text-[var(--ink-muted)]">
-                    {(file.size / 1024 / 1024).toFixed(2)} MB · Chờ tải lên
+                    {formatFileSize(file.size)} · Chờ tải lên
                   </p>
                 </div>
                 <button

@@ -1,6 +1,7 @@
 import { translateText } from "@/i18n/catalog";
 import { activeLocale } from "@/i18n/runtime";
 import type { GradebookRow, Material, Question } from "@/lib/learning-types";
+import { formatFileSize } from "@/lib/materials";
 import {
   detectLectureLinkPlatform,
   getLectureAttachedExamTitle,
@@ -185,7 +186,7 @@ export function toMaterialDisplayItem(material: Material): MaterialDisplayItem {
     id: material.id,
     title: material.name,
     fileType: format,
-    size: material.sizeBytes > 0 ? `${(material.sizeBytes / (1024 * 1024)).toFixed(1)} MB` : "—",
+    size: formatFileSize(material.sizeBytes),
     uploadedAt: Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString(activeLocale()),
     folder: material.folder || "Tài liệu chung",
     visibility: material.visibility === "HIDDEN" ? "HIDDEN" : "PUBLISHED",

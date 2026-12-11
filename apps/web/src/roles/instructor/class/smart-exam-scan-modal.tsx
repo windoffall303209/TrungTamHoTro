@@ -26,6 +26,7 @@ import { apiRequest } from "@/lib/api-client";
 import type { RoleCode } from "@/lib/app-types";
 import { toLocalDateTimeInput } from "@/lib/date-time";
 import type { Question, QuestionImportResult } from "@/lib/learning-types";
+import { formatFileSize } from "@/lib/materials";
 import { useApp } from "@/providers/app-provider";
 import { ScoreStepperInput } from "@/shared/ui/score-stepper-input";
 import { FieldError, RichText, withInputError } from "@/shared/ui/ui";
@@ -999,7 +1000,7 @@ export function SmartExamScanModal({
                       {activeImage.file.name}
                     </span>
                     <span className="shrink-0 text-slate-400">
-                      {(activeImage.file.size / 1024 / 1024).toFixed(2)} MB
+                      {formatFileSize(activeImage.file.size)}
                     </span>
                   </div>
                 </div>

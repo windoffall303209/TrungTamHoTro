@@ -30,10 +30,14 @@ vi.mock("@/lib/api-client", () => ({
   downloadApiFile: vi.fn(),
   previewApiFile: vi.fn(),
 }));
-vi.mock("@/lib/materials", () => ({
-  loadMaterialSummary: mockLoadMaterialSummary,
-  searchMaterialsPage: mockSearchMaterialsPage,
-}));
+vi.mock("@/lib/materials", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/materials")>();
+  return {
+    ...actual,
+    loadMaterialSummary: mockLoadMaterialSummary,
+    searchMaterialsPage: mockSearchMaterialsPage,
+  };
+});
 vi.mock("@/providers/app-provider", () => ({
   useApp: () => ({ session: sessionState, notify: mockNotify }),
 }));

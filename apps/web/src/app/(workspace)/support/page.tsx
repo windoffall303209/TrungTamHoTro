@@ -1,6 +1,7 @@
 "use client";
 
 import { activeLocale } from "@/i18n/runtime";
+import { formatFileSize } from "@/lib/materials";
 import {
   CheckCheck,
   LifeBuoy,
@@ -441,7 +442,7 @@ export default function SupportPage() {
                           {attachment.name}
                         </button>
                         <span>
-                          · {(attachment.sizeBytes / 1024).toFixed(1)} KB
+                          · {formatFileSize(attachment.sizeBytes)}
                         </span>
                         <button
                           aria-label={`Tải ${attachment.name}`}

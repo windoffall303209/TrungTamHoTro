@@ -16,6 +16,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { DocumentRichViewer } from "@/features/academic/document-rich-viewer";
+import { formatFileSize } from "@/lib/materials";
 import { InlineFilePreview } from "@/features/academic/inline-file-preview";
 import {
   LectureSidebarNavigation,
@@ -139,12 +140,13 @@ function resolveMaterialBadgeMeta(
   return getResourceShortBadge(kind, title, fileType);
 }
 
-/** Định dạng kích thước tệp hiển thị thân thiện khi dữ liệu chỉ có sizeBytes thô. */
+/** Định dạng kích thước tệp hiển thị ưu tiên từ số byte gốc để tránh sai lệch đơn vị. */
 function formatDisplaySize(size?: string, sizeBytes?: number): string {
+  if (typeof sizeBytes === "number" && Number.isFinite(sizeBytes) && sizeBytes > 0) {
+    return formatFileSize(sizeBytes);
+  }
   if (size && size.trim() && size.trim() !== "—") return size;
-  if (typeof sizeBytes !== "number" || sizeBytes <= 0) return "—";
-  const sizeMb = sizeBytes / (1024 * 1024);
-  return sizeMb >= 1 ? `${sizeMb.toFixed(1)} MB` : `${Math.max(1, Math.round(sizeBytes / 1024))} KB`;
+  return "—";
 }
 
 /** Trang chi tiết xem tài liệu 3 cột đồng bộ với trải nghiệm trang chi tiết bài giảng. */

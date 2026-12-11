@@ -44,7 +44,7 @@ import { useClassExamPage } from "@/lib/class-exams";
 import { apiRequest, downloadApiFile } from "@/lib/api-client";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { isExamQuestionPreviewCurrent } from "@/lib/exam-question-selection";
-import { isMaterialForClass, loadClassMaterials } from "@/lib/materials";
+import { formatFileSize, isMaterialForClass, loadClassMaterials } from "@/lib/materials";
 import { useApp } from "@/providers/app-provider";
 import { useServerPagination, type PaginatedResponse } from "@/shared/hooks/use-server-pagination";
 import {
@@ -1706,8 +1706,7 @@ export function InstructorClassWorkspace({
     if (!file) return;
 
     setEditMaterialFileObj(file);
-    const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
-    notify(`Đã nhận diện tệp mới: ${file.name} (${sizeMb} MB)`, "info");
+    notify(`Đã nhận diện tệp mới: ${file.name} (${formatFileSize(file.size)})`, "info");
   };
 
   // Mở modal sửa tài liệu và nạp toàn bộ thông tin

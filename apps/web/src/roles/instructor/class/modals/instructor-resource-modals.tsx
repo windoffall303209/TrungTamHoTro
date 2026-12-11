@@ -1,6 +1,7 @@
 "use client";
 
 import { SubmissionFile } from "@/features/academic/submission-file";
+import { formatFileSize } from "@/lib/materials";
 import type {
   Assignment,
   AssignmentSubmission,
@@ -350,7 +351,7 @@ export function AddMaterialModal({
             />
             {materialUploadFile && (
               <p className="mt-1 text-slate-500">
-                {materialUploadFile.name} · {(materialUploadFile.size / 1024 / 1024).toFixed(2)} MB
+                {materialUploadFile.name} · {formatFileSize(materialUploadFile.size)}
               </p>
             )}
           </div>
@@ -497,11 +498,11 @@ export function EditMaterialModal({
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                 Định dạng & Dung lượng:
               </label>
-              <p className="px-2 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 uppercase">
-                {editMaterialFileObj ? editMaterialFileObj.name.split(".").pop() || "file" : editingMaterial.fileType} ·{" "}
-                {editMaterialFileObj
-                  ? `${(editMaterialFileObj.size / 1024 / 1024).toFixed(2)} MB`
-                  : editingMaterial.size}
+              <p className="px-2 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                <span className="uppercase">
+                  {editMaterialFileObj ? editMaterialFileObj.name.split(".").pop() || "file" : editingMaterial.fileType}
+                </span>{" "}
+                · {editMaterialFileObj ? formatFileSize(editMaterialFileObj.size) : editingMaterial.size}
               </p>
             </div>
           </div>

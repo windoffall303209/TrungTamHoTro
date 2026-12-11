@@ -4,14 +4,13 @@ import { useEffect, useState } from "react";
 import { Download, Eye, FileText, ImageOff, Loader2, Paperclip, RotateCcw } from "lucide-react";
 import { downloadApiFile, previewApiFile, publicApiUrl } from "@/lib/api-client";
 import type { RoleCode } from "@/lib/app-types";
+import { formatFileSize } from "@/lib/materials";
 import { isSafePreviewImage, safePreviewBlob } from "@/lib/safe-content";
 import type { ClassFeedAttachment } from "./class-feed-types";
 
-/** Quy đổi dung lượng tệp sang chuỗi dễ đọc theo B, KB hoặc MB. */
+/** Quy đổi dung lượng tệp sang chuỗi dễ đọc theo B, KB, MB hoặc GB. */
 export function formatFeedFileSize(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes < 1024) return `${Math.max(0, Math.round(bytes || 0))} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  return formatFileSize(bytes, "0 B");
 }
 
 /** Tạo đường dẫn API đọc tệp đính kèm bảng tin theo lớp, bài viết và mã tệp. */

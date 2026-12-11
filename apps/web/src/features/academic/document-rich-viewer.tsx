@@ -16,6 +16,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { apiRequest, downloadApiFile, publicApiUrl } from "@/lib/api-client";
+import { formatFileSize } from "@/lib/materials";
 import type { AssignmentSubmission, AttachmentDocumentPreview } from "@/lib/learning-types";
 import { useApp } from "@/providers/app-provider";
 import { isSafePreviewImage, safePreviewBlob, sanitizePreviewHtml } from "@/lib/safe-content";
@@ -277,14 +278,14 @@ function DocumentRichViewerContent({
     >
       {/* Thanh công cụ thao tác tài liệu */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/95 px-3.5 py-2.5 text-xs">
-        <div className="flex items-center gap-2 min-w-0 flex-1">
+        <div className="flex items-center gap-2 min-w-[160px] flex-1">
           <FileText size={15} className="text-sky-600 dark:text-sky-400 shrink-0" />
           <span className="font-bold text-slate-900 dark:text-slate-100 truncate max-w-[220px] sm:max-w-md lg:max-w-lg" title={fileName}>
             {fileName}
           </span>
           {fileSizeBytes > 0 && (
             <span className="text-[11px] text-slate-400 shrink-0">
-              ({fileSizeBytes >= 1024 * 1024 ? `${(fileSizeBytes / (1024 * 1024)).toFixed(2)} MB` : `${(fileSizeBytes / 1024).toFixed(1)} KB`})
+              ({formatFileSize(fileSizeBytes)})
             </span>
           )}
         </div>

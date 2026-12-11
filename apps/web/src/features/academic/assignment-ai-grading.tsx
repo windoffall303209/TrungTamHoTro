@@ -14,6 +14,7 @@ import {
 import { activeLocale } from "@/i18n/runtime";
 import { apiRequest } from "@/lib/api-client";
 import type { Assignment, AssignmentSubmission } from "@/lib/learning-types";
+import { formatFileSize as formatByteSize } from "@/lib/materials";
 import { useApp } from "@/providers/app-provider";
 import { Button, RichText } from "@/shared/ui/ui";
 
@@ -90,10 +91,7 @@ function formatCriterionTitle(title: string | undefined): string {
 
 // Định dạng dung lượng tệp ngắn gọn để báo lỗi vượt ngưỡng dễ hiểu cho giảng viên.
 function formatFileSize(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return formatByteSize(bytes, "0 B");
 }
 
 // Kiểm tra một tệp đính kèm có nằm trong định dạng và dung lượng AI hỗ trợ hay không.

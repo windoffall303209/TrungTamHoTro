@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, X } from "lucide-react";
 import type { Assignment } from "@/lib/learning-types";
+import { formatFileSize } from "@/lib/materials";
 
 /** Modal làm thử bài tập tự luận giống học sinh, trả kết quả mô phỏng nhưng không lưu lịch sử vào hệ thống. */
 export function ClassAssignmentTrialModal({
@@ -48,7 +49,7 @@ export function ClassAssignmentTrialModal({
     setError("");
     setSubmittedPreview({
       content: content.trim(),
-      fileNames: files.map((file) => `${file.name} (${(file.size / 1024).toFixed(1)} KB)`),
+      fileNames: files.map((file) => `${file.name} (${formatFileSize(file.size)})`),
       submittedAt: new Date().toLocaleString(locale),
     });
   };

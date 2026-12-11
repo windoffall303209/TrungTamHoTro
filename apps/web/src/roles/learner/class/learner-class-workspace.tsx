@@ -37,7 +37,7 @@ import type {
 } from "@/lib/learning-types";
 import { apiRequest, downloadApiFile, previewApiFile } from "@/lib/api-client";
 import { copyTextToClipboard } from "@/lib/clipboard";
-import { isMaterialForClass, loadClassMaterials } from "@/lib/materials";
+import { formatFileSize, isMaterialForClass, loadClassMaterials } from "@/lib/materials";
 import {
   detectLectureLinkPlatform,
   getLectureAttachedExamTitle,
@@ -739,14 +739,13 @@ export function LearnerClassWorkspace({
       return !tags.some((tag) => /lecture|video|bài giảng/i.test(tag)) && !mime.startsWith("video/") && !mime.startsWith("audio/");
     }).map((mat) => {
       const fileType = resolveShortMaterialFormat(mat.name, mat.mimeType);
-      const sizeMb = mat.sizeBytes / (1024 * 1024);
       return {
         id: mat.id,
         title: mat.name,
         fileType,
         mimeType: mat.mimeType,
         sizeBytes: mat.sizeBytes,
-        size: sizeMb >= 1 ? `${sizeMb.toFixed(1)} MB` : `${Math.round(sizeMb * 1024)} KB`,
+        size: formatFileSize(mat.sizeBytes),
         uploadedAt: mat.createdAt,
         folder: mat.folder || undefined,
       };
