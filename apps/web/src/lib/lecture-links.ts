@@ -65,3 +65,52 @@ export function getLectureEmbedUrl(value?: string): string | null {
   if (platform === "FACEBOOK") return `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(value)}&show_text=false`;
   return null;
 }
+
+const LECTURE_ATTACHMENT_ID_PREFIXES = ["assignmentId:", "attachedExamId:"] as const;
+
+// Đọc toàn bộ mã bài tập và đề kiểm tra đính kèm từ tags của bài giảng, hỗ trợ cả định dạng cũ và mới.
+export function getLectureAttachedWorkIds(tags: readonly string[]): string[] {
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  for (const rawTag of tags) {
+    const tag = rawTag.trim();
+    for (const prefix of LECTURE_ATTACHMENT_ID_PREFIXES) {
+      if (!tag.startsWith(prefix)) continue;
+      const id = tag.slice(prefix.length).trim();
+      if (id && !seen.has(id)) {
+        seen.add(id);
+        ids.push(id);
+      }
+      break;
+    }
+  }
+  return ids;
+}
+
+// Đọc tiêu đề bài tập đính kèm theo định dạng tag cũ nếu bài giảng vẫn còn lưu metadata này.
+export function getLectureAttachedExamTitle(tags: readonly string[]): string | undefined {
+  const value = tags
+    .map((tag) => tag.trim())
+    .find((tag) => tag.startsWith("attachedExamTitle:"))
+    ?.slice("attachedExamTitle:".length)
+    .trim();
+  return value || undefined;
+}
+
+// Loại bỏ toàn bộ tag đính kèm bài tập cũ trước khi ghi lại danh sách đính kèm mới cho bài giảng.
+export function stripLectureAttachmentTags(tags: readonly string[]): string[] {
+  return tags.filter((rawTag) => {
+    const tag = rawTag.trim();
+    return (
+      !tag.startsWith("assignmentId:") &&
+      !tag.startsWith("attachedExamId:") &&
+      !tag.startsWith("attachedExamTitle:")
+    );
+  });
+}
+
+// Chuẩn hóa danh sách mã bài tập và đề kiểm tra thành các tag assignmentId duy nhất để lưu vào API.
+export function buildLectureAttachmentTags(workIds: readonly string[]): string[] {
+  const uniqueIds = Array.from(new Set(workIds.map((id) => id.trim()).filter(Boolean)));
+  return uniqueIds.map((id) => `assignmentId:${id}`);
+}

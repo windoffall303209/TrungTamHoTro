@@ -40,6 +40,8 @@ import { copyTextToClipboard } from "@/lib/clipboard";
 import { isMaterialForClass, loadClassMaterials } from "@/lib/materials";
 import {
   detectLectureLinkPlatform,
+  getLectureAttachedExamTitle,
+  getLectureAttachedWorkIds,
   getLectureSourceUrl,
   getLectureYoutubeId,
 } from "@/lib/lecture-links";
@@ -374,11 +376,17 @@ export function LearnerClassWorkspace({
     attempt: AttemptRecord;
   } | null>(null);
 
+  const selectedLectureHasAttachedWork = Boolean(
+    (selectedLectureForPage?.attachedWorkIds?.length ?? 0) > 0 ||
+      selectedLectureForPage?.attachedExamId ||
+      selectedLectureForPage?.attachedExamTitle,
+  );
+
   // Chỉ nạp danh sách đề thi/bài tập khi bài giảng đang mở thực sự có đính kèm bài tập/đề thi.
   useEffect(() => {
-    if (!selectedLectureForPage?.attachedExamId && !selectedLectureForPage?.attachedExamTitle) return;
+    if (!selectedLectureHasAttachedWork) return;
     void loadAssignmentsTab();
-  }, [selectedLectureForPage?.attachedExamId, selectedLectureForPage?.attachedExamTitle, loadAssignmentsTab]);
+  }, [selectedLectureHasAttachedWork, loadAssignmentsTab]);
 
   // State thông báo toast hiện đại (thay thế hoàn toàn alert popup của trình duyệt)
   const [toast, setToast] = useState<{
@@ -684,8 +692,9 @@ export function LearnerClassWorkspace({
       .map((mat) => {
         const tags = Array.isArray(mat.tags) ? mat.tags : [];
         const sourceUrl = getLectureSourceUrl(tags);
+        const attachedWorkIds = getLectureAttachedWorkIds(tags);
         const examIdTag = tags.find((t) => t.startsWith("attachedExamId:"));
-        const examTitleTag = tags.find((t) => t.startsWith("attachedExamTitle:"));
+        const attachedExamTitle = getLectureAttachedExamTitle(tags);
 
         const mime = mat.mimeType.toLowerCase();
         const fileType: LectureItem["fileType"] = mime.includes("pdf") ? "pdf"
@@ -704,8 +713,9 @@ export function LearnerClassWorkspace({
           folder: mat.folder || undefined,
           sourceUrl,
           youtubeId: getLectureYoutubeId(sourceUrl) ?? undefined,
-          attachedExamId: examIdTag ? examIdTag.replace("attachedExamId:", "") : undefined,
-          attachedExamTitle: examTitleTag ? examTitleTag.replace("attachedExamTitle:", "") : undefined,
+          attachedWorkIds,
+          attachedExamId: examIdTag ? examIdTag.replace("attachedExamId:", "").trim() : attachedWorkIds[0],
+          attachedExamTitle,
         };
       });
 
@@ -842,6 +852,31 @@ export function LearnerClassWorkspace({
     />
   );
 
+  // Dùng cùng hộp nộp bài tự luận cho trang chi tiết bài giảng và trang lớp học.
+  const essaySubmissionModal = (
+    <LearnerEssaySubmissionModal
+      assignment={activeEssayAssignment}
+      locale={locale}
+      essayContent={essayContent}
+      essayFiles={essayFiles}
+      removedEssayAttachmentIds={removedEssayAttachmentIds}
+      essaySubmitting={essaySubmitting}
+      essayError={essayError}
+      confirmEssaySubmitOpen={confirmEssaySubmitOpen}
+      onSetEssayContent={setEssayContent}
+      onSetEssayFiles={setEssayFiles}
+      onSetRemovedEssayAttachmentIds={setRemovedEssayAttachmentIds}
+      onSetEssayError={setEssayError}
+      onSetConfirmEssaySubmitOpen={setConfirmEssaySubmitOpen}
+      onChooseEssayFiles={chooseEssayFiles}
+      onClose={closeEssayAssignment}
+      onSubmitForm={submitEssayAssignment}
+      onConfirmSubmit={() => void executeSubmitEssayAssignment()}
+      onPreviewMaterial={previewClassMaterial}
+      onDownloadMaterial={(materialId) => void downloadClassMaterial(materialId)}
+    />
+  );
+
   // Dùng cùng thông báo nội bộ ở cả hai chế độ xem của lớp học.
   const toastNotification = toast && (
     <aside
@@ -902,6 +937,7 @@ export function LearnerClassWorkspace({
         lecturePageFolder={lecturePageFolder}
         lectureRightSidebarTab={lectureRightSidebarTab}
         examTakingModal={examTakingModal}
+        essaySubmissionModal={essaySubmissionModal}
         toastNotification={toastNotification}
         onBack={() => setSelectedLectureForPage(null)}
         onSelectTab={(tab) => {
@@ -1221,27 +1257,7 @@ export function LearnerClassWorkspace({
       {examTakingModal}
 
       {/* Bài tập tự luận dùng API submissions riêng, không dùng lượt làm bài thi. */}
-      <LearnerEssaySubmissionModal
-        assignment={activeEssayAssignment}
-        locale={locale}
-        essayContent={essayContent}
-        essayFiles={essayFiles}
-        removedEssayAttachmentIds={removedEssayAttachmentIds}
-        essaySubmitting={essaySubmitting}
-        essayError={essayError}
-        confirmEssaySubmitOpen={confirmEssaySubmitOpen}
-        onSetEssayContent={setEssayContent}
-        onSetEssayFiles={setEssayFiles}
-        onSetRemovedEssayAttachmentIds={setRemovedEssayAttachmentIds}
-        onSetEssayError={setEssayError}
-        onSetConfirmEssaySubmitOpen={setConfirmEssaySubmitOpen}
-        onChooseEssayFiles={chooseEssayFiles}
-        onClose={closeEssayAssignment}
-        onSubmitForm={submitEssayAssignment}
-        onConfirmSubmit={() => void executeSubmitEssayAssignment()}
-        onPreviewMaterial={previewClassMaterial}
-        onDownloadMaterial={(materialId) => void downloadClassMaterial(materialId)}
-      />
+      {essaySubmissionModal}
 
       {/* ================= MODAL XEM LẠI BÀI LÀM (KHI NỘP 1 LẦN HOẶC CHỌN TỪ LỊCH SỬ) ================= */}
       {selectedAttemptForReview && (

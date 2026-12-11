@@ -31,6 +31,7 @@ export interface LearnerLectureDetailPageProps {
   lecturePageFolder: string;
   lectureRightSidebarTab: "playlist" | "ai";
   examTakingModal: ReactNode;
+  essaySubmissionModal?: ReactNode;
   toastNotification: ReactNode;
   onBack: () => void;
   onSelectTab: (tab: LearnerSubTab) => void;
@@ -54,6 +55,7 @@ export function LearnerLectureDetailPage({
   lecturePageFolder,
   lectureRightSidebarTab,
   examTakingModal,
+  essaySubmissionModal,
   toastNotification,
   onBack,
   onSelectTab,
@@ -67,9 +69,15 @@ export function LearnerLectureDetailPage({
   const lecturePlaylist = lecturesList.filter(
     (l) => lecturePageFolder === "__ALL__" || l.folder === lecturePageFolder,
   );
+  const attachedWorkIdSet = new Set(selectedLectureForPage.attachedWorkIds ?? []);
+  if (selectedLectureForPage.attachedExamId) {
+    attachedWorkIdSet.add(selectedLectureForPage.attachedExamId);
+  }
+  const hasAttachedWorkReference =
+    attachedWorkIdSet.size > 0 || Boolean(selectedLectureForPage.attachedExamTitle);
   const lectureAttachedAssignments = assignmentsList.filter(
     (assignment) =>
-      (selectedLectureForPage.attachedExamId && assignment.id === selectedLectureForPage.attachedExamId) ||
+      attachedWorkIdSet.has(assignment.id) ||
       (selectedLectureForPage.attachedExamTitle && assignment.title === selectedLectureForPage.attachedExamTitle),
   );
   const resolvedLectureMime = resolveMaterialMimeType(
@@ -300,7 +308,7 @@ export function LearnerLectureDetailPage({
                 </button>
               ))}
               {lectureAttachedAssignments.length === 0 &&
-                ((selectedLectureForPage.attachedExamId || selectedLectureForPage.attachedExamTitle) &&
+                (hasAttachedWorkReference &&
                 assignmentsLoadedForClass !== item.id ? (
                   <p className="text-xs text-slate-500">Đang tải...</p>
                 ) : (
@@ -323,6 +331,7 @@ export function LearnerLectureDetailPage({
       </div>
 
       {examTakingModal}
+      {essaySubmissionModal}
       {toastNotification}
     </div>
   );

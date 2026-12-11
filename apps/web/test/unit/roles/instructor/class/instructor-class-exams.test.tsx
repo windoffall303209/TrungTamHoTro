@@ -467,4 +467,95 @@ describe("Tab Bài tập trong không gian lớp học giảng viên", () => {
     fireEvent.click(within(filterGroup).getByRole("button", { name: "Bỏ lọc" }));
     expect(screen.getByText(/Giải phương trình bậc hai/)).toBeVisible();
   });
+
+  it("tự động tải cả bài tập trắc nghiệm lẫn tự luận khi mở modal thêm bài giảng từ tab Bài giảng và hiển thị đúng bài tập đính kèm trong trang chi tiết bài giảng", async () => {
+    window.history.replaceState({}, "", "/");
+    const savedMaterials: Array<Record<string, unknown>> = [];
+    request.mockImplementation(async (url: string, options?: { method?: string; body?: string }) => {
+      if (url.includes("/folders")) {
+        return { assignments: [], materials: [], lectures: ["Chương 1"] };
+      }
+      if (url.startsWith(`/classes/${classItem.id}/feed`)) return [];
+      if (url.startsWith("/materials/search")) {
+        return { items: savedMaterials, page: 1, pageSize: 50, total: savedMaterials.length, totalPages: 1 };
+      }
+      if (url.startsWith("/exams/page?")) {
+        return { items: [sampleExam], page: 1, pageSize: 20, total: 1 };
+      }
+      if (url === `/academic/assignments?classId=${classItem.id}`) {
+        return [sampleEssay];
+      }
+      if (url === `/instructor/classes/${classItem.id}/materials` && options?.method === "POST") {
+        const body = JSON.parse(options.body ?? "{}") as {
+          name: string;
+          folder: string;
+          tags: string[];
+          visibility: string;
+        };
+        const created = {
+          id: "lec-attached-1",
+          courseId: classItem.courseId,
+          classId: classItem.id,
+          name: body.name,
+          mimeType: "text/uri-list",
+          sizeBytes: 42,
+          folder: body.folder,
+          tags: body.tags,
+          scope: "CLASS",
+          visibility: body.visibility,
+          createdAt: "2026-12-11T00:00:00.000Z",
+        };
+        savedMaterials.splice(0, savedMaterials.length, created);
+        return created;
+      }
+      return [];
+    });
+
+    render(<InstructorClassWorkspace item={classItem} course={null} />);
+
+    // Mở thẳng tab Bài giảng mà KHÔNG ghé tab Bài tập trước
+    fireEvent.click(screen.getByRole("button", { name: /^Bài giảng/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Thêm bài giảng/ }));
+
+    // Chuyển sang dán liên kết YouTube và xác minh cả bài trắc nghiệm lẫn bài tự luận đều xuất hiện
+    fireEvent.click(screen.getByRole("button", { name: /Dán liên kết/ }));
+    fireEvent.change(screen.getByPlaceholderText("https://www.youtube.com/watch?v=..."), {
+      target: { value: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("Ví dụ: Bài giảng số 1..."), {
+      target: { value: "Bài giảng chuyên đề 1" },
+    });
+
+    const examCheckbox = await screen.findByLabelText(/Đề kiểm tra chương một/);
+    const essayCheckbox = await screen.findByLabelText(/Bài tập tự luận chương 1/);
+    expect(screen.queryByText(/Lớp chưa có bài tập nào/)).not.toBeInTheDocument();
+
+    fireEvent.click(examCheckbox);
+    fireEvent.click(essayCheckbox);
+    fireEvent.click(screen.getByRole("button", { name: "Lưu bài giảng" }));
+
+    await waitFor(() => {
+      const postCall = request.mock.calls.find(
+        ([url, opts]) =>
+          url === `/instructor/classes/${classItem.id}/materials` &&
+          (opts as { method?: string } | undefined)?.method === "POST",
+      );
+      expect(postCall).toBeTruthy();
+      const payload = JSON.parse(((postCall?.[1] as { body?: string })?.body ?? "{}")) as { tags: string[] };
+      expect(payload.tags).toContain(`assignmentId:${sampleExam.id}`);
+      expect(payload.tags).toContain(`assignmentId:${sampleEssay.id}`);
+    });
+
+    // Mở trang chi tiết bài giảng vừa tạo -> hiển thị đầy đủ cả 2 bài tập đính kèm
+    fireEvent.click(await screen.findByRole("button", { name: /Xem bài giảng/ }));
+    expect(await screen.findByRole("button", { name: /Đề kiểm tra chương một/ })).toBeVisible();
+    expect(await screen.findByRole("button", { name: /Bài tập tự luận chương 1/ })).toBeVisible();
+    expect(screen.queryByText("Chưa có bài tập đính kèm.")).not.toBeInTheDocument();
+
+    // Mở nút Chỉnh sửa ngay trong trang chi tiết bài giảng -> giữ nguyên 2 checkbox đã tích chọn
+    fireEvent.click(screen.getByRole("button", { name: "Chỉnh sửa" }));
+    expect(await screen.findByText(/Chỉnh sửa bài giảng: Bài giảng chuyên đề 1/)).toBeVisible();
+    expect(screen.getByLabelText(/Đề kiểm tra chương một/)).toBeChecked();
+    expect(screen.getByLabelText(/Bài tập tự luận chương 1/)).toBeChecked();
+  });
 });

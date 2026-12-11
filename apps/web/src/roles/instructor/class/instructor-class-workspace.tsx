@@ -54,13 +54,17 @@ import {
 } from "@/features/exams/assignment-builder-modal";
 import {
   BANK_DIFFICULTY_LEVELS,
+  buildLectureAttachmentTags,
   detectLectureLinkPlatform,
   filterClassQuestions,
   getClassQuestionStats,
+  getLectureAttachedWorkIds,
   isLectureMaterial,
+  stripLectureAttachmentTags,
   toClassQuestion,
   toLectureItem,
   toMaterialDisplayItem,
+  type AttachableClassWork,
   type ClassQuestion,
   type LectureItem,
   type MaterialDisplayItem,
@@ -194,6 +198,8 @@ export function InstructorClassWorkspace({
   const [learners, setLearners] = useState<DirectoryUser[]>([]);
   const [selectedExamId, setSelectedExamId] = useState("");
   const [assignments, setAssignments] = useState<AssignmentPreview[]>([]);
+  const [assignmentsLoading, setAssignmentsLoading] = useState(false);
+  const [assignmentsSettledClassId, setAssignmentsSettledClassId] = useState<string | null>(null);
   const [gradebook, setGradebook] = useState<GradebookRow[]>([]);
   const [gradebookAssessments, setGradebookAssessments] = useState<GradebookAssessmentColumn[]>([]);
   const [submissionsByAssignment, setSubmissionsByAssignment] = useState<Record<string, AssignmentSubmission[]>>({});
@@ -214,10 +220,53 @@ export function InstructorClassWorkspace({
   const [assignmentListDisplayMode, setAssignmentListDisplayMode] = useState<"list" | "grid">("list");
   const [assignmentSort, setAssignmentSort] = useState<"newest" | "oldest">("newest");
 
-  const examPage = useClassExamPage(item.id, session.roleCode, activeTab === "assignments", searchQuery, assignmentSort,
-    () => notify("Một số dữ liệu lớp học không tải được. Vui lòng thử lại.", "error"));
+  // Bài giảng được nạp từ danh sách học liệu của API, cùng nguồn với học viên.
+  const [lectures, setLectures] = useState<LectureItem[]>([]);
+  const [selectedLectureForPage, setSelectedLectureForPage] = useState<LectureItem | null>(null);
+  const [addLectureModalOpen, setAddLectureModalOpen] = useState(false);
+  const [editLectureModalOpen, setEditLectureModalOpen] = useState(false);
+
+  const selectedLectureHasAttachedWork = Boolean(
+    selectedLectureForPage &&
+      ((selectedLectureForPage.attachedWorkIds?.length ?? 0) > 0 ||
+        selectedLectureForPage.attachedExamId ||
+        selectedLectureForPage.attachedExamTitle),
+  );
+  const needsClassWorkData =
+    activeTab === "assignments" ||
+    addLectureModalOpen ||
+    editLectureModalOpen ||
+    selectedLectureHasAttachedWork;
+
+  const examPage = useClassExamPage(
+    item.id,
+    session.roleCode,
+    needsClassWorkData,
+    activeTab === "assignments" ? searchQuery : "",
+    assignmentSort,
+    () => notify("Một số dữ liệu lớp học không tải được. Vui lòng thử lại.", "error"),
+  );
   const visibleExams = examPage.rows.filter(exam => exam.classId === item.id);
   const setClassExams = examPage.setRows;
+  const attachableWorks = useMemo<AttachableClassWork[]>(() => {
+    const seen = new Set<string>();
+    const combined: AttachableClassWork[] = [];
+    for (const exam of visibleExams) {
+      if (seen.has(exam.id)) continue;
+      seen.add(exam.id);
+      combined.push({ id: exam.id, title: exam.title, kind: "EXAM" });
+    }
+    for (const assignment of assignments) {
+      if (seen.has(assignment.id)) continue;
+      seen.add(assignment.id);
+      combined.push({ id: assignment.id, title: assignment.title, kind: "ESSAY" });
+    }
+    return combined;
+  }, [visibleExams, assignments]);
+  const loadingAttachableWorks =
+    examPage.loading ||
+    assignmentsLoading ||
+    (needsClassWorkData && assignmentsSettledClassId !== item.id);
 
   // Bài tập được chọn ở Cột 3
   const [selectedAssignment, setSelectedAssignment] = useState<AssignmentPreview | null>(null);
@@ -250,17 +299,11 @@ export function InstructorClassWorkspace({
 
 
 
-  // Bài giảng được nạp từ danh sách học liệu của API, cùng nguồn với học viên.
-  const [lectures, setLectures] = useState<LectureItem[]>([]);
-
-  const [selectedLectureForPage, setSelectedLectureForPage] = useState<LectureItem | null>(null);
   const [lectureRightSidebarTab, setLectureRightSidebarTab] = useState<"playlist" | "ai">("playlist");
   const [selectedLectureId, setSelectedLectureId] = useState<string>("");
   const [selectedLectureFolder, setSelectedLectureFolder] = useState<string>("__ALL__");
 
   // Modal tạo & chỉnh sửa Bài giảng 2 vùng (Two-Pane Creator)
-  const [addLectureModalOpen, setAddLectureModalOpen] = useState(false);
-  const [editLectureModalOpen, setEditLectureModalOpen] = useState(false);
   const [editingLecture, setEditingLecture] = useState<LectureItem | null>(null);
   const [lectureMethod, setLectureMethod] = useState<"LINK" | "FILE">("FILE");
   const [lectureInputUrl, setLectureInputUrl] = useState("");
@@ -290,6 +333,7 @@ export function InstructorClassWorkspace({
     "PUBLISHED" | "HIDDEN"
   >("PUBLISHED");
   const [editLectureFormFolder, setEditLectureFormFolder] = useState("Bài giảng chung");
+  const [editLectureAttachedAssignments, setEditLectureAttachedAssignments] = useState<string[]>([]);
 
   // Modal tạo Bài tập mới
   const [addAssignmentModalOpen, setAddAssignmentModalOpen] = useState(false);
@@ -742,13 +786,14 @@ export function InstructorClassWorkspace({
     }
   }, [item.id, session.roleCode, notify]);
 
-  /** Tải danh sách bài tập tự luận kèm số bài đã nộp chỉ khi giảng viên mở tab Bài tập. */
+  /** Tải danh sách bài tập tự luận kèm số bài đã nộp khi cần cho tab Bài tập hoặc đính kèm bài giảng. */
   const loadAssignmentsSlice = useCallback(async (force = false) => {
     if (!force && assignmentsLoadedClassRef.current === item.id) return;
     const requestId = ++assignmentsRequestRef.current;
     assignmentsControllerRef.current?.abort();
     const controller = new AbortController();
     assignmentsControllerRef.current = controller;
+    setAssignmentsLoading(true);
     if (force) {
       loadedSubmissionKeysRef.current.clear();
       setSubmissionsRefreshToken((value) => value + 1);
@@ -766,6 +811,11 @@ export function InstructorClassWorkspace({
       if (!controller.signal.aborted) console.warn("Không tải được bài tập của lớp:", error);
       if (requestId === assignmentsRequestRef.current && !controller.signal.aborted) {
         notify("Một số dữ liệu lớp học không tải được. Vui lòng thử lại.", "error");
+      }
+    } finally {
+      if (requestId === assignmentsRequestRef.current && !controller.signal.aborted) {
+        setAssignmentsLoading(false);
+        setAssignmentsSettledClassId(item.id);
       }
     }
   }, [item.id, session.roleCode, notify, setSelectedAssignment]);
@@ -835,6 +885,7 @@ export function InstructorClassWorkspace({
     loadedSubmissionKeysRef.current.clear();
     setLearners([]);
     setAssignments([]);
+    setAssignmentsSettledClassId(null);
     setSelectedAssignment(null);
     setSubmissionsByAssignment({});
     setLectures([]);
@@ -856,15 +907,15 @@ export function InstructorClassWorkspace({
     };
   }, [activeTab, loadLearnersSlice]);
 
-  // Chỉ tải danh sách bài tập khi giảng viên mở tab Bài tập.
+  // Tải danh sách bài tập khi mở tab Bài tập, modal đính kèm hoặc xem bài giảng có bài tập đính kèm.
   useEffect(() => {
-    if (activeTab !== "assignments") return;
+    if (!needsClassWorkData) return;
     void loadAssignmentsSlice();
     return () => {
       assignmentsRequestRef.current += 1;
       assignmentsControllerRef.current?.abort();
     };
-  }, [activeTab, loadAssignmentsSlice]);
+  }, [needsClassWorkData, loadAssignmentsSlice]);
 
   // Chỉ tải danh sách học liệu/bài giảng khi mở tab Bài giảng hoặc Tài liệu.
   useEffect(() => {
@@ -1095,7 +1146,7 @@ export function InstructorClassWorkspace({
     try {
       const tags = [
         "LECTURE",
-        ...lectureAttachedAssignments.map((id) => `assignmentId:${id}`),
+        ...buildLectureAttachmentTags(lectureAttachedAssignments),
       ];
       let created: Material;
       if (lectureMethod === "LINK") {
@@ -1143,6 +1194,7 @@ export function InstructorClassWorkspace({
       setLectureFormVisibility("PUBLISHED");
       setLectureInputUrl("");
       setLectureFileObj(null);
+      setLectureAttachedAssignments([]);
     } catch (err) {
       console.error("Lỗi khi lưu bài giảng:", err);
       if (uploadedId) await loadClassData();
@@ -1500,13 +1552,21 @@ export function InstructorClassWorkspace({
     }
   };
 
-  // Mở modal sửa bài giảng với đầy đủ dữ liệu nguồn (Link hoặc File)
+  // Mở modal sửa bài giảng với đầy đủ dữ liệu nguồn (Link hoặc File) và danh sách bài tập đính kèm.
   const handleOpenEditLecture = (lec: LectureItem) => {
     setEditingLecture({ ...lec });
     setEditLectureFormTitle(lec.title);
     setEditLectureFormVisibility(lec.visibility || "PUBLISHED");
     setEditLectureFormFolder(lec.folder);
     setEditLectureFileObj(null);
+    const attachedIds = lec.tags?.length
+      ? getLectureAttachedWorkIds(lec.tags)
+      : lec.attachedWorkIds?.length
+        ? lec.attachedWorkIds
+        : lec.attachedExamId
+          ? [lec.attachedExamId]
+          : [];
+    setEditLectureAttachedAssignments(attachedIds);
 
     if (lec.sourceType === "LINK") {
       setEditLectureMethod("LINK");
@@ -1542,10 +1602,11 @@ export function InstructorClassWorkspace({
       return;
     }
     const targetFolder = editLectureFormFolder.trim() || "Bài giảng chung";
-    const tags = (editingLecture.tags ?? []).filter((tag) =>
+    const tags = stripLectureAttachmentTags(editingLecture.tags ?? []).filter((tag) =>
       !tag.startsWith("Mô tả: ") && !tag.startsWith("youtube:") && !tag.startsWith("lecture-url:"));
     if (!tags.some((tag) => /^(lecture|bài giảng)$/i.test(tag))) tags.push("LECTURE");
     if (editLectureMethod === "LINK") tags.push(`lecture-url:${nextUrl}`);
+    tags.push(...buildLectureAttachmentTags(editLectureAttachedAssignments));
     setLectureSaving(true);
     let versionUploaded = false;
     try {
@@ -2251,39 +2312,81 @@ export function InstructorClassWorkspace({
     }
   };
 
+  // Dùng chung hộp thoại chỉnh sửa bài giảng ở cả màn hình danh sách lẫn trang chi tiết bài giảng.
+  const editLectureModal = (
+    <EditLectureModal
+      open={editLectureModalOpen}
+      editingLecture={editingLecture}
+      editLectureMethod={editLectureMethod}
+      editLectureInputUrl={editLectureInputUrl}
+      editLectureUrlError={editLectureUrlError}
+      editLectureDetectedPlatform={editLectureDetectedPlatform}
+      editLectureFileObj={editLectureFileObj}
+      editLectureFormTitle={editLectureFormTitle}
+      editLectureFormFolder={editLectureFormFolder}
+      editLectureFormVisibility={editLectureFormVisibility}
+      lectureFolders={lectureFolders}
+      attachableWorks={attachableWorks}
+      loadingAttachableWorks={loadingAttachableWorks}
+      editLectureAttachedAssignments={editLectureAttachedAssignments}
+      onClose={() => {
+        setEditLectureModalOpen(false);
+        setEditingLecture(null);
+      }}
+      onSetEditLectureMethod={setEditLectureMethod}
+      onEditLinkChange={handleEditLectureLinkChange}
+      onEditFileSelect={handleEditLectureFileSelect}
+      onSetEditLectureFormTitle={setEditLectureFormTitle}
+      onSetEditLectureFormFolder={setEditLectureFormFolder}
+      onSetEditLectureFormVisibility={setEditLectureFormVisibility}
+      onSetEditLectureAttachedAssignments={setEditLectureAttachedAssignments}
+      onSaveEditLecture={() => void handleSaveEditLecture()}
+    />
+  );
+
   // =========================================================================
   // TRANG CHI TIẾT XEM BÀI GIẢNG (THEO ẢNH 2 CHUẨN CỦA HỌC SINH VÀ GIẢNG VIÊN)
   // =========================================================================
   if (selectedLectureForPage) {
     return (
-      <InstructorLectureDetailPage
-        item={item}
-        locale={locale}
-        canManageClassContent={canManageClassContent}
-        selectedLectureForPage={selectedLectureForPage}
-        lectures={lectures}
-        lectureFolders={lectureFolders}
-        selectedLectureFolder={selectedLectureFolder}
-        lectureRightSidebarTab={lectureRightSidebarTab}
-        assignments={assignments}
-        onBack={() => setSelectedLectureForPage(null)}
-        onSelectTab={handleSelectTab}
-        onNotify={notify}
-        onChangeRightSidebarTab={setLectureRightSidebarTab}
-        onSelectLectureFolder={setSelectedLectureFolder}
-        onSelectLecture={setSelectedLectureForPage}
-        onOpenEditLecture={handleOpenEditLecture}
-        onDeleteLecture={(id, title) => void handleDeleteLecture(id, title)}
-        onDownloadMaterial={(materialId) => void handleDownloadMaterial(materialId)}
-        onOpenFirstAssignment={() => {
-          setSelectedLectureForPage(null);
-          handleSelectTab("assignments");
-          if (assignments.length > 0) {
-            setSelectedAssignment(assignments[0]!);
-            setAssignmentViewMode("detail");
-          }
-        }}
-      />
+      <>
+        <InstructorLectureDetailPage
+          item={item}
+          locale={locale}
+          canManageClassContent={canManageClassContent}
+          selectedLectureForPage={selectedLectureForPage}
+          lectures={lectures}
+          lectureFolders={lectureFolders}
+          selectedLectureFolder={selectedLectureFolder}
+          lectureRightSidebarTab={lectureRightSidebarTab}
+          attachableWorks={attachableWorks}
+          loadingAttachedWorks={loadingAttachableWorks}
+          onBack={() => setSelectedLectureForPage(null)}
+          onSelectTab={handleSelectTab}
+          onNotify={notify}
+          onChangeRightSidebarTab={setLectureRightSidebarTab}
+          onSelectLectureFolder={setSelectedLectureFolder}
+          onSelectLecture={setSelectedLectureForPage}
+          onOpenEditLecture={handleOpenEditLecture}
+          onDeleteLecture={(id, title) => void handleDeleteLecture(id, title)}
+          onDownloadMaterial={(materialId) => void handleDownloadMaterial(materialId)}
+          onOpenAttachedWork={(work) => {
+            setSelectedLectureForPage(null);
+            handleSelectTab("assignments");
+            if (work.kind === "EXAM") {
+              setSelectedAssignment(null);
+              setSelectedExamId(work.id);
+              setAssignmentViewMode("detail");
+            } else {
+              const matched = assignments.find((entry) => entry.id === work.id) ?? null;
+              setSelectedExamId("");
+              setSelectedAssignment(matched);
+              setAssignmentViewMode("detail");
+            }
+          }}
+        />
+        {editLectureModal}
+      </>
     );
   }
 
@@ -2603,6 +2706,7 @@ export function InstructorClassWorkspace({
                 : (customLectureFolders[0] ?? "");
               setLectureFormFolder(defaultFolder);
               setLectureFormVisibility("PUBLISHED");
+              setLectureAttachedAssignments([]);
               setAddLectureModalOpen(true);
             }}
             onOpenNewFolder={() => setShowNewFolderModal(true)}
@@ -2723,7 +2827,8 @@ export function InstructorClassWorkspace({
         lectureFormVisibility={lectureFormVisibility}
         lectureFormFolder={lectureFormFolder}
         customLectureFolders={customLectureFolders}
-        assignments={assignments}
+        attachableWorks={attachableWorks}
+        loadingAttachableWorks={loadingAttachableWorks}
         lectureAttachedAssignments={lectureAttachedAssignments}
         onClose={() => setAddLectureModalOpen(false)}
         onSetLectureMethod={setLectureMethod}
@@ -2850,30 +2955,7 @@ export function InstructorClassWorkspace({
         onSaved={loadClassData}
       />
 
-      <EditLectureModal
-        open={editLectureModalOpen}
-        editingLecture={editingLecture}
-        editLectureMethod={editLectureMethod}
-        editLectureInputUrl={editLectureInputUrl}
-        editLectureUrlError={editLectureUrlError}
-        editLectureDetectedPlatform={editLectureDetectedPlatform}
-        editLectureFileObj={editLectureFileObj}
-        editLectureFormTitle={editLectureFormTitle}
-        editLectureFormFolder={editLectureFormFolder}
-        editLectureFormVisibility={editLectureFormVisibility}
-        lectureFolders={lectureFolders}
-        onClose={() => {
-          setEditLectureModalOpen(false);
-          setEditingLecture(null);
-        }}
-        onSetEditLectureMethod={setEditLectureMethod}
-        onEditLinkChange={handleEditLectureLinkChange}
-        onEditFileSelect={handleEditLectureFileSelect}
-        onSetEditLectureFormTitle={setEditLectureFormTitle}
-        onSetEditLectureFormFolder={setEditLectureFormFolder}
-        onSetEditLectureFormVisibility={setEditLectureFormVisibility}
-        onSaveEditLecture={() => void handleSaveEditLecture()}
-      />
+      {editLectureModal}
 
       <AddMaterialModal
         open={addMaterialModalOpen}
