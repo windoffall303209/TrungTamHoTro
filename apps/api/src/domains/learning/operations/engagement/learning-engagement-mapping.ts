@@ -1,6 +1,6 @@
 import { Prisma } from "../../../../generated/prisma/client.js";
 import { ForumPostWithRelations } from "../../core/learning.shared.js";
-import type { ForumPost, ForumTopic, ProgressIntervention } from "../../core/learning.types.js";
+import type { ForumPost, ForumTopic } from "../../core/learning.types.js";
 import type { LearningServiceContext } from "../../core/learning.context.js";
 
 /** Ánh xạ chủ đề diễn đàn và trạng thái điều phối. */
@@ -48,54 +48,4 @@ export function mapPost(
     deletedAt: row.deletedAt?.toISOString(),
     editCount: Array.isArray(row.editHistory) ? row.editHistory.length : 0,
   };
-}
-
-/** Ánh xạ biện pháp can thiệp tiến độ sang kiểu ngày ISO. */
-export function mapProgressIntervention(
-  serviceContext: LearningServiceContext,
-  row: Prisma.ProgressInterventionGetPayload<Record<string, never>>,
-): ProgressIntervention {
-  return {
-    id: row.id,
-    classId: row.classId,
-    learnerId: row.learnerId,
-    ownerId: row.ownerId,
-    createdById: row.createdById,
-    title: row.title,
-    notes: row.notes ?? undefined,
-    dueAt: row.dueAt.toISOString(),
-    status: row.status,
-    outcome: row.outcome ?? undefined,
-    cancellationReason: row.cancellationReason ?? undefined,
-    acceptedAt: row.acceptedAt?.toISOString(),
-    completedAt: row.completedAt?.toISOString(),
-    history: serviceContext.progressInterventionHistory(row.handoffHistory),
-    createdAt: row.createdAt.toISOString(),
-  };
-}
-
-/** Chuẩn hóa lịch sử bàn giao JSON trước khi đưa ra API hoặc ghi nối tiếp. */
-export function progressInterventionHistory(
-  value: Prisma.JsonValue,
-): ProgressIntervention["history"] {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((entry) => {
-    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return [];
-    const row = entry as Record<string, Prisma.JsonValue>;
-    return typeof row.fromOwnerId === "string" &&
-      typeof row.toOwnerId === "string" &&
-      typeof row.reason === "string" &&
-      typeof row.actorId === "string" &&
-      typeof row.createdAt === "string"
-      ? [
-          {
-            fromOwnerId: row.fromOwnerId,
-            toOwnerId: row.toOwnerId,
-            reason: row.reason,
-            actorId: row.actorId,
-            createdAt: row.createdAt,
-          },
-        ]
-      : [];
-  });
 }

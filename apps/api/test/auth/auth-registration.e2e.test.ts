@@ -175,23 +175,41 @@ describe("Xác minh email qua API", () => {
     const mfaLogin = await post("/auth/login", { username, password });
     expect(mfaLogin.headers.get("set-cookie")).toBeNull();
     const loginChallenge = (mfaLogin.body as Envelope<{ challengeToken: string }>).data.challengeToken;
-    // OTP email không còn thay được TOTP: chiếm hộp thư không đủ để vượt qua nhân tố thứ hai.
-    expect((await post("/auth/mfa/email/send", { challengeToken: loginChallenge })).status).toBe(404);
-    expect((await post("/auth/mfa/recovery", { challengeToken: loginChallenge, recoveryCode: "AAAAA-AAAAA" })).status).toBe(401);
+    // Khi quên cả 2FA lẫn mã khôi phục, có thể gửi mã OTP về email đã xác minh để đăng nhập.
+    const sentMfaEmail = await post("/auth/mfa/email/send", { challengeToken: loginChallenge });
+    expect(sentMfaEmail.status).toBe(200);
+    const mfaEmailData = (sentMfaEmail.body as Envelope<{ challengeId: string; email: string }>).data;
+    expect(mfaEmailData.challengeId).toMatch(/^[a-f0-9]{36}$/);
+    const mfaEmailCode = sentEmails.at(-1)?.text.match(/là:\s*(\d{6})/)?.[1];
+    expect(mfaEmailCode).toMatch(/^\d{6}$/);
+    expect((await post("/auth/mfa/email/verify", { challengeToken: loginChallenge, challengeId: mfaEmailData.challengeId, code: mfaEmailCode === "999999" ? "000000" : "999999" })).status).toBe(401);
+    const emailMfaLogin = await post("/auth/mfa/email/verify", { challengeToken: loginChallenge, challengeId: mfaEmailData.challengeId, code: mfaEmailCode });
+    expect(emailMfaLogin.status).toBe(200);
+    expect(emailMfaLogin.headers.get("set-cookie")).toContain("wind_edu_session=");
+    expect((await post("/auth/mfa/email/verify", { challengeToken: loginChallenge, challengeId: mfaEmailData.challengeId, code: mfaEmailCode })).status).toBe(400);
+
+    const recoveryLogin = await post("/auth/login", { username, password });
+    const recoveryChallenge = (recoveryLogin.body as Envelope<{ challengeToken: string }>).data.challengeToken;
+    expect((await post("/auth/mfa/recovery", { challengeToken: recoveryChallenge, recoveryCode: "AAAAA-AAAAA" })).status).toBe(401);
     const emailsBeforeRecovery = sentEmails.length;
-    const recovered = await post("/auth/mfa/recovery", { challengeToken: loginChallenge, recoveryCode: recoveryCodes[0]!.toLowerCase().replace("-", " ") });
+    const recovered = await post("/auth/mfa/recovery", { challengeToken: recoveryChallenge, recoveryCode: recoveryCodes[0]!.toLowerCase().replace("-", " ") });
     expect(recovered.status).toBe(200);
     expect(recovered.headers.get("set-cookie")).toContain("wind_edu_session=");
     expect(sentEmails.length).toBe(emailsBeforeRecovery + 1);
     expect(sentEmails.at(-1)?.to).toBe(correctedEmail);
-    expect((await post("/auth/mfa/recovery", { challengeToken: loginChallenge, recoveryCode: recoveryCodes[1] })).status).toBe(400);
+    expect((await post("/auth/mfa/recovery", { challengeToken: recoveryChallenge, recoveryCode: recoveryCodes[1] })).status).toBe(400);
     const reuseLogin = await post("/auth/login", { username, password });
     const reuseChallenge = (reuseLogin.body as Envelope<{ challengeToken: string }>).data.challengeToken;
     expect((await post("/auth/mfa/recovery", { challengeToken: reuseChallenge, recoveryCode: recoveryCodes[0] })).status).toBe(401);
     expect(await prisma.mfaRecoveryCode.count({ where: { user: { username }, usedAt: null } })).toBe(9);
 
-    // Thao tác nhạy cảm cần xác thực lại: thiếu mật khẩu hiện tại hoặc thiếu TOTP đều bị từ chối.
-    expect((await authenticatedRequest("POST", "/account/password/otp", cookie, loginData.csrfToken, { email: correctedEmail })).status).toBe(401);
+    // Thao tác nhạy cảm trên phiên đang đăng nhập: sai mật khẩu/TOTP trả 400 (không phải 401) để không làm đăng xuất phiên.
+    const wrongPasswordChange = await authenticatedRequest("PATCH", "/account/password", cookie, loginData.csrfToken, { currentPassword: "Wrong-E2E-2026!", newPassword: "Next-Password-2026!" });
+    expect(wrongPasswordChange.status).toBe(400);
+    expect((wrongPasswordChange.body as ErrorEnvelope).error.details?.code).toBe("STEP_UP_VERIFICATION_FAILED");
+    expect((await authenticatedRequest("POST", "/account/email/verify-password", cookie, loginData.csrfToken, { currentPassword: "Wrong-E2E-2026!" })).status).toBe(400);
+    expect((await authenticatedRequest("POST", "/account/email/verify-password", cookie, loginData.csrfToken, { currentPassword: password })).status).toBe(200);
+
     const takeoverEmail = `takeover-${suffix}@e2e.wind.local`;
     const emailOtp = await authenticatedRequest("POST", "/account/email/otp", cookie, loginData.csrfToken, { email: takeoverEmail, currentPassword: password });
     expect(emailOtp.status).toBe(200);
@@ -199,7 +217,8 @@ describe("Xác minh email qua API", () => {
     const emailOtpCode = sentEmails.at(-1)?.text.match(/là:\s*(\d{6})/)?.[1];
     expect(emailOtpCode).toMatch(/^\d{6}$/);
     const withoutTotp = await authenticatedRequest("PATCH", "/account/email", cookie, loginData.csrfToken, { challengeId: emailChallenge, email: takeoverEmail, code: emailOtpCode, currentPassword: password });
-    expect(withoutTotp.status).toBe(401);
+    expect(withoutTotp.status).toBe(400);
+    expect((withoutTotp.body as ErrorEnvelope).error.details?.code).toBe("STEP_UP_VERIFICATION_FAILED");
     expect((await prisma.user.findUniqueOrThrow({ where: { username } })).email).toBe(correctedEmail);
     const appLogin = await post("/auth/login", { username, password });
     const appChallenge = (appLogin.body as Envelope<{ challengeToken: string }>).data.challengeToken;
@@ -208,13 +227,24 @@ describe("Xác minh email qua API", () => {
     // Mô phỏng sang chu kỳ 30 giây kế tiếp bằng cách lùi bước đã dùng thay vì chờ thời gian thật.
     await prisma.user.update({ where: { username }, data: { mfaLastUsedStep: null } });
     expect((await post("/auth/mfa/verify", { challengeToken: appChallenge, code: generateTotp(secret) })).status).toBe(200);
-    expect((await authenticatedRequest("POST", "/account/mfa/disable-challenge", cookie, loginData.csrfToken, { password: "Wrong-E2E-2026!" })).status).toBe(401);
+    const wrongDisablePassword = await authenticatedRequest("POST", "/account/mfa/disable-challenge", cookie, loginData.csrfToken, { password: "Wrong-E2E-2026!" });
+    expect(wrongDisablePassword.status).toBe(400);
+    expect((wrongDisablePassword.body as ErrorEnvelope).error.details?.code).toBe("STEP_UP_VERIFICATION_FAILED");
 
     const challenge = await authenticatedRequest("POST", "/account/mfa/disable-challenge", cookie, loginData.csrfToken, { password });
     expect(challenge.status).toBe(201);
     const challengeToken = (challenge.body as Envelope<{ challengeToken: string }>).data.challengeToken;
-    await prisma.user.update({ where: { username }, data: { mfaLastUsedStep: null } });
-    const disabled = await authenticatedRequest("DELETE", "/account/mfa", cookie, loginData.csrfToken, { challengeToken, code: generateTotp(secret) });
+    const wrongDisableCode = await authenticatedRequest("DELETE", "/account/mfa", cookie, loginData.csrfToken, { challengeToken, code: "000000" });
+    expect(wrongDisableCode.status).toBe(400);
+    expect((wrongDisableCode.body as ErrorEnvelope).error.details?.code).toBe("STEP_UP_VERIFICATION_FAILED");
+
+    // Tắt MFA bằng mã OTP gửi về email khi quên cả 2FA lẫn mã khôi phục.
+    const disableEmailOtp = await authenticatedRequest("POST", "/account/mfa/disable/email-otp", cookie, loginData.csrfToken, { challengeToken });
+    expect(disableEmailOtp.status).toBe(200);
+    const disableOtpId = (disableEmailOtp.body as Envelope<{ challengeId: string }>).data.challengeId;
+    const disableOtpCode = sentEmails.at(-1)?.text.match(/là:\s*(\d{6})/)?.[1];
+    expect(disableOtpCode).toMatch(/^\d{6}$/);
+    const disabled = await authenticatedRequest("DELETE", "/account/mfa", cookie, loginData.csrfToken, { challengeToken, challengeId: disableOtpId, code: disableOtpCode });
     expect(disabled.status).toBe(200);
     expect((await prisma.user.findUniqueOrThrow({ where: { username } })).mfaEnabledAt).toBeNull();
   }, 30_000);

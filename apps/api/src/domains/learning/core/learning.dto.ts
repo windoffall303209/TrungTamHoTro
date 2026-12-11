@@ -30,60 +30,6 @@ export class ClassFolderDto {
   @IsString() @MinLength(1) @MaxLength(255) name!: string;
 }
 
-export class MaterialAiContextDto {
-  @IsOptional() @IsString() @MinLength(2) @MaxLength(1000) query?: string;
-}
-
-/** Câu hỏi và ngôn ngữ trả lời; nguồn chỉ được server lấy từ materialId đã kiểm tra quyền. */
-export class MaterialAiQuestionDto {
-  @IsString() @MinLength(2) @MaxLength(2000) question!: string;
-  @IsOptional() @IsIn(["VI", "EN", "BILINGUAL"]) language: "VI" | "EN" | "BILINGUAL" = "VI";
-}
-
-/** Chỉ yêu cầu đọc trạng thái mới được chọn phiên bản nguồn trong lịch sử. */
-export class MaterialAiQuestionStatusDto extends MaterialAiQuestionDto {
-  @IsOptional() @IsInt() @Min(1) @Max(2147483647) version?: number;
-}
-
-/** Lịch sử chọn phiên bản nguồn cụ thể; định danh chủ sở hữu luôn lấy từ phiên đăng nhập. */
-export class MaterialAiHistoryQueryDto {
-  @Transform(({ value }: { value: unknown }) => typeof value === "string" && /^[1-9]\d*$/.test(value) ? Number(value) : value)
-  @IsInt() @Min(1) @Max(2147483647) version!: number;
-  @IsOptional() @IsString() @Matches(/^[a-f0-9]{64}$/) cursor?: string;
-}
-
-/** Bộ ôn tập chỉ nhận phạm vi trang, số thẻ và ngôn ngữ; nguồn và model do máy chủ quản lý. */
-export class MaterialStudyGuideDto {
-  @IsInt() @Min(1) @Max(20) cardCount = 5;
-  @IsIn(["VI", "EN", "BILINGUAL"]) language: "VI" | "EN" | "BILINGUAL" = "VI";
-  @IsOptional() @IsInt() @Min(1) @Max(200) fromPage?: number;
-  @IsOptional() @IsInt() @Min(1) @Max(200) toPage?: number;
-}
-
-/** Cursor chỉ định vị một bản nháp trong lịch sử của chính người gọi. */
-export class StudyDraftListQueryDto {
-  @IsOptional() @IsString() @MinLength(1) @MaxLength(191) cursor?: string;
-}
-
-/** Xác nhận duyệt toàn bộ nội dung và khóa hai revision khi phát hành. */
-export class PublishStudyDraftDto {
-  @IsInt() @Min(0) @Max(2147483646) expectedRevision!: number;
-  @IsInt() @Min(0) @Max(2147483646) expectedPublicationRevision!: number;
-  @IsBoolean() confirmReview!: boolean;
-}
-
-/** Revision trạng thái để thu hồi mà không đè lên lần phát hành mới. */
-export class UnpublishStudyDraftDto {
-  @IsInt() @Min(0) @Max(2147483646) expectedPublicationRevision!: number;
-}
-
-/** Kiểm tra cấu trúc ngoài; nội dung, nguồn và quy tắc liên trường được service xác thực thống nhất. */
-export class EditStudyDraftDto {
-  @IsInt() @Min(0) @Max(2147483646) expectedRevision!: number;
-  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(8) summary!: Array<{ text: string; citationIds: string[] }>;
-  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(20) flashcards!: Array<{ front: string; back: string; citationIds: string[] }>;
-}
-
 /** Nội dung và đáp án sửa trong một đề nháp cụ thể. */
 export class EditExamQuestionDto {
   @IsString() @MinLength(5) @MaxLength(20000) content!: string;
@@ -596,40 +542,6 @@ export class CompleteRecordingDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(3650) retentionDays =
     90;
   @IsOptional() @IsString() @MinLength(5) @MaxLength(500) errorMessage?: string;
-}
-
-/** Bộ ngưỡng lọc dùng khi tổng hợp tiến độ lớp và phát hiện học viên cần hỗ trợ. */
-export class ProgressQueryDto {
-  @IsOptional() @IsDateString() from?: string;
-  @IsOptional() @IsDateString() to?: string;
-  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) scoreBelow = 50;
-  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) completionBelow =
-    60;
-}
-
-export class CreateProgressInterventionDto {
-  @IsString() @IsNotEmpty() learnerId!: string;
-  @IsString() @IsNotEmpty() assigneeId!: string;
-  @IsString() @MinLength(3) @MaxLength(255) title!: string;
-  @IsOptional() @IsString() @MaxLength(2000) notes?: string;
-  @IsDateString() dueAt!: string;
-}
-
-export class UpdateProgressInterventionDto {
-  @IsIn(["IN_PROGRESS", "DONE", "CANCELLED"]) status!:
-    | "IN_PROGRESS"
-    | "DONE"
-    | "CANCELLED";
-  @IsOptional() @IsString() @MinLength(5) @MaxLength(2000) outcome?: string;
-  @IsOptional()
-  @IsString()
-  @MaxLength(1000)
-  cancellationReason?: string;
-}
-
-export class TransferProgressInterventionDto {
-  @IsString() @IsNotEmpty() assigneeId!: string;
-  @IsOptional() @IsString() @MaxLength(1000) reason?: string;
 }
 
 /** Nội dung phiếu hỗ trợ và mức ưu tiên do người dùng gửi. */

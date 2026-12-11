@@ -1,15 +1,7 @@
 "use client";
 import { AccessDenied } from "@/shared/auth/access-denied";
 import { AiAdminWorkspace } from "@/roles/admin/ai-admin-workspace";
-import {
-  AiModelGlyph,
-  AiModelIdentityBadge,
-  AiProviderGlyph,
-  resolveAiModelVisual,
-  resolveAiProviderVisual,
-} from "./ai-model-icons";
 import { PageHeader } from "@/shared/ui/page-header";
-import { SearchableSelect } from "@/shared/ui/searchable-select";
 import { Button, Field, inputClass, Modal, StatusBadge } from "@/shared/ui/ui";
 import { activeLocale } from "@/i18n/runtime";
 import {
@@ -19,7 +11,6 @@ import {
   CloudCog,
   DatabaseBackup,
   HardDrive,
-  RefreshCw,
   Save,
   ShieldCheck,
 } from "lucide-react";
@@ -41,16 +32,6 @@ export default function SettingsScreen() {
     storage,
     aiProviders,
     modelCatalog,
-    editingAi,
-    setEditingAi,
-    aiEditorOpen,
-    setAiEditorOpen,
-    aiForm,
-    setAiForm,
-    discoveredModels,
-    modelMode,
-    setModelMode,
-    loadingModels,
     saving,
     configuring,
     setConfiguring,
@@ -65,9 +46,6 @@ export default function SettingsScreen() {
     backup,
     saveLearnerEmailNotifications,
     saveAiTutorQuota,
-    loadProviderModels,
-    availableModelOptions,
-    saveAiProvider,
     testAiProvider,
     removeAiProvider,
     reload,
@@ -659,225 +637,6 @@ export default function SettingsScreen() {
             />
           </Field>
           <Button type="submit">Lưu cấu hình</Button>
-        </form>
-      </Modal>
-      <Modal
-        open={aiEditorOpen}
-        onClose={() => {
-          if (!saving) {
-            setAiEditorOpen(false);
-            setEditingAi(null);
-          }
-        }}
-        title={
-          editingAi
-            ? `Cấu hình ${editingAi.name}`
-            : "Thêm nhà cung cấp tùy chỉnh"
-        }
-        description="Tải danh sách từ tài khoản provider để biết API key hiện tại nhìn thấy model nào. Bạn vẫn có thể nhập model thủ công."
-      >
-        <form
-          className="space-y-4"
-          onSubmit={(event) => void saveAiProvider(event)}
-        >
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/40 px-3.5 py-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <AiProviderGlyph provider={aiForm.provider} size="md" />
-              <div className="min-w-0">
-                <p className="truncate text-sm font-bold text-slate-900 dark:text-slate-100">
-                  {editingAi?.name || resolveAiProviderVisual(aiForm.provider).shortLabel}
-                </p>
-                <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                  {resolveAiProviderVisual(aiForm.provider).protocolLabel}
-                </p>
-              </div>
-            </div>
-            {editingAi ? <StatusBadge status={editingAi.healthStatus} /> : null}
-          </div>
-          {aiForm.provider === "CUSTOM" ? (
-            <Field label="Tên hiển thị">
-              <input
-                className={inputClass}
-                maxLength={100}
-                onChange={(event) =>
-                  setAiForm({ ...aiForm, name: event.target.value })
-                }
-                required
-                value={aiForm.name}
-              />
-            </Field>
-          ) : null}
-          <Field label="Model mặc định">
-            <div className="space-y-2.5">
-              {modelMode === "catalog" && availableModelOptions.length ? (
-                <SearchableSelect
-                  aria-label={`Tìm model ${aiForm.provider}`}
-                  emptyMessage="Không tìm thấy model phù hợp. Chuyển sang nhập thủ công để dùng model khác."
-                  onChange={(model) => setAiForm({ ...aiForm, model })}
-                  options={availableModelOptions.map((model) => {
-                    const modelMeta = resolveAiModelVisual(
-                      model.value,
-                      aiForm.provider,
-                    );
-                    return {
-                      ...model,
-                      badge: modelMeta.tierBadge,
-                      description: model.description || modelMeta.capabilityLabel,
-                      keywords: `${model.value} ${model.label} ${modelMeta.familyLabel}`,
-                      icon: (
-                        <AiModelGlyph
-                          model={model.value}
-                          provider={aiForm.provider}
-                          size="xs"
-                        />
-                      ),
-                    };
-                  })}
-                  placeholder="Gõ tên model để tìm trong danh sách…"
-                  value={aiForm.model}
-                />
-              ) : (
-                <div className="space-y-2">
-                  <input
-                    aria-label={`Nhập model ${aiForm.provider}`}
-                    className={inputClass}
-                    maxLength={200}
-                    onChange={(event) =>
-                      setAiForm({ ...aiForm, model: event.target.value })
-                    }
-                    placeholder="org/model-name"
-                    required
-                    value={aiForm.model}
-                  />
-                  {aiForm.model.trim() ? (
-                    <AiModelIdentityBadge
-                      model={aiForm.model}
-                      provider={aiForm.provider}
-                    />
-                  ) : null}
-                </div>
-              )}
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <span className="max-w-xl text-xs leading-5 text-[var(--ink-muted)]">
-                  {discoveredModels.length
-                    ? `${discoveredModels.length} model từ tài khoản provider. Danh sách phản ánh quyền của API key hiện tại, không bảo đảm mọi model hỗ trợ tác vụ này.`
-                    : aiForm.provider === "CUSTOM"
-                      ? "Nhập thủ công hoặc lưu provider rồi tải danh sách từ endpoint /models."
-                      : "Đây là danh sách gợi ý tích hợp, chưa xác nhận model khả dụng cho API key hiện tại."}
-                </span>
-                <div className="flex flex-wrap gap-2">
-                  {availableModelOptions.length || modelMode === "manual" ? (
-                    <Button
-                      onClick={() =>
-                        setModelMode((mode) =>
-                          mode === "catalog" ? "manual" : "catalog",
-                        )
-                      }
-                      type="button"
-                      variant="ghost"
-                    >
-                      {modelMode === "catalog"
-                        ? "Nhập thủ công"
-                        : "Chọn từ danh sách"}
-                    </Button>
-                  ) : null}
-                  <Button
-                    disabled={!editingAi?.hasApiKey}
-                    loading={loadingModels}
-                    onClick={() => void loadProviderModels()}
-                    type="button"
-                    variant="secondary"
-                  >
-                    <RefreshCw size={15} />
-                    {discoveredModels.length
-                      ? "Tải lại model"
-                      : "Tải model từ tài khoản"}
-                  </Button>
-                </div>
-              </div>
-              {!editingAi?.hasApiKey ? (
-                <p className="text-xs leading-5 text-[var(--ink-muted)]">
-                  Lưu cấu hình cùng API key trước để tải danh sách model thực
-                  tế.
-                </p>
-              ) : null}
-            </div>
-          </Field>
-          {aiForm.provider === "CUSTOM" ? (
-            <Field label="Endpoint Chat Completions">
-              <input
-                className={inputClass}
-                onChange={(event) =>
-                  setAiForm({ ...aiForm, baseUrl: event.target.value })
-                }
-                placeholder="https://ai.example.com/v1/chat/completions"
-                required
-                type="url"
-                value={aiForm.baseUrl}
-              />
-            </Field>
-          ) : null}
-          <Field
-            label={
-              editingAi?.hasApiKey
-                ? "API key mới (để trống nếu giữ nguyên)"
-                : "API key"
-            }
-          >
-            <input
-              autoComplete="new-password"
-              className={inputClass}
-              minLength={8}
-              onChange={(event) =>
-                setAiForm({ ...aiForm, apiKey: event.target.value })
-              }
-              placeholder={
-                editingAi?.hasApiKey
-                  ? editingAi.maskedApiKey
-                  : "Nhập khóa bí mật"
-              }
-              required={!editingAi?.hasApiKey}
-              type="password"
-              value={aiForm.apiKey}
-            />
-          </Field>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <label className="flex min-h-10 items-center gap-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 px-3 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300">
-              <input
-                checked={aiForm.enabled}
-                className="size-4 accent-sky-600"
-                onChange={(event) =>
-                  setAiForm({ ...aiForm, enabled: event.target.checked })
-                }
-                type="checkbox"
-              />
-              Bật cấu hình này
-            </label>
-            <label className="flex min-h-10 items-center gap-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 px-3 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300">
-              <input
-                checked={aiForm.isDefault}
-                className="size-4 accent-sky-600"
-                onChange={(event) =>
-                  setAiForm({ ...aiForm, isDefault: event.target.checked })
-                }
-                type="checkbox"
-              />
-              Dùng mặc định khi quét
-            </label>
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button
-              onClick={() => setAiEditorOpen(false)}
-              type="button"
-              variant="secondary"
-            >
-              Hủy
-            </Button>
-            <Button loading={saving} type="submit">
-              <Save size={16} />
-              Lưu cấu hình
-            </Button>
-          </div>
         </form>
       </Modal>
     </div>

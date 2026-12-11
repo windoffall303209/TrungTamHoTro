@@ -23,7 +23,8 @@ import { SystemService } from "../../src/domains/system/core/system.service.js";
 
 interface SimulatedAnswerRow {
   id: string;
-  ownerId: string;
+  ownerId: string | null;
+  isSharedPreset: boolean;
   entryKind: string;
   materialId: string | null;
   sourceVersion: number | null;
@@ -136,14 +137,15 @@ function createMaterialAiPrismaHarness(): {
           .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
         return Promise.resolve(structuredClone(matched));
       },
-      create: ({ data }: { data: Partial<SimulatedAnswerRow> & { id: string; ownerId: string } }) => {
+      create: ({ data }: { data: Partial<SimulatedAnswerRow> & { id: string; ownerId?: string | null } }) => {
         if (answerRows.has(data.id)) {
           return Promise.reject(Object.assign(new Error("Duplicate answer"), { code: "P2002" }));
         }
         seq += 1;
         const created: SimulatedAnswerRow = {
           id: data.id,
-          ownerId: data.ownerId,
+          ownerId: data.ownerId ?? null,
+          isSharedPreset: Boolean(data.isSharedPreset),
           entryKind: data.entryKind ?? "DIRECT_ANSWER",
           materialId: data.materialId ?? null,
           sourceVersion: data.sourceVersion ?? null,
@@ -352,7 +354,7 @@ describe("AiMaterialTutorService - Hỏi đáp tài liệu đa lượt trên b�
 
     // Kiểm tra dữ liệu thực lưu trong ai_document_answers: có đúng 2 bản ghi PRESET_CACHE dùng chung.
     const sharedPresetRows = [...answerRows.values()].filter(
-      (row) => row.ownerId === SHARED_MATERIAL_PRESET_OWNER && row.entryKind === "PRESET_CACHE",
+      (row) => row.ownerId === SHARED_MATERIAL_PRESET_OWNER && row.isSharedPreset === true && row.entryKind === "PRESET_CACHE",
     );
     expect(sharedPresetRows).toHaveLength(2);
     expect(sharedPresetRows[1]?.parentAnswerId).toBe(sharedPresetRows[0]?.id);

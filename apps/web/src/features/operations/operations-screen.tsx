@@ -20,6 +20,7 @@ import {
   OperationsNavigation,
   type OperationsView,
 } from "@/roles/manager/operations-navigation";
+import { AiGradingOperations } from "@/roles/admin/ai-grading-operations";
 
 /** Lắp ghép màn hình vận hành từ trạng thái, hành động và các thành phần nghiệp vụ. */
 export default function OperationsScreen() {
@@ -55,7 +56,7 @@ export default function OperationsScreen() {
     <div className="w-full space-y-4">
       <PageHeader
         title="Vận hành và tuân thủ"
-        description="Xem nhật ký hoạt động, sao lưu, khôi phục và xuất dữ liệu."
+        description="Xem nhật ký hoạt động, sao lưu, khôi phục, xuất dữ liệu và đối soát tác vụ AI."
       />
       <OperationsNavigation value={view} onChange={setView} />
       <RequestError
@@ -348,6 +349,9 @@ export default function OperationsScreen() {
               </div>
             ))}
           </div>
+        </section>
+        <section hidden={view !== "ai"} aria-label="Bảng đối soát và mở khóa tác vụ AI">
+          <AiGradingOperations />
         </section>
       </div>
       <Modal

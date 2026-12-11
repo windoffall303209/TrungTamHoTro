@@ -8,14 +8,14 @@ import type { Observable } from "rxjs";
 import { defer, finalize } from "rxjs";
 import { DatabaseEventsService, type SnapshotStreamEvent } from "../../../database/database-events.service.js";
 import { MetricsService } from "../../../observability/metrics.service.js";
-import type { AuthenticatedSession } from "../../../auth/auth.service.js";
+import { AuthService, type AuthenticatedSession } from "../../../auth/auth.service.js";
 import { CurrentSession } from "../../../auth/current-session.decorator.js";
 import { RequireAuthentication, RequirePermissions } from "../../../auth/require-permissions.decorator.js";
 import { fileContentDisposition, normalizeMultipartFileName } from "../../../infrastructure/file-transfer.js";
-import { AttachRecordingDto, CancelSessionDto, CompleteRecordingDto, CreatePostDto, CreateSessionDto, CreateTicketCommentDto, CreateTicketDto, CreateProgressInterventionDto, CreateTopicDto, ModerateTopicDto, ProgressQueryDto, TransferProgressInterventionDto, TransitionSessionDto, UpdatePostDto, UpdateProgressInterventionDto, UpdateSessionDto, UpdateTicketDto } from "../core/learning.dto.js";
+import { AttachRecordingDto, CancelSessionDto, CompleteRecordingDto, CreatePostDto, CreateSessionDto, CreateTicketCommentDto, CreateTicketDto, CreateTopicDto, ModerateTopicDto, TransitionSessionDto, UpdatePostDto, UpdateSessionDto, UpdateTicketDto } from "../core/learning.dto.js";
 import type { ForumPostPageResult } from "../operations/forum/learning-forum.js";
 import { EngagementSupportService } from "./engagement-support.service.js";
-import type { ClassProgressReport, ForumPost, ForumTopic, LearningNotification, LiveSession, ProgressIntervention, SupportAttachment, SupportTicket, TicketComment } from "../core/learning.types.js";
+import type { ForumPost, ForumTopic, LearningNotification, LiveSession, SupportAttachment, SupportTicket, TicketComment } from "../core/learning.types.js";
 import { isInlineSafeMime, USER_FILE_CSP } from "../../../infrastructure/file-signature.js";
 
 @ApiTags("Forum, Live Class & Support")
@@ -26,6 +26,7 @@ export class EngagementController {
     private readonly learning: EngagementSupportService,
     @Optional() private readonly databaseEvents?: DatabaseEventsService,
     @Optional() private readonly metrics?: MetricsService,
+    @Optional() private readonly auth?: AuthService,
   ) {}
 
   @Get("forum/topics") @RequirePermissions("forum:view")
@@ -103,9 +104,9 @@ export class EngagementController {
     const events = this.databaseEvents;
     return defer(() => {
       const release = this.metrics?.trackSseConnection("notifications");
-      return events
-        .watchSnapshot("notification", session.user.id, () => this.learning.listNotifications(session.user.id))
-        .pipe(finalize(() => release?.()));
+      const stream$ = events.watchSnapshot("notification", session.user.id, () => this.learning.listNotifications(session.user.id));
+      const guarded$ = this.auth ? this.auth.guardSseStream(session, stream$) : stream$;
+      return guarded$.pipe(finalize(() => release?.()));
     });
   }
 
@@ -299,24 +300,4 @@ export class EngagementController {
   addTicketComment(@Param("ticketId") ticketId: string, @Body() input: CreateTicketCommentDto, @CurrentSession() session: AuthenticatedSession): Promise<TicketComment> {
     return this.learning.addTicketComment(ticketId, input.body, session.roleCode, session.user.id);
   }
-
-  @Get("manager/classes/:classId/progress") @RequirePermissions("report:view")
-  /** Tính tiến độ lớp và phân nhóm rủi ro theo các ngưỡng query, ràng buộc lớp phụ trách nếu là giảng viên. */
-  getClassProgress(@Param("classId") classId: string, @Query() input: ProgressQueryDto, @CurrentSession() session: AuthenticatedSession): Promise<ClassProgressReport> { return this.learning.getClassProgress(classId, input, session.user.id, session.roleCode); }
-
-  @Post("manager/classes/:classId/progress/interventions") @RequirePermissions("report:view")
-  /** Tạo biện pháp hỗ trợ cho học viên được phát hiện cần can thiệp. */
-  createProgressIntervention(@Param("classId") classId: string, @Body() input: CreateProgressInterventionDto, @CurrentSession() session: AuthenticatedSession): Promise<ProgressIntervention> { return this.learning.createProgressIntervention(classId, input, session.user.id, session.roleCode); }
-
-  @Get("progress/interventions/mine") @RequirePermissions("report:view")
-  /** Liệt kê các hành động hỗ trợ mà người dùng hiện tại đang chịu trách nhiệm. */
-  listMyProgressInterventions(@CurrentSession() session: AuthenticatedSession): Promise<ProgressIntervention[]> { return this.learning.listMyProgressInterventions(session.user.id); }
-
-  @Patch("manager/progress/interventions/:interventionId") @RequirePermissions("report:view")
-  /** Chuyển trạng thái biện pháp can thiệp và ghi người cập nhật. */
-  updateProgressIntervention(@Param("interventionId") interventionId: string, @Body() input: UpdateProgressInterventionDto, @CurrentSession() session: AuthenticatedSession): Promise<ProgressIntervention> { return this.learning.updateProgressIntervention(interventionId, input, session.user.id, session.roleCode); }
-
-  @Patch("manager/progress/interventions/:interventionId/transfer") @RequirePermissions("report:view")
-  /** Bàn giao hành động hỗ trợ đang mở cho giảng viên khác trong cùng lớp. */
-  transferProgressIntervention(@Param("interventionId") interventionId: string, @Body() input: TransferProgressInterventionDto, @CurrentSession() session: AuthenticatedSession): Promise<ProgressIntervention> { return this.learning.transferProgressIntervention(interventionId, input.assigneeId, input.reason, session.user.id, session.roleCode); }
 }

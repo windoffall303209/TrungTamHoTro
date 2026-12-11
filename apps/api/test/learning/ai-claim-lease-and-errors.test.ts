@@ -7,7 +7,6 @@ import { AiDocumentAnswerStore, type SavedDocumentAnswer } from "../../src/domai
 import { AiDocumentExtractionStore } from "../../src/domains/learning/ai/ai-document-extraction-store.js";
 import { AiGenerationRequestService } from "../../src/domains/learning/ai/ai-generation-request.service.js";
 import type { SavedGradingSuggestion } from "../../src/domains/learning/ai/ai-grading-store.service.js";
-import { AiStudyDraftService, type SavedStudyGuide } from "../../src/domains/learning/ai/ai-study-draft.service.js";
 import type { AiGeneratedExamResult } from "../../src/domains/learning/core/learning.types.js";
 import {
   canReopenAiClaimAfterFailure,
@@ -25,22 +24,6 @@ const encryptionSecret = "test-d02-encryption-secret-at-least-32-chars";
 const providerConfig = {
   get: (key: string): string | undefined => (key === "AUTH_ENCRYPTION_SECRET" ? encryptionSecret : undefined),
 } as unknown as ConfigService<Environment, true>;
-
-const studyIdentity = {
-  ownerId: "teacher-1",
-  materialId: "mat-1",
-  sourceVersion: 1,
-  options: { cardCount: 1, language: "VI" as const },
-};
-
-const studyResult: SavedStudyGuide = {
-  insufficientContext: true,
-  summary: [],
-  flashcards: [],
-  version: 1,
-  warning: "Review source",
-  coverage: { totalChunks: 1, selectedChunks: 1, selectedPages: [1], partial: false, fromPage: null, toPage: null },
-};
 
 const gradingIdentity = {
   ownerId: "teacher-1",
@@ -79,49 +62,6 @@ const answerResult: SavedDocumentAnswer = {
 
 const examPrepared = { courseId: "course-1", generated: { model: "mock-model" } as GeneratedExamDraft };
 const examResult = { exam: { id: "exam-1" } } as AiGeneratedExamResult;
-
-/** Tạo kho in-memory hỗ trợ lọc leaseToken và leaseExpiresAt.lte cho kiểm thử đơn vị bộ ôn tập. */
-function createStudyStoreWithClock(now: () => Date, leaseMs = 5_000): {
-  service: AiStudyDraftService;
-  rows: Map<string, Record<string, unknown>>;
-} {
-  const rows = new Map<string, Record<string, unknown>>();
-  /** Kiểm tra điều kiện đối chiếu cột đơn giản và mốc hết hạn lease. */
-  const matches = (row: Record<string, unknown>, where: Record<string, unknown>): boolean =>
-    Object.entries(where).every(([key, value]) => {
-      const actual = row[key];
-      if (value && typeof value === "object" && "lte" in value) {
-        const limit = (value as { lte: Date }).lte;
-        return actual instanceof Date && actual.getTime() <= limit.getTime();
-      }
-      return actual === value;
-    });
-  const prisma = {
-    isStartupConnectionEnabled: (): boolean => true,
-    aiStudyDraft: {
-      create: ({ data }: { data: Record<string, unknown> }): Promise<void> => {
-        if (rows.has(String(data.fingerprint))) {
-          return Promise.reject(Object.assign(new Error("Duplicate"), { code: "P2002" }));
-        }
-        rows.set(String(data.fingerprint), structuredClone({ ...data, state: "GENERATING", result: null, editedResult: null, publishedAt: null }));
-        return Promise.resolve();
-      },
-      findUnique: ({ where }: { where: { fingerprint: string } }): Promise<Record<string, unknown> | null> =>
-        Promise.resolve(structuredClone(rows.get(where.fingerprint) ?? null)),
-      updateMany: ({ where, data }: { where: Record<string, unknown>; data: Record<string, unknown> }): Promise<{ count: number }> => {
-        let count = 0;
-        for (const row of rows.values()) {
-          if (matches(row, where)) {
-            Object.assign(row, structuredClone(data));
-            count += 1;
-          }
-        }
-        return Promise.resolve({ count });
-      },
-    },
-  };
-  return { service: new AiStudyDraftService(prisma as unknown as PrismaService, { leaseMs, now }), rows };
-}
 
 /** Tạo kho hai bảng ai_generation_requests và ai_generation_bindings dùng chung cho kiểm thử lease sinh đề AI. */
 function createExamRequestDb(): {
@@ -251,56 +191,8 @@ describe("Phân loại lỗi AI và chính sách lease (D02)", () => {
     expect(classifyAiFailure(networkError)).toBe("REQUIRES_RECONCILIATION");
   });
 
-  it("chuyển lease hết hạn sang UNCERTAIN và chặn zombie worker ghi đè ở kho bộ ôn tập", async () => {
-    let clock = new Date("2026-11-25T10:00:00.000Z");
-    const { service, rows } = createStudyStoreWithClock(() => clock, 5_000);
-    let finishZombie!: (value: SavedStudyGuide) => void;
-    let entered!: () => void;
-    const started = new Promise<void>((resolve) => {
-      entered = resolve;
-    });
-    const zombieCall = vi.fn(() => {
-      entered();
-      return new Promise<SavedStudyGuide>((resolve) => {
-        finishZombie = resolve;
-      });
-    });
-
-    const first = service.generate(studyIdentity, zombieCall);
-    await started;
-
-    // Lease còn hạn: worker khác bị chặn 409 và trạng thái vẫn là GENERATING.
-    clock = new Date("2026-11-25T10:00:04.000Z");
-    await expect(service.generate(studyIdentity, zombieCall)).rejects.toMatchObject({ status: 409 });
-    expect([...rows.values()][0]?.state).toBe("GENERATING");
-
-    // Sau khi hết lease (mô phỏng crash/restart): chuyển UNCERTAIN và tuyệt đối không gọi lại provider.
-    clock = new Date("2026-11-25T10:00:05.000Z");
-    await expect(service.generate(studyIdentity, zombieCall)).rejects.toMatchObject({ status: 409 });
-    expect([...rows.values()][0]?.state).toBe("UNCERTAIN");
-    expect([...rows.values()][0]?.leaseToken).toBeNull();
-    expect(zombieCall).toHaveBeenCalledTimes(1);
-
-    // Zombie worker trả kết quả muộn phải bị fencing token từ chối, không ghi đè thành READY.
-    finishZombie(studyResult);
-    await expect(first).rejects.toMatchObject({ status: 409 });
-    expect([...rows.values()][0]?.state).toBe("UNCERTAIN");
-  });
-
   it("chỉ mở lại claim khi gặp lỗi PROVIDER_REJECTED_UNBILLED và khóa UNCERTAIN khi lỗi mơ hồ", async () => {
-    const clock = new Date("2026-11-25T10:00:00.000Z");
-    const { service } = createStudyStoreWithClock(() => clock, 5_000);
-
     const rateLimitError = markAiFailure(new HttpException("429 quota", 429), "PROVIDER_REJECTED_UNBILLED");
-    const call = vi.fn().mockRejectedValueOnce(rateLimitError).mockResolvedValueOnce(studyResult);
-
-    await expect(service.generate(studyIdentity, call)).rejects.toMatchObject({ status: 429 });
-    expect((await service.find(studyIdentity))?.state).toBe("RETRY_AUTHORIZED");
-    expect(call).toHaveBeenCalledTimes(1);
-
-    // Người dùng chủ động gọi lại sau khi hết rate limit -> được phép chạy đúng một lần.
-    await expect(service.generate(studyIdentity, call)).resolves.toMatchObject(studyResult);
-    expect(call).toHaveBeenCalledTimes(2);
 
     // Ở kho chấm bài: lỗi 429 mở RETRY_AUTHORIZED, lỗi 503 chuyển UNCERTAIN và lease hết hạn chuyển UNCERTAIN.
     let gradingClock = new Date("2026-11-25T10:00:00.000Z");

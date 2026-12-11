@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { apiFileName } from "@/lib/api-client";
 import {
   localDateTimeToIso,
-  normalizeDisplayFileName,
   parseLocalDateTimeInput,
   toLocalDateTimeInput,
 } from "@/lib/date-time";
@@ -45,7 +44,6 @@ describe("datetime-local UTC+7 roundtrip và tên tệp Unicode NFC (D05)", () =
     const nfc = "Bài tập Toán 11 (đề 1)!.pdf";
     const nfd = nfc.normalize("NFD");
     expect(nfd).not.toBe(nfc);
-    expect(normalizeDisplayFileName(nfd)).toBe(nfc);
 
     const encodedNfd = encodeURIComponent(nfd);
     const header = `attachment; filename="Bai tap Toan 11.pdf"; filename*=UTF-8''${encodedNfd}`;

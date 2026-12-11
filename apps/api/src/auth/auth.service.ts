@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Injectable, Logger, NotFoundException, Optional, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
+import { Observable, Subject } from "rxjs";
 import { PrismaService } from "../database/prisma.service.js";
 import type { Environment } from "../config/environment.js";
 import { EmailDeliveryService } from "../infrastructure/email-delivery.service.js";
@@ -29,9 +30,11 @@ const PASSWORD_RESET_MAX_PER_HOUR = 5;
 // Bỏ các ký tự dễ nhầm (0/O, 1/I/L) để người dùng chép tay mã khôi phục chính xác.
 const RECOVERY_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
-type EmailOtpType = "ACCOUNT_SETUP_OTP" | "PASSWORD_CHANGE_OTP" | "EMAIL_CHANGE_OTP";
+type EmailOtpType = "ACCOUNT_SETUP_OTP" | "EMAIL_CHANGE_OTP" | "MFA_LOGIN_OTP" | "MFA_DISABLE_OTP";
 /** Nhân tố xác thực lại do người dùng nhập trước thao tác nhạy cảm trên tài khoản. */
 export interface StepUpInput { currentPassword?: string; mfaCode?: string }
+/** Yếu tố xác nhận ở bước cuối tắt xác thực hai bước: TOTP, mã khôi phục hoặc mã OTP email. */
+export interface DisableMfaVerifyInput { code?: string; challengeId?: string; recoveryCode?: string }
 
 type UserWithRoles = {
   id: string; username: string; email: string | null; emailVerifiedAt: Date | null; passwordHash: string | null; displayName: string; status: string; locale: string;
@@ -116,6 +119,7 @@ export interface AccountSetupInput { setupToken: string; challengeId: string; em
 /** Điều phối toàn bộ vòng đời xác thực: mật khẩu, MFA, phiên, CSRF và hồ sơ tài khoản. */
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
+  private readonly sessionRevokedEvents = new Subject<{ sessionId?: string; userId?: string; keepSessionId?: string }>();
   private readonly encryptionSecret: string;
   private readonly issuer: string;
   private readonly webOrigin: string;
@@ -200,6 +204,50 @@ export class AuthService {
         `Tài khoản Wind EDU của bạn vừa đăng nhập bằng một mã khôi phục xác thực hai bước. Còn lại ${remaining} mã chưa dùng.\n\nNếu không phải bạn, hãy đổi mật khẩu và tạo lại mã khôi phục ngay.`,
         `mfa-recovery-used/${challenge.id}`);
     }
+    return this.createSession(user, rememberMe, context);
+  }
+
+  /** Gửi mã OTP 6 chữ số tới email đã xác minh khi người dùng quên cả 2FA lẫn mã khôi phục ở bước đăng nhập. */
+  async sendMfaLoginOtp(challengeToken: string): Promise<EmailOtpChallenge> {
+    const challenge = await this.validAccountToken(challengeToken, "MFA_LOGIN");
+    const user = await this.loadUser(challenge.userId);
+    if (!user?.mfaEnabledAt || !user.mfaSecretEncrypted) throw new UnauthorizedException("MFA không còn được bật cho tài khoản này.");
+    this.assertActive(user);
+    const email = this.verifiedEmail(user);
+    const otp = await this.sendEmailOtp(user.id, email, "MFA_LOGIN_OTP", "đăng nhập", challenge.id);
+    return { ...otp, email: this.maskEmail(otp.email) };
+  }
+
+  /** Xác minh mã OTP gửi về email gắn với phiên MFA hiện tại, tiêu thụ nguyên tử cả hai token rồi tạo phiên đăng nhập. */
+  async completeMfaEmailLogin(challengeToken: string, challengeId: string, code: string, rememberMe = false, context: SessionContext = {}): Promise<SessionIssue> {
+    const challenge = await this.validAccountToken(challengeToken, "MFA_LOGIN");
+    const user = await this.loadUser(challenge.userId);
+    if (!user?.mfaEnabledAt || !user.mfaSecretEncrypted) throw new UnauthorizedException("MFA không còn được bật cho tài khoản này.");
+    this.assertActive(user);
+    const email = this.verifiedEmail(user);
+    const otp = await this.verifyEmailOtp(challengeId, user.id, email, code, "MFA_LOGIN_OTP", challenge.id);
+    const now = new Date();
+    await this.prisma.$transaction(async (transaction) => {
+      const claimedOtp = await transaction.accountToken.updateMany({
+        where: { id: otp.id, consumedAt: null, expiresAt: { gt: now }, failedAttempts: { lt: 5 } },
+        data: { consumedAt: now },
+      });
+      if (claimedOtp.count !== 1) throw new BadRequestException("Mã OTP không còn hiệu lực. Hãy nhận mã OTP mới.");
+      const claimedLogin = await transaction.accountToken.updateMany({
+        where: { id: challenge.id, consumedAt: null, expiresAt: { gt: now } },
+        data: { consumedAt: now },
+      });
+      if (claimedLogin.count !== 1) throw new UnauthorizedException("Phiên xác thực đã hết hạn hoặc đã sử dụng.");
+      await transaction.auditLog.create({
+        data: { actorId: user.id, action: "MFA_EMAIL_OTP_USED", entityType: "user", entityId: user.id, context: { channel: "EMAIL_OTP" } },
+      });
+    });
+    await this.notifySecurityEvent(
+      email,
+      "Đăng nhập Wind EDU bằng mã xác thực email",
+      "Tài khoản Wind EDU của bạn vừa đăng nhập bằng mã OTP gửi về email thay thế cho xác thực hai bước.\n\nNếu không phải bạn, hãy đổi mật khẩu và kiểm tra danh sách thiết bị đăng nhập ngay.",
+      `mfa-email-used/${challenge.id}`,
+    );
     return this.createSession(user, rememberMe, context);
   }
 
@@ -305,6 +353,7 @@ export class AuthService {
       await transaction.authSession.updateMany({ where: { userId: row.userId, revokedAt: null }, data: { revokedAt: now } });
       await transaction.accountToken.updateMany({ where: { userId: row.userId, type: "PASSWORD_RESET", consumedAt: null }, data: { consumedAt: now } });
     });
+    this.notifySessionRevoked({ userId: row.userId });
     return { reset: true };
   }
 
@@ -351,6 +400,21 @@ export class AuthService {
     const row = await this.prisma.accountToken.findUnique({ where: { id: verificationId }, include: { user: { select: { emailVerifiedAt: true } } } });
     if (!row || row.type !== "EMAIL_VERIFICATION") throw new NotFoundException("Không tìm thấy phiên xác minh email.");
     return { verified: Boolean(row.user.emailVerifiedAt), expired: !row.user.emailVerifiedAt && row.expiresAt <= new Date() };
+  }
+
+  /** Kiểm tra mật khẩu hiện tại của tài khoản đang chờ xác minh trước khi chuyển sang bước nhập email mới. */
+  async verifyPendingVerificationPassword(verificationId: string, password: string): Promise<{ verified: true }> {
+    this.assertDatabase();
+    const now = new Date();
+    const token = await this.prisma.accountToken.findUnique({ where: { id: verificationId }, include: { user: true } });
+    if (!token || token.type !== "EMAIL_VERIFICATION" || token.consumedAt || token.expiresAt <= now
+      || token.user.status !== "PENDING_VERIFICATION" || token.user.emailVerifiedAt) {
+      throw new BadRequestException("Phiên xác minh email không hợp lệ hoặc đã hết hạn.");
+    }
+    if (!token.user.passwordHash || !(await verifyPassword(password, token.user.passwordHash))) {
+      throw new UnauthorizedException("Mật khẩu hiện tại không chính xác.");
+    }
+    return { verified: true };
   }
 
   /** Đổi email chưa xác minh sau khi kiểm tra mật khẩu, chống trùng/race và phát phiên xác minh mới. */
@@ -478,16 +542,22 @@ export class AuthService {
     return this.getProfile(userId);
   }
 
-  /** Chuẩn hóa email mới, xác nhận tài khoản tồn tại, email khác hiện tại và (khi requireAvailable) chưa bị tài khoản khác dùng. */
+  /** Chuẩn hóa email mới, xác nhận tài khoản tồn tại, khác email đã xác minh hiện tại và (khi requireAvailable) chưa bị tài khoản khác dùng. */
   private async validateTargetNewEmail(userId: string, rawEmail: string, requireAvailable = true): Promise<{ previousEmail: string | null; nextEmail: string }> {
-    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true } });
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true, emailVerifiedAt: true } });
     if (!user) throw new NotFoundException("Không tìm thấy tài khoản.");
     const nextEmail = rawEmail.trim().toLowerCase();
-    if (user.email?.toLowerCase() === nextEmail) {
+    if (user.email?.toLowerCase() === nextEmail && user.emailVerifiedAt) {
       throw new BadRequestException("Email mới phải khác email hiện tại của tài khoản.");
     }
     if (requireAvailable) await this.assertEmailAvailable(userId, nextEmail);
     return { previousEmail: user.email, nextEmail };
+  }
+
+  /** Kiểm tra mật khẩu hiện tại của người dùng đang đăng nhập trước khi mở bước nhập email mới. */
+  async verifyCurrentPassword(userId: string, currentPassword: string): Promise<{ verified: true }> {
+    await this.assertStepUp(userId, { currentPassword }, false);
+    return { verified: true };
   }
 
   /** Xác thực lại mật khẩu hiện tại rồi gửi mã OTP 6 chữ số tới địa chỉ email mới trước khi cập nhật tài khoản. */
@@ -505,8 +575,10 @@ export class AuthService {
    */
   async confirmEmailChange(userId: string, challengeId: string, rawEmail: string, code: string, stepUp: StepUpInput = {}, currentSessionId?: string): Promise<AccountProfile> {
     await this.assertStepUp(userId, stepUp, true);
-    const { previousEmail, nextEmail } = await this.validateTargetNewEmail(userId, rawEmail);
-    const otp = await this.verifyEmailOtp(challengeId, userId, nextEmail, code, "EMAIL_CHANGE_OTP");
+    // Không kiểm tra trùng email trước khi xác minh OTP để bảo toàn cơ chế chống dò địa chỉ email (decoy challenge).
+    const { previousEmail, nextEmail } = await this.validateTargetNewEmail(userId, rawEmail, false);
+    const otp = await this.verifyEmailOtp(challengeId, userId, nextEmail, code, "EMAIL_CHANGE_OTP", "", true);
+    await this.assertEmailAvailable(userId, nextEmail);
     const now = new Date();
     try {
       await this.prisma.$transaction(async (transaction) => {
@@ -519,7 +591,7 @@ export class AuthService {
           where: {
             userId,
             id: { not: otp.id },
-            type: { in: ["EMAIL_VERIFICATION", "PASSWORD_RESET", "PASSWORD_CHANGE_OTP", "EMAIL_CHANGE_OTP", "MFA_LOGIN", "MFA_DISABLE"] },
+            type: { in: ["EMAIL_VERIFICATION", "PASSWORD_RESET", "EMAIL_CHANGE_OTP", "MFA_LOGIN", "MFA_LOGIN_OTP", "MFA_DISABLE", "MFA_DISABLE_OTP"] },
             consumedAt: null,
           },
           data: { consumedAt: now },
@@ -542,6 +614,7 @@ export class AuthService {
           },
         });
       });
+      this.notifySessionRevoked({ userId, keepSessionId: currentSessionId });
     } catch (error) {
       if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
         throw new ConflictException("Email này đã được liên kết với một tài khoản khác.");
@@ -549,7 +622,7 @@ export class AuthService {
       throw error;
     }
 
-    if (previousEmail) {
+    if (previousEmail && previousEmail.toLowerCase() !== nextEmail) {
       await this.notifySecurityEvent(previousEmail, "Email tài khoản Wind EDU vừa được thay đổi",
         `Email đăng nhập của tài khoản Wind EDU đã được đổi sang ${this.maskEmail(nextEmail)}. Các phiên đăng nhập khác đã bị đăng xuất.\n\nNếu không phải bạn thực hiện, hãy liên hệ quản trị viên trung tâm ngay để khóa tài khoản.`,
         `email-changed/${otp.id}`);
@@ -595,36 +668,29 @@ export class AuthService {
     return { buffer: await this.objectStorage.get(user.avatarObjectKey), mimeType: user.avatarMimeType };
   }
 
-  /** Xác thực lại mật khẩu hiện tại rồi gửi OTP đổi mật khẩu khi email người dùng nhập khớp email đã xác thực. */
-  async sendPasswordChangeOtp(userId: string, email: string, stepUp: StepUpInput = {}): Promise<EmailOtpChallenge> {
+  /** Xác thực mật khẩu hiện tại, lưu mật khẩu mới, thu hồi mọi phiên khác và gửi cảnh báo nếu email đã xác minh. */
+  async changePassword(userId: string, currentSessionId: string, newPassword: string, stepUp: StepUpInput = {}): Promise<{ revokedSessions: number }> {
     await this.assertStepUp(userId, { currentPassword: stepUp.currentPassword }, false);
-    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { email: true, emailVerifiedAt: true } });
-    if (!user) throw new NotFoundException("Không tìm thấy tài khoản.");
-    const accountEmail = this.verifiedEmail(user);
-    if (email.trim().toLowerCase() !== accountEmail) throw new BadRequestException("Email không khớp với email đã xác thực của tài khoản.");
-    return this.sendEmailOtp(userId, accountEmail, "PASSWORD_CHANGE_OTP", "đổi mật khẩu");
-  }
-
-  /** Xác thực lại mật khẩu + TOTP (nếu đã bật), xác minh OTP gửi tới email tài khoản, đổi mật khẩu và thu hồi mọi phiên khác. */
-  async changePassword(userId: string, currentSessionId: string, challengeId: string, code: string, newPassword: string, stepUp: StepUpInput = {}): Promise<{ revokedSessions: number }> {
-    await this.assertStepUp(userId, stepUp, true);
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { email: true, emailVerifiedAt: true, passwordHash: true } });
     if (!user) throw new NotFoundException("Không tìm thấy tài khoản.");
-    const otp = await this.verifyEmailOtp(challengeId, userId, this.verifiedEmail(user), code, "PASSWORD_CHANGE_OTP");
     if (user.passwordHash && await verifyPassword(newPassword, user.passwordHash)) throw new BadRequestException("Mật khẩu mới phải khác mật khẩu hiện tại.");
     const passwordHash = await hashPassword(newPassword);
     const now = new Date();
     const result = await this.prisma.$transaction(async (transaction) => {
-      const claimed = await transaction.accountToken.updateMany({ where: { id: otp.id, consumedAt: null, expiresAt: { gt: now }, failedAttempts: { lt: 5 } }, data: { consumedAt: now } });
-      if (claimed.count !== 1) throw new BadRequestException("Mã OTP không còn hiệu lực. Hãy nhận mã OTP mới.");
       await transaction.user.update({ where: { id: userId }, data: { passwordHash } });
       const revoked = await transaction.authSession.updateMany({ where: { userId, id: { not: currentSessionId }, revokedAt: null }, data: { revokedAt: now } });
-      await transaction.auditLog.create({ data: { actorId: userId, action: "PASSWORD_CHANGED", entityType: "user", entityId: userId, context: { verificationMethod: "PASSWORD+EMAIL_OTP" } } });
+      await transaction.auditLog.create({ data: { actorId: userId, action: "PASSWORD_CHANGED", entityType: "user", entityId: userId, context: { verificationMethod: "PASSWORD" } } });
       return { revokedSessions: revoked.count };
     });
-    await this.notifySecurityEvent(this.verifiedEmail(user), "Mật khẩu Wind EDU vừa được thay đổi",
-      "Mật khẩu tài khoản Wind EDU của bạn vừa được thay đổi và các phiên đăng nhập khác đã bị đăng xuất.\n\nNếu không phải bạn thực hiện, hãy dùng chức năng Quên mật khẩu và liên hệ quản trị viên trung tâm ngay.",
-      `password-changed/${otp.id}`);
+    this.notifySessionRevoked({ userId, keepSessionId: currentSessionId });
+    if (user.email && user.emailVerifiedAt) {
+      await this.notifySecurityEvent(
+        user.email.toLowerCase(),
+        "Mật khẩu Wind EDU vừa được thay đổi",
+        "Mật khẩu tài khoản Wind EDU của bạn vừa được thay đổi và các phiên đăng nhập khác đã bị đăng xuất.\n\nNếu không phải bạn thực hiện, hãy dùng chức năng Quên mật khẩu và liên hệ quản trị viên trung tâm ngay.",
+        `password-changed/${userId}/${now.getTime()}`,
+      );
+    }
     return result;
   }
 
@@ -673,28 +739,87 @@ export class AuthService {
   }
 
   /** Xác thực lại chủ tài khoản rồi phát token một lần cho bước tắt MFA. */
-  async startDisableMfa(userId: string, password: string): Promise<{ challengeToken: string; expiresInSeconds: number }> {
+  async startDisableMfa(userId: string, password?: string): Promise<{ challengeToken: string; expiresInSeconds: number }> {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user?.mfaSecretEncrypted || !user.mfaEnabledAt) throw new BadRequestException("MFA chưa được bật.");
-    if (!(await verifyPassword(password, user.passwordHash))) throw new UnauthorizedException("Mật khẩu hiện tại không chính xác.");
+    if (user.passwordHash && !(await verifyPassword(password ?? "", user.passwordHash))) {
+      throw this.stepUpError("Mật khẩu hiện tại không chính xác.");
+    }
     return { challengeToken: await this.issueAccountToken(userId, "MFA_DISABLE", MFA_CHALLENGE_MS), expiresInSeconds: MFA_CHALLENGE_MS / 1000 };
   }
 
-  /** Tiêu thụ token tắt MFA, xác minh TOTP và xóa bí mật. */
-  async disableMfa(userId: string, challengeToken: string, code: string): Promise<{ disabled: true }> {
+  /** Gửi mã OTP 6 chữ số tới email đã xác minh cho phiên tắt MFA khi người dùng quên 2FA và mã khôi phục. */
+  async sendDisableMfaEmailOtp(userId: string, challengeToken: string): Promise<EmailOtpChallenge> {
     const challenge = await this.validAccountToken(challengeToken, "MFA_DISABLE");
-    if (challenge.userId !== userId) throw new UnauthorizedException("Phiên tắt xác thực hai bước không hợp lệ.");
+    if (challenge.userId !== userId) throw new BadRequestException("Phiên tắt xác thực hai bước không hợp lệ.");
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user?.mfaSecretEncrypted || !user.mfaEnabledAt) throw new BadRequestException("MFA chưa được bật.");
-    if (!(await this.verifyAccountTotp(userId, user.mfaSecretEncrypted, code))) throw new UnauthorizedException("Mã xác thực không chính xác.");
+    const email = this.verifiedEmail(user);
+    const otp = await this.sendEmailOtp(userId, email, "MFA_DISABLE_OTP", "tắt xác thực hai bước", challenge.id);
+    return { ...otp, email: this.maskEmail(otp.email) };
+  }
+
+  /** Tiêu thụ token tắt MFA, xác minh bằng TOTP, mã khôi phục hoặc mã OTP email rồi xóa bí mật MFA. */
+  async disableMfa(userId: string, challengeToken: string, input: DisableMfaVerifyInput | string): Promise<{ disabled: true }> {
+    const verification: DisableMfaVerifyInput = typeof input === "string" ? { code: input } : input;
+    const challenge = await this.validAccountToken(challengeToken, "MFA_DISABLE");
+    if (challenge.userId !== userId) throw new BadRequestException("Phiên tắt xác thực hai bước không hợp lệ.");
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user?.mfaSecretEncrypted || !user.mfaEnabledAt) throw new BadRequestException("MFA chưa được bật.");
+
     const now = new Date();
+    let method: "TOTP" | "RECOVERY_CODE" | "EMAIL_OTP" = "TOTP";
+    let emailOtpId: string | undefined;
+
+    if (verification.challengeId) {
+      method = "EMAIL_OTP";
+      if (!verification.code || !/^\d{6}$/.test(verification.code)) {
+        throw this.stepUpError("Mã xác thực phải gồm 6 chữ số.");
+      }
+      const otp = await this.verifyEmailOtp(verification.challengeId, userId, this.verifiedEmail(user), verification.code, "MFA_DISABLE_OTP", challenge.id, true);
+      emailOtpId = otp.id;
+    } else if (verification.recoveryCode) {
+      method = "RECOVERY_CODE";
+    } else {
+      if (!verification.code || !(await this.verifyAccountTotp(userId, user.mfaSecretEncrypted, verification.code))) {
+        throw this.stepUpError("Mã xác thực không chính xác.");
+      }
+    }
+
     await this.prisma.$transaction(async (transaction) => {
+      if (method === "EMAIL_OTP" && emailOtpId) {
+        const claimedOtp = await transaction.accountToken.updateMany({
+          where: { id: emailOtpId, consumedAt: null, expiresAt: { gt: now }, failedAttempts: { lt: 5 } },
+          data: { consumedAt: now },
+        });
+        if (claimedOtp.count !== 1) throw new BadRequestException("Mã OTP không còn hiệu lực. Hãy nhận mã OTP mới.");
+      }
+      if (method === "RECOVERY_CODE" && verification.recoveryCode) {
+        const used = await transaction.mfaRecoveryCode.updateMany({
+          where: { userId, codeHash: this.hashRecoveryCode(userId, verification.recoveryCode), usedAt: null },
+          data: { usedAt: now },
+        });
+        if (used.count !== 1) throw this.stepUpError("Mã khôi phục không chính xác hoặc đã được sử dụng.");
+      }
       const claimed = await transaction.accountToken.updateMany({ where: { id: challenge.id, consumedAt: null, expiresAt: { gt: now } }, data: { consumedAt: now } });
       if (claimed.count !== 1) throw new BadRequestException("Phiên xác thực đã được sử dụng.");
       await transaction.user.update({ where: { id: userId }, data: { mfaEnabledAt: null, mfaSecretEncrypted: null, mfaLastUsedStep: null, mfaFailedAttempts: 0, mfaLockedUntil: null } });
       await transaction.mfaRecoveryCode.deleteMany({ where: { userId } });
-      await transaction.auditLog.create({ data: { actorId: userId, action: "MFA_DISABLED", entityType: "user", entityId: userId } });
+      await transaction.accountToken.updateMany({
+        where: { userId, type: { in: ["MFA_DISABLE", "MFA_DISABLE_OTP"] }, consumedAt: null },
+        data: { consumedAt: now },
+      });
+      await transaction.auditLog.create({ data: { actorId: userId, action: "MFA_DISABLED", entityType: "user", entityId: userId, context: { method } } });
     });
+
+    if (user.email && user.emailVerifiedAt) {
+      await this.notifySecurityEvent(
+        user.email.toLowerCase(),
+        "Xác thực hai bước Wind EDU đã được tắt",
+        "Xác thực hai bước (2FA) trên tài khoản Wind EDU của bạn vừa được tắt.\n\nNếu không phải bạn thực hiện, hãy đổi mật khẩu và bật lại 2FA ngay lập tức.",
+        `mfa-disabled/${challenge.id}`,
+      );
+    }
     return { disabled: true };
   }
 
@@ -709,12 +834,96 @@ export class AuthService {
     if (sessionId === currentSessionId) throw new BadRequestException("Hãy dùng chức năng đăng xuất để đóng phiên hiện tại.");
     const result = await this.prisma.authSession.updateMany({ where: { id: sessionId, userId, revokedAt: null }, data: { revokedAt: new Date() } });
     if (!result.count) throw new NotFoundException("Phiên đăng nhập không còn tồn tại.");
+    this.notifySessionRevoked({ sessionId });
   }
 
   /** Thu hồi toàn bộ phiên khác của người dùng trong một lệnh cập nhật. */
   async revokeOtherSessions(userId: string, currentSessionId: string): Promise<{ revokedSessions: number }> {
     const result = await this.prisma.authSession.updateMany({ where: { userId, id: { not: currentSessionId }, revokedAt: null }, data: { revokedAt: new Date() } });
+    if (result.count > 0) this.notifySessionRevoked({ userId, keepSessionId: currentSessionId });
     return { revokedSessions: result.count };
+  }
+
+  /** Phát tín hiệu nội bộ đóng tức thì các luồng SSE thuộc phiên hoặc người dùng vừa bị thu hồi. */
+  notifySessionRevoked(scope: { sessionId?: string; userId?: string; keepSessionId?: string }): void {
+    this.sessionRevokedEvents.next(scope);
+  }
+
+  /** Kiểm tra nhanh phiên đăng nhập và trạng thái tài khoản còn hiệu lực trên CSDL hay không. */
+  async isSessionActive(sessionId: string, userId: string): Promise<boolean> {
+    if (!this.prisma.isStartupConnectionEnabled()) return true;
+    const row = await this.prisma.authSession.findFirst({
+      where: {
+        id: sessionId,
+        userId,
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
+        user: { status: "ACTIVE" },
+      },
+      select: { id: true },
+    });
+    return Boolean(row);
+  }
+
+  /** Bảo vệ luồng SSE đang mở: đóng ngay khi phiên bị thu hồi, tài khoản bị khóa hoặc hết hạn. */
+  guardSseStream<T>(session: AuthenticatedSession, source$: Observable<T>, checkIntervalMs = 15_000): Observable<T> {
+    return new Observable<T>((subscriber) => {
+      let closed = false;
+      let checking = false;
+      /** Đóng luồng SSE hiện tại và ngừng đẩy thêm sự kiện. */
+      const terminate = (): void => {
+        if (closed) return;
+        closed = true;
+        subscriber.complete();
+      };
+      const revocationSub = this.sessionRevokedEvents.subscribe((event) => {
+        if (event.sessionId && event.sessionId === session.sessionId) {
+          terminate();
+          return;
+        }
+        if (event.userId && event.userId === session.user.id && event.keepSessionId !== session.sessionId) {
+          terminate();
+        }
+      });
+      const sourceSub = source$.subscribe({
+        next: (value) => {
+          if (!closed) subscriber.next(value);
+        },
+        error: (error: unknown) => {
+          if (!closed) {
+            closed = true;
+            subscriber.error(error);
+          }
+        },
+        complete: () => {
+          if (!closed) {
+            closed = true;
+            subscriber.complete();
+          }
+        },
+      });
+      const timer = setInterval(() => {
+        if (closed || checking) return;
+        checking = true;
+        void this.isSessionActive(session.sessionId, session.user.id)
+          .then((active) => {
+            if (!active) terminate();
+          })
+          .catch(() => {
+            // Bỏ qua lỗi mạng thoáng qua; chu kỳ kế tiếp sẽ kiểm tra lại.
+          })
+          .finally(() => {
+            checking = false;
+          });
+      }, checkIntervalMs);
+      timer.unref();
+      return () => {
+        closed = true;
+        clearInterval(timer);
+        revocationSub.unsubscribe();
+        sourceSub.unsubscribe();
+      };
+    });
   }
 
   /** Băm token cookie để tìm phiên, kiểm tra hạn/trạng thái và áp dụng vai trò được yêu cầu trong một truy vấn JOIN duy nhất. */
@@ -779,7 +988,10 @@ export class AuthService {
   /** Thu hồi phiên tương ứng token cookie; bỏ qua an toàn khi DB khởi động bị tắt. */
   async logout(token: string | undefined): Promise<void> {
     if (!token || !this.prisma.isStartupConnectionEnabled()) return;
-    await this.prisma.authSession.updateMany({ where: { tokenHash: this.hashToken(token), revokedAt: null }, data: { revokedAt: new Date() } });
+    const tokenHash = this.hashToken(token);
+    const existing = await this.prisma.authSession.findUnique({ where: { tokenHash }, select: { id: true } });
+    await this.prisma.authSession.updateMany({ where: { tokenHash, revokedAt: null }, data: { revokedAt: new Date() } });
+    if (existing) this.notifySessionRevoked({ sessionId: existing.id });
   }
 
   /** Trích session token từ chuỗi Cookie mà không phụ thuộc middleware cookie-parser. */
@@ -1086,7 +1298,7 @@ export class AuthService {
   }
 
   /** Gửi mã OTP 6 số tới email, thay mã cũ cùng loại, có thời gian chờ gửi lại và giới hạn theo giờ. */
-  private async sendEmailOtp(userId: string, email: string, type: EmailOtpType, purpose: string): Promise<EmailOtpChallenge> {
+  private async sendEmailOtp(userId: string, email: string, type: EmailOtpType, purpose: string, binding = ""): Promise<EmailOtpChallenge> {
     const now = Date.now();
     const waiting = await this.prisma.accountToken.findFirst({
       where: { userId, type, consumedAt: null, createdAt: { gt: new Date(now - EMAIL_OTP_RESEND_MS) } },
@@ -1102,7 +1314,7 @@ export class AuthService {
       this.prisma.accountToken.updateMany({ where: { userId, type, consumedAt: null }, data: { consumedAt: new Date(now) } }),
       // Mã OTP không có liên kết đi kèm nên token_hash chỉ là giá trị ngẫu nhiên giữ ràng buộc duy nhất của bảng.
       this.prisma.accountToken.create({ data: {
-        id: challengeId, tokenHash: this.hashToken(randomBytes(32).toString("base64url")), codeHash: this.hashEmailOtp(type, challengeId, email, code),
+        id: challengeId, tokenHash: this.hashToken(randomBytes(32).toString("base64url")), codeHash: this.hashEmailOtp(type, challengeId, email, code, binding),
         type, userId, expiresAt: new Date(now + EMAIL_OTP_MS),
       } }),
     ]);
@@ -1121,20 +1333,33 @@ export class AuthService {
   }
 
   /** Kiểm tra mã OTP còn hiệu lực, đúng người dùng và đúng email đã nhận mã; nhập sai thì tăng bộ đếm. */
-  private async verifyEmailOtp(challengeId: string, userId: string, email: string, code: string, type: EmailOtpType): Promise<{ id: string }> {
+  private async verifyEmailOtp(challengeId: string, userId: string, email: string, code: string, type: EmailOtpType, binding = "", preserveSession = false): Promise<{ id: string }> {
     const otp = await this.prisma.accountToken.findUnique({ where: { id: challengeId } });
     if (!otp || otp.type !== type || otp.userId !== userId || otp.consumedAt || !otp.codeHash) {
       throw new BadRequestException("Mã OTP không còn hiệu lực. Hãy nhận mã OTP mới.");
     }
     if (otp.expiresAt <= new Date()) throw new BadRequestException("Mã OTP đã hết hạn. Hãy nhận mã OTP mới.");
-    if (otp.failedAttempts >= 5) throw new UnauthorizedException("Bạn đã nhập sai mã OTP quá nhiều lần. Hãy nhận mã OTP mới.");
+    if (otp.failedAttempts >= 5) {
+      const message = "Bạn đã nhập sai mã OTP quá nhiều lần. Hãy nhận mã OTP mới.";
+      throw preserveSession ? this.stepUpError(message) : new UnauthorizedException(message);
+    }
     const expected = Buffer.from(otp.codeHash, "hex");
-    const actual = Buffer.from(this.hashEmailOtp(type, otp.id, email, code), "hex");
+    const actual = Buffer.from(this.hashEmailOtp(type, otp.id, email, code, binding), "hex");
     if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) {
       await this.prisma.accountToken.update({ where: { id: otp.id }, data: { failedAttempts: { increment: 1 } } });
-      throw new UnauthorizedException("Mã OTP không chính xác.");
+      const message = "Mã OTP không chính xác.";
+      throw preserveSession ? this.stepUpError(message) : new UnauthorizedException(message);
     }
     return { id: otp.id };
+  }
+
+  /** Trả lỗi 400 kèm mã chuyên biệt khi xác thực lại trên phiên hợp lệ thất bại để client giữ nguyên phiên làm việc. */
+  private stepUpError(message: string): BadRequestException {
+    return new BadRequestException({
+      statusCode: 400,
+      code: "STEP_UP_VERIFICATION_FAILED",
+      message,
+    });
   }
 
   /**
@@ -1145,11 +1370,11 @@ export class AuthService {
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { passwordHash: true, mfaEnabledAt: true, mfaSecretEncrypted: true } });
     if (!user) throw new NotFoundException("Không tìm thấy tài khoản.");
     if (user.passwordHash && !(await verifyPassword(input.currentPassword ?? "", user.passwordHash))) {
-      throw new UnauthorizedException("Mật khẩu hiện tại không chính xác.");
+      throw this.stepUpError("Mật khẩu hiện tại không chính xác.");
     }
     if (!requireMfa || !user.mfaEnabledAt || !user.mfaSecretEncrypted) return;
     if (!input.mfaCode || !(await this.verifyAccountTotp(userId, user.mfaSecretEncrypted, input.mfaCode))) {
-      throw new UnauthorizedException("Mã xác thực không chính xác hoặc đã hết hạn.");
+      throw this.stepUpError("Mã xác thực không chính xác hoặc đã hết hạn.");
     }
   }
 
@@ -1222,9 +1447,15 @@ export class AuthService {
     return `${local.slice(0, 2)}${"*".repeat(Math.max(1, local.length - 2))}@${domain}`;
   }
 
-  /** Lấy email đã xác thực của tài khoản; chưa có thì không thể nhận OTP đổi mật khẩu. */
+  /** Lấy email đã xác thực của tài khoản; chưa có hoặc chưa xác minh thì chặn thao tác yêu cầu email xác thực. */
   private verifiedEmail(user: { email: string | null; emailVerifiedAt: Date | null }): string {
-    if (!user.email || !user.emailVerifiedAt) throw new BadRequestException("Hãy xác minh email của tài khoản để tiếp tục.");
+    if (!user.email || !user.emailVerifiedAt) {
+      throw new BadRequestException({
+        statusCode: 400,
+        code: "EMAIL_VERIFICATION_REQUIRED",
+        message: "Hãy xác minh email của tài khoản để tiếp tục.",
+      });
+    }
     return user.email.toLowerCase();
   }
 
@@ -1300,8 +1531,11 @@ export class AuthService {
   }
   /** Ràng buộc mã xác minh với verificationId bằng HMAC trước khi lưu/so sánh. */
   private hashVerificationCode(verificationId: string, code: string): string { return createHmac("sha256", purposeKey(this.encryptionSecret, "email-verification")).update(`${verificationId}:${code}`).digest("hex"); }
-  /** Ràng buộc mã OTP với loại mã, challenge và email đã nhận mã, nhờ vậy không phải lưu email trước khi xác thực xong. */
-  private hashEmailOtp(type: EmailOtpType, challengeId: string, email: string, code: string): string { return createHmac("sha256", purposeKey(this.encryptionSecret, "email-otp")).update(`${type}:${challengeId}:${email}:${code}`).digest("hex"); }
+  /** Ràng buộc mã OTP với loại mã, challenge, email nhận mã và phiên cha (nếu có) trước khi lưu/so sánh. */
+  private hashEmailOtp(type: EmailOtpType, challengeId: string, email: string, code: string, binding = ""): string {
+    const payload = binding ? `${type}:${challengeId}:${email}:${code}:${binding}` : `${type}:${challengeId}:${email}:${code}`;
+    return createHmac("sha256", purposeKey(this.encryptionSecret, "email-otp")).update(payload).digest("hex");
+  }
   /** Băm mã khôi phục đã chuẩn hóa bằng HMAC gắn với userId để bản băm lộ ra không dùng được cho tài khoản khác. */
   private hashRecoveryCode(userId: string, code: string): string {
     const normalized = code.toUpperCase().replace(/[^A-Z0-9]/g, "");

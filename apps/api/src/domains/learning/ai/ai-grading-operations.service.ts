@@ -47,16 +47,6 @@ type GradingOperation = {
   updatedAt: Date;
 };
 
-type StudyOperation = {
-  id: string;
-  ownerId: string;
-  materialId: string;
-  sourceVersion: number;
-  state: "RETRY_AUTHORIZED" | "GENERATING" | "READY" | "UNCERTAIN";
-  createdAt: Date;
-  updatedAt: Date;
-};
-
 type ExamOperation = {
   id: string;
   ownerId: string;
@@ -66,7 +56,8 @@ type ExamOperation = {
   updatedAt: Date;
 };
 
-type DocumentAnswerOperation = Omit<ExamOperation, "state"> & {
+type DocumentAnswerOperation = Omit<ExamOperation, "state" | "ownerId"> & {
+  ownerId: string | null;
   state: "RETRY_AUTHORIZED" | "GENERATING" | "READY" | "UNCERTAIN";
 };
 
@@ -291,6 +282,7 @@ export class AiGradingOperationsService {
         )
         .digest("hex");
       if (
+        !row.ownerId ||
         !materialId ||
         sourceVersion < 1 ||
         question.length < 2 ||
@@ -432,132 +424,6 @@ export class AiGradingOperationsService {
         },
       });
       return { ...row, state: "RETRY_AUTHORIZED", updatedAt: new Date() };
-    });
-  }
-
-  /** Đọc metadata bộ ôn tập, tuyệt đối không select options/result hoặc nội dung đã sửa/phát hành. */
-  async listStudy(
-    query: GradingOperationsQueryDto,
-    session: AuthenticatedSession,
-  ): Promise<{ items: StudyOperation[]; nextCursor: string | null }> {
-    const limit = this.validateQuery(query, session);
-    const anchor = query.cursor
-      ? await this.prisma.aiStudyDraft.findUnique({
-          where: { id: query.cursor },
-          select: { id: true, createdAt: true },
-        })
-      : null;
-    if (query.cursor && !anchor)
-      throw new BadRequestException(
-        "Mốc phân trang AI không còn tồn tại. Hãy tải lại danh sách.",
-      );
-    const rows = await this.prisma.aiStudyDraft.findMany({
-      where: {
-        state: query.state ?? { in: ["GENERATING", "UNCERTAIN"] },
-        ...(anchor
-          ? {
-              OR: [
-                { createdAt: { lt: anchor.createdAt } },
-                { createdAt: anchor.createdAt, id: { lt: anchor.id } },
-              ],
-            }
-          : {}),
-      },
-      select: {
-        id: true,
-        ownerId: true,
-        materialId: true,
-        sourceVersion: true,
-        state: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      take: limit + 1,
-    });
-    const items = rows.slice(0, limit);
-    return { items, nextCursor: rows.length > limit ? items.at(-1)!.id : null };
-  }
-
-  /** Mở lại bản nháp ôn tập chưa phát hành sau đối soát provider; snapshot đã phát hành không bao giờ bị tác động. */
-  async reconcileStudyNotProcessed(
-    id: string,
-    input: ReconcileAiOperationNotProcessedDto,
-    session: AuthenticatedSession,
-  ): Promise<StudyOperation> {
-    this.validateQuery({ limit: 1 }, session);
-    if (!id || id.length > 191 || !/^[A-Za-z0-9._:-]+$/.test(id))
-      throw new BadRequestException("Mã tác vụ bộ ôn tập AI không hợp lệ.");
-    const evidence = this.validateTableRecoveryEvidence(input);
-    return this.prisma.$transaction(async (transaction) => {
-      const row = await transaction.aiStudyDraft.findUnique({
-        where: { id },
-        select: {
-          id: true,
-          ownerId: true,
-          materialId: true,
-          sourceVersion: true,
-          state: true,
-          publishedAt: true,
-          createdAt: true,
-          updatedAt: true,
-        },
-      });
-      if (!row)
-        throw new BadRequestException(
-          "Không tìm thấy tác vụ bộ ôn tập AI cần đối soát.",
-        );
-      if (row.updatedAt.getTime() !== evidence.expectedUpdatedAt.getTime())
-        throw new ConflictException(
-          "Tác vụ AI đã thay đổi. Tải lại danh sách trước khi đối soát.",
-        );
-      if (row.state !== "GENERATING" && row.state !== "UNCERTAIN")
-        throw new ConflictException(
-          "Chỉ tác vụ đang xử lý hoặc chưa rõ kết quả mới được mở lại bằng bằng chứng.",
-        );
-      if (row.publishedAt)
-        throw new ConflictException(
-          "Bộ ôn tập đã phát hành không được mở lại tác vụ sinh AI.",
-        );
-      if (evidence.checkedAt < row.updatedAt)
-        throw new BadRequestException(
-          "Bằng chứng phải được kiểm tra sau lần cập nhật gần nhất của tác vụ.",
-        );
-      const updated = await transaction.aiStudyDraft.updateMany({
-        where: {
-          id,
-          state: row.state,
-          updatedAt: row.updatedAt,
-          publishedAt: null,
-        },
-        data: {
-          state: "RETRY_AUTHORIZED",
-          leaseToken: null,
-          leaseExpiresAt: null,
-          result: Prisma.JsonNull,
-          editedResult: Prisma.JsonNull,
-        },
-      });
-      if (updated.count !== 1)
-        throw new ConflictException(
-          "Tác vụ AI đã thay đổi. Tải lại danh sách trước khi đối soát.",
-        );
-      await transaction.auditLog.create({
-        data: {
-          actorId: session.user.id,
-          action: "AI_STUDY_RETRY_AUTHORIZED",
-          entityType: "ai_study_draft",
-          entityId: id,
-          context: {
-            previousState: row.state,
-            previousUpdatedAt: row.updatedAt.toISOString(),
-            ...this.evidenceContext(evidence),
-          },
-        },
-      });
-      const { publishedAt: _publishedAt, ...operation } = row;
-      void _publishedAt;
-      return { ...operation, state: "RETRY_AUTHORIZED", updatedAt: new Date() };
     });
   }
 

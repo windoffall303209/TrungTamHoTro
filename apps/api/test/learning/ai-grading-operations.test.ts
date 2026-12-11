@@ -9,8 +9,8 @@ import type { Prisma } from "../../src/generated/prisma/client.js";
 import { AiGradingOperationsController, AiGradingOperationsService } from "../../src/domains/learning/ai/ai-grading-operations.js";
 
 const admin = { roleCode: "SYSTEM_ADMIN", permissions: ["system:configure"], user: { id: "admin" } } as AuthenticatedSession;
-describe.each(["grading", "study"])("AI %s operations with HTTP validation and real authorization service", (domain) => {
-  const record = { id: "claim", ownerId: "teacher", ...(domain === "grading" ? { submissionId: "submission", language: "VI" } : { materialId: "material", sourceVersion: 2 }), state: "GENERATING", createdAt: new Date("2026-09-08"), updatedAt: new Date("2026-09-08") };
+describe("AI grading operations with HTTP validation and real authorization service", () => {
+  const record = { id: "claim", ownerId: "teacher", submissionId: "submission", language: "VI", state: "GENERATING", createdAt: new Date("2026-09-08"), updatedAt: new Date("2026-09-08") };
   let app: INestApplication;
   let url: string;
   const enabled = vi.fn(() => true);
@@ -24,7 +24,7 @@ describe.each(["grading", "study"])("AI %s operations with HTTP validation and r
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ controllers: [AiGradingOperationsController], providers: [
       AiGradingOperationsService,
-      { provide: PrismaService, useValue: { isStartupConnectionEnabled: enabled, $transaction: transaction, [domain === "grading" ? "aiGradingSuggestion" : "aiStudyDraft"]: { findMany, findUnique, updateMany } } },
+      { provide: PrismaService, useValue: { isStartupConnectionEnabled: enabled, $transaction: transaction, aiGradingSuggestion: { findMany, findUnique, updateMany } } },
       { provide: AuthService, useValue: {
         readToken: (cookie?: string): string | undefined => cookie,
         resolve: (token?: string): AuthenticatedSession => {
@@ -39,7 +39,7 @@ describe.each(["grading", "study"])("AI %s operations with HTTP validation and r
     app = moduleRef.createNestApplication();
     app.useGlobalPipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }));
     await app.listen(0, "127.0.0.1");
-    url = `${await app.getUrl()}/admin/ai-operations/${domain}`;
+    url = `${await app.getUrl()}/admin/ai-operations/grading`;
   });
   // Đóng HTTP server test sau khi hoàn thành.
   afterAll(async () => { await app?.close(); });
@@ -51,7 +51,7 @@ describe.each(["grading", "study"])("AI %s operations with HTTP validation and r
     findUnique.mockResolvedValue(null);
     updateMany.mockResolvedValue({ count: 1 });
     auditCreate.mockResolvedValue({});
-    const transactionClient = { [domain === "grading" ? "aiGradingSuggestion" : "aiStudyDraft"]: { findUnique, updateMany }, auditLog: { create: auditCreate } };
+    const transactionClient = { aiGradingSuggestion: { findUnique, updateMany }, auditLog: { create: auditCreate } };
     transaction.mockImplementation((callback: (client: typeof transactionClient) => Promise<unknown>) => callback(transactionClient));
   });
   // Gửi yêu cầu đọc metadata, không có phương thức mutation.
@@ -67,7 +67,7 @@ describe.each(["grading", "study"])("AI %s operations with HTTP validation and r
     const args = findMany.mock.calls[0]?.[0];
     expect(args?.take).toBe(21);
     expect(args?.where?.state).toEqual({ in: ["GENERATING", "UNCERTAIN"] });
-    expect(args?.select).toEqual({ id: true, ownerId: true, ...(domain === "grading" ? { submissionId: true, language: true } : { materialId: true, sourceVersion: true }), state: true, createdAt: true, updatedAt: true });
+    expect(args?.select).toEqual({ id: true, ownerId: true, submissionId: true, language: true, state: true, createdAt: true, updatedAt: true });
     expect(findUnique).not.toHaveBeenCalled();
   });
 
@@ -102,7 +102,7 @@ describe.each(["grading", "study"])("AI %s operations with HTTP validation and r
     expect(findMany).not.toHaveBeenCalled();
   });
 
-  it.runIf(domain === "grading")("validates and protects grading recovery before opening a transaction", async () => {
+  it("validates and protects grading recovery before opening a transaction", async () => {
     const valid = { expectedUpdatedAt: "2026-09-08T00:00:00.000Z", evidenceReference: "provider-log-001", evidenceNote: "Provider confirms this request was neither accepted nor billed.", checkedAt: "2026-09-08T01:00:00.000Z" };
     for (const body of [{ ...valid, evidenceReference: "short" }, { ...valid, evidenceNote: "too short" }, { ...valid, expectedUpdatedAt: "invalid" }, { ...valid, extra: true }]) {
       expect((await reconcile(body)).status).toBe(400);
@@ -112,25 +112,13 @@ describe.each(["grading", "study"])("AI %s operations with HTTP validation and r
     expect(transaction).not.toHaveBeenCalled();
   });
 
-  it.runIf(domain === "grading")("accepts complete grading evidence through the HTTP contract", async () => {
+  it("accepts complete grading evidence through the HTTP contract", async () => {
     const uncertain = { ...record, state: "UNCERTAIN", updatedAt: new Date("2026-09-08T00:00:00.000Z") };
     findUnique.mockResolvedValue(uncertain);
     const response = await reconcile({ expectedUpdatedAt: uncertain.updatedAt.toISOString(), evidenceReference: "provider-log-001", evidenceNote: "Provider confirms this request was neither accepted nor billed.", checkedAt: "2026-09-08T01:00:00.000Z" });
     expect(response.status).toBe(201);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(await response.json()).toMatchObject({ id: "claim", state: "RETRY_AUTHORIZED" });
-    expect(auditCreate).toHaveBeenCalledOnce();
-  });
-
-  it.runIf(domain === "study")("accepts complete study evidence and keeps published state private", async () => {
-    const uncertain = { ...record, state: "UNCERTAIN", publishedAt: null, updatedAt: new Date("2026-09-08T00:00:00.000Z") };
-    findUnique.mockResolvedValue(uncertain);
-    const response = await reconcile({ expectedUpdatedAt: uncertain.updatedAt.toISOString(), evidenceReference: "provider-log-001", evidenceNote: "Provider confirms this request was neither accepted nor billed.", checkedAt: "2026-09-08T01:00:00.000Z" });
-    expect(response.status).toBe(201);
-    expect(response.headers.get("cache-control")).toBe("no-store");
-    const body = await response.json() as Record<string, unknown>;
-    expect(body).toMatchObject({ id: "claim", state: "RETRY_AUTHORIZED" });
-    expect(body).not.toHaveProperty("publishedAt");
     expect(auditCreate).toHaveBeenCalledOnce();
   });
 });

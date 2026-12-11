@@ -181,21 +181,26 @@ export async function removeEnrollment(
   const normalizedReason = reason?.trim() || null;
   const prisma = serviceContext.database();
   if (prisma) {
-    const enrollment = await prisma.classEnrollment.findUnique({
-      where: { classId_learnerId: { classId, learnerId } },
-    });
-    if (!enrollment || enrollment.status !== "ACTIVE")
-      throw new NotFoundException("Học viên không có ghi danh đang hoạt động.");
-    await prisma.$transaction([
-      prisma.classEnrollment.update({
-        where: { classId_learnerId: { classId, learnerId } },
+    return prisma.$transaction(async (transaction) => {
+      await transaction.$queryRaw`SELECT id FROM learning_classes WHERE id = ${classId} FOR UPDATE`;
+      const classItem = await transaction.learningClass.findUnique({
+        where: { id: classId },
+        select: { id: true, status: true },
+      });
+      if (!classItem) throw new NotFoundException("Không tìm thấy lớp học.");
+      if (classItem.status === "CLOSED")
+        throw new ConflictException("Lớp đã lưu trữ và chỉ cho phép đọc.");
+      const updated = await transaction.classEnrollment.updateMany({
+        where: { classId, learnerId, status: "ACTIVE" },
         data: {
           status: "CANCELLED",
           removalReason: normalizedReason,
           removedAt: new Date(),
         },
-      }),
-      prisma.notification.upsert({
+      });
+      if (updated.count !== 1)
+        throw new NotFoundException("Học viên không có ghi danh đang hoạt động.");
+      await transaction.notification.upsert({
         where: { dedupKey: `enrollment-removed:${classId}:${learnerId}` },
         update: { readAt: null, createdAt: new Date() },
         create: {
@@ -207,8 +212,8 @@ export async function removeEnrollment(
           entityId: classId,
           dedupKey: `enrollment-removed:${classId}:${learnerId}`,
         },
-      }),
-      prisma.auditLog.create({
+      });
+      await transaction.auditLog.create({
         data: {
           actorId,
           action: "CLASS_ENROLLMENT_REMOVED",
@@ -216,11 +221,13 @@ export async function removeEnrollment(
           entityId: classId,
           context: { learnerId, reason: normalizedReason },
         },
-      }),
-    ]);
-    return serviceContext.getDatabaseClass(prisma, classId);
+      });
+      return serviceContext.getDatabaseClass(transaction, classId);
+    });
   }
   const item = serviceContext.findClass(classId);
+  if (item.status === "CLOSED")
+    throw new ConflictException("Lớp đã lưu trữ và chỉ cho phép đọc.");
   if (!item.learnerIds.includes(learnerId))
     throw new NotFoundException("Học viên không có ghi danh đang hoạt động.");
   item.learnerIds = item.learnerIds.filter((value) => value !== learnerId);

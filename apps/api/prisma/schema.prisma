@@ -86,13 +86,6 @@ enum SessionStatus {
   CANCELLED
 }
 
-enum InterventionStatus {
-  OPEN
-  IN_PROGRESS
-  DONE
-  CANCELLED
-}
-
 enum TicketStatus {
   OPEN
   IN_PROGRESS
@@ -148,7 +141,6 @@ enum AssignmentSubmissionStatus {
 
 enum ChatConversationType {
   DIRECT
-  CLASS
 }
 
 enum ChatMemberStatus {
@@ -189,9 +181,6 @@ model User {
   closedAssignments        Assignment[]        @relation("AssignmentCloser")
   assignedInstructorSlots  ClassInstructor[]   @relation("InstructorAssigner")
   chatMentions             ChatMessageMention[] @relation("ChatMentionedUser")
-  learnerInterventions     ProgressIntervention[] @relation("InterventionLearner")
-  ownedInterventions       ProgressIntervention[] @relation("InterventionOwner")
-  createdInterventions     ProgressIntervention[] @relation("InterventionCreator")
   questions                Question[]          @relation("QuestionAuthor")
   examAttempts             ExamAttempt[]       @relation("AttemptLearner")
   forumTopics              ForumTopic[]        @relation("TopicAuthor")
@@ -219,6 +208,9 @@ model User {
   chatMemberships          ChatConversationMember[]
   chatMessages             ChatMessage[]        @relation("ChatMessageSender")
   aiStudyDrafts            AiStudyDraft[]
+  aiDocumentAnswers        AiDocumentAnswer[]
+  aiGenerationRequests     AiGenerationRequest[]
+  aiGenerationBindings     AiGenerationBinding[]
   aiGradingSuggestions     AiGradingSuggestion[]
   mfaRecoveryCodes         MfaRecoveryCode[]
 
@@ -405,8 +397,6 @@ model LearningClass {
   assignments   Assignment[]
   announcements ClassAnnouncement[]
   feedPosts     ClassFeedPost[]
-  chatConversation ChatConversation?
-  progressInterventions ProgressIntervention[]
   createdAt     DateTime          @default(now()) @map("created_at")
   updatedAt     DateTime          @updatedAt @map("updated_at")
 
@@ -445,6 +435,7 @@ model Assignment {
 
   @@index([classId, status, dueAt])
   @@index([createdById])
+  @@index([closedById])
   @@index([sourceMaterialId])
   @@map("assignments")
 }
@@ -548,6 +539,7 @@ model ClassInstructor {
 
   @@id([classId, instructorId])
   @@index([instructorId])
+  @@index([assignedBy])
   @@map("class_instructors")
 }
 
@@ -592,6 +584,7 @@ model Material {
   forumAttachments ForumPostAttachment[]
   sourceAssignments Assignment[] @relation("AssignmentSourceMaterial")
   aiStudyDrafts    AiStudyDraft[]
+  aiDocumentAnswers AiDocumentAnswer[]
   createdAt        DateTime              @default(now()) @map("created_at")
   updatedAt        DateTime              @updatedAt @map("updated_at")
 
@@ -781,6 +774,7 @@ model ExamAttemptTutorTurn {
 
   @@index([attemptId, questionId, createdAt])
   @@index([attemptId, createdAt])
+  @@index([questionId])
   @@map("exam_attempt_tutor_turns")
 }
 
@@ -804,6 +798,7 @@ model RegradeRequest {
 
   @@index([attemptId, status])
   @@index([assignedToId, status])
+  @@index([resolvedById])
   @@index([learnerId, createdAt])
   @@map("regrade_requests")
 }
@@ -964,7 +959,6 @@ model SupportTicket {
   updatedAt     DateTime            @updatedAt @map("updated_at")
 
   @@index([status, severity, dueAt])
-  @@index([reporterId])
   @@index([duplicateOfId])
   @@unique([reporterId, clientRequestId])
   @@index([assigneeId])
@@ -1031,7 +1025,8 @@ model AiDocumentExtraction {
 
 model AiDocumentAnswer {
   id              String    @id @db.VarChar(191)
-  ownerId         String    @map("owner_id") @db.VarChar(191)
+  ownerId         String?   @map("owner_id") @db.VarChar(191)
+  isSharedPreset  Boolean   @default(false) @map("is_shared_preset")
   entryKind       String    @default("DIRECT_ANSWER") @map("entry_kind") @db.VarChar(24)
   materialId      String?   @map("material_id") @db.VarChar(191)
   sourceVersion   Int?      @map("source_version")
@@ -1048,10 +1043,13 @@ model AiDocumentAnswer {
   leaseExpiresAt  DateTime? @map("lease_expires_at")
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
+  owner           User?     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  material        Material? @relation(fields: [materialId], references: [id], onDelete: Cascade)
 
   @@index([ownerId, materialId, sourceVersion, createdAt(sort: Desc), id(sort: Desc)], map: "ai_document_answers_history_idx")
   @@index([entryKind, materialId, sourceVersion, presetKey, language], map: "ai_document_answers_preset_lookup_idx")
   @@index([state, createdAt(sort: Desc), id(sort: Desc)], map: "ai_document_answers_state_created_id_idx")
+  @@index([materialId])
   @@map("ai_document_answers")
 }
 
@@ -1067,6 +1065,7 @@ model AiGenerationRequest {
   leaseExpiresAt DateTime? @map("lease_expires_at")
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")
+  owner          User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
   @@index([state, createdAt(sort: Desc), id(sort: Desc)], map: "ai_generation_requests_state_created_id_idx")
   @@index([ownerId, payloadHash], map: "ai_generation_requests_owner_hash_idx")
@@ -1081,6 +1080,7 @@ model AiGenerationBinding {
   malformed          Boolean  @default(false)
   createdAt          DateTime @default(now()) @map("created_at")
   updatedAt          DateTime @updatedAt @map("updated_at")
+  owner              User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
   @@index([canonicalRequestId], map: "ai_generation_bindings_canonical_idx")
   @@index([ownerId, payloadHash], map: "ai_generation_bindings_owner_hash_idx")
@@ -1147,7 +1147,7 @@ model AuditLog {
   requestId  String?  @map("request_id") @db.VarChar(100)
   context    Json?
   createdAt  DateTime @default(now()) @map("created_at")
-  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: Restrict)
 
   @@index([actorId, createdAt])
   @@index([entityType, entityId])
@@ -1156,35 +1156,6 @@ model AuditLog {
   @@index([requestId])
   // Expression GIN index audit_logs_search_text_trgm_idx is managed by SQL migration 20261125050000.
   @@map("audit_logs")
-}
-
-model ProgressIntervention {
-  id          String             @id @default(cuid())
-  classId     String             @map("class_id") @db.VarChar(191)
-  learnerId   String             @map("learner_id") @db.VarChar(191)
-  ownerId     String             @map("owner_id") @db.VarChar(191)
-  createdById String             @map("created_by_id") @db.VarChar(191)
-  title       String             @db.VarChar(255)
-  notes       String?            @db.Text
-  dueAt       DateTime           @map("due_at")
-  status      InterventionStatus @default(OPEN)
-  outcome     String?            @db.Text
-  cancellationReason String?     @map("cancellation_reason") @db.VarChar(1000)
-  acceptedAt  DateTime?          @map("accepted_at")
-  completedAt DateTime?          @map("completed_at")
-  handoffHistory Json            @default("[]") @map("handoff_history")
-  createdAt   DateTime           @default(now()) @map("created_at")
-  updatedAt   DateTime           @updatedAt @map("updated_at")
-  class       LearningClass      @relation(fields: [classId], references: [id], onDelete: Cascade)
-  learner     User               @relation("InterventionLearner", fields: [learnerId], references: [id], onDelete: Restrict)
-  owner       User               @relation("InterventionOwner", fields: [ownerId], references: [id], onDelete: Restrict)
-  createdBy   User               @relation("InterventionCreator", fields: [createdById], references: [id], onDelete: Restrict)
-
-  @@index([classId, learnerId, status])
-  @@index([learnerId])
-  @@index([createdById])
-  @@index([ownerId, dueAt])
-  @@map("progress_interventions")
 }
 
 model OutboxDelivery {
@@ -1215,11 +1186,9 @@ model OutboxDelivery {
 model ChatConversation {
   messageSequence BigInt @default(0) @map("message_sequence")
   id          String               @id @default(cuid())
-  type        ChatConversationType
-  classId     String?              @unique @map("class_id")
+  type        ChatConversationType @default(DIRECT)
   directKey   String?              @unique @map("direct_key") @db.VarChar(383)
   createdById String               @map("created_by_id") @db.VarChar(191)
-  class       LearningClass?       @relation(fields: [classId], references: [id], onDelete: Cascade)
   members     ChatConversationMember[]
   messages    ChatMessage[]
   createdAt   DateTime             @default(now()) @map("created_at")
@@ -1230,7 +1199,6 @@ model ChatConversation {
 }
 
 model ChatConversationMember {
-  // CLASS membership is maintained by transactional triggers in 20261124070000_chat_membership_projection.
   conversationId String           @map("conversation_id")
   userId         String           @map("user_id")
   roleSnapshot   String           @map("role_snapshot") @db.VarChar(50)
@@ -1358,6 +1326,8 @@ model ClassFeedComment {
 
   @@index([postId, createdAt])
   @@index([parentId, createdAt])
+  @@index([authorId])
+  @@index([replyToUserId])
   @@map("class_feed_comments")
 }
 
@@ -1395,6 +1365,7 @@ model ClassFeedPostEditHistory {
   editedAt        DateTime      @default(now()) @map("edited_at")
 
   @@index([postId, editedAt])
+  @@index([editorId])
   @@map("class_feed_post_edit_histories")
 }
 

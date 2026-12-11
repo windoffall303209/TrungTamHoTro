@@ -1,6 +1,6 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AiProvider, ModelOption, Settings } from "../../../../src/features/settings/settings.shared";
+import type { Settings } from "../../../../src/features/settings/settings.shared";
 import { useSettingsModel } from "../../../../src/features/settings/use-settings-model";
 
 const mocks = vi.hoisted(() => ({ request: vi.fn(), notify: vi.fn() }));
@@ -41,24 +41,13 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-// Tạo cấu hình nhà cung cấp đầy đủ để mô phỏng việc đổi AI editor.
-function makeProvider(id: string): AiProvider {
-  return {
-    id, provider: "GEMINI", name: id, model: "gemini-model", enabled: true,
-    isDefault: false, healthStatus: "UNKNOWN", hasApiKey: true,
-    maskedApiKey: "***", updatedAt: "2026-10-31T00:00:00Z",
-  };
-}
-
 describe("useSettingsModel request lifecycle", () => {
   let initial: ReturnType<typeof deferred<Settings>>;
   let settingsReads: number;
-  const modelRequests = new Map<string, ReturnType<typeof deferred<ModelOption[]>>>();
 
   beforeEach(() => {
     initial = deferred<Settings>();
     settingsReads = 0;
-    modelRequests.clear();
     mocks.request.mockReset();
     mocks.notify.mockReset();
     mocks.request.mockImplementation((path: string, options?: { method?: string }) => {
@@ -67,11 +56,6 @@ describe("useSettingsModel request lifecycle", () => {
         return settingsReads === 1 ? initial.promise : Promise.resolve(makeSettings("New center"));
       }
       if (path === "/system/backups" && options?.method === "POST") return Promise.resolve({});
-      if (path.endsWith("/models")) {
-        const pending = deferred<ModelOption[]>();
-        modelRequests.set(path, pending);
-        return pending.promise;
-      }
       if (path === "/system/ai-providers/catalog") {
         return Promise.resolve({ GEMINI: [], NVIDIA_NIM: [], OPENAI: [] });
       }
@@ -108,50 +92,6 @@ describe("useSettingsModel request lifecycle", () => {
     await waitFor(() => expect(settingsReads).toBe(1));
     hook.unmount();
     await act(async () => initial.reject(new Error("Unmounted settings error")));
-    expect(mocks.notify).not.toHaveBeenCalled();
-  });
-
-  it("không để model của provider cũ ghi đè editor mới", async () => {
-    const { result } = renderHook(() => useSettingsModel());
-    await waitFor(() => expect(settingsReads).toBe(1));
-    act(() => result.current.openAiEditor(makeProvider("first")));
-    act(() => { void result.current.loadProviderModels(); });
-    await waitFor(() => expect(modelRequests.has("/system/ai-providers/first/models")).toBe(true));
-
-    act(() => result.current.openAiEditor(makeProvider("second")));
-    act(() => { void result.current.loadProviderModels(); });
-    await waitFor(() => expect(modelRequests.has("/system/ai-providers/second/models")).toBe(true));
-
-    const latest = [{ value: "latest-model", label: "Latest", description: "" }];
-    await act(async () => modelRequests.get("/system/ai-providers/second/models")!.resolve(latest));
-    expect(result.current.discoveredModels).toEqual(latest);
-    await act(async () => modelRequests.get("/system/ai-providers/first/models")!.resolve([
-      { value: "old-model", label: "Old", description: "" },
-    ]));
-    expect(result.current.discoveredModels).toEqual(latest);
-    expect(result.current.loadingModels).toBe(false);
-    expect(mocks.notify).toHaveBeenCalledTimes(1);
-  });
-
-  it("không thông báo lỗi từ yêu cầu model khi editor đã đóng", async () => {
-    const { result } = renderHook(() => useSettingsModel());
-    await waitFor(() => expect(settingsReads).toBe(1));
-    act(() => result.current.openAiEditor(makeProvider("first")));
-    act(() => { void result.current.loadProviderModels(); });
-    await waitFor(() => expect(modelRequests.has("/system/ai-providers/first/models")).toBe(true));
-    act(() => result.current.setAiEditorOpen(false));
-    await act(async () => modelRequests.get("/system/ai-providers/first/models")!.reject(new Error("Closed editor")));
-    expect(mocks.notify).not.toHaveBeenCalled();
-  });
-
-  it("không thông báo lỗi từ yêu cầu model sau khi unmount", async () => {
-    const hook = renderHook(() => useSettingsModel());
-    await waitFor(() => expect(settingsReads).toBe(1));
-    act(() => hook.result.current.openAiEditor(makeProvider("first")));
-    act(() => { void hook.result.current.loadProviderModels(); });
-    await waitFor(() => expect(modelRequests.has("/system/ai-providers/first/models")).toBe(true));
-    hook.unmount();
-    await act(async () => modelRequests.get("/system/ai-providers/first/models")!.reject(new Error("Unmounted editor")));
     expect(mocks.notify).not.toHaveBeenCalled();
   });
 

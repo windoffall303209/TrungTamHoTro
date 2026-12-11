@@ -65,7 +65,6 @@ interface IdentityChangeImpact {
   }>;
   openWork: {
     regrades: number;
-    interventions: number;
     supportTickets: number;
     upcomingSessions: number;
   };
@@ -375,7 +374,6 @@ export default function UsersPage() {
             <li>{impact.classes.length} lớp đang phụ trách</li>
             <li>
               {impact.openWork.regrades} phúc khảo ·{" "}
-              {impact.openWork.interventions} can thiệp ·{" "}
               {impact.openWork.upcomingSessions} buổi học
             </li>
             <li>

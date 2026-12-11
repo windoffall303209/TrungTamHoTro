@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { ValidationPipe } from "@nestjs/common";
 import type { ConfigService } from "@nestjs/config";
 import { describe, expect, it, vi } from "vitest";
-import { ConfirmEmailChangeDto, EmailChangeOtpDto, UpdateProfileDto } from "../../src/auth/auth.dto.js";
+import { ChangePasswordDto, ConfirmEmailChangeDto, DisableMfaDto, EmailChangeOtpDto, MfaEmailVerifyDto, UpdateProfileDto, VerifyCurrentPasswordDto } from "../../src/auth/auth.dto.js";
 import { AuthService } from "../../src/auth/auth.service.js";
 import { hashPassword } from "../../src/auth/password.js";
 import type { Environment } from "../../src/config/environment.js";
@@ -346,5 +346,151 @@ describe("cập nhật hồ sơ và email tài khoản", () => {
     const decoy = await service.sendEmailChangeOtp("usr-admin", "taken@wind.edu.vn", { currentPassword: "Current-Pass-2026!" });
     expect(decoy).toMatchObject({ email: "taken@wind.edu.vn", expiresInSeconds: 300, resendAfterSeconds: 60 });
     expect(decoy.challengeId).toMatch(/^[a-f0-9]{36}$/);
+  });
+
+  it("kiểm tra DTO đổi mật khẩu trực tiếp, xác minh mật khẩu đổi email, tắt 2FA linh hoạt và OTP email MFA", async () => {
+    const validPasswordChange: unknown = await pipe.transform(
+      { currentPassword: "Current-Pass-2026!", newPassword: "Next-Strong-Pass-2026!" },
+      { type: "body", metatype: ChangePasswordDto },
+    );
+    expect(validPasswordChange).toMatchObject({
+      currentPassword: "Current-Pass-2026!",
+      newPassword: "Next-Strong-Pass-2026!",
+    });
+
+    await expect(
+      pipe.transform({ currentPassword: "" }, { type: "body", metatype: VerifyCurrentPasswordDto }),
+    ).rejects.toThrow();
+
+    const validDisableByEmail: unknown = await pipe.transform(
+      { challengeToken: "a".repeat(40), challengeId: "b".repeat(36), code: "123456" },
+      { type: "body", metatype: DisableMfaDto },
+    );
+    expect(validDisableByEmail).toMatchObject({ code: "123456" });
+
+    const validDisableByRecovery: unknown = await pipe.transform(
+      { challengeToken: "a".repeat(40), recoveryCode: "ABCDE-FGHJK" },
+      { type: "body", metatype: DisableMfaDto },
+    );
+    expect(validDisableByRecovery).toMatchObject({ recoveryCode: "ABCDE-FGHJK" });
+
+    const validMfaEmailVerify: unknown = await pipe.transform(
+      { challengeToken: "a".repeat(40), challengeId: "b".repeat(36), code: "654321", rememberMe: true },
+      { type: "body", metatype: MfaEmailVerifyDto },
+    );
+    expect(validMfaEmailVerify).toMatchObject({ code: "654321", rememberMe: true });
+  });
+
+  it("đổi mật khẩu trực tiếp bằng mật khẩu hiện tại, trả lỗi 400 (không phải 401) khi sai mật khẩu hiện tại", async () => {
+    const currentPassword = "Current-Pass-2026!";
+    const passwordHash = await hashPassword(currentPassword);
+    const updatedPasswords: string[] = [];
+    const revokedQueries: unknown[] = [];
+    const sentEmails: Array<{ to: string; subject: string }> = [];
+
+    const userApi = {
+      findUnique: vi.fn().mockResolvedValue({
+        id: "usr-admin",
+        email: "admin@wind.edu.vn",
+        emailVerifiedAt: new Date("2026-10-01T00:00:00Z"),
+        passwordHash,
+        mfaEnabledAt: null,
+        mfaSecretEncrypted: null,
+      }),
+      update: vi.fn(({ data }: { data: { passwordHash: string } }) => {
+        updatedPasswords.push(data.passwordHash);
+        return Promise.resolve({});
+      }),
+    };
+    const authSessionApi = {
+      updateMany: vi.fn((query: unknown) => {
+        revokedQueries.push(query);
+        return Promise.resolve({ count: 3 });
+      }),
+    };
+    const auditLogApi = { create: vi.fn().mockResolvedValue({}) };
+    const prisma = {
+      user: userApi,
+      authSession: authSessionApi,
+      auditLog: auditLogApi,
+      $transaction: vi.fn(async (cb: (tx: unknown) => Promise<unknown>) => cb({ user: userApi, authSession: authSessionApi, auditLog: auditLogApi })),
+    } as unknown as PrismaService;
+    const emailDelivery = {
+      send: vi.fn((input: { to: string; subject: string }) => {
+        sentEmails.push(input);
+        return Promise.resolve({ provider: "resend" as const, providerMessageId: "msg-pwd", acceptedAt: new Date().toISOString() });
+      }),
+    } as unknown as EmailDeliveryService;
+
+    const service = new AuthService(prisma, emailDelivery, {} as ObjectStorageService, makeConfig());
+
+    // Sai mật khẩu hiện tại trả BadRequestException (HTTP 400) kèm mã STEP_UP_VERIFICATION_FAILED để không làm mất phiên.
+    await expect(
+      service.verifyCurrentPassword("usr-admin", "Wrong-Pass-2026!"),
+    ).rejects.toMatchObject({
+      status: 400,
+      response: { code: "STEP_UP_VERIFICATION_FAILED", message: "Mật khẩu hiện tại không chính xác." },
+    });
+    await expect(service.verifyCurrentPassword("usr-admin", currentPassword)).resolves.toEqual({ verified: true });
+
+    await expect(
+      service.changePassword("usr-admin", "sess-current", "Next-Pass-2026!", { currentPassword: "Wrong-Pass-2026!" }),
+    ).rejects.toMatchObject({
+      status: 400,
+      response: { code: "STEP_UP_VERIFICATION_FAILED", message: "Mật khẩu hiện tại không chính xác." },
+    });
+
+    const changed = await service.changePassword("usr-admin", "sess-current", "Next-Pass-2026!", { currentPassword });
+    expect(changed).toEqual({ revokedSessions: 3 });
+    expect(updatedPasswords).toHaveLength(1);
+    expect(revokedQueries).toHaveLength(1);
+    expect(sentEmails).toHaveLength(1);
+  });
+
+  it("chặn khởi tạo 2FA khi email chưa xác minh với mã EMAIL_VERIFICATION_REQUIRED và cho phép gửi OTP xác minh chính email chưa xác minh", async () => {
+    const currentPassword = "Current-Pass-2026!";
+    const passwordHash = await hashPassword(currentPassword);
+    const sentEmails: Array<{ to: string; text: string }> = [];
+    const prisma = {
+      user: {
+        findUnique: vi.fn(({ where }: { where: { id?: string; email?: string } }) => {
+          if (where.email) return Promise.resolve({ id: "usr-unverified" });
+          return Promise.resolve({
+            id: "usr-unverified",
+            username: "unverified",
+            email: "unverified@wind.edu.vn",
+            emailVerifiedAt: null,
+            passwordHash,
+            mfaEnabledAt: null,
+            mfaSecretEncrypted: null,
+          });
+        }),
+      },
+      accountToken: {
+        findFirst: vi.fn().mockResolvedValue(null),
+        count: vi.fn().mockResolvedValue(0),
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+        create: vi.fn().mockResolvedValue({ id: "otp-unverified" }),
+      },
+      $transaction: vi.fn((arg: unknown) => (Array.isArray(arg) ? Promise.all(arg) : Promise.resolve(arg))),
+    } as unknown as PrismaService;
+    const emailDelivery = {
+      send: vi.fn((input: { to: string; text: string }) => {
+        sentEmails.push(input);
+        return Promise.resolve({ provider: "resend" as const, providerMessageId: "msg-v", acceptedAt: new Date().toISOString() });
+      }),
+    } as unknown as EmailDeliveryService;
+
+    const service = new AuthService(prisma, emailDelivery, {} as ObjectStorageService, makeConfig());
+
+    await expect(service.startMfaSetup("usr-unverified")).rejects.toMatchObject({
+      status: 400,
+      response: { code: "EMAIL_VERIFICATION_REQUIRED", message: "Hãy xác minh email của tài khoản để tiếp tục." },
+    });
+
+    const otpChallenge = await service.sendEmailChangeOtp("usr-unverified", "unverified@wind.edu.vn", { currentPassword });
+    expect(otpChallenge.email).toBe("unverified@wind.edu.vn");
+    expect(sentEmails).toHaveLength(1);
+    expect(sentEmails[0]?.to).toBe("unverified@wind.edu.vn");
   });
 });

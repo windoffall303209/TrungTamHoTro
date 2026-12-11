@@ -8,6 +8,7 @@ import {
   EyeOff,
   KeyRound,
   LoaderCircle,
+  MailCheck,
   ShieldCheck,
 } from "lucide-react";
 import Link from "next/link";
@@ -27,7 +28,7 @@ const fieldClass =
 /** Màn hình đăng nhập phong cách Sky Blue hiện đại, tinh gọn và tối ưu trải nghiệm. */
 export function AuthScreen() {
   const router = useRouter();
-  const { authenticated, authLoading, completeMfa, login } = useApp();
+  const { authenticated, authLoading, completeMfa, login, requestMfaEmailOtp } = useApp();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
@@ -37,7 +38,11 @@ export function AuthScreen() {
   const [notice, setNotice] = useState("");
   const [challengeToken, setChallengeToken] = useState("");
   const [mfaValue, setMfaValue] = useState("");
-  const [useRecoveryCode, setUseRecoveryCode] = useState(false);
+  const [mfaMethod, setMfaMethod] = useState<"totp" | "recovery" | "email">("totp");
+  const [mfaEmailOtp, setMfaEmailOtp] = useState<{ challengeId: string; email: string } | null>(null);
+  const [mfaEmailSending, setMfaEmailSending] = useState(false);
+  const [mfaEmailResendAt, setMfaEmailResendAt] = useState(0);
+  const [clock, setClock] = useState(0);
 
   useEffect(() => {
     if (!authLoading && authenticated) router.replace("/dashboard");
@@ -50,25 +55,77 @@ export function AuthScreen() {
     );
   }, []);
 
-  /** Chuyển giữa nhập mã TOTP và nhập mã khôi phục, xóa giá trị đang gõ dở để tránh gửi nhầm loại mã. */
-  function toggleRecoveryCode(next: boolean) {
-    setUseRecoveryCode(next);
+  useEffect(() => {
+    if (mfaEmailResendAt <= Date.now()) return;
+    const timer = window.setInterval(() => {
+      const current = Date.now();
+      setClock(current);
+      if (current >= mfaEmailResendAt) window.clearInterval(timer);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [mfaEmailResendAt]);
+
+  const mfaEmailResendSeconds = Math.max(0, Math.ceil((mfaEmailResendAt - clock) / 1000));
+
+  /** Gửi hoặc gửi lại mã OTP 6 chữ số về email đã xác minh khi người dùng quên 2FA và mã khôi phục. */
+  async function sendEmailFallbackOtp(): Promise<void> {
+    if (!challengeToken || mfaEmailSending || mfaEmailResendSeconds > 0) return;
+    setError("");
+    setMfaEmailSending(true);
+    try {
+      const result = await requestMfaEmailOtp(challengeToken);
+      const now = Date.now();
+      setClock(now);
+      setMfaEmailOtp({ challengeId: result.challengeId, email: result.email });
+      setMfaEmailResendAt(now + (result.resendAfterSeconds ?? 60) * 1000);
+      setMfaValue("");
+    } catch (caught) {
+      if (caught instanceof ApiError) {
+        setError(caught.message);
+      } else {
+        setError("Không thể gửi mã xác thực về email. Hãy thử lại.");
+      }
+    } finally {
+      setMfaEmailSending(false);
+    }
+  }
+
+  /** Chuyển giữa mã TOTP, mã khôi phục và mã xác thực gửi về email; tự gửi OTP email lần đầu khi chọn nhánh email. */
+  function switchMfaMethod(next: "totp" | "recovery" | "email"): void {
+    setMfaMethod(next);
     setMfaValue("");
     setError("");
+    if (next === "email" && !mfaEmailOtp) {
+      void sendEmailFallbackOtp();
+    }
   }
 
   /** Gửi biểu mẫu đăng nhập và điều phối các nhánh MFA hoặc thiết lập tài khoản. */
   async function submit(event: React.FormEvent): Promise<void> {
     event.preventDefault();
     setError("");
+    if (challengeToken && mfaMethod === "email" && !mfaEmailOtp) {
+      await sendEmailFallbackOtp();
+      return;
+    }
     setSubmitting(true);
     try {
       if (challengeToken) {
-        await completeMfa(challengeToken, mfaValue, rememberMe, useRecoveryCode ? "recovery" : "totp");
+        await completeMfa(
+          challengeToken,
+          mfaValue,
+          rememberMe,
+          mfaMethod,
+          mfaMethod === "email" ? mfaEmailOtp?.challengeId : undefined,
+        );
       } else {
         const result = await login({ username, password, rememberMe });
         if (result.requiresMfa && result.challengeToken) {
           setChallengeToken(result.challengeToken);
+          setMfaMethod("totp");
+          setMfaValue("");
+          setMfaEmailOtp(null);
+          setMfaEmailResendAt(0);
           return;
         }
         if (result.accountSetup) {
@@ -165,7 +222,11 @@ export function AuthScreen() {
           </h2>
           <p className="mt-1.5 text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
             {challengeToken
-              ? (useRecoveryCode ? "Nhập một mã khôi phục bạn đã lưu khi bật xác thực hai bước." : "Nhập mã từ ứng dụng xác thực để hoàn tất đăng nhập.")
+              ? mfaMethod === "recovery"
+                ? "Nhập một mã khôi phục bạn đã lưu khi bật xác thực hai bước."
+                : mfaMethod === "email"
+                  ? "Nhập mã xác thực 6 chữ số đã được gửi tới email đã xác minh của tài khoản."
+                  : "Nhập mã từ ứng dụng xác thực để hoàn tất đăng nhập."
               : "Chào mừng bạn quay lại. Hãy nhập thông tin để truy cập không gian làm việc."}
           </p>
 
@@ -181,20 +242,48 @@ export function AuthScreen() {
           <form className="mt-6 space-y-4" onSubmit={(event) => void submit(event)}>
             {challengeToken ? (
               <>
+                {mfaMethod === "email" ? (
+                  mfaEmailSending && !mfaEmailOtp ? (
+                    <div className="flex items-center gap-2 rounded-lg border border-sky-200 dark:border-sky-800/70 bg-sky-50 dark:bg-sky-950/40 px-3.5 py-2.5 text-xs font-semibold text-sky-800 dark:text-sky-200" role="status">
+                      <LoaderCircle className="animate-spin shrink-0" size={15} />
+                      <span>Đang gửi mã xác thực tới email của bạn…</span>
+                    </div>
+                  ) : mfaEmailOtp ? (
+                    <div className="flex items-start gap-2 rounded-lg border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/90 dark:bg-emerald-950/35 px-3.5 py-2.5 text-xs text-emerald-800 dark:text-emerald-200" role="status">
+                      <MailCheck aria-hidden="true" className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" size={15} />
+                      <div className="min-w-0 leading-5">
+                        <span>Mã xác thực 6 chữ số đã được gửi tới:</span>{" "}
+                        <strong className="break-all" data-i18n-skip>
+                          {mfaEmailOtp.email}
+                        </strong>
+                      </div>
+                    </div>
+                  ) : null
+                ) : null}
+
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                  {useRecoveryCode ? "Mã khôi phục" : "Mã xác thực"}
+                  {mfaMethod === "recovery"
+                    ? "Mã khôi phục"
+                    : mfaMethod === "email"
+                      ? "Mã xác thực qua email"
+                      : "Mã xác thực"}
                   <span className="relative block">
                     <input
-                      autoComplete={useRecoveryCode ? "off" : "one-time-code"}
+                      autoComplete={mfaMethod === "recovery" ? "off" : "one-time-code"}
                       autoFocus
                       className={`${fieldClass} pr-10 font-mono tracking-widest`}
-                      inputMode={useRecoveryCode ? "text" : "numeric"}
-                      key={useRecoveryCode ? "recovery" : "totp"}
-                      pattern={useRecoveryCode ? undefined : "[0-9]{6}"}
-                      maxLength={useRecoveryCode ? 24 : 6}
-                      onChange={(event) => setMfaValue(event.target.value.toUpperCase())}
-                      placeholder={useRecoveryCode ? "XXXXX-XXXXX" : "000000"}
-                      required
+                      disabled={mfaMethod === "email" && !mfaEmailOtp}
+                      inputMode={mfaMethod === "recovery" ? "text" : "numeric"}
+                      key={mfaMethod}
+                      pattern={mfaMethod === "recovery" ? undefined : "[0-9]{6}"}
+                      maxLength={mfaMethod === "recovery" ? 24 : 6}
+                      onChange={(event) => {
+                        const raw = event.target.value;
+                        setMfaValue(mfaMethod === "recovery" ? raw.toUpperCase() : raw.replace(/\D/g, ""));
+                        if (error) setError("");
+                      }}
+                      placeholder={mfaMethod === "recovery" ? "XXXXX-XXXXX" : "000000"}
+                      required={mfaMethod !== "email" || Boolean(mfaEmailOtp)}
                       value={mfaValue}
                     />
                     <KeyRound
@@ -203,14 +292,63 @@ export function AuthScreen() {
                     />
                   </span>
                 </label>
-                <button
-                  className="text-xs font-semibold text-sky-600 dark:text-sky-400 hover:underline"
-                  disabled={submitting}
-                  onClick={() => toggleRecoveryCode(!useRecoveryCode)}
-                  type="button"
-                >
-                  {useRecoveryCode ? "Dùng mã từ ứng dụng xác thực" : "Dùng mã khôi phục"}
-                </button>
+
+                {mfaMethod === "email" ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <button
+                      className="font-semibold text-sky-600 dark:text-sky-400 hover:underline disabled:text-slate-400 dark:disabled:text-slate-600 disabled:no-underline cursor-pointer disabled:cursor-not-allowed"
+                      disabled={submitting || mfaEmailSending || mfaEmailResendSeconds > 0}
+                      onClick={() => void sendEmailFallbackOtp()}
+                      type="button"
+                    >
+                      <span>{mfaEmailOtp ? "Gửi lại mã về email" : "Gửi mã về email"}</span>
+                      {mfaEmailResendSeconds > 0 ? (
+                        <span className="ml-1 tabular-nums" data-i18n-skip>
+                          ({mfaEmailResendSeconds}s)
+                        </span>
+                      ) : null}
+                    </button>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button
+                        className="font-semibold text-slate-600 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 hover:underline cursor-pointer"
+                        disabled={submitting || mfaEmailSending}
+                        onClick={() => switchMfaMethod("totp")}
+                        type="button"
+                      >
+                        Dùng ứng dụng xác thực
+                      </button>
+                      <button
+                        className="font-semibold text-slate-600 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 hover:underline cursor-pointer"
+                        disabled={submitting || mfaEmailSending}
+                        onClick={() => switchMfaMethod("recovery")}
+                        type="button"
+                      >
+                        Dùng mã khôi phục
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-start gap-1.5">
+                    <button
+                      className="text-xs font-semibold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer"
+                      disabled={submitting}
+                      onClick={() => switchMfaMethod(mfaMethod === "recovery" ? "totp" : "recovery")}
+                      type="button"
+                    >
+                      {mfaMethod === "recovery" ? "Dùng mã từ ứng dụng xác thực" : "Dùng mã khôi phục"}
+                    </button>
+                    <button
+                      className="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 hover:underline cursor-pointer"
+                      disabled={submitting || mfaEmailSending}
+                      onClick={() => switchMfaMethod("email")}
+                      type="button"
+                    >
+                      {mfaMethod === "recovery"
+                        ? "Quên cả mã khôi phục? Gửi mã về email"
+                        : "Quên 2FA và mã khôi phục? Gửi mã về email"}
+                    </button>
+                  </div>
+                )}
 
               </>
             ) : (
@@ -289,7 +427,7 @@ export function AuthScreen() {
 
             <button
               className="mt-2 flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-sky-600 hover:bg-sky-500 active:bg-sky-700 px-4 text-xs sm:text-sm font-semibold text-white shadow-xs shadow-sky-600/20 transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
-              disabled={submitting}
+              disabled={submitting || mfaEmailSending}
               type="submit"
             >
               {submitting ? (
@@ -299,7 +437,11 @@ export function AuthScreen() {
                 </>
               ) : (
                 <>
-                  {challengeToken ? "Xác nhận mã" : "Đăng nhập"}
+                  {challengeToken
+                    ? mfaMethod === "email" && !mfaEmailOtp
+                      ? "Gửi mã về email"
+                      : "Xác nhận mã"
+                    : "Đăng nhập"}
                   <ArrowRight size={15} />
                 </>
               )}
@@ -307,11 +449,14 @@ export function AuthScreen() {
 
             {challengeToken ? (
               <button
-                className="mx-auto mt-2 flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                className="mx-auto mt-2 flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
                 onClick={() => {
                   setChallengeToken("");
-                  setUseRecoveryCode(false);
+                  setMfaMethod("totp");
                   setMfaValue("");
+                  setMfaEmailOtp(null);
+                  setMfaEmailResendAt(0);
+                  setError("");
                 }}
                 type="button"
               >

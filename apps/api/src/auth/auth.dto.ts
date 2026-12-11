@@ -71,35 +71,19 @@ export class UpdateProfileDto {
 class CurrentPasswordDto {
   @IsOptional()
   @IsString()
-  @Length(8, 128, { message: "Mật khẩu hiện tại không hợp lệ." })
+  @Length(1, 128, { message: "Mật khẩu hiện tại không hợp lệ." })
   currentPassword?: string;
 }
 
-/** Mật khẩu hiện tại kèm mã TOTP; mã TOTP bắt buộc khi tài khoản đã bật xác thực hai bước. */
-class StepUpDto extends CurrentPasswordDto {
-  @IsOptional()
+/** Kiểm tra mật khẩu hiện tại trước khi chuyển sang bước nhập email mới trong hộp thoại đổi email. */
+export class VerifyCurrentPasswordDto {
   @IsString()
-  @Matches(/^\d{6}$/, { message: "Mã xác thực phải gồm 6 chữ số." })
-  mfaCode?: string;
+  @Length(1, 128, { message: "Mật khẩu hiện tại không hợp lệ." })
+  currentPassword!: string;
 }
 
-/** Email đã xác thực của tài khoản, nhập lại để nhận mã OTP đổi mật khẩu. */
-export class PasswordChangeOtpDto extends CurrentPasswordDto {
-  @IsEmail({}, { message: "Email không đúng định dạng." })
-  @Length(3, 191, { message: "Email không được vượt quá 191 ký tự." })
-  email!: string;
-}
-
-/** Dữ liệu đổi mật khẩu: mật khẩu hiện tại, TOTP nếu đã bật, mã OTP gửi tới email tài khoản và mật khẩu mới đủ mạnh. */
-export class ChangePasswordDto extends StepUpDto {
-  @IsString()
-  @Length(20, 64, { message: "Mã OTP không còn hiệu lực. Hãy nhận mã OTP mới." })
-  challengeId!: string;
-
-  @IsString()
-  @Matches(/^\d{6}$/, { message: "Mã OTP phải gồm 6 chữ số." })
-  code!: string;
-
+/** Dữ liệu đổi mật khẩu trực tiếp: mật khẩu hiện tại (nếu tài khoản có mật khẩu) và mật khẩu mới đủ mạnh. */
+export class ChangePasswordDto extends CurrentPasswordDto {
   @IsString()
   @Length(8, 128, { message: "Mật khẩu mới phải có từ 8 đến 128 ký tự." })
   @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).+$/, {
@@ -159,6 +143,17 @@ export class VerificationStatusDto {
   verificationId!: string;
 }
 
+/** Kiểm tra mật khẩu hiện tại trước khi cho nhập email mới ở màn hình xác minh email. */
+export class VerifyPendingEmailPasswordDto {
+  @IsString()
+  @Length(20, 64, { message: "Phiên xác minh email không hợp lệ." })
+  verificationId!: string;
+
+  @IsString()
+  @Length(1, 128, { message: "Mật khẩu hiện tại không hợp lệ." })
+  password!: string;
+}
+
 export class ChangeVerificationEmailDto {
   @IsString()
   @Length(20, 64, { message: "Phiên xác minh email không hợp lệ." })
@@ -169,7 +164,7 @@ export class ChangeVerificationEmailDto {
   newEmail!: string;
 
   @IsString()
-  @Length(8, 128, { message: "Mật khẩu hiện tại không hợp lệ." })
+  @Length(1, 128, { message: "Mật khẩu hiện tại không hợp lệ." })
   password!: string;
 }
 
@@ -191,15 +186,53 @@ export class MfaLoginDto extends MfaCodeDto {
 }
 
 export class DisableMfaPasswordDto {
+  @IsOptional()
   @IsString()
-  @Length(8, 128, { message: "Mật khẩu hiện tại không hợp lệ." })
-  password!: string;
+  @Length(1, 128, { message: "Mật khẩu hiện tại không hợp lệ." })
+  password?: string;
 }
 
-export class DisableMfaDto extends MfaCodeDto {
+/** Yêu cầu gửi mã OTP qua email đã xác minh trong phiên tắt xác thực hai bước. */
+export class DisableMfaEmailOtpDto {
   @IsString()
   @Length(32, 512, { message: "Phiên tắt xác thực hai bước không hợp lệ." })
   challengeToken!: string;
+}
+
+/** Xác nhận tắt xác thực hai bước bằng mã TOTP, mã khôi phục hoặc mã OTP gửi về email. */
+export class DisableMfaDto {
+  @IsString()
+  @Length(32, 512, { message: "Phiên tắt xác thực hai bước không hợp lệ." })
+  challengeToken!: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{6}$/, { message: "Mã xác thực phải gồm 6 chữ số." })
+  code?: string;
+
+  @IsOptional()
+  @IsString()
+  @Length(20, 64, { message: "Mã OTP không còn hiệu lực. Hãy nhận mã OTP mới." })
+  challengeId?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^[A-Za-z0-9][A-Za-z0-9\s-]{8,22}[A-Za-z0-9]$/, { message: "Mã khôi phục không đúng định dạng." })
+  recoveryCode?: string;
+}
+
+/** Yêu cầu gửi mã OTP về email đã xác minh khi quên cả ứng dụng 2FA và mã khôi phục lúc đăng nhập. */
+export class MfaEmailRequestDto {
+  @IsString()
+  @Length(32, 512, { message: "Phiên xác thực hai bước không hợp lệ." })
+  challengeToken!: string;
+}
+
+/** Hoàn tất đăng nhập hai bước bằng mã OTP 6 chữ số đã gửi về email đã xác minh của tài khoản. */
+export class MfaEmailVerifyDto extends MfaLoginDto {
+  @IsString()
+  @Length(20, 64, { message: "Mã OTP không còn hiệu lực. Hãy nhận mã OTP mới." })
+  challengeId!: string;
 }
 
 /** Hoàn tất đăng nhập hai bước bằng một mã khôi phục dùng một lần khi không truy cập được ứng dụng xác thực. */

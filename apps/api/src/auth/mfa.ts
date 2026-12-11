@@ -20,11 +20,6 @@ export function createTotpUri(secret: string, email: string, issuer: string): st
   return `otpauth://totp/${label}?${query.toString()}`;
 }
 
-/** Kiểm tra TOTP theo thời gian hiện tại và cho phép lệch một chu kỳ ở mỗi phía. */
-export function verifyTotp(secret: string, code: string, now = Date.now()): boolean {
-  return matchTotpStep(secret, code, now) !== null;
-}
-
 /**
  * Trả bộ đếm thời gian (bước 30 giây) mà mã khớp trong cửa sổ lệch ±1 chu kỳ, hoặc null nếu không khớp.
  * Lưu bước này sau khi dùng cho phép chặn phát lại cùng một mã trong 90 giây hiệu lực.

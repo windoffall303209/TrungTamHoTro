@@ -12,7 +12,6 @@ import type {
   LearningNotification,
   LearningQuestion,
   LiveSession,
-  ProgressIntervention,
   RegradeRequest,
   SupportTicket,
   TicketComment,
@@ -38,7 +37,6 @@ export interface LearningMemoryState {
   ticketComments: TicketComment[];
   supportAttachmentFiles: Map<string, string>;
   materialFiles: Map<string, { objectKey: string; checksum: string }>;
-  progressInterventions: ProgressIntervention[];
   instructorRoles: Map<string, InstructorRole>;
 }
 
@@ -63,7 +61,6 @@ export function createEmptyLearningMemoryState(): LearningMemoryState {
     ticketComments: [],
     supportAttachmentFiles: new Map(),
     materialFiles: new Map(),
-    progressInterventions: [],
     instructorRoles: new Map(),
   };
 }
@@ -267,7 +264,6 @@ export function createDefaultLearningMemoryState(): LearningMemoryState {
     ticketComments: [],
     supportAttachmentFiles: new Map(),
     materialFiles: new Map(),
-    progressInterventions: [],
     instructorRoles: new Map<string, InstructorRole>([
       ["class-web-01:usr-instructor", "PRIMARY"],
     ]),

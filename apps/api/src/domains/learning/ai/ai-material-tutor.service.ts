@@ -44,7 +44,7 @@ import { AiDocumentExtractionStore } from "./ai-document-extraction-store.js";
 import { decodeGradingText } from "./ai-grading-source.js";
 
 /** Chủ sở hữu định danh hệ thống dùng lưu các nút cache câu hỏi mẫu tài liệu ngay trong bảng ai_document_answers (+0 bảng mới). */
-export const SHARED_MATERIAL_PRESET_OWNER = "__MATERIAL_PRESET_CACHE__";
+export const SHARED_MATERIAL_PRESET_OWNER: null = null;
 
 /** Độ sâu tối đa của cây câu hỏi mẫu nối tiếp trên tài liệu. */
 export const MATERIAL_AI_MAX_PRESET_DEPTH = 20;
@@ -1043,6 +1043,7 @@ export class AiMaterialTutorService {
           data: {
             id: cacheId,
             ownerId: SHARED_MATERIAL_PRESET_OWNER,
+            isSharedPreset: true,
             entryKind: "PRESET_CACHE",
             materialId: material.id,
             sourceVersion: material.version,

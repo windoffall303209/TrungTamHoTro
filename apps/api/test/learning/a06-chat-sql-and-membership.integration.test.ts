@@ -39,7 +39,6 @@ describe("A06 Tối ưu truy vấn chat-open/list/messages, thành viên gỡ/th
 
   let sessionA: AuthenticatedSession;
   let sessionB: AuthenticatedSession;
-  let sessionInstructor: AuthenticatedSession;
 
   beforeAll(async () => {
     moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -94,13 +93,6 @@ describe("A06 Tối ưu truy vấn chat-open/list/messages, thành viên gỡ/th
       permissions: [],
       availableRoles: [{ code: "LEARNER", name: "Học viên" }],
     };
-    sessionInstructor = {
-      sessionId: `${prefix}-s-inst`,
-      user: { id: instructorId, username: "instructor@wind.edu.vn", name: "Giảng viên", email: "instructor@wind.edu.vn", roleName: "Giảng viên" },
-      roleCode: "INSTRUCTOR",
-      permissions: [],
-      availableRoles: [{ code: "INSTRUCTOR", name: "Giảng viên" }],
-    };
   });
 
   afterAll(async () => {
@@ -112,7 +104,6 @@ describe("A06 Tối ưu truy vấn chat-open/list/messages, thành viên gỡ/th
         where: { id: { in: createdConversationIds } },
       });
     }
-    await prisma.chatConversation.deleteMany({ where: { classId } });
     await prisma.learningClass.deleteMany({ where: { id: classId } });
     await prisma.user.deleteMany({ where: { id: { in: [learnerAId, learnerBId, outsiderId] } } });
     await moduleRef.close();
@@ -123,19 +114,10 @@ describe("A06 Tối ưu truy vấn chat-open/list/messages, thành viên gỡ/th
     await expect(chat.openDirect(sessionA, outsiderId)).rejects.toBeInstanceOf(NotFoundException);
     await expect(chat.openDirect(sessionA, learnerBId)).rejects.toBeInstanceOf(NotFoundException);
 
-    // 2. Thêm học viên B vào lớp -> ngay lập tức mở được chat lớp và chat riêng đồng thời không trùng.
+    // 2. Thêm học viên B vào lớp -> ngay lập tức mở được chat riêng đồng thời không trùng.
     await prisma.classEnrollment.create({
       data: { classId, learnerId: learnerBId, status: "ACTIVE", source: "TEST" },
     });
-
-    const concurrentClass = await Promise.all([
-      chat.openClass(sessionA, classId),
-      chat.openClass(sessionB, classId),
-      chat.openClass(sessionInstructor, classId),
-    ]);
-    const classConvId = concurrentClass[0].id;
-    createdConversationIds.push(classConvId);
-    expect(concurrentClass.every((c) => c.id === classConvId)).toBe(true);
 
     const concurrentDirect = await Promise.all([
       chat.openDirect(sessionA, learnerBId),
@@ -149,25 +131,11 @@ describe("A06 Tối ưu truy vấn chat-open/list/messages, thành viên gỡ/th
     const directWarm = await countRealSql(() => chat.openDirect(sessionA, learnerBId));
     expect(directWarm.queries).toBeLessThanOrEqual(2);
 
-    const classWarm = await countRealSql(() => chat.openClass(sessionA, classId));
-    expect(classWarm.queries).toBeLessThanOrEqual(2);
-
     const listWarm = await countRealSql(() => chat.listConversations(sessionA));
     expect(listWarm.queries).toBe(1);
-    expect(listWarm.result.some((c) => c.id === classConvId)).toBe(true);
     expect(listWarm.result.some((c) => c.id === directConvId)).toBe(true);
 
-    const messagesWarm = await countRealSql(() => chat.listMessages(classConvId, sessionA));
+    const messagesWarm = await countRealSql(() => chat.listMessages(directConvId, sessionA));
     expect(messagesWarm.queries).toBe(2);
-
-    // 4. Gỡ học viên B khỏi lớp -> không thể mở lại hội thoại lớp và hội thoại lớp chuyển sang chỉ đọc.
-    await prisma.classEnrollment.updateMany({
-      where: { classId, learnerId: learnerBId },
-      data: { status: "CANCELLED" },
-    });
-    await expect(chat.openClass(sessionB, classId)).rejects.toBeInstanceOf(NotFoundException);
-    const afterRemovalList = await chat.listConversations(sessionB);
-    const removedClassConv = afterRemovalList.find((c) => c.id === classConvId);
-    expect(removedClassConv?.readOnly).toBe(true);
   });
 });

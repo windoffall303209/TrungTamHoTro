@@ -51,7 +51,7 @@ describe("UsersPage request lifecycle", () => {
         return Promise.resolve({
           userId: "owner", token: "preview", requiresHandoff: true,
           activeSessions: 1, classes: [],
-          openWork: { regrades: 0, interventions: 0, supportTickets: 0, moderationReports: 0, upcomingSessions: 0 },
+          openWork: { regrades: 0, supportTickets: 0, moderationReports: 0, upcomingSessions: 0 },
         });
       }
       if (path === "/admin/users?pageSize=50&query=old") return oldSearch.promise;

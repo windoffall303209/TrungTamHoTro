@@ -48,7 +48,7 @@ export function AccountRecoveryScreen({ mode }: { mode: "forgot" | "reset" | "ve
   const [verificationCode, setVerificationCode] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [editingEmail, setEditingEmail] = useState(false);
+  const [editingEmailStep, setEditingEmailStep] = useState<"idle" | "password" | "email">("idle");
   const [newEmail, setNewEmail] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
   const [loading, setLoading] = useState(mode === "verify");
@@ -166,7 +166,15 @@ export function AccountRecoveryScreen({ mode }: { mode: "forgot" | "reset" | "ve
         const token = new URLSearchParams(window.location.search).get("token") ?? "";
         await apiRequest("/auth/reset-password", { method: "POST", body: JSON.stringify({ token, newPassword: password }) });
         setDone(true);
-      } else if (editingEmail) {
+      } else if (editingEmailStep === "password") {
+        await apiRequest<{ verified: true }>("/auth/verification-email/verify-password", {
+          method: "POST",
+          body: JSON.stringify({ verificationId, password: currentPassword }),
+        });
+        setNewEmail("");
+        setEditingEmailStep("email");
+        return;
+      } else if (editingEmailStep === "email") {
         const result = await apiRequest<{ verificationRequired: true; verificationId: string; email: string; verificationEmailSent: boolean }>("/auth/verification-email/change", {
           method: "POST",
           body: JSON.stringify({ verificationId, newEmail, password: currentPassword }),
@@ -225,9 +233,11 @@ export function AccountRecoveryScreen({ mode }: { mode: "forgot" | "reset" | "ve
         ? "Nhập mã 6 số hoặc mở liên kết xác minh trong email. Trang này tự cập nhật khi liên kết được mở ở thẻ khác."
         : "Hệ thống đang kiểm tra liên kết xác minh một lần.";
 
-  const submitDisabled = loading || (mode === "verify" && (editingEmail
-    ? !newEmail || currentPassword.length < 8
-    : !/^\d{6}$/.test(verificationCode)));
+  const submitDisabled = loading || (mode === "verify" && (editingEmailStep === "password"
+    ? !currentPassword
+    : editingEmailStep === "email"
+      ? !newEmail.trim()
+      : !/^\d{6}$/.test(verificationCode)));
 
   return <main className="relative grid min-h-screen place-items-center bg-[var(--canvas)] px-5 py-10 text-[var(--ink)]">
     <div className="absolute right-5 top-5 z-20 sm:right-10 sm:top-8"><LanguageSwitcher /></div>
@@ -254,24 +264,29 @@ export function AccountRecoveryScreen({ mode }: { mode: "forgot" | "reset" | "ve
             <label className="block text-sm font-bold">Nhập lại mật khẩu<input autoComplete="new-password" className={fieldClass} minLength={8} onChange={(event) => setConfirmPassword(event.target.value)} required type="password" value={confirmPassword} /></label>
             <p className="text-xs leading-5 text-[var(--ink-muted)]">Dùng từ 8–128 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.</p>
           </> : null}
-          {mode === "verify" ? editingEmail ? <>
+          {mode === "verify" ? editingEmailStep === "password" ? <>
             <div className="border-y border-[var(--rule-strong)] bg-[var(--canvas)]/70 px-4 py-4">
-              <p className="text-sm font-bold">Đổi email xác minh</p>
-              <p className="mt-1 text-xs leading-5 text-[var(--ink-muted)]">Mật khẩu giúp bảo vệ tài khoản nếu liên kết xác minh bị lộ. Mã và liên kết cũ sẽ ngừng hoạt động.</p>
+              <p className="text-sm font-bold">Xác nhận mật khẩu hiện tại</p>
+              <p className="mt-1 text-xs leading-5 text-[var(--ink-muted)]">Nhập mật khẩu hiện tại để bảo vệ tài khoản trước khi đổi sang địa chỉ email mới.</p>
             </div>
-            <label className="block text-sm font-bold">Email mới<input autoComplete="email" autoFocus className={fieldClass} maxLength={191} onChange={(event) => setNewEmail(event.target.value)} placeholder="email-moi@example.com" required type="email" value={newEmail} /></label>
-            <label className="block text-sm font-bold">Mật khẩu hiện tại<input autoComplete="current-password" className={fieldClass} minLength={8} onChange={(event) => setCurrentPassword(event.target.value)} required type="password" value={currentPassword} /></label>
+            <label className="block text-sm font-bold">Mật khẩu hiện tại<input autoComplete="current-password" autoFocus className={fieldClass} maxLength={128} onChange={(event) => { setCurrentPassword(event.target.value); if (error) setError(""); }} required type="password" value={currentPassword} /></label>
+          </> : editingEmailStep === "email" ? <>
+            <div className="border-y border-[var(--rule-strong)] bg-[var(--canvas)]/70 px-4 py-4">
+              <p className="text-sm font-bold">Nhập email mới</p>
+              <p className="mt-1 text-xs leading-5 text-[var(--ink-muted)]">Mã và liên kết xác minh mới sẽ được gửi tới email này. Mã cũ sẽ ngừng hoạt động.</p>
+            </div>
+            <label className="block text-sm font-bold">Email mới<input autoComplete="email" autoFocus className={fieldClass} maxLength={191} onChange={(event) => { setNewEmail(event.target.value); if (error) setError(""); }} placeholder="email-moi@example.com" required type="email" value={newEmail} /></label>
           </> : <>
             <div className="flex flex-wrap items-center justify-between gap-3 border-y border-[var(--rule-strong)] py-3">
               <span className="text-xs leading-5 text-[var(--ink-muted)]">Mã được gửi tới<br /><strong className="text-sm text-[var(--ink)]">{maskedEmail(email)}</strong></span>
-              <button className="inline-flex min-h-10 items-center gap-2 text-xs font-bold text-[var(--ink)] underline decoration-[var(--accent)] underline-offset-4" onClick={() => { setEditingEmail(true); setNewEmail(email); setCurrentPassword(""); setVerificationCode(""); setError(""); setNotice(""); }} type="button"><PencilLine size={14} />Đổi email xác thực</button>
+              <button className="inline-flex min-h-10 items-center gap-2 text-xs font-bold text-[var(--ink)] underline decoration-[var(--accent)] underline-offset-4 cursor-pointer" onClick={() => { setEditingEmailStep("password"); setNewEmail(""); setCurrentPassword(""); setVerificationCode(""); setError(""); setNotice(""); }} type="button"><PencilLine size={14} />Đổi email xác thực</button>
             </div>
             <label className="block text-sm font-bold">Mã xác minh 6 số<input autoComplete="one-time-code" autoFocus className={`${fieldClass} text-center font-mono text-xl font-bold tracking-[0.32em]`} inputMode="numeric" maxLength={6} onChange={(event) => setVerificationCode(event.target.value.replace(/\D/g, ""))} placeholder="000000" required value={verificationCode} /></label>
             <div className="flex flex-wrap items-center justify-between gap-3 text-xs leading-5 text-[var(--ink-muted)]"><span>Không nhận được mã?</span><button className="inline-flex min-h-10 items-center gap-2 font-bold text-[var(--ink)] underline decoration-[var(--accent)] underline-offset-4 disabled:opacity-50" disabled={loading || !email} onClick={() => void resendCode()} type="button"><RefreshCw size={14} />Gửi mã mới</button></div>
           </> : null}
           {error ? <p className="rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-rose-700 dark:text-rose-300" role="alert">{error}</p> : null}
-          <button className="flex min-h-10 w-full shrink-0 whitespace-nowrap items-center justify-center gap-2 rounded-lg bg-sky-600 hover:bg-sky-500 active:bg-sky-700 px-4 text-xs sm:text-sm font-semibold text-white shadow-xs focus-visible:ring-2 focus-visible:ring-sky-500/40 disabled:opacity-45 disabled:cursor-not-allowed transition-all duration-150" disabled={submitDisabled} type="submit">{loading ? <><LoaderCircle className="animate-spin" size={17} />Đang xử lý…</> : mode === "forgot" ? "Gửi liên kết khôi phục" : mode === "reset" ? "Lưu mật khẩu mới" : editingEmail ? "Lưu và gửi mã mới" : "Xác minh email"}</button>
-          {mode === "verify" && editingEmail ? <button className="mx-auto flex min-h-9 items-center gap-2 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200" onClick={() => { setEditingEmail(false); setCurrentPassword(""); setError(""); }} type="button"><ArrowLeft size={15} />Hủy đổi email</button> : null}
+          <button className="flex min-h-10 w-full shrink-0 whitespace-nowrap items-center justify-center gap-2 rounded-lg bg-sky-600 hover:bg-sky-500 active:bg-sky-700 px-4 text-xs sm:text-sm font-semibold text-white shadow-xs focus-visible:ring-2 focus-visible:ring-sky-500/40 disabled:opacity-45 disabled:cursor-not-allowed transition-all duration-150" disabled={submitDisabled} type="submit">{loading ? <><LoaderCircle className="animate-spin" size={17} />Đang xử lý…</> : mode === "forgot" ? "Gửi liên kết khôi phục" : mode === "reset" ? "Lưu mật khẩu mới" : editingEmailStep === "password" ? "Tiếp tục" : editingEmailStep === "email" ? "Lưu và gửi mã mới" : "Xác minh email"}</button>
+          {mode === "verify" && editingEmailStep !== "idle" ? <button className="mx-auto flex min-h-9 items-center gap-2 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 cursor-pointer" onClick={() => { setEditingEmailStep("idle"); setCurrentPassword(""); setNewEmail(""); setError(""); }} type="button"><ArrowLeft size={15} />Hủy đổi email</button> : null}
         </form> : <div className="mt-7" aria-live="polite">{loading ? <p className="flex items-center gap-2 text-sm font-semibold text-sky-600"><LoaderCircle className="animate-spin" size={18} />Đang xác minh…</p> : error ? <p className="rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-rose-700 dark:text-rose-300" role="alert">{error}</p> : null}</div>}
         <Link className="mt-7 inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 transition-colors" href="/login"><ArrowLeft size={15} />Quay lại đăng nhập</Link>
       </>}

@@ -40,6 +40,61 @@ describe("apiRequest", () => {
       status: 502,
     } satisfies Partial<ApiError>);
   });
+
+  it("không phát sự kiện hết phiên khi xác thực lại thất bại hoặc giữ phiên, nhưng vẫn phát khi phiên thực sự hết hạn", async () => {
+    const unauthorizedListener = vi.fn();
+    window.addEventListener("wind-edu:unauthorized", unauthorizedListener);
+    try {
+      const fetchMock = vi.fn()
+        .mockResolvedValueOnce(Response.json({
+          data: { sessionId: "s-1", csrfToken: "v3.active-csrf" },
+          meta: { requestId: "req-1", timestamp: "2026-08-30T00:00:00.000Z" },
+        }))
+        .mockResolvedValueOnce(Response.json({
+          error: {
+            code: "HTTP_400",
+            message: "Mật khẩu hiện tại không chính xác.",
+            details: { statusCode: 400, code: "STEP_UP_VERIFICATION_FAILED", message: "Mật khẩu hiện tại không chính xác." },
+          },
+        }, { status: 400 }))
+        .mockResolvedValueOnce(Response.json({
+          error: {
+            code: "HTTP_401",
+            message: "Mật khẩu hiện tại không chính xác.",
+            details: { statusCode: 401, code: "STEP_UP_VERIFICATION_FAILED", message: "Mật khẩu hiện tại không chính xác." },
+          },
+        }, { status: 401 }))
+        .mockResolvedValueOnce(Response.json({
+          data: { ok: true },
+          meta: { requestId: "req-4", timestamp: "2026-08-30T00:00:00.000Z" },
+        }))
+        .mockResolvedValueOnce(Response.json({
+          error: { code: "HTTP_401", message: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại." },
+        }, { status: 401 }));
+      vi.stubGlobal("fetch", fetchMock);
+
+      await apiRequest("/auth/session");
+      await expect(apiRequest("/account/password", { method: "PATCH", body: "{}" })).rejects.toMatchObject({
+        status: 400,
+        message: "Mật khẩu hiện tại không chính xác.",
+      });
+      await expect(apiRequest("/account/mfa/disable-challenge", { method: "POST", body: "{}" })).rejects.toMatchObject({
+        status: 401,
+        message: "Mật khẩu hiện tại không chính xác.",
+      });
+      expect(unauthorizedListener).not.toHaveBeenCalled();
+
+      // Token CSRF vẫn được giữ nguyên sau lỗi xác thực lại để lần thử tiếp theo hoạt động bình thường.
+      await apiRequest("/account/password", { method: "PATCH", body: "{}" });
+      const fourthHeaders = fetchMock.mock.calls[3]?.[1]?.headers as Headers;
+      expect(fourthHeaders.get("x-csrf-token")).toBe("v3.active-csrf");
+
+      await expect(apiRequest("/account/profile")).rejects.toMatchObject({ status: 401 });
+      expect(unauthorizedListener).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener("wind-edu:unauthorized", unauthorizedListener);
+    }
+  });
 });
 
 describe("apiFileName", () => {
@@ -104,5 +159,52 @@ describe("previewApiFile resource cleanup", () => {
     await expect(pendingPreview).resolves.toBeUndefined();
     expect(createObjectURL).not.toHaveBeenCalled();
     expect(popup.close).not.toHaveBeenCalled();
+  });
+
+  it("chặn render SVG thành thẻ img, hỗ trợ audio và dùng thông báo chung cho định dạng không hỗ trợ (BUG-017)", async () => {
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:preview-check");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+
+    // 1. Tệp SVG không được render thành thẻ <img> và không hiển thị sai là tệp Word
+    const svgPopup = {
+      closed: false,
+      document: document.implementation.createHTMLDocument(""),
+      addEventListener: vi.fn(),
+      focus: vi.fn(),
+      close: vi.fn(),
+    } as unknown as Window;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response("<svg></svg>", {
+          status: 200,
+          headers: { "content-type": "image/svg+xml" },
+        }),
+      ),
+    );
+    await previewApiFile("/materials/svg", "LEARNER", "bieu-do.svg", svgPopup);
+    expect(svgPopup.document.querySelector("img")).toBeNull();
+    expect(svgPopup.document.body.textContent).toContain("Định dạng tệp này không hỗ trợ xem trực tiếp");
+    expect(svgPopup.document.body.textContent).not.toContain("Microsoft Word");
+
+    // 2. Tệp audio/mpeg hiển thị thẻ <audio controls>
+    const audioPopup = {
+      closed: false,
+      document: document.implementation.createHTMLDocument(""),
+      addEventListener: vi.fn(),
+      focus: vi.fn(),
+      close: vi.fn(),
+    } as unknown as Window;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response("audio", {
+          status: 200,
+          headers: { "content-type": "audio/mpeg" },
+        }),
+      ),
+    );
+    await previewApiFile("/materials/audio", "LEARNER", "bai-nghe.mp3", audioPopup);
+    expect(audioPopup.document.querySelector("audio")).not.toBeNull();
   });
 });
