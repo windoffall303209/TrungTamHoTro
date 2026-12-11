@@ -170,7 +170,6 @@ export function ExamTakingModal({
   // Thời điểm hết hạn (theo đồng hồ máy chủ) và cờ hết giờ; số giây còn lại do ExamCountdown tự tính.
   const [deadlineAt, setDeadlineAt] = useState<number | null>(null);
   const [timeUp, setTimeUp] = useState(false);
-  const [initialDurationSeconds, setInitialDurationSeconds] = useState(15 * 60);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [scoreResult, setScoreResult] = useState<{
     score: number | null;
@@ -218,6 +217,12 @@ export function ExamTakingModal({
   const examCloseAt = exam?.closeAt;
   const examTotalScore = exam?.totalScore;
   const examAiTutorEnabled = Boolean(exam?.aiTutorEnabled);
+  const initialDurationSeconds =
+    (typeof examDurationMinutes === "number" &&
+    Number.isFinite(examDurationMinutes) &&
+    examDurationMinutes > 0
+      ? examDurationMinutes
+      : 15) * 60;
 
   // Tải danh sách câu hỏi THẬT từ PostgreSQL Database khi mở bài thi
   useEffect(() => {
@@ -250,7 +255,7 @@ export function ExamTakingModal({
           resumedAnswers = attempt.answers ?? {};
           if (isMounted) {
             const closeAt = examCloseAt ? Date.parse(examCloseAt) : Number.POSITIVE_INFINITY;
-            deadlineRef.current = Math.min(startedAt + (examDurationMinutes || 15) * 60000, Number.isNaN(closeAt) ? Number.POSITIVE_INFINITY : closeAt);
+            deadlineRef.current = Math.min(startedAt + initialDurationSeconds * 1000, Number.isNaN(closeAt) ? Number.POSITIVE_INFINITY : closeAt);
             const serverTime = attempt.serverTime ? Date.parse(attempt.serverTime) : NaN;
             serverOffsetRef.current = Number.isFinite(serverTime) ? serverTime - Date.now() : 0;
             setDeadlineAt(deadlineRef.current - serverOffsetRef.current);
@@ -360,17 +365,21 @@ export function ExamTakingModal({
     return () => {
       isMounted = false;
     };
-  }, [open, examId, examDurationMinutes, examCloseAt, isInstructorPreview, startConfirmed]);
+  }, [open, examId, initialDurationSeconds, examCloseAt, isInstructorPreview, startConfirmed]);
 
-  // Khởi động đồng hồ đếm ngược chỉ khi đã xác nhận bắt đầu và chưa nộp bài
+  // Khởi tạo hoặc đặt lại toàn bộ phiên làm bài khi mở, đóng hoặc đổi đề; khởi chạy đồng hồ làm thử ngay theo đúng thời lượng đề hiện tại.
   useEffect(() => {
-    if (!open || !examId) return;
+    if (!open || !examId) {
+      setDeadlineAt(null);
+      deadlineRef.current = null;
+      serverOffsetRef.current = 0;
+      return;
+    }
 
-    const totalSec = (examDurationMinutes || 15) * 60;
-    setDeadlineAt(null);
+    const previewDeadline = isInstructorPreview ? Date.now() + initialDurationSeconds * 1000 : null;
+    setDeadlineAt(previewDeadline);
     setTimeUp(false);
-    setInitialDurationSeconds(totalSec);
-    deadlineRef.current = null;
+    deadlineRef.current = previewDeadline;
     serverOffsetRef.current = 0;
     setAnswers({});
     answersRef.current = {};
@@ -399,7 +408,7 @@ export function ExamTakingModal({
     setTutorState(null);
     setTutorLoading(false);
     setTutorLoadError(null);
-  }, [open, examId, examDurationMinutes, isInstructorPreview]);
+  }, [open, examId, initialDurationSeconds, isInstructorPreview]);
 
   /** Tải cấu hình gợi ý mẫu, hạn mức và lịch sử hỏi đáp AI của lượt làm bài đang mở hoặc phiên làm thử giảng viên. */
   const loadTutorStateForSession = useCallback(
@@ -461,13 +470,6 @@ export function ExamTakingModal({
       };
     });
   }, []);
-
-  // Đồng hồ học viên dùng thời hạn thật của lượt thi trên máy chủ; bản xem trước của giáo viên bắt đầu khi xác nhận.
-  useEffect(() => {
-    if (!open || !isInstructorPreview || !startConfirmed || deadlineRef.current !== null) return;
-    deadlineRef.current = Date.now() + initialDurationSeconds * 1000;
-    setDeadlineAt(deadlineRef.current);
-  }, [open, isInstructorPreview, startConfirmed, initialDurationSeconds]);
 
   /** Số giây còn lại tính tại thời điểm gọi, không phụ thuộc state render. */
   const remainingNow = useCallback(
