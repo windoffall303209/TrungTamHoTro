@@ -66,7 +66,8 @@ type ExamOperation = {
   updatedAt: Date;
 };
 
-type DocumentAnswerOperation = Omit<ExamOperation, "state"> & {
+type DocumentAnswerOperation = Omit<ExamOperation, "state" | "ownerId"> & {
+  ownerId: string | null;
   state: "RETRY_AUTHORIZED" | "GENERATING" | "READY" | "UNCERTAIN";
 };
 
@@ -291,6 +292,7 @@ export class AiGradingOperationsService {
         )
         .digest("hex");
       if (
+        !row.ownerId ||
         !materialId ||
         sourceVersion < 1 ||
         question.length < 2 ||
