@@ -84,6 +84,7 @@ export function normalizeMaterialFollowUpOptions(
 export function sanitizeTutorReply(
   raw: unknown,
   language: ExamLanguage,
+  includeFollowUps = true,
 ): { reply: string; followUpOptions: RawTutorFollowUpOption[] } {
   if (!raw || typeof raw !== "object") {
     throw new ServiceUnavailableException("Trợ lý AI trả về định dạng gợi ý không hợp lệ.");
@@ -114,6 +115,13 @@ export function sanitizeTutorReply(
     throw new ServiceUnavailableException(
       "Phản hồi AI bị chặn để bảo đảm nguyên tắc không tiết lộ đáp án trực tiếp. Hãy đặt câu hỏi về cách làm bài.",
     );
+  }
+  const followUpLabel = language === "EN" ? "Guiding question" : "Câu hỏi gợi mở";
+  if (!includeFollowUps) {
+    return {
+      reply: `${guidingSteps}\n\n**${followUpLabel}:** ${followUpQuestion}`,
+      followUpOptions: [],
+    };
   }
   if (record.followUpOptions !== undefined && !Array.isArray(record.followUpOptions)) {
     throw new ServiceUnavailableException("Trợ lý AI trả về danh sách gợi ý nối tiếp không hợp lệ.");
@@ -192,7 +200,6 @@ export function sanitizeTutorReply(
     }
   }
 
-  const followUpLabel = language === "EN" ? "Guiding question" : "Câu hỏi gợi mở";
   return {
     reply: `${guidingSteps}\n\n**${followUpLabel}:** ${followUpQuestion}`,
     followUpOptions,

@@ -854,4 +854,95 @@ describe("AI provider configuration and image scanning", () => {
       model: "gemini-2.5-pro",
     });
   });
+
+  it("không yêu cầu sinh followUpOptions trong prompt và JSON schema khi hỏi câu tự gõ ở tài liệu và gia sư đề thi", async () => {
+    const service = new AiProviderService(undefined, config);
+    const gemini = await service.configure(
+      {
+        provider: "GEMINI",
+        model: "gemini-2.5-flash",
+        enabled: true,
+        isDefault: true,
+        apiKey: "gemini-custom-qa-key",
+      },
+      "usr-admin",
+    );
+    await service.configureTask(
+      "DOCUMENT_QA",
+      { providerId: gemini.id, model: "gemini-2.5-flash" },
+      "usr-admin",
+    );
+    await service.configureTask(
+      "TUTOR_ASSIST",
+      { providerId: gemini.id, model: "gemini-2.5-flash" },
+      "usr-admin",
+    );
+
+    const capturedPayloads: Array<Record<string, unknown>> = [];
+    const fetchMock = vi.fn().mockImplementation((_url: string, init?: { body?: string }) => {
+      const payload = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+      capturedPayloads.push(payload);
+      const isExamTutor = capturedPayloads.length === 2;
+      const responseText = isExamTutor
+        ? JSON.stringify({
+            guidingSteps: "Hãy kiểm tra lại điều kiện xác định của phân thức.",
+            followUpQuestion: "Mẫu số cần thỏa điều kiện gì để phân thức có nghĩa?",
+          })
+        : JSON.stringify({
+            answer: "Đạo hàm đo tốc độ biến thiên tức thời.",
+            insufficientContext: false,
+            citationIds: ["chunk-1"],
+          });
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () =>
+          Promise.resolve({
+            candidates: [{ content: { parts: [{ text: responseText }] } }],
+          }),
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const matResult = await service.answerMaterialConversation({
+      question: "Giải thích nhanh giúp tôi định nghĩa đạo hàm.",
+      chunks: [
+        {
+          id: "chunk-1",
+          materialId: "mat-1",
+          version: 1,
+          checksum: "sha256-doc",
+          name: "doc.pdf",
+          page: 1,
+          start: 0,
+          end: 49,
+          text: "Đạo hàm đo tốc độ biến thiên tức thời của hàm số.",
+        },
+      ],
+      includeFollowUps: false,
+    });
+    expect(matResult.followUpOptions).toEqual([]);
+
+    const examResult = await service.guideExamQuestion({
+      questionType: "SINGLE_CHOICE",
+      questionContent: "Tìm tập xác định của y = 1/(x - 2).",
+      optionTexts: ["R \\ {2}", "R"],
+      history: [],
+      studentPrompt: "Em chưa rõ bước đặt điều kiện.",
+      isPresetSharedCache: false,
+    });
+    expect(examResult.followUpOptions).toEqual([]);
+
+    for (const payload of capturedPayloads) {
+      const genConfig = payload.generationConfig as {
+        responseJsonSchema?: { required?: string[]; properties?: Record<string, unknown> };
+      };
+      expect(genConfig.responseJsonSchema?.required).not.toContain("followUpOptions");
+      expect(genConfig.responseJsonSchema?.properties).not.toHaveProperty("followUpOptions");
+      const sysInstruction = (
+        payload.systemInstruction as { parts?: Array<{ text?: string }> }
+      ).parts?.[0]?.text;
+      expect(sysInstruction).toContain("Do NOT generate followUpOptions");
+    }
+  });
 });

@@ -638,7 +638,8 @@ describe("Gia sư AI dẫn dắt theo câu hỏi (AiExamTutorService & SystemSer
     });
     expect(safeGuidance.reply).toContain("**Câu hỏi gợi mở:**");
     expect(safeGuidance.reply).not.toMatch(/Đáp án đúng là/i);
-    expect(safeGuidance.followUpOptions.length).toBeGreaterThanOrEqual(2);
+    // Câu hỏi tự gõ (không thuộc preset cache dùng chung) không sinh danh sách câu hỏi gợi ý nối tiếp.
+    expect(safeGuidance.followUpOptions).toEqual([]);
 
     // Chặn luôn trường hợp AI cài cắm lộ đáp án bên trong câu hỏi mẫu nối tiếp (followUpOptions).
     fetchMock.mockResolvedValueOnce(

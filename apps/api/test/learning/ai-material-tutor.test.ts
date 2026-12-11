@@ -855,16 +855,17 @@ describe("AiMaterialTutorService - Hỏi đáp tài liệu đa lượt trên b�
       }),
     } as unknown as ContentMaterialService;
 
+    const answerMaterialConversation = vi.fn().mockResolvedValue({
+      answer: "Đạo hàm biểu diễn tốc độ biến thiên tức thời.",
+      insufficientContext: false,
+      citations: [{ id: "c1", page: 1, text: "Đạo hàm đo tốc độ biến thiên tức thời." }],
+      followUpOptions: [],
+      model: "m1",
+    });
     const ai = {
       resolveTask: vi.fn().mockResolvedValue({ providerId: "p1", model: "m1" }),
       resolveLectureQaTask: vi.fn().mockResolvedValue({ providerId: "p1", model: "m1" }),
-      answerMaterialConversation: vi.fn().mockResolvedValue({
-        answer: "Đạo hàm biểu diễn tốc độ biến thiên tức thời.",
-        insufficientContext: false,
-        citations: [{ id: "c1", page: 1, text: "Đạo hàm đo tốc độ biến thiên tức thời." }],
-        followUpOptions: [],
-        model: "m1",
-      }),
+      answerMaterialConversation,
     } as unknown as AiProviderService;
 
     // Lượt 1: người dùng hỏi trên phiên bản 1, dữ liệu được lưu xuống CSDL.
@@ -874,9 +875,13 @@ describe("AiMaterialTutorService - Hỏi đáp tài liệu đa lượt trên b�
       prisma,
       new AiDocumentExtractionStore(prisma),
     );
-    await instanceBeforeRestart.askMaterialTutor(materialV1.id, "user-persist", "LEARNER", {
+    const customTurn = await instanceBeforeRestart.askMaterialTutor(materialV1.id, "user-persist", "LEARNER", {
       message: "Đạo hàm là gì?",
     });
+    expect(customTurn.turn.followUpPresets).toEqual([]);
+    expect(answerMaterialConversation).toHaveBeenCalledWith(
+      expect.objectContaining({ includeFollowUps: false }),
+    );
 
     // Mô phỏng khởi động lại máy chủ (instance mới, RAM trống) + giảng viên sửa metadata (đính kèm bài tập -> version tăng lên 2).
     currentMaterial = { ...materialV1, version: 2, tags: ["LECTURE", "assignmentId:asg-1"] };

@@ -987,6 +987,7 @@ export class AiMaterialTutorService {
         lineage.targetPrompt,
         lineage.branchHistory,
         language,
+        true,
       );
       const payload: StoredMaterialAnswerPayload = {
         answer: generated.answer,
@@ -1142,6 +1143,7 @@ export class AiMaterialTutorService {
         lineage.targetPrompt,
         lineage.branchHistory,
         language,
+        true,
       );
       const payload: StoredMaterialAnswerPayload = {
         answer: generated.answer,
@@ -1220,6 +1222,7 @@ export class AiMaterialTutorService {
       customMessage,
       history,
       language,
+      false,
     );
     return {
       userPrompt: customMessage,
@@ -1248,6 +1251,7 @@ export class AiMaterialTutorService {
     query: string,
     history: Array<{ userPrompt: string; aiReply: string }>,
     language: ExamLanguage,
+    includeFollowUps: boolean,
   ): Promise<{
     answer: string;
     insufficientContext: boolean;
@@ -1277,6 +1281,7 @@ export class AiMaterialTutorService {
         history,
         language,
         task: targetTask,
+        includeFollowUps,
       });
     }
 
@@ -1316,6 +1321,7 @@ export class AiMaterialTutorService {
         history,
         language,
         task: targetTask,
+        includeFollowUps,
       });
     }
 
@@ -1340,6 +1346,7 @@ export class AiMaterialTutorService {
         maxPageHint: estimatedPages,
         language,
         task: targetTask,
+        includeFollowUps,
       });
     }
 
@@ -1358,6 +1365,7 @@ export class AiMaterialTutorService {
         history,
         language,
         task: targetTask,
+        includeFollowUps,
       });
     } catch (error) {
       const status =
@@ -1382,6 +1390,7 @@ export class AiMaterialTutorService {
         ...(estimatedPages > 0 ? { maxPageHint: estimatedPages } : {}),
         language,
         task: targetTask,
+        includeFollowUps,
       });
     }
   }
