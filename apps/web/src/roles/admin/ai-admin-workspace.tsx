@@ -18,7 +18,15 @@ import { activeLocale } from "@/i18n/runtime";
 import { apiRequest } from "@/lib/api-client";
 import { useApp } from "@/providers/app-provider";
 import { SearchableSelect } from "@/shared/ui/searchable-select";
-import { Button, Field, inputClass, StatusBadge, Tabs } from "@/shared/ui/ui";
+import { Button, Field, FieldError, inputClass, StatusBadge, Tabs, withInputError } from "@/shared/ui/ui";
+import {
+  sanitizeIntegerInput,
+  sanitizeSingleLineInput,
+  sanitizeUrlInput,
+  validateIntegerRange,
+  validateTextLength,
+  validateUrl,
+} from "@wind-of-fall/contracts";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -53,7 +61,7 @@ const TOP_ROW_PROVIDERS: ReadonlyArray<{
 
 const DEFAULT_MODEL_BY_PROVIDER: Record<AiProviderType, string> = {
   GEMINI: "gemini-2.5-flash",
-  NVIDIA_NIM: "meta/llama-3.2-11b-vision-instruct",
+  NVIDIA_NIM: "nvidia/nemotron-nano-12b-v2-vl",
   OPENAI: "gpt-4o-mini",
   CUSTOM: "",
 };
@@ -189,6 +197,63 @@ export function AiAdminWorkspace({
   const [selectedCustomId, setSelectedCustomId] = useState<string | "NEW">(
     "NEW",
   );
+  const [quotaErrors, setQuotaErrors] = useState<{
+    perQuestion?: string;
+    perExam?: string;
+    perMaterial?: string;
+    materialPerDay?: string;
+    perLecture?: string;
+    lecturePerDay?: string;
+  }>({});
+
+  /** Kiểm tra trực tiếp từng ô hạn mức hỏi đáp AI và hiển thị lỗi đỏ tại dòng sai trước khi lưu. */
+  const handleSaveQuota = async () => {
+    if (!settings) return;
+    const perQuestionErr = validateIntegerRange(
+      settings.aiTutorMaxPerQuestion,
+      1,
+      20,
+      "Hạn mức hỏi AI mỗi câu",
+    );
+    const perExamErr =
+      validateIntegerRange(settings.aiTutorMaxPerExam, 1, 200, "Hạn mức hỏi AI mỗi đề") ||
+      (settings.aiTutorMaxPerExam < settings.aiTutorMaxPerQuestion
+        ? "Hạn mức hỏi AI mỗi đề không được nhỏ hơn hạn mức mỗi câu."
+        : "");
+    const perMaterialErr = validateIntegerRange(
+      settings.aiMaterialQaMaxPerMaterial,
+      1,
+      100,
+      "Hạn mức mỗi tài liệu",
+    );
+    const materialPerDayErr =
+      validateIntegerRange(settings.aiMaterialQaMaxPerDay, 1, 500, "Hạn mức tài liệu mỗi ngày") ||
+      (settings.aiMaterialQaMaxPerDay < settings.aiMaterialQaMaxPerMaterial
+        ? "Hạn mức tài liệu mỗi ngày không được nhỏ hơn hạn mức mỗi tài liệu."
+        : "");
+    const perLectureErr = validateIntegerRange(
+      settings.aiLectureQaMaxPerLecture,
+      1,
+      100,
+      "Hạn mức mỗi bài giảng",
+    );
+    const lecturePerDayErr =
+      validateIntegerRange(settings.aiLectureQaMaxPerDay, 1, 500, "Hạn mức bài giảng mỗi ngày") ||
+      (settings.aiLectureQaMaxPerDay < settings.aiLectureQaMaxPerLecture
+        ? "Hạn mức bài giảng mỗi ngày không được nhỏ hơn hạn mức mỗi bài giảng."
+        : "");
+    const nextErrors = {
+      perQuestion: perQuestionErr || undefined,
+      perExam: perExamErr || undefined,
+      perMaterial: perMaterialErr || undefined,
+      materialPerDay: materialPerDayErr || undefined,
+      perLecture: perLectureErr || undefined,
+      lecturePerDay: lecturePerDayErr || undefined,
+    };
+    setQuotaErrors(nextErrors);
+    if (Object.values(nextErrors).some(Boolean)) return;
+    await saveAiTutorQuota();
+  };
 
   const customProviders = useMemo(
     () => aiProviders.filter((item) => item.provider === "CUSTOM"),
@@ -426,36 +491,48 @@ export function AiAdminWorkspace({
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2 max-w-2xl">
-                  <Field label="Số lượt hỏi tối đa / 1 câu (1–20)">
+                  <Field error={quotaErrors.perQuestion} label="Số lượt hỏi tối đa / 1 câu (1–20)">
                     <input
+                      aria-invalid={Boolean(quotaErrors.perQuestion) || undefined}
                       aria-label="Số lượt hỏi tối đa mỗi câu"
-                      className={inputClass}
-                      min={1}
-                      max={20}
-                      type="number"
-                      value={settings.aiTutorMaxPerQuestion}
-                      onChange={(e) =>
-                        setSettings({
-                          ...settings,
-                          aiTutorMaxPerQuestion: Number(e.target.value),
-                        })
-                      }
+                      className={withInputError(inputClass, quotaErrors.perQuestion)}
+                      inputMode="numeric"
+                      maxLength={2}
+                      type="text"
+                      value={settings.aiTutorMaxPerQuestion || ""}
+                      onChange={(e) => {
+                        const digits = sanitizeIntegerInput(e.target.value, 2);
+                        const num = digits ? Number(digits) : 0;
+                        setSettings({ ...settings, aiTutorMaxPerQuestion: num });
+                        setQuotaErrors((prev) => ({
+                          ...prev,
+                          perQuestion:
+                            validateIntegerRange(digits, 1, 20, "Hạn mức hỏi AI mỗi câu") ||
+                            undefined,
+                        }));
+                      }}
                     />
                   </Field>
-                  <Field label="Số lượt hỏi tối đa / 1 đề (1–200)">
+                  <Field error={quotaErrors.perExam} label="Số lượt hỏi tối đa / 1 đề (1–200)">
                     <input
+                      aria-invalid={Boolean(quotaErrors.perExam) || undefined}
                       aria-label="Số lượt hỏi tối đa mỗi đề"
-                      className={inputClass}
-                      min={1}
-                      max={200}
-                      type="number"
-                      value={settings.aiTutorMaxPerExam}
-                      onChange={(e) =>
-                        setSettings({
-                          ...settings,
-                          aiTutorMaxPerExam: Number(e.target.value),
-                        })
-                      }
+                      className={withInputError(inputClass, quotaErrors.perExam)}
+                      inputMode="numeric"
+                      maxLength={3}
+                      type="text"
+                      value={settings.aiTutorMaxPerExam || ""}
+                      onChange={(e) => {
+                        const digits = sanitizeIntegerInput(e.target.value, 3);
+                        const num = digits ? Number(digits) : 0;
+                        setSettings({ ...settings, aiTutorMaxPerExam: num });
+                        setQuotaErrors((prev) => ({
+                          ...prev,
+                          perExam:
+                            validateIntegerRange(digits, 1, 200, "Hạn mức hỏi AI mỗi đề") ||
+                            undefined,
+                        }));
+                      }}
                     />
                   </Field>
                 </div>
@@ -527,36 +604,48 @@ export function AiAdminWorkspace({
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2 max-w-2xl">
-                  <Field label="Số lượt hỏi tối đa / 1 tài liệu (1–100)">
+                  <Field error={quotaErrors.perMaterial} label="Số lượt hỏi tối đa / 1 tài liệu (1–100)">
                     <input
+                      aria-invalid={Boolean(quotaErrors.perMaterial) || undefined}
                       aria-label="Số lượt hỏi tối đa mỗi tài liệu"
-                      className={inputClass}
-                      min={1}
-                      max={100}
-                      type="number"
-                      value={settings.aiMaterialQaMaxPerMaterial}
-                      onChange={(e) =>
-                        setSettings({
-                          ...settings,
-                          aiMaterialQaMaxPerMaterial: Number(e.target.value),
-                        })
-                      }
+                      className={withInputError(inputClass, quotaErrors.perMaterial)}
+                      inputMode="numeric"
+                      maxLength={3}
+                      type="text"
+                      value={settings.aiMaterialQaMaxPerMaterial || ""}
+                      onChange={(e) => {
+                        const digits = sanitizeIntegerInput(e.target.value, 3);
+                        const num = digits ? Number(digits) : 0;
+                        setSettings({ ...settings, aiMaterialQaMaxPerMaterial: num });
+                        setQuotaErrors((prev) => ({
+                          ...prev,
+                          perMaterial:
+                            validateIntegerRange(digits, 1, 100, "Hạn mức mỗi tài liệu") ||
+                            undefined,
+                        }));
+                      }}
                     />
                   </Field>
-                  <Field label="Số lượt hỏi tài liệu tối đa / ngày (1–500)">
+                  <Field error={quotaErrors.materialPerDay} label="Số lượt hỏi tài liệu tối đa / ngày (1–500)">
                     <input
+                      aria-invalid={Boolean(quotaErrors.materialPerDay) || undefined}
                       aria-label="Số lượt hỏi tài liệu tối đa mỗi ngày"
-                      className={inputClass}
-                      min={1}
-                      max={500}
-                      type="number"
-                      value={settings.aiMaterialQaMaxPerDay}
-                      onChange={(e) =>
-                        setSettings({
-                          ...settings,
-                          aiMaterialQaMaxPerDay: Number(e.target.value),
-                        })
-                      }
+                      className={withInputError(inputClass, quotaErrors.materialPerDay)}
+                      inputMode="numeric"
+                      maxLength={3}
+                      type="text"
+                      value={settings.aiMaterialQaMaxPerDay || ""}
+                      onChange={(e) => {
+                        const digits = sanitizeIntegerInput(e.target.value, 3);
+                        const num = digits ? Number(digits) : 0;
+                        setSettings({ ...settings, aiMaterialQaMaxPerDay: num });
+                        setQuotaErrors((prev) => ({
+                          ...prev,
+                          materialPerDay:
+                            validateIntegerRange(digits, 1, 500, "Hạn mức tài liệu mỗi ngày") ||
+                            undefined,
+                        }));
+                      }}
                     />
                   </Field>
                 </div>
@@ -613,36 +702,48 @@ export function AiAdminWorkspace({
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2 max-w-2xl">
-                  <Field label="Số lượt hỏi tối đa / 1 bài giảng (1–100)">
+                  <Field error={quotaErrors.perLecture} label="Số lượt hỏi tối đa / 1 bài giảng (1–100)">
                     <input
+                      aria-invalid={Boolean(quotaErrors.perLecture) || undefined}
                       aria-label="Số lượt hỏi tối đa mỗi bài giảng"
-                      className={inputClass}
-                      min={1}
-                      max={100}
-                      type="number"
-                      value={settings.aiLectureQaMaxPerLecture}
-                      onChange={(e) =>
-                        setSettings({
-                          ...settings,
-                          aiLectureQaMaxPerLecture: Number(e.target.value),
-                        })
-                      }
+                      className={withInputError(inputClass, quotaErrors.perLecture)}
+                      inputMode="numeric"
+                      maxLength={3}
+                      type="text"
+                      value={settings.aiLectureQaMaxPerLecture || ""}
+                      onChange={(e) => {
+                        const digits = sanitizeIntegerInput(e.target.value, 3);
+                        const num = digits ? Number(digits) : 0;
+                        setSettings({ ...settings, aiLectureQaMaxPerLecture: num });
+                        setQuotaErrors((prev) => ({
+                          ...prev,
+                          perLecture:
+                            validateIntegerRange(digits, 1, 100, "Hạn mức mỗi bài giảng") ||
+                            undefined,
+                        }));
+                      }}
                     />
                   </Field>
-                  <Field label="Số lượt hỏi bài giảng tối đa / ngày (1–500)">
+                  <Field error={quotaErrors.lecturePerDay} label="Số lượt hỏi bài giảng tối đa / ngày (1–500)">
                     <input
+                      aria-invalid={Boolean(quotaErrors.lecturePerDay) || undefined}
                       aria-label="Số lượt hỏi bài giảng tối đa mỗi ngày"
-                      className={inputClass}
-                      min={1}
-                      max={500}
-                      type="number"
-                      value={settings.aiLectureQaMaxPerDay}
-                      onChange={(e) =>
-                        setSettings({
-                          ...settings,
-                          aiLectureQaMaxPerDay: Number(e.target.value),
-                        })
-                      }
+                      className={withInputError(inputClass, quotaErrors.lecturePerDay)}
+                      inputMode="numeric"
+                      maxLength={3}
+                      type="text"
+                      value={settings.aiLectureQaMaxPerDay || ""}
+                      onChange={(e) => {
+                        const digits = sanitizeIntegerInput(e.target.value, 3);
+                        const num = digits ? Number(digits) : 0;
+                        setSettings({ ...settings, aiLectureQaMaxPerDay: num });
+                        setQuotaErrors((prev) => ({
+                          ...prev,
+                          lecturePerDay:
+                            validateIntegerRange(digits, 1, 500, "Hạn mức bài giảng mỗi ngày") ||
+                            undefined,
+                        }));
+                      }}
                     />
                   </Field>
                 </div>
@@ -655,7 +756,7 @@ export function AiAdminWorkspace({
                 <Button
                   disabled={saving}
                   loading={saving}
-                  onClick={() => void saveAiTutorQuota()}
+                  onClick={() => void handleSaveQuota()}
                   type="button"
                 >
                   <Save aria-hidden="true" size={15} />
@@ -718,6 +819,12 @@ function ProviderDetailStudio({
   const [loadingModels, setLoadingModels] = useState(false);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
+  const [providerErrors, setProviderErrors] = useState<{
+    name?: string;
+    baseUrl?: string;
+    model?: string;
+    apiKeys?: string;
+  }>({});
 
   const hasUnsavedChanges = useMemo(() => {
     if (!target?.hasApiKey) return true;
@@ -807,9 +914,23 @@ function ProviderDetailStudio({
   const persistProviderConfig = async (options?: {
     silentToast?: boolean;
   }): Promise<AiProvider | null> => {
+    const nextErrors: {
+      name?: string;
+      baseUrl?: string;
+      model?: string;
+      apiKeys?: string;
+    } = {};
+    if (providerType === "CUSTOM") {
+      nextErrors.name = validateTextLength(name, 2, 100, "Tên hiển thị") || undefined;
+      nextErrors.baseUrl =
+        validateUrl(baseUrl, {
+          required: true,
+          allowHttpLocal: true,
+          fieldLabel: "Endpoint Chat Completions",
+        }) || undefined;
+    }
     if (!model.trim()) {
-      notify("Vui lòng chọn hoặc nhập tên model mặc định.", "error");
-      return null;
+      nextErrors.model = "Vui lòng chọn hoặc nhập tên model mặc định.";
     }
     const preparedKeys = keyDrafts
       .map((row, idx) => ({
@@ -821,14 +942,14 @@ function ProviderDetailStudio({
       .filter((row) => Boolean(row.apiKey) || row.hasStored);
 
     if (preparedKeys.length === 0) {
-      notify("Cần nhập ít nhất một API key cho nhà cung cấp này.", "error");
-      return null;
+      nextErrors.apiKeys = "Cần nhập ít nhất một API key cho nhà cung cấp này.";
+    } else if (
+      preparedKeys.some((row) => row.apiKey !== undefined && row.apiKey.length < 8)
+    ) {
+      nextErrors.apiKeys = "Mỗi API key mới phải có tối thiểu 8 ký tự.";
     }
-    const invalidNewKey = preparedKeys.find(
-      (row) => row.apiKey !== undefined && row.apiKey.length < 8,
-    );
-    if (invalidNewKey) {
-      notify("Mỗi API key mới phải có tối thiểu 8 ký tự.", "error");
+    setProviderErrors(nextErrors);
+    if (Object.values(nextErrors).some(Boolean)) {
       return null;
     }
 
@@ -990,29 +1111,56 @@ function ProviderDetailStudio({
       ) : null}
 
       <form
+        noValidate
         onSubmit={(event) => void handleSaveProvider(event)}
         className="p-5 md:p-6 space-y-6"
       >
         {providerType === "CUSTOM" ? (
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Tên hiển thị">
+            <Field error={providerErrors.name} label="Tên hiển thị">
               <input
-                className={inputClass}
+                aria-invalid={Boolean(providerErrors.name) || undefined}
+                className={withInputError(inputClass, providerErrors.name)}
                 maxLength={100}
                 placeholder="VD: vLLM Nội bộ / OpenRouter"
                 required
                 value={name}
-                onChange={(event) => setName(event.target.value)}
+                onChange={(event) => {
+                  const cleaned = sanitizeSingleLineInput(event.target.value, 100);
+                  setName(cleaned);
+                  if (providerErrors.name) {
+                    setProviderErrors((prev) => ({
+                      ...prev,
+                      name: validateTextLength(cleaned, 2, 100, "Tên hiển thị") || undefined,
+                    }));
+                  }
+                }}
               />
             </Field>
-            <Field label="Endpoint Chat Completions">
+            <Field error={providerErrors.baseUrl} label="Endpoint Chat Completions">
               <input
-                className={inputClass}
+                aria-invalid={Boolean(providerErrors.baseUrl) || undefined}
+                className={withInputError(inputClass, providerErrors.baseUrl)}
                 type="url"
+                maxLength={1000}
                 placeholder="https://ai.example.com/v1/chat/completions"
                 required
                 value={baseUrl}
-                onChange={(event) => setBaseUrl(event.target.value)}
+                onChange={(event) => {
+                  const cleaned = sanitizeUrlInput(event.target.value, 1000);
+                  setBaseUrl(cleaned);
+                  if (providerErrors.baseUrl) {
+                    setProviderErrors((prev) => ({
+                      ...prev,
+                      baseUrl:
+                        validateUrl(cleaned, {
+                          required: true,
+                          allowHttpLocal: true,
+                          fieldLabel: "Endpoint Chat Completions",
+                        }) || undefined,
+                    }));
+                  }
+                }}
               />
             </Field>
           </div>
@@ -1086,14 +1234,22 @@ function ProviderDetailStudio({
           ) : (
             <div className="space-y-2">
               <input
+                aria-invalid={Boolean(providerErrors.model) || undefined}
                 aria-label={`Nhập model ${providerType}`}
-                className={inputClass}
+                className={withInputError(inputClass, providerErrors.model)}
                 maxLength={200}
                 placeholder="org/model-name"
                 required
                 value={model}
-                onChange={(event) => setModel(event.target.value)}
+                onChange={(event) => {
+                  const cleaned = sanitizeUrlInput(event.target.value, 200);
+                  setModel(cleaned);
+                  if (providerErrors.model && cleaned.trim()) {
+                    setProviderErrors((prev) => ({ ...prev, model: undefined }));
+                  }
+                }}
               />
+              <FieldError message={providerErrors.model} />
               {model.trim() ? (
                 <AiModelIdentityBadge model={model} provider={providerType} />
               ) : null}
@@ -1191,21 +1347,25 @@ function ProviderDetailStudio({
                     autoComplete="new-password"
                     aria-label={`Giá trị API key ${index + 1}`}
                     value={row.apiKey}
-                    onChange={(event) =>
+                    onChange={(event) => {
+                      const cleaned = sanitizeUrlInput(event.target.value, 1000);
                       setKeyDrafts((prev) =>
                         prev.map((entry) =>
                           entry.rowKey === row.rowKey
-                            ? { ...entry, apiKey: event.target.value }
+                            ? { ...entry, apiKey: cleaned }
                             : entry,
                         ),
-                      )
-                    }
+                      );
+                      if (providerErrors.apiKeys) {
+                        setProviderErrors((prev) => ({ ...prev, apiKeys: undefined }));
+                      }
+                    }}
                     placeholder={
                       row.maskedKey
                         ? `Đang lưu ${row.maskedKey} (để trống nếu giữ nguyên)`
                         : "Nhập khóa bí mật (tối thiểu 8 ký tự)"
                     }
-                    className={`${inputClass} pl-9`}
+                    className={withInputError(`${inputClass} pl-9`, providerErrors.apiKeys)}
                   />
                 </div>
 
@@ -1221,6 +1381,7 @@ function ProviderDetailStudio({
               </div>
             ))}
           </div>
+          <FieldError message={providerErrors.apiKeys} />
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 border-t border-slate-100 dark:border-slate-800 pt-5">

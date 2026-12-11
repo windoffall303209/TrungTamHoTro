@@ -6,7 +6,12 @@ import { useSearchParams } from "next/navigation";
 import { AccessDenied } from "@/shared/auth/access-denied";
 import { PageHeader } from "@/shared/ui/page-header";
 import { SectionState } from "@/shared/ui/section-state";
-import { Button, inputClass, Modal, Pagination } from "@/shared/ui/ui";
+import { Button, FieldError, inputClass, Modal, Pagination, withInputError } from "@/shared/ui/ui";
+import {
+  sanitizeMultilineInput,
+  sanitizeSingleLineInput,
+  validateTextLength,
+} from "@wind-of-fall/contracts";
 import { useServerPagination, type PaginatedResponse } from "@/shared/hooks/use-server-pagination";
 import { apiRequest } from "@/lib/api-client";
 import { copyTextToClipboard } from "@/lib/clipboard";
@@ -103,6 +108,11 @@ export default function ForumPage() {
     tags: "",
     isPinned: false,
   });
+  const [topicErrors, setTopicErrors] = useState<{
+    classId?: string;
+    title?: string;
+    body?: string;
+  }>({});
 
   // Bật/tắt mở rộng nội dung bài dài trên Feed.
   const toggleExpand = (topicId: string, event?: React.MouseEvent) => {
@@ -310,12 +320,13 @@ export default function ForumPage() {
   // Tạo và xuất bản bài viết mới.
   const createTopic = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!form.classId) {
-      notify("Vui lòng chọn lớp học để đăng bài.", "error");
-      return;
-    }
-    if (!form.title.trim() || !form.body.trim()) {
-      notify("Vui lòng nhập đầy đủ tiêu đề và nội dung.", "error");
+    const nextErrors = {
+      classId: !form.classId ? "Vui lòng chọn lớp học để đăng bài." : undefined,
+      title: validateTextLength(form.title, 3, 255, "Tiêu đề bài viết") || undefined,
+      body: validateTextLength(form.body, 5, 10_000, "Nội dung chi tiết") || undefined,
+    };
+    setTopicErrors(nextErrors);
+    if (nextErrors.classId || nextErrors.title || nextErrors.body) {
       return;
     }
     try {
@@ -953,7 +964,7 @@ export default function ForumPage() {
                   </Button>
                 </div>
               ) : (
-                <form onSubmit={createTopic} className="space-y-3.5">
+                <form noValidate onSubmit={createTopic} className="space-y-3.5">
                   <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
                     <span className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                       <MessageSquareText size={16} className="text-sky-600" />
@@ -974,9 +985,15 @@ export default function ForumPage() {
                         Chọn lớp học *
                       </label>
                       <select
-                        className={`${inputClass} text-xs`}
+                        aria-invalid={Boolean(topicErrors.classId) || undefined}
+                        className={withInputError(`${inputClass} text-xs`, topicErrors.classId)}
                         value={form.classId}
-                        onChange={(e) => setForm({ ...form, classId: e.target.value })}
+                        onChange={(e) => {
+                          setForm({ ...form, classId: e.target.value });
+                          if (topicErrors.classId && e.target.value) {
+                            setTopicErrors((prev) => ({ ...prev, classId: undefined }));
+                          }
+                        }}
                         required
                       >
                         <option value="">-- Chọn lớp thảo luận --</option>
@@ -986,6 +1003,7 @@ export default function ForumPage() {
                           </option>
                         ))}
                       </select>
+                      <FieldError message={topicErrors.classId} />
                     </div>
 
                     <div>
@@ -994,9 +1012,15 @@ export default function ForumPage() {
                       </label>
                       <input
                         className={`${inputClass} text-xs`}
+                        maxLength={200}
                         placeholder="baitap, thacmac, thi..."
                         value={form.tags}
-                        onChange={(e) => setForm({ ...form, tags: e.target.value })}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            tags: e.target.value.replace(/[^\p{L}\p{M}0-9,_ -]/gu, "").slice(0, 200),
+                          })
+                        }
                       />
                     </div>
                   </div>
@@ -1006,12 +1030,24 @@ export default function ForumPage() {
                       Tiêu đề bài viết *
                     </label>
                     <input
-                      className={`${inputClass} text-xs sm:text-sm font-semibold`}
+                      aria-invalid={Boolean(topicErrors.title) || undefined}
+                      className={withInputError(`${inputClass} text-xs sm:text-sm font-semibold`, topicErrors.title)}
+                      maxLength={255}
                       placeholder="Tiêu đề thảo luận ngắn gọn, trọng tâm..."
                       value={form.title}
-                      onChange={(e) => setForm({ ...form, title: e.target.value })}
+                      onChange={(e) => {
+                        const cleaned = sanitizeSingleLineInput(e.target.value, 255);
+                        setForm({ ...form, title: cleaned });
+                        if (topicErrors.title) {
+                          setTopicErrors((prev) => ({
+                            ...prev,
+                            title: validateTextLength(cleaned, 3, 255, "Tiêu đề bài viết") || undefined,
+                          }));
+                        }
+                      }}
                       required
                     />
+                    <FieldError message={topicErrors.title} />
                   </div>
 
                   <div>
@@ -1019,13 +1055,25 @@ export default function ForumPage() {
                       Nội dung chi tiết *
                     </label>
                     <textarea
+                      aria-invalid={Boolean(topicErrors.body) || undefined}
                       rows={4}
-                      className={`${inputClass} text-xs sm:text-sm resize-y`}
+                      maxLength={10_000}
+                      className={withInputError(`${inputClass} text-xs sm:text-sm resize-y`, topicErrors.body)}
                       placeholder={t("Viết nội dung bài viết...")}
                       value={form.body}
-                      onChange={(e) => setForm({ ...form, body: e.target.value })}
+                      onChange={(e) => {
+                        const cleaned = sanitizeMultilineInput(e.target.value, 10_000);
+                        setForm({ ...form, body: cleaned });
+                        if (topicErrors.body) {
+                          setTopicErrors((prev) => ({
+                            ...prev,
+                            body: validateTextLength(cleaned, 5, 10_000, "Nội dung chi tiết") || undefined,
+                          }));
+                        }
+                      }}
                       required
                     />
+                    <FieldError message={topicErrors.body} />
                   </div>
 
                   <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">

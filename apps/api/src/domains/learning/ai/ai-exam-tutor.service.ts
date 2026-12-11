@@ -7,7 +7,7 @@ import {
   Optional,
 } from "@nestjs/common";
 import { createHash } from "node:crypto";
-import type { PrismaService } from "../../../database/prisma.service.js";
+import { PrismaService } from "../../../database/prisma.service.js";
 import { Prisma } from "../../../generated/prisma/client.js";
 import { createAiClaimLease, isAiLeaseExpired } from "../../system/ai/ai-claim-policy.js";
 import {

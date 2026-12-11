@@ -609,4 +609,52 @@ describe("LearnerClassWorkspace", () => {
     fireEvent.click(screen.getByRole("button", { name: "Quay lại tài liệu" }));
     expect(screen.getByPlaceholderText("Tìm kiếm tài liệu...")).toBeInTheDocument();
   });
+
+  it("hiển thị và mở được cả bài trắc nghiệm lẫn bài tự luận được giảng viên đính kèm qua tag assignmentId", async () => {
+    const essayAssignment = {
+      id: "asg-essay-1",
+      classId: "cls-1",
+      title: "Bài tự luận phân số",
+      description: "Trình bày chi tiết các bước giải",
+      instructions: "Giải 2 bài tập trong phiếu",
+      dueAt: "2026-12-20T10:00:00Z",
+      maxScore: 10,
+      rubric: [],
+      submissions: [],
+    };
+    const defaultRequest = mockApiRequest.getMockImplementation();
+    mockApiRequest.mockImplementation(async (path: string, options?: unknown) => {
+      if (path.startsWith("/materials/search")) {
+        return toMaterialPage([
+          {
+            ...classMaterials[0],
+            tags: [
+              ...(classMaterials[0]?.tags ?? []),
+              `assignmentId:${gradedExam.id}`,
+              `assignmentId:${essayAssignment.id}`,
+            ],
+          },
+          classMaterials[1],
+        ]);
+      }
+      if (path === "/academic/assignments?classId=cls-1") {
+        return [essayAssignment];
+      }
+      if (!defaultRequest) throw new Error(`Unexpected API request: ${path}`);
+      return defaultRequest(path, options);
+    });
+
+    renderWorkspace();
+    fireEvent.click(screen.getAllByText("Bài giảng")[0]!);
+    fireEvent.click((await screen.findAllByText("Xem bài giảng"))[0]!);
+
+    expect(await screen.findByRole("button", { name: "Kiểm tra phân số" })).toBeVisible();
+    const essayButton = await screen.findByRole("button", { name: "Bài tự luận phân số" });
+    expect(essayButton).toBeVisible();
+    expect(screen.queryByText("Chưa có bài tập đính kèm.")).not.toBeInTheDocument();
+
+    // Bấm vào bài tự luận đính kèm ngay trên trang chi tiết bài giảng -> mở modal nộp bài tự luận
+    fireEvent.click(essayButton);
+    expect(await screen.findByText("Giải 2 bài tập trong phiếu")).toBeVisible();
+  });
 });

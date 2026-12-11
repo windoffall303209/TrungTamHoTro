@@ -9,7 +9,15 @@ import {
   Modal,
   RichText,
   Tabs,
+  withInputError,
 } from "@/shared/ui/ui";
+import {
+  sanitizeIntegerInput,
+  sanitizeSingleLineInput,
+  validateIntegerRange,
+  validateTextLength,
+} from "@wind-of-fall/contracts";
+import { useState } from "react";
 import {
   BookOpenCheck,
   Globe2,
@@ -77,6 +85,27 @@ export function ExamEditorDialog({
     create,
     generateAiExam,
   } = model;
+  const [fieldErrors, setFieldErrors] = useState<{
+    title?: string;
+    durationMinutes?: string;
+    attemptLimit?: string;
+  }>({});
+
+  /** Kiểm tra nhanh tiêu đề, thời lượng và số lượt làm trước khi gửi tạo hoặc cập nhật đề thi. */
+  const handleFormSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    const nextErrors = {
+      title: validateTextLength(form.title, 3, 255, "Tên đề") || undefined,
+      durationMinutes:
+        validateIntegerRange(form.durationMinutes, 1, 600, "Thời gian làm bài") || undefined,
+      attemptLimit: validateIntegerRange(form.attemptLimit, 1, 10, "Số lượt được làm") || undefined,
+    };
+    setFieldErrors(nextErrors);
+    if (nextErrors.title || nextErrors.durationMinutes || nextErrors.attemptLimit) return;
+    if (createMode === "AI") void generateAiExam(event);
+    else void create(event);
+  };
+
   return (
     <Modal
       open={open}
@@ -100,9 +129,7 @@ export function ExamEditorDialog({
       <form
         noValidate
         className="space-y-5"
-        onSubmit={(event) =>
-          createMode === "AI" ? void generateAiExam(event) : void create(event)
-        }
+        onSubmit={handleFormSubmit}
       >
         <fieldset disabled={saving} className="space-y-5">
           <p className="text-sm leading-6 text-[var(--ink-soft)]">
@@ -148,12 +175,23 @@ export function ExamEditorDialog({
               value={form.classId}
             />
           </Field>
-          <Field label="Tên đề">
+          <Field error={fieldErrors.title} label="Tên đề">
             <input
-              className={inputClass}
+              aria-invalid={Boolean(fieldErrors.title) || undefined}
+              className={withInputError(inputClass, fieldErrors.title)}
+              maxLength={255}
               required
               value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
+              onChange={(e) => {
+                const cleaned = sanitizeSingleLineInput(e.target.value, 255);
+                setForm({ ...form, title: cleaned });
+                if (fieldErrors.title) {
+                  setFieldErrors((prev) => ({
+                    ...prev,
+                    title: validateTextLength(cleaned, 3, 255, "Tên đề") || undefined,
+                  }));
+                }
+              }}
             />
           </Field>
           {createMode === "MANUAL" ? (
@@ -524,21 +562,22 @@ export function ExamEditorDialog({
                       <input
                         aria-label={`Số câu ${option.label}`}
                         className={`${inputClass} text-center font-bold tabular-nums`}
-                        max={50}
-                        min={0}
-                        onChange={(event) =>
+                        inputMode="numeric"
+                        maxLength={2}
+                        onChange={(event) => {
+                          const digits = sanitizeIntegerInput(event.target.value, 2);
                           setAiConfig({
                             ...aiConfig,
                             distribution: {
                               ...aiConfig.distribution,
                               [option.type]: Math.max(
                                 0,
-                                Math.min(50, Number(event.target.value) || 0),
+                                Math.min(50, digits ? Number(digits) : 0),
                               ),
                             },
-                          })
-                        }
-                        type="number"
+                          });
+                        }}
+                        type="text"
                         value={aiConfig.distribution[option.type]}
                       />
                     </label>
@@ -553,15 +592,23 @@ export function ExamEditorDialog({
             </div>
           )}
           <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Thời gian làm bài (phút)">
+            <Field error={fieldErrors.durationMinutes} label="Thời gian làm bài (phút)">
               <input
-                className={inputClass}
-                min={1}
-                type="number"
-                value={form.durationMinutes}
-                onChange={(e) =>
-                  setForm({ ...form, durationMinutes: Number(e.target.value) })
-                }
+                aria-invalid={Boolean(fieldErrors.durationMinutes) || undefined}
+                className={withInputError(inputClass, fieldErrors.durationMinutes)}
+                inputMode="numeric"
+                maxLength={3}
+                type="text"
+                value={form.durationMinutes || ""}
+                onChange={(e) => {
+                  const digits = sanitizeIntegerInput(e.target.value, 3);
+                  setForm({ ...form, durationMinutes: digits ? Number(digits) : 0 });
+                  setFieldErrors((prev) => ({
+                    ...prev,
+                    durationMinutes:
+                      validateIntegerRange(digits, 1, 600, "Thời gian làm bài") || undefined,
+                  }));
+                }}
               />
             </Field>
             <Field label="Tổng điểm">
@@ -587,16 +634,23 @@ export function ExamEditorDialog({
                 }
               />
             </Field>
-            <Field label="Số lượt được làm">
+            <Field error={fieldErrors.attemptLimit} label="Số lượt được làm">
               <input
-                className={inputClass}
-                min={1}
-                max={10}
-                type="number"
-                value={form.attemptLimit}
-                onChange={(e) =>
-                  setForm({ ...form, attemptLimit: Number(e.target.value) })
-                }
+                aria-invalid={Boolean(fieldErrors.attemptLimit) || undefined}
+                className={withInputError(inputClass, fieldErrors.attemptLimit)}
+                inputMode="numeric"
+                maxLength={2}
+                type="text"
+                value={form.attemptLimit || ""}
+                onChange={(e) => {
+                  const digits = sanitizeIntegerInput(e.target.value, 2);
+                  setForm({ ...form, attemptLimit: digits ? Number(digits) : 0 });
+                  setFieldErrors((prev) => ({
+                    ...prev,
+                    attemptLimit:
+                      validateIntegerRange(digits, 1, 10, "Số lượt được làm") || undefined,
+                  }));
+                }}
               />
             </Field>
           </div>

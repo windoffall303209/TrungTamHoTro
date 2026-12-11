@@ -6,7 +6,7 @@ import { LectureRightSidebar } from "@/features/materials/lecture-right-sidebar"
 import { isMaterialAiQaSupported } from "@/features/materials/material-ai-tutor-panel";
 import { resolveMaterialMimeType } from "@/features/materials/material-viewer-page";
 import { copyTextToClipboard } from "@/lib/clipboard";
-import type { Assignment, LearningClass } from "@/lib/learning-types";
+import type { LearningClass } from "@/lib/learning-types";
 import {
   detectResourceIconKind,
   getResourceShortBadge,
@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import {
   getLectureEmbedUrl,
+  type AttachableClassWork,
   type LectureItem,
 } from "./instructor-class-workspace.helpers";
 import type { InstructorSubTab } from "./instructor-class-workspace";
@@ -36,7 +37,8 @@ export interface InstructorLectureDetailPageProps {
   lectureFolders: string[];
   selectedLectureFolder: string;
   lectureRightSidebarTab: "playlist" | "ai";
-  assignments: Assignment[];
+  attachableWorks: AttachableClassWork[];
+  loadingAttachedWorks: boolean;
   onBack: () => void;
   onSelectTab: (tab: InstructorSubTab) => void;
   onNotify: (message: string, tone: "success" | "error") => void;
@@ -46,7 +48,7 @@ export interface InstructorLectureDetailPageProps {
   onOpenEditLecture: (lecture: LectureItem) => void;
   onDeleteLecture: (lectureId: string, lectureTitle: string) => void;
   onDownloadMaterial: (materialId: string) => void;
-  onOpenFirstAssignment: () => void;
+  onOpenAttachedWork: (work: AttachableClassWork) => void;
 }
 
 /** Hiển thị trang xem chi tiết bài giảng 3 cột của giảng viên kèm playlist và trợ lý AI. */
@@ -59,7 +61,8 @@ export function InstructorLectureDetailPage({
   lectureFolders,
   selectedLectureFolder,
   lectureRightSidebarTab,
-  assignments,
+  attachableWorks,
+  loadingAttachedWorks,
   onBack,
   onSelectTab,
   onNotify,
@@ -69,10 +72,22 @@ export function InstructorLectureDetailPage({
   onOpenEditLecture,
   onDeleteLecture,
   onDownloadMaterial,
-  onOpenFirstAssignment,
+  onOpenAttachedWork,
 }: InstructorLectureDetailPageProps) {
   const lecturePlaylist = lectures.filter(
     (l) => selectedLectureFolder === "__ALL__" || l.folder === selectedLectureFolder,
+  );
+  const attachedWorkIdSet = new Set(selectedLectureForPage.attachedWorkIds ?? []);
+  if (selectedLectureForPage.attachedExamId) {
+    attachedWorkIdSet.add(selectedLectureForPage.attachedExamId);
+  }
+  const hasAttachedWorkReference =
+    attachedWorkIdSet.size > 0 || Boolean(selectedLectureForPage.attachedExamTitle);
+  const attachedWorks = attachableWorks.filter(
+    (work) =>
+      attachedWorkIdSet.has(work.id) ||
+      (selectedLectureForPage.attachedExamTitle &&
+        work.title === selectedLectureForPage.attachedExamTitle),
   );
   const resolvedLectureMime = resolveMaterialMimeType(
     selectedLectureForPage.fileType,
@@ -341,27 +356,33 @@ export function InstructorLectureDetailPage({
               </span>
             </div>
 
-            {/* Lối tắt tới bài tập của lớp: chỉ hiện khi lớp thực sự có bài tập. */}
-            {assignments.length > 0 && (
-              <div className="space-y-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
-                <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-                  Bài tập của lớp
-                </span>
+            {/* Danh sách bài tập và đề kiểm tra được đính kèm trực tiếp với bài giảng. */}
+            <div className="space-y-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
+              <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+                Bài tập đính kèm
+              </span>
 
-                <div
-                  onClick={onOpenFirstAssignment}
-                  className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-blue-400 dark:hover:border-blue-600 hover:shadow-xs transition-all cursor-pointer group"
+              {attachedWorks.map((work) => (
+                <button
+                  key={work.id}
+                  type="button"
+                  onClick={() => onOpenAttachedWork(work)}
+                  className="w-full flex items-center justify-between p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-blue-400 dark:hover:border-blue-600 hover:shadow-xs transition-all cursor-pointer group text-left"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="size-9 rounded-lg bg-blue-600 text-white font-black text-sm flex items-center justify-center shrink-0 shadow-xs">
-                      W
+                    <div
+                      className={`size-9 rounded-lg text-white font-black text-xs flex items-center justify-center shrink-0 shadow-xs ${
+                        work.kind === "EXAM" ? "bg-blue-600" : "bg-purple-600"
+                      }`}
+                    >
+                      {work.kind === "EXAM" ? "TN" : "TL"}
                     </div>
                     <div className="min-w-0">
                       <strong className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 group-hover:text-blue-600 transition-colors block truncate">
-                        {assignments[0]!.title}
+                        {work.title}
                       </strong>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                        Mở danh sách bài tập của lớp
+                        {work.kind === "EXAM" ? "Trắc nghiệm" : "Tự luận"}
                       </p>
                     </div>
                   </div>
@@ -369,9 +390,16 @@ export function InstructorLectureDetailPage({
                     size={16}
                     className="text-slate-400 group-hover:text-blue-600 group-hover:translate-x-0.5 transition-all shrink-0"
                   />
-                </div>
-              </div>
-            )}
+                </button>
+              ))}
+
+              {attachedWorks.length === 0 &&
+                (hasAttachedWorkReference && loadingAttachedWorks ? (
+                  <p className="text-xs text-slate-500">Đang tải...</p>
+                ) : (
+                  <p className="text-xs text-slate-500">Chưa có bài tập đính kèm.</p>
+                ))}
+            </div>
           </div>
         </main>
 

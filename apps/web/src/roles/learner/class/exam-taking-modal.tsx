@@ -419,6 +419,7 @@ export function ExamTakingModal({
         if (!params.activeAttemptId) return;
         const state = await apiRequest<ExamAttemptTutorState>(
           `/learner/exam-attempts/${encodeURIComponent(params.activeAttemptId)}/ai-tutor`,
+          { roleCode: "LEARNER" },
         );
         setTutorState(state);
       } catch (error) {

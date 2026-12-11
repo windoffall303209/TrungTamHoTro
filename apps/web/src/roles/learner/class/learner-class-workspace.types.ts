@@ -63,6 +63,7 @@ export interface LearnerLectureItem {
   viewsCount?: number;
   sourceUrl?: string;
   youtubeId?: string;
+  attachedWorkIds?: string[];
   attachedExamId?: string;
   attachedExamTitle?: string;
 }

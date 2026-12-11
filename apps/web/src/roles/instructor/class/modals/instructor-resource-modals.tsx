@@ -7,7 +7,13 @@ import type {
   LearningClass,
 } from "@/lib/learning-types";
 import { FolderInput, UploadCloud, X } from "lucide-react";
-import type { ChangeEvent } from "react";
+import { useState, type ChangeEvent } from "react";
+import {
+  sanitizeFolderNameInput,
+  sanitizeSingleLineInput,
+  validateFolderName,
+} from "@wind-of-fall/contracts";
+import { FieldError, withInputError } from "@/shared/ui/ui";
 import {
   getScoreColorClass,
   type MaterialDisplayItem,
@@ -177,30 +183,54 @@ export function NewFolderModal({
   onClose,
   onCreate,
 }: NewFolderModalProps) {
+  const [error, setError] = useState("");
   if (!open) return null;
+
+  /** Kiểm tra tên thư mục không trống và hợp lệ trước khi tạo. */
+  const handleCreate = () => {
+    const err = validateFolderName(value);
+    setError(err);
+    if (err) return;
+    onCreate();
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/80 backdrop-blur-xs">
       <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-4">
         <h3 className="text-sm font-extrabold">Tạo thư mục mới</h3>
-        <input
-          type="text"
-          placeholder="Tên thư mục (Ví dụ: Tuần 3 - Nâng cao)..."
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
-        />
+        <div>
+          <input
+            aria-invalid={Boolean(error) || undefined}
+            type="text"
+            maxLength={120}
+            placeholder="Tên thư mục (Ví dụ: Tuần 3 - Nâng cao)..."
+            value={value}
+            onChange={(e) => {
+              const cleaned = sanitizeFolderNameInput(e.target.value, 120);
+              onChange(cleaned);
+              if (error) setError(validateFolderName(cleaned));
+            }}
+            className={withInputError(
+              "w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs",
+              error,
+            )}
+          />
+          <FieldError message={error} />
+        </div>
         <div className="flex justify-end gap-2">
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => {
+              setError("");
+              onClose();
+            }}
             className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold"
           >
             Hủy
           </button>
           <button
             type="button"
-            onClick={onCreate}
+            onClick={handleCreate}
             className="px-4 py-1.5 rounded-lg bg-sky-600 text-white text-xs font-bold hover:bg-sky-700"
           >
             Tạo thư mục
@@ -269,9 +299,10 @@ export function AddMaterialModal({
             </label>
             <input
               type="text"
+              maxLength={255}
               placeholder="Ví dụ: Đề cương ôn tập Toán học 12.pdf"
               value={materialFormTitle}
-              onChange={(e) => onSetMaterialFormTitle(e.target.value)}
+              onChange={(e) => onSetMaterialFormTitle(sanitizeSingleLineInput(e.target.value, 255))}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100"
             />
           </div>

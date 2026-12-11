@@ -830,4 +830,84 @@ describe("AiMaterialTutorService - Hỏi đáp tài liệu đa lượt trên b�
       }),
     ).rejects.toThrow("trong ngày hôm nay");
   });
+
+  it("khôi phục đủ lịch sử hỏi đáp AI đã lưu theo tài khoản sau khi khởi tạo lại service và kể cả khi bài giảng tăng version do cập nhật metadata", async () => {
+    const { prisma } = createMaterialAiPrismaHarness();
+    const materialV1 = buildMaterial({
+      id: "mat-persist-1",
+      name: "Bài giảng chương 1.txt",
+      mimeType: "text/plain",
+      tags: ["LECTURE"],
+      version: 1,
+      sizeBytes: 256,
+    });
+    let currentMaterial = materialV1;
+
+    const learning = {
+      listMaterials: vi.fn().mockImplementation(() => Promise.resolve([currentMaterial])),
+      createMaterialAccess: vi.fn().mockResolvedValue({
+        url: "/materials/mat-persist-1/download?expires=999999&signature=ok",
+      }),
+      readMaterialDownload: vi.fn().mockResolvedValue({
+        fileName: materialV1.name,
+        mimeType: materialV1.mimeType,
+        buffer: Buffer.from("Đạo hàm đo tốc độ biến thiên tức thời của hàm số.", "utf8"),
+      }),
+    } as unknown as ContentMaterialService;
+
+    const answerMaterialConversation = vi.fn().mockResolvedValue({
+      answer: "Đạo hàm biểu diễn tốc độ biến thiên tức thời.",
+      insufficientContext: false,
+      citations: [{ id: "c1", page: 1, text: "Đạo hàm đo tốc độ biến thiên tức thời." }],
+      followUpOptions: [],
+      model: "m1",
+    });
+    const ai = {
+      resolveTask: vi.fn().mockResolvedValue({ providerId: "p1", model: "m1" }),
+      resolveLectureQaTask: vi.fn().mockResolvedValue({ providerId: "p1", model: "m1" }),
+      answerMaterialConversation,
+    } as unknown as AiProviderService;
+
+    // Lượt 1: người dùng hỏi trên phiên bản 1, dữ liệu được lưu xuống CSDL.
+    const instanceBeforeRestart = new AiMaterialTutorService(
+      learning,
+      ai,
+      prisma,
+      new AiDocumentExtractionStore(prisma),
+    );
+    const customTurn = await instanceBeforeRestart.askMaterialTutor(materialV1.id, "user-persist", "LEARNER", {
+      message: "Đạo hàm là gì?",
+    });
+    expect(customTurn.turn.followUpPresets).toEqual([]);
+    expect(answerMaterialConversation).toHaveBeenCalledWith(
+      expect.objectContaining({ includeFollowUps: false }),
+    );
+
+    // Mô phỏng khởi động lại máy chủ (instance mới, RAM trống) + giảng viên sửa metadata (đính kèm bài tập -> version tăng lên 2).
+    currentMaterial = { ...materialV1, version: 2, tags: ["LECTURE", "assignmentId:asg-1"] };
+    const instanceAfterRestart = new AiMaterialTutorService(
+      learning,
+      ai,
+      prisma,
+      new AiDocumentExtractionStore(prisma),
+    );
+
+    const restored = await instanceAfterRestart.getMaterialTutorState(
+      materialV1.id,
+      "user-persist",
+      "LEARNER",
+    );
+    expect(restored.turns).toHaveLength(1);
+    expect(restored.turns[0]?.userPrompt).toBe("Đạo hàm là gì?");
+    expect(restored.turns[0]?.aiReply).toBe("Đạo hàm biểu diễn tốc độ biến thiên tức thời.");
+    expect(restored.turns[0]?.sourceVersion).toBe(1);
+
+    // Tài khoản khác không thấy lịch sử riêng của user-persist.
+    const otherUserState = await instanceAfterRestart.getMaterialTutorState(
+      materialV1.id,
+      "user-other",
+      "LEARNER",
+    );
+    expect(otherUserState.turns).toHaveLength(0);
+  });
 });

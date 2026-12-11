@@ -9,7 +9,7 @@ import {
 import { createHash } from "node:crypto";
 import mammoth from "mammoth";
 import { fromBuffer as openZipFromBuffer, type Entry as ZipEntry, type ZipFile } from "yauzl";
-import type { PrismaService } from "../../../database/prisma.service.js";
+import { PrismaService } from "../../../database/prisma.service.js";
 import { Prisma } from "../../../generated/prisma/client.js";
 import { stripHiddenDocxText } from "../../../infrastructure/docx-hidden-text.js";
 import { validateDocxArchive } from "../../../infrastructure/validate-docx-archive.js";
@@ -226,7 +226,7 @@ function parseStoredMaterialFollowUps(raw: unknown): MaterialAiPresetPrompt[] {
 }
 
 // Đọc và xác thực payload câu trả lời kèm trích dẫn trang từ cột JSONB result của bảng ai_document_answers.
-function parseStoredAnswerPayload(raw: unknown, expectedVersion: number): StoredMaterialAnswerPayload | null {
+function parseStoredAnswerPayload(raw: unknown, expectedVersion?: number): StoredMaterialAnswerPayload | null {
   if (!raw || typeof raw !== "object") return null;
   const record = raw as {
     answer?: unknown;
@@ -236,11 +236,16 @@ function parseStoredAnswerPayload(raw: unknown, expectedVersion: number): Stored
     version?: unknown;
     model?: unknown;
   };
+  const parsedVersion =
+    typeof record.version === "number" && Number.isInteger(record.version) && record.version >= 1
+      ? record.version
+      : null;
   if (
     typeof record.answer !== "string" ||
     !record.answer.trim() ||
     typeof record.insufficientContext !== "boolean" ||
-    record.version !== expectedVersion ||
+    parsedVersion === null ||
+    (expectedVersion !== undefined && parsedVersion !== expectedVersion) ||
     !Array.isArray(record.citations)
   ) {
     return null;
@@ -274,7 +279,7 @@ function parseStoredAnswerPayload(raw: unknown, expectedVersion: number): Stored
       typeof record.warning === "string" && record.warning.trim()
         ? record.warning
         : MATERIAL_EXTRACTION_WARNING,
-    version: expectedVersion,
+    version: expectedVersion ?? parsedVersion,
     ...(typeof record.model === "string" && record.model ? { model: record.model } : {}),
   };
 }
@@ -744,9 +749,11 @@ export class AiMaterialTutorService {
     const existingTurns = await this.loadUserChatTurns(actorId, materialId, material.version);
     const usedToday = await this.countUserDailyTurns(actorId, isLecture);
 
-    // Nếu người dùng bấm lại đúng nút câu hỏi mẫu đã hỏi trên phiên bản tài liệu này thì trả lại ngay không ghi trùng.
+    // Nếu người dùng bấm lại đúng nút câu hỏi mẫu đã hỏi trên phiên bản tài liệu hiện tại thì trả lại ngay không ghi trùng.
     if (requestedPresetKey) {
-      const existingPresetTurn = existingTurns.find((item) => item.presetKey === requestedPresetKey);
+      const existingPresetTurn = existingTurns.find(
+        (item) => item.presetKey === requestedPresetKey && item.sourceVersion === material.version,
+      );
       if (existingPresetTurn) {
         if (!isExternalLink) {
           await this.learning.createMaterialAccess(materialId, role, "PREVIEW", actorId);
@@ -980,6 +987,7 @@ export class AiMaterialTutorService {
         lineage.targetPrompt,
         lineage.branchHistory,
         language,
+        true,
       );
       const payload: StoredMaterialAnswerPayload = {
         answer: generated.answer,
@@ -1135,6 +1143,7 @@ export class AiMaterialTutorService {
         lineage.targetPrompt,
         lineage.branchHistory,
         language,
+        true,
       );
       const payload: StoredMaterialAnswerPayload = {
         answer: generated.answer,
@@ -1213,6 +1222,7 @@ export class AiMaterialTutorService {
       customMessage,
       history,
       language,
+      false,
     );
     return {
       userPrompt: customMessage,
@@ -1241,6 +1251,7 @@ export class AiMaterialTutorService {
     query: string,
     history: Array<{ userPrompt: string; aiReply: string }>,
     language: ExamLanguage,
+    includeFollowUps: boolean,
   ): Promise<{
     answer: string;
     insufficientContext: boolean;
@@ -1270,6 +1281,7 @@ export class AiMaterialTutorService {
         history,
         language,
         task: targetTask,
+        includeFollowUps,
       });
     }
 
@@ -1309,6 +1321,7 @@ export class AiMaterialTutorService {
         history,
         language,
         task: targetTask,
+        includeFollowUps,
       });
     }
 
@@ -1333,6 +1346,7 @@ export class AiMaterialTutorService {
         maxPageHint: estimatedPages,
         language,
         task: targetTask,
+        includeFollowUps,
       });
     }
 
@@ -1351,6 +1365,7 @@ export class AiMaterialTutorService {
         history,
         language,
         task: targetTask,
+        includeFollowUps,
       });
     } catch (error) {
       const status =
@@ -1375,6 +1390,7 @@ export class AiMaterialTutorService {
         ...(estimatedPages > 0 ? { maxPageHint: estimatedPages } : {}),
         language,
         task: targetTask,
+        includeFollowUps,
       });
     }
   }
@@ -1557,11 +1573,11 @@ export class AiMaterialTutorService {
     return publicTurn;
   }
 
-  /** Đọc danh sách lượt hội thoại hỏi đáp của người dùng hiện tại trên đúng phiên bản tài liệu đang mở. */
+  /** Đọc toàn bộ lịch sử hội thoại hỏi đáp của người dùng hiện tại trên tài liệu/bài giảng (giữ nguyên kể cả sau khi cập nhật metadata làm tăng version). */
   private async loadUserChatTurns(
     ownerId: string,
     materialId: string,
-    sourceVersion: number,
+    fallbackVersion: number,
   ): Promise<MaterialAiTutorTurn[]> {
     const db = this.database();
     if (db) {
@@ -1570,7 +1586,6 @@ export class AiMaterialTutorService {
           ownerId,
           entryKind: "CHAT_TURN",
           materialId,
-          sourceVersion,
           state: "READY",
         },
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -1578,12 +1593,12 @@ export class AiMaterialTutorService {
       });
       const turns: MaterialAiTutorTurn[] = [];
       for (const row of rows) {
-        const payload = parseStoredAnswerPayload(row.result, sourceVersion);
+        const payload = parseStoredAnswerPayload(row.result);
         if (!payload || !row.question?.trim()) continue;
         turns.push({
           id: row.id,
           materialId,
-          sourceVersion,
+          sourceVersion: row.sourceVersion ?? payload.version ?? fallbackVersion,
           presetKey: isValidMaterialPresetKey(row.presetKey) ? row.presetKey : null,
           userPrompt: row.question,
           aiReply: payload.answer,
@@ -1599,12 +1614,7 @@ export class AiMaterialTutorService {
     }
 
     return this.memoryChatTurns
-      .filter(
-        (item) =>
-          item.ownerId === ownerId &&
-          item.materialId === materialId &&
-          item.sourceVersion === sourceVersion,
-      )
+      .filter((item) => item.ownerId === ownerId && item.materialId === materialId)
       .map(({ ownerId: _unused, isLecture: _unusedLecture, ...turn }) => {
         void _unused;
         void _unusedLecture;

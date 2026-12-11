@@ -236,6 +236,71 @@ const allNavItems: NavigationItem[] = [
   },
 ];
 
+/** Trả về trang chủ mặc định hợp lệ của vai trò sau khi chuyển đổi hoặc khi đường dẫn hiện tại ngoài phạm vi quyền. */
+export function getDefaultHomeForRole(roleCode: RoleCode): string {
+  switch (roleCode) {
+    case "SYSTEM_ADMIN":
+    case "CENTER_MANAGER":
+    case "INSTRUCTOR":
+    case "LEARNER":
+    default:
+      return "/courses";
+  }
+}
+
+/** Kiểm tra đường dẫn hiện tại có nằm trong phạm vi được phép của vai trò đang hoạt động hay không. */
+export function canRoleAccessWorkspacePath(roleCode: RoleCode, pathname: string): boolean {
+  const normalized = pathname.replace(/\/+$/u, "") || "/";
+  if (/^\/courses\/classes\/[^/]+\/assignments\/[^/]+\/submissions$/u.test(normalized)) {
+    return roleCode === "SYSTEM_ADMIN" || roleCode === "CENTER_MANAGER" || roleCode === "INSTRUCTOR";
+  }
+  if (normalized === "/admin/users" || normalized.startsWith("/admin/users/")) {
+    return roleCode === "SYSTEM_ADMIN" || roleCode === "CENTER_MANAGER";
+  }
+  if (normalized === "/admin" || normalized.startsWith("/admin/")) {
+    return roleCode === "SYSTEM_ADMIN";
+  }
+  if (
+    normalized === "/class-operations" ||
+    normalized.startsWith("/class-operations/") ||
+    normalized === "/class-lifecycle" ||
+    normalized.startsWith("/class-lifecycle/")
+  ) {
+    return roleCode === "SYSTEM_ADMIN" || roleCode === "CENTER_MANAGER";
+  }
+  if (normalized === "/teaching-operations" || normalized.startsWith("/teaching-operations/")) {
+    return roleCode === "INSTRUCTOR";
+  }
+  if (normalized === "/learning-history" || normalized.startsWith("/learning-history/")) {
+    return roleCode === "LEARNER";
+  }
+  if (normalized === "/questions" || normalized.startsWith("/questions/")) {
+    return roleCode === "SYSTEM_ADMIN" || roleCode === "INSTRUCTOR";
+  }
+  if (normalized === "/academic" || normalized.startsWith("/academic/")) {
+    return roleCode === "INSTRUCTOR" || roleCode === "LEARNER";
+  }
+  return true;
+}
+
+const ROLE_SWITCH_STAY_PREFIXES = [
+  "/dashboard",
+  "/courses",
+  "/account",
+  "/guide",
+  "/messages",
+] as const;
+
+/** Xác định có cần chuyển về trang mặc định sau khi đổi vai trò để tránh giữ trang ngoài quyền hoặc chi tiết lớp cũ. */
+export function shouldRedirectAfterRoleSwitch(nextRole: RoleCode, pathname: string): boolean {
+  const normalized = pathname.replace(/\/+$/u, "") || "/";
+  if (!canRoleAccessWorkspacePath(nextRole, normalized)) return true;
+  if (normalized.startsWith("/courses/classes/")) return true;
+  return !ROLE_SWITCH_STAY_PREFIXES.some(
+    (prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`),
+  );
+}
+
 /** Giữ nguyên cách xác định mục đang mở, kể cả nhóm tuyến đặc biệt của quản trị viên. */
 function isMobileRoleNavActive(roleCode: RoleCode, href: string, pathname: string): boolean {
   if (href === "/dashboard") return pathname === "/dashboard";
@@ -273,11 +338,19 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   const [notificationOpen, setNotificationOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [roleMenuOpen, setRoleMenuOpen] = useState(false);
+  const [switchingRole, setSwitchingRole] = useState(false);
   const [notifications, setNotifications] = useState<LearningNotification[]>([]);
   const [notificationLoading, setNotificationLoading] = useState(true);
   const [notificationError, setNotificationError] = useState("");
   const notificationRef = useRef<HTMLDivElement>(null);
   const notificationRevision = useRef(0);
+  const canViewCurrentPath = canRoleAccessWorkspacePath(session.roleCode, pathname);
+
+  // Tự động đưa người dùng rời khỏi tuyến đường ngoài phạm vi vai trò đang hoạt động.
+  useEffect(() => {
+    if (!session.user.id || canViewCurrentPath) return;
+    router.replace(getDefaultHomeForRole(session.roleCode));
+  }, [canViewCurrentPath, router, session.roleCode, session.user.id]);
 
   const unreadCount = notifications.filter((item) => !item.readAt).length;
 
@@ -552,6 +625,29 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
     router.replace("/login");
   }
 
+  /** Chuyển đổi vai trò an toàn, dọn thông báo cũ và điều hướng khỏi trang không còn phù hợp. */
+  const handleSwitchRole = useCallback(async (nextRole: RoleCode) => {
+    if (switchingRole || nextRole === session.roleCode) return;
+    setSwitchingRole(true);
+    try {
+      await setRole(nextRole);
+      setNotifications([]);
+      setNotificationOpen(false);
+      setMenuOpen(false);
+      if (shouldRedirectAfterRoleSwitch(nextRole, pathname)) {
+        router.replace(getDefaultHomeForRole(nextRole));
+      }
+      router.refresh?.();
+    } catch (error) {
+      notify(
+        error instanceof Error ? error.message : "Không thể chuyển đổi vai trò lúc này.",
+        "error",
+      );
+    } finally {
+      setSwitchingRole(false);
+    }
+  }, [notify, pathname, router, session.roleCode, setRole, switchingRole]);
+
   // Hiển thị mục chuyển đổi vai trò ngay phía trên Hướng dẫn sử dụng và mở bảng chọn vai trò bên trái khi bấm.
   const renderRoleSubmenu = () => {
     if (session.availableRoles.length <= 1) return null;
@@ -611,10 +707,11 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                         : "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
                     }`}
                     key={role.code}
+                    disabled={switchingRole}
                     onClick={() => {
                       closeProfileMenus();
                       if (!isCurrentRole) {
-                        void setRole(role.code);
+                        void handleSwitchRole(role.code);
                       }
                     }}
                     role="menuitemradio"
@@ -1293,11 +1390,25 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
 
       {/* VÙNG NỘI DUNG CHÍNH (Full Width Canvas) */}
       <main id="workspace-main" tabIndex={-1} className="flex-1 outline-none">
-        {children}
+        {canViewCurrentPath ? (
+          <div key={`${session.user.id}:${session.roleCode}`}>
+            {children}
+          </div>
+        ) : (
+          <div
+            role="status"
+            className="flex min-h-[40vh] items-center justify-center gap-2 p-8 text-sm font-medium text-slate-500 dark:text-slate-400"
+          >
+            <LoaderCircle size={18} className="animate-spin text-sky-600" />
+            <span>{t("Đang chuyển sang không gian làm việc phù hợp...")}</span>
+          </div>
+        )}
       </main>
 
       {/* Widget Chat Mini nổi góc dưới phải màn hình (ẩn khi vào trang /messages) */}
-      {!pathname.startsWith("/messages") && <MiniChatWidget />}
+      {!pathname.startsWith("/messages") && (
+        <MiniChatWidget key={`${session.user.id}:${session.roleCode}`} />
+      )}
     </div>
   );
 }

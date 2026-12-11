@@ -168,7 +168,7 @@ describe("AI provider configuration and image scanning", () => {
     const catalog = new AiProviderService(undefined, config).getCatalog();
 
     expect(catalog.GEMINI.map((item) => item.value)).toEqual(expect.arrayContaining(["gemini-2.5-flash", "gemini-3.1-pro-preview", "gemini-2.5-pro"]));
-    expect(catalog.NVIDIA_NIM.map((item) => item.value)).toEqual(expect.arrayContaining(["meta/llama-3.2-11b-vision-instruct", "nvidia/nemotron-nano-12b-v2-vl", "meta/llama-3.2-90b-vision-instruct"]));
+    expect(catalog.NVIDIA_NIM.map((item) => item.value)).toEqual(expect.arrayContaining(["nvidia/nemotron-nano-12b-v2-vl", "meta/llama-4-maverick-17b-128e-instruct", "meta/llama-3.3-70b-instruct"]));
     expect(catalog.OPENAI.map((item) => item.value)).toEqual(expect.arrayContaining(["gpt-4.1", "gpt-4o-mini"]));
     // Tên model hư cấu từng làm mặc định đã bị gỡ khỏi danh mục.
     expect(JSON.stringify(catalog)).not.toMatch(/gemini-3\.8-flash|muse-glimmer|gpt-5\.6-terra/);
@@ -339,6 +339,35 @@ describe("AI provider configuration and image scanning", () => {
     expect(await service.listModels(provider.id)).toEqual([{ value: discoveredModel, label: discoveredModel, description: "Provider owner: account-owner" }]);
     expect(fetchMock.mock.calls[0]?.[0]).toBe(expectedUrl);
     expect(Object.fromEntries(new Headers(readFetchOptions(fetchMock.mock.calls[0]).headers))).toEqual({ accept: "application/json", authorization: "Bearer compatible-model-list-secret" });
+  });
+
+  it("filters out non-chat NVIDIA NIM models, surfaces HTTP 410 clearly, and accepts reasoning_content in connection probe", async () => {
+    const service = new AiProviderService(undefined, config);
+    const provider = await service.configure({ provider: "NVIDIA_NIM", model: "nvidia/nemotron-nano-12b-v2-vl", apiKey: "nvapi-test-secret", enabled: true }, "usr-admin");
+
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      data: [
+        { id: "nvidia/nv-embedqa-e5-v5" },
+        { id: "nvidia/llama-3.2-nv-rerankqa-1b-v2" },
+        { id: "stabilityai/stable-diffusion-3-medium" },
+        { id: "nvidia/nemotron-nano-12b-v2-vl" },
+        { id: "meta/llama-3.3-70b-instruct" },
+      ],
+    }), { status: 200 })));
+    const discovered = await service.listModels(provider.id);
+    expect(discovered.map((m) => m.value)).toEqual([
+      "meta/llama-3.3-70b-instruct",
+      "nvidia/nemotron-nano-12b-v2-vl",
+    ]);
+
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ detail: "Gone" }), { status: 410 })));
+    await expect(service.test(provider.id, "usr-admin")).rejects.toThrow("Model đã ngừng phục vụ");
+
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      choices: [{ message: { content: null, reasoning_content: "OK" } }],
+    }), { status: 200 })));
+    const healthy = await service.test(provider.id, "usr-admin");
+    expect(healthy.healthStatus).toBe("HEALTHY");
   });
 
   it.each([
@@ -824,5 +853,96 @@ describe("AI provider configuration and image scanning", () => {
       providerId: gemini.id,
       model: "gemini-2.5-pro",
     });
+  });
+
+  it("không yêu cầu sinh followUpOptions trong prompt và JSON schema khi hỏi câu tự gõ ở tài liệu và gia sư đề thi", async () => {
+    const service = new AiProviderService(undefined, config);
+    const gemini = await service.configure(
+      {
+        provider: "GEMINI",
+        model: "gemini-2.5-flash",
+        enabled: true,
+        isDefault: true,
+        apiKey: "gemini-custom-qa-key",
+      },
+      "usr-admin",
+    );
+    await service.configureTask(
+      "DOCUMENT_QA",
+      { providerId: gemini.id, model: "gemini-2.5-flash" },
+      "usr-admin",
+    );
+    await service.configureTask(
+      "TUTOR_ASSIST",
+      { providerId: gemini.id, model: "gemini-2.5-flash" },
+      "usr-admin",
+    );
+
+    const capturedPayloads: Array<Record<string, unknown>> = [];
+    const fetchMock = vi.fn().mockImplementation((_url: string, init?: { body?: string }) => {
+      const payload = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+      capturedPayloads.push(payload);
+      const isExamTutor = capturedPayloads.length === 2;
+      const responseText = isExamTutor
+        ? JSON.stringify({
+            guidingSteps: "Hãy kiểm tra lại điều kiện xác định của phân thức.",
+            followUpQuestion: "Mẫu số cần thỏa điều kiện gì để phân thức có nghĩa?",
+          })
+        : JSON.stringify({
+            answer: "Đạo hàm đo tốc độ biến thiên tức thời.",
+            insufficientContext: false,
+            citationIds: ["chunk-1"],
+          });
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () =>
+          Promise.resolve({
+            candidates: [{ content: { parts: [{ text: responseText }] } }],
+          }),
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const matResult = await service.answerMaterialConversation({
+      question: "Giải thích nhanh giúp tôi định nghĩa đạo hàm.",
+      chunks: [
+        {
+          id: "chunk-1",
+          materialId: "mat-1",
+          version: 1,
+          checksum: "sha256-doc",
+          name: "doc.pdf",
+          page: 1,
+          start: 0,
+          end: 49,
+          text: "Đạo hàm đo tốc độ biến thiên tức thời của hàm số.",
+        },
+      ],
+      includeFollowUps: false,
+    });
+    expect(matResult.followUpOptions).toEqual([]);
+
+    const examResult = await service.guideExamQuestion({
+      questionType: "SINGLE_CHOICE",
+      questionContent: "Tìm tập xác định của y = 1/(x - 2).",
+      optionTexts: ["R \\ {2}", "R"],
+      history: [],
+      studentPrompt: "Em chưa rõ bước đặt điều kiện.",
+      isPresetSharedCache: false,
+    });
+    expect(examResult.followUpOptions).toEqual([]);
+
+    for (const payload of capturedPayloads) {
+      const genConfig = payload.generationConfig as {
+        responseJsonSchema?: { required?: string[]; properties?: Record<string, unknown> };
+      };
+      expect(genConfig.responseJsonSchema?.required).not.toContain("followUpOptions");
+      expect(genConfig.responseJsonSchema?.properties).not.toHaveProperty("followUpOptions");
+      const sysInstruction = (
+        payload.systemInstruction as { parts?: Array<{ text?: string }> }
+      ).parts?.[0]?.text;
+      expect(sysInstruction).toContain("Do NOT generate followUpOptions");
+    }
   });
 });

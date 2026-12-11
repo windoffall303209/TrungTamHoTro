@@ -6,6 +6,15 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { apiRequest } from "@/lib/api-client";
 import { LanguageSwitcher } from "@/shared/layout/language-switcher";
 import { BrandLogo } from "@/shared/ui/brand-logo";
+import { FieldError, withInputError } from "@/shared/ui/ui";
+import {
+  sanitizeEmailInput,
+  sanitizeOtpInput,
+  validateConfirmPassword,
+  validateEmail,
+  validateOtpCode,
+  validateStrongPassword,
+} from "@wind-of-fall/contracts";
 
 const fieldClass = "mt-1.5 min-h-10 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 px-3.5 py-2 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none transition-all duration-150 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/15 disabled:cursor-not-allowed disabled:bg-slate-100 dark:disabled:bg-slate-800/50 shadow-2xs";
 
@@ -55,6 +64,14 @@ export function AccountRecoveryScreen({ mode }: { mode: "forgot" | "reset" | "ve
   const [done, setDone] = useState(false);
   const [linkVerified, setLinkVerified] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<{
+    email?: string;
+    newEmail?: string;
+    currentPassword?: string;
+    password?: string;
+    confirmPassword?: string;
+    verificationCode?: string;
+  }>({});
   const [notice, setNotice] = useState("");
 
   /** Chốt giao diện xác minh và báo các tab khác dừng polling. */
@@ -153,9 +170,29 @@ export function AccountRecoveryScreen({ mode }: { mode: "forgot" | "reset" | "ve
     event.preventDefault();
     setError("");
     setNotice("");
-    if (mode === "reset" && password !== confirmPassword) {
-      setError("Mật khẩu xác nhận chưa trùng khớp.");
-      return;
+    if (mode === "forgot") {
+      const emailErr = validateEmail(email);
+      setFieldErrors({ email: emailErr || undefined });
+      if (emailErr) return;
+    } else if (mode === "reset") {
+      const pwdErr = validateStrongPassword(password);
+      const confirmErr = validateConfirmPassword(password, confirmPassword);
+      setFieldErrors({ password: pwdErr || undefined, confirmPassword: confirmErr || undefined });
+      if (pwdErr || confirmErr) return;
+    } else if (editingEmailStep === "password") {
+      if (!currentPassword) {
+        setFieldErrors({ currentPassword: "Vui lòng nhập mật khẩu hiện tại." });
+        return;
+      }
+      setFieldErrors({});
+    } else if (editingEmailStep === "email") {
+      const newEmailErr = validateEmail(newEmail);
+      setFieldErrors({ newEmail: newEmailErr || undefined });
+      if (newEmailErr) return;
+    } else {
+      const codeErr = validateOtpCode(verificationCode);
+      setFieldErrors({ verificationCode: codeErr || undefined });
+      if (codeErr) return;
     }
     setLoading(true);
     try {
@@ -257,11 +294,11 @@ export function AccountRecoveryScreen({ mode }: { mode: "forgot" | "reset" | "ve
         <h1 className="mt-5 text-3xl font-bold tracking-[-0.03em]">{title}</h1>
         <p className="mt-3 text-sm leading-6 text-[var(--ink-soft)]">{description}</p>
         {notice ? <p className="mt-5 border-y border-[var(--success)]/30 bg-[var(--success-soft)]/55 px-4 py-3 text-sm font-semibold text-[var(--success-deep)]" role="status">{notice}</p> : null}
-        {mode !== "verify" || verificationId ? <form className="mt-7 space-y-5" onSubmit={(event) => void submit(event)}>
-          {mode === "forgot" ? <label className="block text-sm font-bold">Email tài khoản<input autoComplete="email" className={fieldClass} onChange={(event) => setEmail(event.target.value)} required type="email" value={email} /></label> : null}
+        {mode !== "verify" || verificationId ? <form className="mt-7 space-y-5" noValidate onSubmit={(event) => void submit(event)}>
+          {mode === "forgot" ? <label className="block text-sm font-bold">Email tài khoản<input aria-invalid={Boolean(fieldErrors.email) || undefined} autoComplete="email" className={withInputError(fieldClass, fieldErrors.email)} maxLength={191} onBlur={() => setFieldErrors((prev) => ({ ...prev, email: email ? validateEmail(email) || undefined : prev.email }))} onChange={(event) => { const cleaned = sanitizeEmailInput(event.target.value); setEmail(cleaned); if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: validateEmail(cleaned) || undefined })); }} required type="email" value={email} /><FieldError message={fieldErrors.email} /></label> : null}
           {mode === "reset" ? <>
-            <label className="block text-sm font-bold">Mật khẩu mới<input autoComplete="new-password" className={fieldClass} minLength={8} onChange={(event) => setPassword(event.target.value)} required type="password" value={password} /></label>
-            <label className="block text-sm font-bold">Nhập lại mật khẩu<input autoComplete="new-password" className={fieldClass} minLength={8} onChange={(event) => setConfirmPassword(event.target.value)} required type="password" value={confirmPassword} /></label>
+            <label className="block text-sm font-bold">Mật khẩu mới<input aria-invalid={Boolean(fieldErrors.password) || undefined} autoComplete="new-password" className={withInputError(fieldClass, fieldErrors.password)} maxLength={128} minLength={8} onBlur={() => setFieldErrors((prev) => ({ ...prev, password: password ? validateStrongPassword(password) || undefined : prev.password }))} onChange={(event) => { const nextVal = event.target.value; setPassword(nextVal); setFieldErrors((prev) => ({ ...prev, password: prev.password || nextVal.length > 0 ? validateStrongPassword(nextVal) || undefined : undefined, confirmPassword: confirmPassword ? validateConfirmPassword(nextVal, confirmPassword) || undefined : prev.confirmPassword })); }} required type="password" value={password} /><FieldError message={fieldErrors.password} /></label>
+            <label className="block text-sm font-bold">Nhập lại mật khẩu<input aria-invalid={Boolean(fieldErrors.confirmPassword) || undefined} autoComplete="new-password" className={withInputError(fieldClass, fieldErrors.confirmPassword)} maxLength={128} minLength={8} onChange={(event) => { const nextVal = event.target.value; setConfirmPassword(nextVal); setFieldErrors((prev) => ({ ...prev, confirmPassword: prev.confirmPassword || nextVal.length > 0 ? validateConfirmPassword(password, nextVal) || undefined : undefined })); }} required type="password" value={confirmPassword} /><FieldError message={fieldErrors.confirmPassword} /></label>
             <p className="text-xs leading-5 text-[var(--ink-muted)]">Dùng từ 8–128 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.</p>
           </> : null}
           {mode === "verify" ? editingEmailStep === "password" ? <>
@@ -269,19 +306,19 @@ export function AccountRecoveryScreen({ mode }: { mode: "forgot" | "reset" | "ve
               <p className="text-sm font-bold">Xác nhận mật khẩu hiện tại</p>
               <p className="mt-1 text-xs leading-5 text-[var(--ink-muted)]">Nhập mật khẩu hiện tại để bảo vệ tài khoản trước khi đổi sang địa chỉ email mới.</p>
             </div>
-            <label className="block text-sm font-bold">Mật khẩu hiện tại<input autoComplete="current-password" autoFocus className={fieldClass} maxLength={128} onChange={(event) => { setCurrentPassword(event.target.value); if (error) setError(""); }} required type="password" value={currentPassword} /></label>
+            <label className="block text-sm font-bold">Mật khẩu hiện tại<input aria-invalid={Boolean(fieldErrors.currentPassword) || undefined} autoComplete="current-password" autoFocus className={withInputError(fieldClass, fieldErrors.currentPassword)} maxLength={128} onChange={(event) => { setCurrentPassword(event.target.value); if (error) setError(""); if (fieldErrors.currentPassword) setFieldErrors((prev) => ({ ...prev, currentPassword: undefined })); }} required type="password" value={currentPassword} /><FieldError message={fieldErrors.currentPassword} /></label>
           </> : editingEmailStep === "email" ? <>
             <div className="border-y border-[var(--rule-strong)] bg-[var(--canvas)]/70 px-4 py-4">
               <p className="text-sm font-bold">Nhập email mới</p>
               <p className="mt-1 text-xs leading-5 text-[var(--ink-muted)]">Mã và liên kết xác minh mới sẽ được gửi tới email này. Mã cũ sẽ ngừng hoạt động.</p>
             </div>
-            <label className="block text-sm font-bold">Email mới<input autoComplete="email" autoFocus className={fieldClass} maxLength={191} onChange={(event) => { setNewEmail(event.target.value); if (error) setError(""); }} placeholder="email-moi@example.com" required type="email" value={newEmail} /></label>
+            <label className="block text-sm font-bold">Email mới<input aria-invalid={Boolean(fieldErrors.newEmail) || undefined} autoComplete="email" autoFocus className={withInputError(fieldClass, fieldErrors.newEmail)} maxLength={191} onBlur={() => setFieldErrors((prev) => ({ ...prev, newEmail: newEmail ? validateEmail(newEmail) || undefined : prev.newEmail }))} onChange={(event) => { const cleaned = sanitizeEmailInput(event.target.value); setNewEmail(cleaned); if (error) setError(""); if (fieldErrors.newEmail) setFieldErrors((prev) => ({ ...prev, newEmail: validateEmail(cleaned) || undefined })); }} placeholder="email-moi@example.com" required type="email" value={newEmail} /><FieldError message={fieldErrors.newEmail} /></label>
           </> : <>
             <div className="flex flex-wrap items-center justify-between gap-3 border-y border-[var(--rule-strong)] py-3">
               <span className="text-xs leading-5 text-[var(--ink-muted)]">Mã được gửi tới<br /><strong className="text-sm text-[var(--ink)]">{maskedEmail(email)}</strong></span>
-              <button className="inline-flex min-h-10 items-center gap-2 text-xs font-bold text-[var(--ink)] underline decoration-[var(--accent)] underline-offset-4 cursor-pointer" onClick={() => { setEditingEmailStep("password"); setNewEmail(""); setCurrentPassword(""); setVerificationCode(""); setError(""); setNotice(""); }} type="button"><PencilLine size={14} />Đổi email xác thực</button>
+              <button className="inline-flex min-h-10 items-center gap-2 text-xs font-bold text-[var(--ink)] underline decoration-[var(--accent)] underline-offset-4 cursor-pointer" onClick={() => { setEditingEmailStep("password"); setNewEmail(""); setCurrentPassword(""); setVerificationCode(""); setError(""); setFieldErrors({}); setNotice(""); }} type="button"><PencilLine size={14} />Đổi email xác thực</button>
             </div>
-            <label className="block text-sm font-bold">Mã xác minh 6 số<input autoComplete="one-time-code" autoFocus className={`${fieldClass} text-center font-mono text-xl font-bold tracking-[0.32em]`} inputMode="numeric" maxLength={6} onChange={(event) => setVerificationCode(event.target.value.replace(/\D/g, ""))} placeholder="000000" required value={verificationCode} /></label>
+            <label className="block text-sm font-bold">Mã xác minh 6 số<input aria-invalid={Boolean(fieldErrors.verificationCode) || undefined} autoComplete="one-time-code" autoFocus className={withInputError(`${fieldClass} text-center font-mono text-xl font-bold tracking-[0.32em]`, fieldErrors.verificationCode)} inputMode="numeric" maxLength={6} onChange={(event) => { const cleaned = sanitizeOtpInput(event.target.value); setVerificationCode(cleaned); if (fieldErrors.verificationCode) setFieldErrors((prev) => ({ ...prev, verificationCode: validateOtpCode(cleaned) || undefined })); }} placeholder="000000" required value={verificationCode} /><FieldError message={fieldErrors.verificationCode} /></label>
             <div className="flex flex-wrap items-center justify-between gap-3 text-xs leading-5 text-[var(--ink-muted)]"><span>Không nhận được mã?</span><button className="inline-flex min-h-10 items-center gap-2 font-bold text-[var(--ink)] underline decoration-[var(--accent)] underline-offset-4 disabled:opacity-50" disabled={loading || !email} onClick={() => void resendCode()} type="button"><RefreshCw size={14} />Gửi mã mới</button></div>
           </> : null}
           {error ? <p className="rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-rose-700 dark:text-rose-300" role="alert">{error}</p> : null}

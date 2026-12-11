@@ -71,6 +71,45 @@ describe("cập nhật hồ sơ và email tài khoản", () => {
         { type: "body", metatype: UpdateProfileDto },
       ),
     ).rejects.toThrow();
+
+    // Tầng server từ chối họ tên chứa số hoặc ký tự đặc biệt và số điện thoại chứa chữ hoặc quá ngắn.
+    await expect(
+      pipe.transform(
+        { displayName: "Nguyễn Văn 123", phone: "0901234567" },
+        { type: "body", metatype: UpdateProfileDto },
+      ),
+    ).rejects.toThrow();
+
+    await expect(
+      pipe.transform(
+        { displayName: "Nguyễn @@@", phone: "0901234567" },
+        { type: "body", metatype: UpdateProfileDto },
+      ),
+    ).rejects.toThrow();
+
+    await expect(
+      pipe.transform(
+        { displayName: "Nguyễn Văn An", phone: "090abc1234" },
+        { type: "body", metatype: UpdateProfileDto },
+      ),
+    ).rejects.toThrow();
+
+    await expect(
+      pipe.transform(
+        { displayName: "Nguyễn Văn An", phone: "12345" },
+        { type: "body", metatype: UpdateProfileDto },
+      ),
+    ).rejects.toThrow();
+
+    // Chấp nhận cập nhật chỉ với họ tên tiếng Việt hợp lệ + SĐT (không cần gửi timezone/locale).
+    const acceptedMinimal: unknown = await pipe.transform(
+      { displayName: "  Nguyễn   Văn   An  ", phone: "+84901234567" },
+      { type: "body", metatype: UpdateProfileDto },
+    );
+    expect(acceptedMinimal).toMatchObject({
+      displayName: "Nguyễn Văn An",
+      phone: "+84901234567",
+    });
   });
 
   it("kiểm tra DTO gửi và xác nhận OTP đổi email mới", async () => {

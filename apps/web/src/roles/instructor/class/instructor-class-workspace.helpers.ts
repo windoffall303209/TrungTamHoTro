@@ -1,10 +1,30 @@
 import { translateText } from "@/i18n/catalog";
 import { activeLocale } from "@/i18n/runtime";
 import type { GradebookRow, Material, Question } from "@/lib/learning-types";
-import { detectLectureLinkPlatform, getLectureSourceUrl, getLectureYoutubeId } from "@/lib/lecture-links";
+import {
+  detectLectureLinkPlatform,
+  getLectureAttachedExamTitle,
+  getLectureAttachedWorkIds,
+  getLectureSourceUrl,
+  getLectureYoutubeId,
+} from "@/lib/lecture-links";
 import { resolveShortMaterialFormat } from "@/shared/ui/resource-source-icon";
-export { detectLectureLinkPlatform, getLectureEmbedUrl, getLectureYoutubeId } from "@/lib/lecture-links";
+export {
+  buildLectureAttachmentTags,
+  detectLectureLinkPlatform,
+  getLectureAttachedExamTitle,
+  getLectureAttachedWorkIds,
+  getLectureEmbedUrl,
+  getLectureYoutubeId,
+  stripLectureAttachmentTags,
+} from "@/lib/lecture-links";
 export { resolveShortMaterialFormat };
+
+export interface AttachableClassWork {
+  id: string;
+  title: string;
+  kind: "EXAM" | "ESSAY";
+}
 
 export interface LectureItem {
   id: string;
@@ -28,6 +48,7 @@ export interface LectureItem {
   progressPercent?: number;
   viewsCount?: number;
   assignmentIds?: string[];
+  attachedWorkIds?: string[];
   materialIds?: string[];
   attachedExamId?: string;
   attachedExamTitle?: string;
@@ -183,6 +204,9 @@ export function toLectureItem(material: Material, authorName: string): LectureIt
   const metadata = (prefix: string) => material.tags.find((tag) => tag.startsWith(prefix))?.slice(prefix.length);
   const sourceUrl = getLectureSourceUrl(material.tags);
   const youtubeId = getLectureYoutubeId(sourceUrl) ?? metadata("youtube:") ?? undefined;
+  const attachedWorkIds = getLectureAttachedWorkIds(material.tags);
+  const attachedExamId = metadata("attachedExamId:")?.trim() || attachedWorkIds[0];
+  const attachedExamTitle = getLectureAttachedExamTitle(material.tags);
   const extension = material.name.split(".").pop()?.toLowerCase();
   const fileType: LectureItem["fileType"] = extension === "pptx" || extension === "ppt" ? "pptx"
     : material.mimeType.startsWith("audio/") ? "mp3"
@@ -203,8 +227,10 @@ export function toLectureItem(material: Material, authorName: string): LectureIt
     folder: material.folder,
     uploadedAt: material.createdAt,
     authorName,
-    attachedExamId: metadata("attachedExamId:"),
-    attachedExamTitle: metadata("attachedExamTitle:"),
+    assignmentIds: attachedWorkIds,
+    attachedWorkIds,
+    attachedExamId,
+    attachedExamTitle,
   };
 }
 

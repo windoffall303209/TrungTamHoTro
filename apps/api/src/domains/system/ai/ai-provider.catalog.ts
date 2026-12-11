@@ -23,12 +23,12 @@ export const providerCatalog: Record<Exclude<AiProviderType, "CUSTOM">, AiModelO
     { value: "gemini-2.5-flash-lite", label: "Gemini 2.5 Flash-Lite", description: "Chi phí thấp cho ảnh rõ, bố cục đơn giản." },
   ],
   NVIDIA_NIM: [
-    { value: "nvidia/nemotron-nano-12b-v2-vl", label: "Nemotron Nano 12B VL", description: "Nhẹ hơn cho OCR và hiểu tài liệu." },
-    { value: "meta/llama-3.2-90b-vision-instruct", label: "Llama 3.2 90B Vision", description: "Chất lượng cao cho suy luận từ ảnh." },
-    { value: "meta/llama-3.2-11b-vision-instruct", label: "Llama 3.2 11B Vision", description: "Cân bằng tốc độ và khả năng đọc ảnh." },
-    { value: "nvidia/llama-3.1-nemotron-nano-vl-8b-v1", label: "Llama Nemotron Nano VL 8B", description: "OCR và document intelligence gọn nhẹ." },
-    { value: "nvidia/cosmos-reason2-8b", label: "Cosmos Reason2 8B", description: "Suy luận có cấu trúc trên ảnh và video." },
-    { value: "thinkingmachines/inkling", label: "Inkling", description: "Mô hình đa phương thức có chế độ suy luận." },
+    { value: "nvidia/nemotron-nano-12b-v2-vl", label: "Nemotron Nano 12B VL", description: "Đa phương thức gọn nhẹ cho OCR, đọc ảnh và hiểu tài liệu." },
+    { value: "meta/llama-4-maverick-17b-128e-instruct", label: "Llama 4 Maverick 17B", description: "Đa phương thức chất lượng cao cho suy luận và đọc ảnh." },
+    { value: "meta/llama-4-scout-17b-16e-instruct", label: "Llama 4 Scout 17B", description: "Cân bằng tốc độ, ngữ cảnh dài và khả năng đọc ảnh." },
+    { value: "meta/llama-3.3-70b-instruct", label: "Llama 3.3 70B Instruct", description: "Suy luận văn bản và trả lời có cấu trúc ổn định." },
+    { value: "qwen/qwen2.5-vl-7b-instruct", label: "Qwen 2.5 VL 7B", description: "OCR và đọc công thức, bảng biểu trên ảnh nhanh." },
+    { value: "nvidia/llama-3.3-nemotron-super-49b-v1.5", label: "Llama 3.3 Nemotron Super 49B", description: "Mô hình suy luận sâu của NVIDIA cho bài tập phức tạp." },
   ],
   OPENAI: [
     { value: "gpt-6-astra", label: "GPT-6 Astra", description: "Mạnh nhất cho công việc phức tạp; quyền truy cập có thể giới hạn." },
@@ -61,7 +61,7 @@ export const defaultProviderProfiles: Record<
   },
   NVIDIA_NIM: {
     name: "NVIDIA NIM",
-    model: "meta/llama-3.2-11b-vision-instruct",
+    model: "nvidia/nemotron-nano-12b-v2-vl",
     baseUrl: "https://integrate.api.nvidia.com/v1/chat/completions",
   },
   OPENAI: {
@@ -194,7 +194,10 @@ export function buildGeminiModelsUrl(baseUrl: string): string {
   return parsed.toString();
 }
 
-/** Chuẩn hóa model từ Gemini hoặc OpenAI-compatible, loại model Gemini không hỗ trợ generateContent. */
+const NVIDIA_NON_CHAT_MODEL_PATTERN =
+  /(?:^|\/|-)(?:embed|nv-embed|rerank|bge-|e5-|parakeet|whisper|canary|fastpitch|hifigan|magpie|riva|tts|asr|speech|stable-diffusion|sdxl|flux|edify|trellis|alphafold|evo2|esm2|diffdock|molmim|openfold|protein|vista3d|maisi|corrdiff|fourcastnet|cosmos-predict|cosmos-transfer|streampetr|bevformer|sparsedrive|nemoretriever-parse|paddleocr|ocdrnet|deplot|paligemma|grounding-dino|nvclip|nv-dinov2|radiov2)/i;
+
+/** Chuẩn hóa model từ Gemini hoặc OpenAI-compatible, loại model không hỗ trợ sinh văn bản/chat. */
 export function normalizeDiscoveredModel(
   item: unknown,
   provider: AiProviderType,
@@ -213,6 +216,7 @@ export function normalizeDiscoveredModel(
   if (typeof rawId !== "string") return undefined;
   const value = rawId.trim().replace(/^models\//, "");
   if (!/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$/.test(value)) return undefined;
+  if (provider === "NVIDIA_NIM" && NVIDIA_NON_CHAT_MODEL_PATTERN.test(value)) return undefined;
   const fallback = curated.get(value);
   const displayName = typeof record.displayName === "string" ? record.displayName.trim() : "";
   const upstreamDescription = typeof record.description === "string" ? record.description.trim() : "";
@@ -309,6 +313,12 @@ export function throwProviderHttpError(
   if (status === 404) {
     throw markAiFailure(
       new BadRequestException(`Không tìm thấy endpoint hoặc model khi ${operation} (404).`),
+      "PROVIDER_REJECTED_UNBILLED",
+    );
+  }
+  if (status === 410) {
+    throw markAiFailure(
+      new BadRequestException(`Model đã ngừng phục vụ khi ${operation} (410). Hãy tải lại danh sách model từ nhà cung cấp và chọn model khác.`),
       "PROVIDER_REJECTED_UNBILLED",
     );
   }

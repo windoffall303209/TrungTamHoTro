@@ -10,8 +10,17 @@ import { ApiError, apiRequest } from "@/lib/api-client";
 import type { AccountProfile, AccountSession } from "@/lib/app-types";
 import { useApp } from "@/providers/app-provider";
 import { useI18n } from "@/providers/i18n-provider";
-import { AccountProfileTab } from "@/features/account/account-profile-tab";
-import { AccountSecurityTab } from "@/features/account/account-security-tab";
+import {
+  normalizeFullName,
+  normalizePhone,
+  sanitizeEmailInput,
+  validateConfirmPassword,
+  validateFullName,
+  validatePhone,
+  validateStrongPassword,
+} from "@wind-of-fall/contracts";
+import { AccountProfileTab, type AccountProfileErrors } from "@/features/account/account-profile-tab";
+import { AccountSecurityTab, type PasswordFieldErrors } from "@/features/account/account-security-tab";
 import { AccountEmailModal } from "@/features/account/account-email-modal";
 
 const emptyProfile: AccountProfile = {
@@ -49,9 +58,10 @@ function AccountContent() {
   const [mfaNeedsEmailNotice, setMfaNeedsEmailNotice] = useState(false);
 
   const { notify, refreshSession } = useApp();
-  const { t, formatDateTime, locale, setLocale } = useI18n();
+  const { t, formatDateTime } = useI18n();
 
   const [profile, setProfile] = useState<AccountProfile>(emptyProfile);
+  const [profileErrors, setProfileErrors] = useState<AccountProfileErrors>({});
   const [sessions, setSessions] = useState<AccountSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -90,6 +100,7 @@ function AccountContent() {
   const [passwordCurrent, setPasswordCurrent] = useState("");
   const [passwords, setPasswords] = useState({ newPassword: "", confirmPassword: "" });
   const [passwordError, setPasswordError] = useState("");
+  const [passwordFieldErrors, setPasswordFieldErrors] = useState<PasswordFieldErrors>({});
   const [showPasswordFields, setShowPasswordFields] = useState({ current: false, next: false, confirm: false });
   const passwordCurrentInputId = useId();
   const passwordNewInputId = useId();
@@ -265,9 +276,9 @@ function AccountContent() {
     setEmailMfaCode("");
   }
 
-  /** Cập nhật email đang nhập trong hộp thoại và xóa thông báo lỗi nếu người dùng sửa lại. */
+  /** Cập nhật email đang nhập trong hộp thoại, tự lọc ký tự không hợp lệ và xóa thông báo lỗi nếu người dùng sửa lại. */
   function handleEmailDraftChange(nextValue: string) {
-    setEmailDraft(nextValue);
+    setEmailDraft(sanitizeEmailInput(nextValue));
     if (emailError) setEmailError("");
   }
 
@@ -423,14 +434,17 @@ function AccountContent() {
     }
   }
 
-  /** Kiểm tra và lưu thông tin hồ sơ cá nhân cơ bản (họ tên, SĐT, múi giờ, ngôn ngữ). */
+  /** Kiểm tra và lưu thông tin hồ sơ cá nhân cơ bản (họ tên và số điện thoại). */
   async function saveProfile(event: FormEvent) {
     event.preventDefault();
-    const trimmedName = profile.displayName.trim();
-    const trimmedPhone = profile.phone.trim();
-
-    if (trimmedName.length < 2 || trimmedName.length > 150) {
-      notify("Họ tên phải có từ 2 đến 150 ký tự.", "error");
+    const cleanedName = normalizeFullName(profile.displayName);
+    const cleanedPhone = normalizePhone(profile.phone);
+    const nextErrors: AccountProfileErrors = {
+      displayName: validateFullName(cleanedName) || undefined,
+      phone: validatePhone(cleanedPhone) || undefined,
+    };
+    setProfileErrors(nextErrors);
+    if (nextErrors.displayName || nextErrors.phone) {
       return;
     }
 
@@ -439,13 +453,12 @@ function AccountContent() {
       const updated = await apiRequest<AccountProfile>("/account/profile", {
         method: "PATCH",
         body: JSON.stringify({
-          displayName: trimmedName,
-          phone: trimmedPhone,
-          timezone: profile.timezone,
-          locale: profile.locale,
+          displayName: cleanedName,
+          phone: cleanedPhone,
         }),
       });
       setProfile(updated);
+      setProfileErrors({});
       await refreshSession();
       notify("Đã cập nhật thông tin cá nhân thành công.", "success");
     } catch (error) {
@@ -506,26 +519,13 @@ function AccountContent() {
   async function changePassword(event: FormEvent) {
     event.preventDefault();
     setPasswordError("");
-    if (profile.hasPassword && !passwordCurrent) {
-      const message = "Vui lòng nhập mật khẩu hiện tại.";
-      setPasswordError(message);
-      notify(message, "error");
-      return;
-    }
-    if (
-      passwords.newPassword.length < 8
-      || passwords.newPassword.length > 128
-      || !/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).+$/.test(passwords.newPassword)
-    ) {
-      const message = "Mật khẩu mới cần có chữ hoa, chữ thường, số và ký tự đặc biệt.";
-      setPasswordError(message);
-      notify(message, "error");
-      return;
-    }
-    if (passwords.newPassword !== passwords.confirmPassword) {
-      const message = "Mật khẩu xác nhận không khớp.";
-      setPasswordError(message);
-      notify(message, "error");
+    const fieldErrors: PasswordFieldErrors = {
+      current: profile.hasPassword && !passwordCurrent ? "Vui lòng nhập mật khẩu hiện tại." : undefined,
+      next: validateStrongPassword(passwords.newPassword) || undefined,
+      confirm: validateConfirmPassword(passwords.newPassword, passwords.confirmPassword) || undefined,
+    };
+    setPasswordFieldErrors(fieldErrors);
+    if (fieldErrors.current || fieldErrors.next || fieldErrors.confirm) {
       return;
     }
     setPasswordSaving(true);
@@ -541,6 +541,7 @@ function AccountContent() {
       setPasswords({ newPassword: "", confirmPassword: "" });
       setPasswordCurrent("");
       setPasswordError("");
+      setPasswordFieldErrors({});
       setShowPasswordFields({ current: false, next: false, confirm: false });
       setSessions((prev) => prev.filter((item) => item.current));
       notify("Đổi mật khẩu thành công. Các phiên khác đã được đóng.", "success");
@@ -991,6 +992,8 @@ function AccountContent() {
         <AccountProfileTab
           profile={profile}
           setProfile={setProfile}
+          profileErrors={profileErrors}
+          setProfileErrors={setProfileErrors}
           loading={loading}
           saving={saving}
           avatarPreview={avatarPreview}
@@ -999,8 +1002,6 @@ function AccountContent() {
           mfaNeedsEmailNotice={mfaNeedsEmailNotice}
           emailSectionRef={emailSectionRef}
           emailInputId={emailInputId}
-          locale={locale}
-          setLocale={setLocale}
           formatDateTime={formatDateTime}
           onSelectAvatar={selectAvatar}
           onSaveAvatar={saveAvatar}
@@ -1080,6 +1081,8 @@ function AccountContent() {
           setPasswords={setPasswords}
           passwordError={passwordError}
           setPasswordError={setPasswordError}
+          passwordFieldErrors={passwordFieldErrors}
+          setPasswordFieldErrors={setPasswordFieldErrors}
           showPasswordFields={showPasswordFields}
           setShowPasswordFields={setShowPasswordFields}
           passwordCurrentInputId={passwordCurrentInputId}

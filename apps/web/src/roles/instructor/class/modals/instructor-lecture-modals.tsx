@@ -1,12 +1,94 @@
 "use client";
 
-import type { Assignment } from "@/lib/learning-types";
 import { Link as LinkIcon, UploadCloud, X } from "lucide-react";
 import type { ChangeEvent } from "react";
+import { sanitizeSingleLineInput, sanitizeUrlInput } from "@wind-of-fall/contracts";
 import {
   getLectureYoutubeId,
+  type AttachableClassWork,
   type LectureItem,
 } from "../instructor-class-workspace.helpers";
+
+interface LectureAttachedWorksPickerProps {
+  attachableWorks: AttachableClassWork[];
+  loadingAttachableWorks?: boolean;
+  selectedWorkIds: string[];
+  onChangeSelectedWorkIds: (ids: string[]) => void;
+  onOpenCreateAssignmentNow?: () => void;
+}
+
+/** Hiển thị danh sách bài tập trắc nghiệm và tự luận của lớp để đính kèm vào bài giảng. */
+function LectureAttachedWorksPicker({
+  attachableWorks,
+  loadingAttachableWorks,
+  selectedWorkIds,
+  onChangeSelectedWorkIds,
+  onOpenCreateAssignmentNow,
+}: LectureAttachedWorksPickerProps) {
+  return (
+    <div>
+      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+        Bài tập đi kèm:
+      </label>
+      {loadingAttachableWorks && attachableWorks.length === 0 ? (
+        <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs text-slate-500">
+          Đang tải bài tập…
+        </div>
+      ) : attachableWorks.length > 0 ? (
+        <div className="max-h-32 overflow-y-auto space-y-1.5 p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
+          {attachableWorks.map((work) => (
+            <label
+              key={work.id}
+              className="flex items-center gap-2 cursor-pointer rounded-lg px-1.5 py-1 hover:bg-slate-50 dark:hover:bg-slate-800/80"
+            >
+              <input
+                type="checkbox"
+                checked={selectedWorkIds.includes(work.id)}
+                onChange={(e) => {
+                  if (e.target.checked) {
+                    onChangeSelectedWorkIds(
+                      selectedWorkIds.includes(work.id)
+                        ? selectedWorkIds
+                        : [...selectedWorkIds, work.id],
+                    );
+                  } else {
+                    onChangeSelectedWorkIds(selectedWorkIds.filter((id) => id !== work.id));
+                  }
+                }}
+              />
+              <span
+                className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                  work.kind === "EXAM"
+                    ? "bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300"
+                    : "bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300"
+                }`}
+              >
+                {work.kind === "EXAM" ? "Trắc nghiệm" : "Tự luận"}
+              </span>
+              <span className="truncate text-slate-800 dark:text-slate-200">{work.title}</span>
+            </label>
+          ))}
+        </div>
+      ) : (
+        <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs text-slate-400">
+          Lớp chưa có bài tập nào.
+          {onOpenCreateAssignmentNow ? (
+            <>
+              {" "}
+              <button
+                type="button"
+                onClick={onOpenCreateAssignmentNow}
+                className="text-sky-600 font-bold hover:underline"
+              >
+                + Tạo bài tập ngay
+              </button>
+            </>
+          ) : null}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export interface AddLectureModalProps {
   open: boolean;
@@ -20,7 +102,8 @@ export interface AddLectureModalProps {
   lectureFormVisibility: "PUBLISHED" | "HIDDEN";
   lectureFormFolder: string;
   customLectureFolders: string[];
-  assignments: Assignment[];
+  attachableWorks: AttachableClassWork[];
+  loadingAttachableWorks?: boolean;
   lectureAttachedAssignments: string[];
   onClose: () => void;
   onSetLectureMethod: (method: "LINK" | "FILE") => void;
@@ -47,7 +130,8 @@ export function AddLectureModal({
   lectureFormVisibility,
   lectureFormFolder,
   customLectureFolders,
-  assignments,
+  attachableWorks,
+  loadingAttachableWorks,
   lectureAttachedAssignments,
   onClose,
   onSetLectureMethod,
@@ -119,9 +203,10 @@ export function AddLectureModal({
                 <div className="relative">
                   <input
                     type="url"
+                    maxLength={1000}
                     placeholder="https://www.youtube.com/watch?v=..."
                     value={lectureInputUrl}
-                    onChange={(e) => onLinkChange(e.target.value)}
+                    onChange={(e) => onLinkChange(sanitizeUrlInput(e.target.value, 1000))}
                     className={`w-full px-3 py-2 pr-9 rounded-xl border text-xs ${
                       lectureUrlError
                         ? "border-rose-500 bg-rose-50/20 text-rose-700"
@@ -179,9 +264,10 @@ export function AddLectureModal({
               </label>
               <input
                 type="text"
+                maxLength={255}
                 placeholder="Ví dụ: Bài giảng số 1..."
                 value={lectureFormTitle}
-                onChange={(e) => onSetLectureFormTitle(e.target.value)}
+                onChange={(e) => onSetLectureFormTitle(sanitizeSingleLineInput(e.target.value, 255))}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium"
               />
             </div>
@@ -225,42 +311,13 @@ export function AddLectureModal({
               </span>
             </div>
 
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Bài tập đi kèm:
-              </label>
-              {assignments.length > 0 ? (
-                <div className="max-h-24 overflow-y-auto space-y-1 p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
-                  {assignments.map((a) => (
-                    <label key={a.id} className="flex items-center gap-2 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={lectureAttachedAssignments.includes(a.id)}
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            onSetLectureAttachedAssignments([...lectureAttachedAssignments, a.id]);
-                          } else {
-                            onSetLectureAttachedAssignments(lectureAttachedAssignments.filter((id) => id !== a.id));
-                          }
-                        }}
-                      />
-                      <span className="truncate">{a.title}</span>
-                    </label>
-                  ))}
-                </div>
-              ) : (
-                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs text-slate-400">
-                  Lớp chưa có bài tập nào.{" "}
-                  <button
-                    type="button"
-                    onClick={onOpenCreateAssignmentNow}
-                    className="text-sky-600 font-bold hover:underline"
-                  >
-                    + Tạo bài tập ngay
-                  </button>
-                </div>
-              )}
-            </div>
+            <LectureAttachedWorksPicker
+              attachableWorks={attachableWorks}
+              loadingAttachableWorks={loadingAttachableWorks}
+              selectedWorkIds={lectureAttachedAssignments}
+              onChangeSelectedWorkIds={onSetLectureAttachedAssignments}
+              onOpenCreateAssignmentNow={onOpenCreateAssignmentNow}
+            />
 
             <div className="pt-2 flex justify-end">
               <button
@@ -290,6 +347,9 @@ export interface EditLectureModalProps {
   editLectureFormFolder: string;
   editLectureFormVisibility: "PUBLISHED" | "HIDDEN";
   lectureFolders: string[];
+  attachableWorks: AttachableClassWork[];
+  loadingAttachableWorks?: boolean;
+  editLectureAttachedAssignments: string[];
   onClose: () => void;
   onSetEditLectureMethod: (method: "LINK" | "FILE") => void;
   onEditLinkChange: (value: string) => void;
@@ -297,6 +357,7 @@ export interface EditLectureModalProps {
   onSetEditLectureFormTitle: (title: string) => void;
   onSetEditLectureFormFolder: (folder: string) => void;
   onSetEditLectureFormVisibility: (visibility: "PUBLISHED" | "HIDDEN") => void;
+  onSetEditLectureAttachedAssignments: (ids: string[]) => void;
   onSaveEditLecture: () => void;
 }
 
@@ -313,6 +374,9 @@ export function EditLectureModal({
   editLectureFormFolder,
   editLectureFormVisibility,
   lectureFolders,
+  attachableWorks,
+  loadingAttachableWorks,
+  editLectureAttachedAssignments,
   onClose,
   onSetEditLectureMethod,
   onEditLinkChange,
@@ -320,6 +384,7 @@ export function EditLectureModal({
   onSetEditLectureFormTitle,
   onSetEditLectureFormFolder,
   onSetEditLectureFormVisibility,
+  onSetEditLectureAttachedAssignments,
   onSaveEditLecture,
 }: EditLectureModalProps) {
   if (!open || !editingLecture) return null;
@@ -381,9 +446,10 @@ export function EditLectureModal({
                 <div className="relative">
                   <input
                     type="url"
+                    maxLength={1000}
                     placeholder="https://www.youtube.com/watch?v=..."
                     value={editLectureInputUrl}
-                    onChange={(e) => onEditLinkChange(e.target.value)}
+                    onChange={(e) => onEditLinkChange(sanitizeUrlInput(e.target.value, 1000))}
                     className={`w-full px-3 py-2 pr-9 rounded-xl border text-xs ${
                       editLectureUrlError
                         ? "border-rose-500 bg-rose-50/20 text-rose-700"
@@ -456,8 +522,9 @@ export function EditLectureModal({
               </label>
               <input
                 type="text"
+                maxLength={255}
                 value={editLectureFormTitle}
-                onChange={(e) => onSetEditLectureFormTitle(e.target.value)}
+                onChange={(e) => onSetEditLectureFormTitle(sanitizeSingleLineInput(e.target.value, 255))}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-slate-100"
               />
             </div>
@@ -498,6 +565,13 @@ export function EditLectureModal({
                 <option value="HIDDEN">Ẩn với học sinh</option>
               </select>
             </div>
+
+            <LectureAttachedWorksPicker
+              attachableWorks={attachableWorks}
+              loadingAttachableWorks={loadingAttachableWorks}
+              selectedWorkIds={editLectureAttachedAssignments}
+              onChangeSelectedWorkIds={onSetEditLectureAttachedAssignments}
+            />
           </div>
         </div>
 

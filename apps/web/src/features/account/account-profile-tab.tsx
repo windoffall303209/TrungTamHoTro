@@ -2,13 +2,26 @@
 
 import type { Dispatch, FormEvent, RefObject, SetStateAction } from "react";
 import { Camera, MailCheck, Pencil, Save, Trash2, Upload } from "lucide-react";
+import {
+  sanitizeFullNameInput,
+  sanitizePhoneInput,
+  validateFullName,
+  validatePhone,
+} from "@wind-of-fall/contracts";
 import type { AccountProfile } from "@/lib/app-types";
-import { Button, Field, inputClass } from "@/shared/ui/ui";
+import { Button, Field, inputClass, withInputError } from "@/shared/ui/ui";
 import { UserAvatar } from "@/shared/ui/user-avatar";
+
+export interface AccountProfileErrors {
+  displayName?: string;
+  phone?: string;
+}
 
 export interface AccountProfileTabProps {
   profile: AccountProfile;
   setProfile: Dispatch<SetStateAction<AccountProfile>>;
+  profileErrors: AccountProfileErrors;
+  setProfileErrors: Dispatch<SetStateAction<AccountProfileErrors>>;
   loading: boolean;
   saving: boolean;
   avatarPreview: string;
@@ -17,8 +30,6 @@ export interface AccountProfileTabProps {
   mfaNeedsEmailNotice: boolean;
   emailSectionRef: RefObject<HTMLDivElement | null>;
   emailInputId: string;
-  locale: string;
-  setLocale: (next: "vi-VN" | "en-US") => void;
   formatDateTime: (value: string) => string;
   onSelectAvatar: (file: File | null) => void;
   onSaveAvatar: () => Promise<void>;
@@ -27,10 +38,12 @@ export interface AccountProfileTabProps {
   onSaveProfile: (event: FormEvent) => Promise<void>;
 }
 
-/** Hiển thị tab Thông tin cá nhân gồm ảnh đại diện, hồ sơ liên hệ, email xác minh và ngôn ngữ. */
+/** Hiển thị tab Thông tin cá nhân gồm ảnh đại diện, họ tên, tài khoản, email xác minh và số điện thoại. */
 export function AccountProfileTab({
   profile,
   setProfile,
+  profileErrors,
+  setProfileErrors,
   loading,
   saving,
   avatarPreview,
@@ -39,8 +52,6 @@ export function AccountProfileTab({
   mfaNeedsEmailNotice,
   emailSectionRef,
   emailInputId,
-  locale,
-  setLocale,
   formatDateTime,
   onSelectAvatar,
   onSaveAvatar,
@@ -51,6 +62,7 @@ export function AccountProfileTab({
   return (
     <form
       className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 shadow-xs space-y-6"
+      noValidate
       onSubmit={(event) => void onSaveProfile(event)}
     >
       <div className="flex flex-col sm:flex-row items-center gap-5 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/60">
@@ -105,12 +117,30 @@ export function AccountProfileTab({
       </div>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="Họ và tên">
+        <Field error={profileErrors.displayName} label="Họ và tên">
           <input
-            className={inputClass}
+            aria-invalid={Boolean(profileErrors.displayName) || undefined}
+            className={withInputError(inputClass, profileErrors.displayName)}
             disabled={loading}
             maxLength={150}
-            onChange={(event) => setProfile({ ...profile, displayName: event.target.value })}
+            onBlur={() =>
+              setProfileErrors((prev) => ({
+                ...prev,
+                displayName: validateFullName(profile.displayName) || undefined,
+              }))
+            }
+            onChange={(event) => {
+              const cleaned = sanitizeFullNameInput(event.target.value);
+              setProfile({ ...profile, displayName: cleaned });
+              setProfileErrors((prev) => ({
+                ...prev,
+                displayName:
+                  prev.displayName || cleaned.trim().length > 0
+                    ? validateFullName(cleaned) || undefined
+                    : undefined,
+              }));
+            }}
+            placeholder="Ví dụ: Nguyễn Văn An"
             required
             value={profile.displayName}
           />
@@ -175,44 +205,33 @@ export function AccountProfileTab({
           ) : null}
         </div>
 
-        <Field label="Số điện thoại">
+        <Field error={profileErrors.phone} label="Số điện thoại">
           <input
-            className={inputClass}
+            aria-invalid={Boolean(profileErrors.phone) || undefined}
+            className={withInputError(inputClass, profileErrors.phone)}
             disabled={loading}
             inputMode="tel"
-            maxLength={30}
-            onChange={(event) => setProfile({ ...profile, phone: event.target.value })}
-            placeholder="Ví dụ: 0901 234 567"
+            maxLength={16}
+            onBlur={() =>
+              setProfileErrors((prev) => ({
+                ...prev,
+                phone: validatePhone(profile.phone) || undefined,
+              }))
+            }
+            onChange={(event) => {
+              const cleaned = sanitizePhoneInput(event.target.value);
+              setProfile({ ...profile, phone: cleaned });
+              setProfileErrors((prev) => ({
+                ...prev,
+                phone:
+                  prev.phone || cleaned.length > 0
+                    ? validatePhone(cleaned) || undefined
+                    : undefined,
+              }));
+            }}
+            placeholder="Ví dụ: 0901234567"
             value={profile.phone}
           />
-        </Field>
-
-        <Field label="Múi giờ">
-          <select
-            className={inputClass}
-            disabled={loading}
-            onChange={(event) => setProfile({ ...profile, timezone: event.target.value })}
-            value={profile.timezone}
-          >
-            <option value="Asia/Bangkok">Hồ Chí Minh, Bangkok (UTC+7)</option>
-            <option value="UTC">Giờ Quốc tế (UTC)</option>
-          </select>
-        </Field>
-
-        <Field label="Ngôn ngữ hiển thị">
-          <select
-            className={inputClass}
-            disabled={loading}
-            onChange={(event) => {
-              const nextLocale = event.target.value === "en-US" ? "en-US" : "vi-VN";
-              setProfile({ ...profile, locale: nextLocale });
-              setLocale(nextLocale);
-            }}
-            value={profile.locale || locale}
-          >
-            <option value="vi-VN">Tiếng Việt</option>
-            <option value="en-US">English</option>
-          </select>
         </Field>
       </div>
 
