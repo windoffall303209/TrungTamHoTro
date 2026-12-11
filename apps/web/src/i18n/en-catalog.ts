@@ -2241,6 +2241,8 @@ const curatedEnglishCatalog: Record<string, string> = {
   "Bạn đã dùng hết hạn mức {{0}} lượt hỏi đáp AI cho bài giảng này.": "You have reached the limit of {{0}} AI Q&A turns for this lecture.",
   "Bạn đã dùng hết hạn mức {{0}} lượt hỏi đáp AI tài liệu trong ngày hôm nay.": "You have reached today's limit of {{0}} material AI Q&A turns.",
   "Bạn đã dùng hết hạn mức {{0}} lượt hỏi đáp AI bài giảng trong ngày hôm nay.": "You have reached today's limit of {{0}} lecture AI Q&A turns.",
+  "Không thể chuyển đổi vai trò lúc này.": "Unable to switch roles right now.",
+  "Đang chuyển sang không gian làm việc phù hợp...": "Switching to the appropriate workspace...",
 };
 
 
