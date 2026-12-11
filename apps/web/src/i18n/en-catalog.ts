@@ -3,6 +3,12 @@ import generatedTemplateEnglishCatalog from "./generated-template-en.json";
 
 const curatedEnglishCatalog: Record<string, string> = {
   // Bản dịch chuẩn hóa song ngữ Việt - Anh và các chuỗi bổ sung còn thiếu
+  "Đối soát AI": "AI reconciliation",
+  "Theo dõi và mở khóa tác vụ AI bị treo hoặc chưa rõ kết quả": "Monitor and unlock stalled or uncertain AI tasks",
+  "Xem nhật ký hoạt động, sao lưu, khôi phục, xuất dữ liệu và đối soát tác vụ AI.": "View audit logs, backups, restores, data exports, and AI task reconciliation.",
+  "Bảng đối soát và mở khóa tác vụ AI": "AI task reconciliation and unlock table",
+  "Cache dùng chung": "Shared cache",
+  "Chỉ xem trạng thái và mã tác vụ, không xem bài làm, điểm hoặc nội dung riêng. Tác vụ đã bắt đầu có thể vẫn chạy hoặc bị gián đoạn; thời gian chờ lâu không chứng minh AI chưa xử lý.": "Shows task state and IDs only, without exposing submissions, scores, or private content. Started tasks may still be running or interrupted; long wait times do not prove the AI provider did not process them.",
   "Cơ sở dữ liệu chưa sẵn sàng.": "The database is not ready.",
   "Không tải được bình luận.": "Could not load comments.",
   "Định dạng tệp này không hỗ trợ xem trực tiếp. Hãy chọn “Tải xuống” để mở bằng ứng dụng tương thích.": "This file format does not support direct preview. Select “Download” to open it with a compatible application.",
