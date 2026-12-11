@@ -98,29 +98,6 @@ export class AiGradingOperationsController {
     return this.operations.reconcileGradingNotProcessed(id, input, session);
   }
 
-  @Get("study")
-  @RequirePermissions("system:configure")
-  @Header("Cache-Control", "no-store")
-  /** Liệt kê trạng thái sinh tóm tắt/flashcard mà không đọc nội dung riêng của người tạo. */
-  study(
-    @Query() query: GradingOperationsQueryDto,
-    @CurrentSession() session: AuthenticatedSession,
-  ): ReturnType<AiGradingOperationsService["listStudy"]> {
-    return this.operations.listStudy(query, session);
-  }
-
-  @Post("study/:id/reconcile-not-processed")
-  @RequirePermissions("system:configure")
-  @Header("Cache-Control", "no-store")
-  /** Cho phép đúng một lượt sinh lại bộ ôn tập chưa phát hành sau khi đối soát. */
-  reconcileStudyNotProcessed(
-    @Param("id") id: string,
-    @Body() input: ReconcileAiOperationNotProcessedDto,
-    @CurrentSession() session: AuthenticatedSession,
-  ): ReturnType<AiGradingOperationsService["reconcileStudyNotProcessed"]> {
-    return this.operations.reconcileStudyNotProcessed(id, input, session);
-  }
-
   @Get("exams")
   @RequirePermissions("system:configure")
   @Header("Cache-Control", "no-store")

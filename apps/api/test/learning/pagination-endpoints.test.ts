@@ -251,7 +251,6 @@ describe("API phân trang học liệu, câu hỏi, khóa học và lớp học 
       new ExamAssessmentService(),
       {} as never,
       {} as never,
-      {} as never,
     );
     const courseController = new CourseController(new CourseClassService());
     const session = { user: { id: "usr-manager" }, roleCode: "CENTER_MANAGER" } as never;

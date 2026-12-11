@@ -8,19 +8,21 @@ import { AiDocumentAnswerStore } from "../../src/domains/learning/ai/ai-document
 import { AiDocumentExtractionStore } from "../../src/domains/learning/ai/ai-document-extraction-store.js";
 import { AiGenerationRequestService } from "../../src/domains/learning/ai/ai-generation-request.service.js";
 import { AiGradingOperationsService } from "../../src/domains/learning/ai/ai-grading-operations.js";
-import { AiGradingStoreService } from "../../src/domains/learning/ai/ai-grading-store.service.js";
-import { AiStudyDraftService, type SavedStudyGuide } from "../../src/domains/learning/ai/ai-study-draft.service.js";
+import { AiGradingStoreService, type SavedGradingSuggestion } from "../../src/domains/learning/ai/ai-grading-store.service.js";
 import { deleteTestAuditLogs } from "../support/audit-maintenance.js";
 
 const enabled = (process.env.DB_NAME ?? "").endsWith("_test") && process.env.DATABASE_CONNECT_ON_START === "true";
 
-const studyResult: SavedStudyGuide = {
-  insufficientContext: true,
-  summary: [],
-  flashcards: [],
-  version: 1,
-  warning: "Lease fixture",
-  coverage: { totalChunks: 1, selectedChunks: 1, selectedPages: [1], partial: false, fromPage: null, toPage: null },
+const gradingResult: SavedGradingSuggestion = {
+  insufficientEvidence: true,
+  feedback: "Lease fixture",
+  criteria: [],
+  suggestedTotal: null,
+  requiresHumanReview: true,
+  model: "mock-model",
+  submissionRevision: 1,
+  assignmentVersion: 1,
+  contextHash: "c".repeat(64),
 };
 
 describe.skipIf(!enabled)("Phục hồi lease GENERATING sau crash/restart trên PostgreSQL (D02)", () => {
@@ -205,18 +207,18 @@ describe.skipIf(!enabled)("Phục hồi lease GENERATING sau crash/restart trên
 
   it("chặn zombie worker sau khi lease hết hạn và cho phép admin đối soát mở retry an toàn trên PostgreSQL", async () => {
     let clock = new Date("2026-11-25T10:00:00.000Z");
-    const studyService = new AiStudyDraftService(prisma, { leaseMs: 5_000, now: (): Date => clock });
-    const identity = { ownerId, materialId, sourceVersion: 1, options: { cardCount: 6, language: "VI" as const } };
+    const gradingService = new AiGradingStoreService(prisma, { leaseMs: 5_000, now: (): Date => clock });
+    const identity = { ownerId, submissionId, contextHash: "c".repeat(64), language: "VI" as const };
 
-    let finishZombie!: (value: SavedStudyGuide) => void;
+    let finishZombie!: (value: SavedGradingSuggestion) => void;
     let entered!: () => void;
     const started = new Promise<void>((resolve) => {
       entered = resolve;
     });
 
-    const zombieRequest = studyService.generate(identity, () => {
+    const zombieRequest = gradingService.generate(identity, () => {
       entered();
-      return new Promise<SavedStudyGuide>((resolve) => {
+      return new Promise<SavedGradingSuggestion>((resolve) => {
         finishZombie = resolve;
       });
     });
@@ -224,7 +226,7 @@ describe.skipIf(!enabled)("Phục hồi lease GENERATING sau crash/restart trên
 
     // Quá hạn lease -> tiến trình mới sau restart chuyển trạng thái sang UNCERTAIN mà không gọi provider.
     clock = new Date("2026-11-25T10:00:06.000Z");
-    const restartedService = new AiStudyDraftService(prisma, { leaseMs: 5_000, now: (): Date => clock });
+    const restartedService = new AiGradingStoreService(prisma, { leaseMs: 5_000, now: (): Date => clock });
     const blockedCall = vi.fn();
     await expect(restartedService.generate(identity, blockedCall)).rejects.toMatchObject({ status: 409 });
     expect(blockedCall).not.toHaveBeenCalled();
@@ -234,29 +236,29 @@ describe.skipIf(!enabled)("Phục hồi lease GENERATING sau crash/restart trên
     auditClaimIds.push(uncertain!.id);
 
     // Zombie worker trả kết quả muộn phải thất bại (409) và không thể ghi đè trạng thái UNCERTAIN.
-    finishZombie(studyResult);
+    finishZombie(gradingResult);
     await expect(zombieRequest).rejects.toMatchObject({ status: 409 });
     expect((await restartedService.find(identity))?.state).toBe("UNCERTAIN");
 
     // Chỉ sau khi admin đối soát bằng chứng -> retry mới được chạy đúng một lần và lưu READY.
+    const uncertainRow = await prisma.aiGradingSuggestion.findUniqueOrThrow({ where: { id: uncertain!.id } });
     const adminSession = { roleCode: "SYSTEM_ADMIN", permissions: ["system:configure"], user: { id: ownerId } } as AuthenticatedSession;
-    await new AiGradingOperationsService(prisma).reconcileStudyNotProcessed(
-      uncertain!.id,
+    await new AiGradingOperationsService(prisma).reconcileGradingNotProcessed(
+      uncertainRow.id,
       {
-        expectedUpdatedAt: uncertain!.updatedAt.toISOString(),
+        expectedUpdatedAt: uncertainRow.updatedAt.toISOString(),
         evidenceReference: `d02-lease-log-${suffix}`,
         evidenceNote: "Provider dashboard confirms crashed worker request was never billed.",
-        checkedAt: new Date(Math.max(Date.now(), uncertain!.updatedAt.getTime() + 1_000)).toISOString(),
+        checkedAt: new Date(Math.max(Date.now(), uncertainRow.updatedAt.getTime() + 1_000)).toISOString(),
       },
       adminSession,
     );
 
-    const retryCall = vi.fn().mockResolvedValue(studyResult);
-    await expect(restartedService.generate(identity, retryCall)).resolves.toMatchObject({ ...studyResult, draftId: uncertain!.id });
+    const retryCall = vi.fn().mockResolvedValue(gradingResult);
+    await expect(restartedService.generate(identity, retryCall)).resolves.toMatchObject(gradingResult);
     expect(retryCall).toHaveBeenCalledTimes(1);
     expect(await restartedService.find(identity)).toMatchObject({ state: "READY", leaseToken: null, leaseExpiresAt: null });
 
-    expect(new AiGradingStoreService(prisma)).toBeDefined();
     expect(new AiDocumentExtractionStore(prisma)).toBeDefined();
     expect(new AiDocumentAnswerStore(prisma)).toBeDefined();
     expect(new AiGenerationRequestService(prisma)).toBeDefined();

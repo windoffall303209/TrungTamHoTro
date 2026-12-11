@@ -735,7 +735,6 @@ describe("Gia sư AI dẫn dắt theo câu hỏi (AiExamTutorService & SystemSer
       exams,
       aiProviders,
       {} as never,
-      {} as never,
       tutor,
     );
     const instructorSession = {

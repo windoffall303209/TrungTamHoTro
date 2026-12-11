@@ -7,7 +7,7 @@ import { DatabaseEventsService, type SnapshotStreamEvent } from "../../../databa
 import { MetricsService } from "../../../observability/metrics.service.js";
 import { ApiTags } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateNested } from "class-validator";
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateNested } from "class-validator";
 import { parseOptionalQueryString, parsePageQuery, type PaginatedResult } from "../../../common/pagination.js";
 import { AuthService, type AuthenticatedSession } from "../../../auth/auth.service.js";
 import { CurrentSession } from "../../../auth/current-session.decorator.js";
@@ -16,12 +16,9 @@ import {
   SystemService,
   type AuditEvent,
   type BackupRun,
-  type DashboardSummary,
   type DataExport,
   type IntegrationConfig,
   type RestoreRun,
-  type SnapshotAssetAudit,
-  type StorageAuditRun,
   type StorageCleanupFailure,
   type StorageOverview,
   type SystemSettings,
@@ -45,7 +42,6 @@ class ConfigureIntegrationDto { @IsIn(["GOOGLE_MEET", "ZOOM", "JITSI"]) provider
 class RunBackupDto { @IsIn(["FULL", "INCREMENTAL"]) type!: "FULL" | "INCREMENTAL" }
 class RestoreBackupDto { @IsString() backupId!: string; @IsIn(["DRILL", "OPERATIONAL"]) mode!: "DRILL" | "OPERATIONAL"; @IsOptional() @IsString() @MaxLength(500) reason?: string; @IsOptional() @IsString() @MaxLength(191) targetDatabase?: string }
 class ExportDataDto { @IsString() category!: string; @IsIn(["CSV", "JSON"]) format!: "CSV" | "JSON" }
-class QueueStorageAuditDto { @IsOptional() @IsNumber() @Min(0) @Max(1) sampleRate?: number }
 class AiApiKeySlotInputDto {
   @IsOptional() @IsString() @MaxLength(100) id?: string;
   @IsOptional() @IsString() @MaxLength(80) label?: string;
@@ -175,22 +171,10 @@ export class SystemController {
   }
   /** Tổng hợp sức khỏe DB, storage và hàng đợi operational_jobs. */
   @Get("health-overview") @RequirePermissions("system:configure") healthOverview(): Promise<object> { return this.system.healthOverview(); }
-  /** Tổng hợp bảng chỉ số dashboard quản trị bằng SQL aggregate (COUNT/GROUP BY), không tải danh sách thô. */
-  @Get("dashboard-summary") @RequirePermissions("system:configure") dashboardSummary(): Promise<DashboardSummary> { return this.system.getDashboardSummary(); }
   /** Trả số email outbox theo trạng thái để giám sát backlog và lỗi retry. */
   @Get("outbox/stats") @RequirePermissions("system:configure") outboxStats(): Promise<Record<string, number>> { return this.outbox.stats(); }
-  /** Cho phép vận hành kích hoạt một batch retry ngay thay vì đợi worker định kỳ. */
-  @Post("outbox/drain") @RequirePermissions("system:configure") drainOutbox(): Promise<{ processed: number; delivered: number; failed: number }> { return this.outbox.drain(); }
   /** Tính dung lượng đã dùng, quota và phân bố theo loại tệp. */
   @Get("storage-overview") @RequirePermissions("system:configure") storageOverview(): Promise<StorageOverview> { return this.system.getStorageOverview(); }
-  /** Đối soát snapshot bị thiếu, object dùng chung và metadata trỏ tới object mất. */
-  @Get("snapshot-asset-audit") @RequirePermissions("system:configure") snapshotAssetAudit(): Promise<SnapshotAssetAudit> { return this.system.snapshotAssetAudit(); }
-  /** Xếp job nền đối soát lưu trữ phân trang (HEAD/metadata + checksum lấy mẫu) vào hàng đợi operational_jobs. */
-  @Post("storage-audits") @RequirePermissions("system:configure") queueStorageAudit(@Body() input: QueueStorageAuditDto, @CurrentSession() session: AuthenticatedSession): Promise<StorageAuditRun> { return this.system.queueStorageAudit(session.user.id, input.sampleRate); }
-  /** Liệt kê lịch sử và tiến độ các job nền đối soát lưu trữ. */
-  @Get("storage-audits") @RequirePermissions("system:configure") listStorageAudits(): Promise<StorageAuditRun[]> { return this.system.listStorageAudits(); }
-  /** Đọc tiến độ và báo cáo chi tiết của một job đối soát lưu trữ. */
-  @Get("storage-audits/:auditId") @RequirePermissions("system:configure") getStorageAudit(@Param("auditId") auditId: string): Promise<StorageAuditRun> { return this.system.getStorageAudit(auditId); }
   /** Liệt kê các object đã xóa mềm nhưng storage cleanup chưa thành công. */
   @Get("storage-cleanup-failures") @RequirePermissions("system:configure") storageCleanupFailures(): Promise<StorageCleanupFailure[]> { return this.system.listStorageCleanupFailures(); }
   /** Thử lại một object cleanup thất bại bằng actor của phiên quản trị. */
