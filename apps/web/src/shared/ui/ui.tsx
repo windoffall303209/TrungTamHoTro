@@ -58,14 +58,46 @@ export function Field({
       <span>{label}</span>
       <div className="mt-1.5">{children}</div>
       {error ? (
-        <span className="mt-1 block text-xs font-medium text-rose-600 dark:text-rose-400">{error}</span>
+        <span
+          className="mt-1 block text-xs font-medium text-rose-600 dark:text-rose-400"
+          role="alert"
+        >
+          {error}
+        </span>
       ) : null}
     </label>
   );
 }
 
+/** Hiển thị thông báo lỗi đỏ ngay dưới từng ô nhập liệu sai định dạng. */
+export function FieldError({
+  message,
+  className = "",
+}: {
+  message?: string;
+  className?: string;
+}) {
+  if (!message) return null;
+  return (
+    <p
+      className={`mt-1 text-xs font-medium text-rose-600 dark:text-rose-400 ${className}`}
+      role="alert"
+    >
+      {message}
+    </p>
+  );
+}
+
 export const inputClass =
   "min-h-10 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 px-3.5 py-2 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none transition-all duration-150 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/15 disabled:cursor-not-allowed disabled:bg-slate-100 dark:disabled:bg-slate-800/50 disabled:text-slate-400 shadow-2xs";
+
+export const inputErrorClass =
+  "border-rose-500 dark:border-rose-500 focus:border-rose-500 focus:ring-rose-500/20";
+
+/** Gắn viền đỏ vào lớp CSS của ô nhập liệu khi trường đang có lỗi xác thực. */
+export function withInputError(baseClass: string, hasError?: boolean | string): string {
+  return hasError ? `${baseClass} ${inputErrorClass}` : baseClass;
+}
 
 const PAGE_SIZE_OPTIONS = [10, 20, 30, 40, 50] as const;
 

@@ -19,7 +19,7 @@ import type { ScannedQuestionDraft } from "../../system/ai/ai-provider.service.j
 import { SystemService } from "../../system/core/system.service.js";
 import type { AttachmentDocumentPreview } from "../academic/academic.shared.js";
 import { type ExamGenerationContext, type MaterialAccessAction, type MaterialDownload, type MaterialSearchResult, type MaterialSummaryBucket, type QuestionSummary, type UploadedMaterialFile } from "./learning.shared.js";
-import type { ClassCapabilities, ClassClosureReadiness, ClassProgressReport, ClassRoster, CourseVersionSnapshot, DirectoryUser, EnrollmentImportResult, ExamAnalytics, ExamAttempt, ExamAttemptReview, ForumPost, ForumTopic, InstructorRole, LearnerExamSummary, LearnerResult, LearningClass, LearningCourse, LearningExam, LearningMaterial, LearningNotification, LearningQuestion, LiveSession, ProgressIntervention, QuestionImportResult, RegradeRequest, RiskThresholds, SupportAttachment, SupportTicket, TicketComment } from "./learning.types.js";
+import type { ClassCapabilities, ClassClosureReadiness, ClassRoster, CourseVersionSnapshot, DirectoryUser, EnrollmentImportResult, ExamAnalytics, ExamAttempt, ExamAttemptReview, ForumPost, ForumTopic, InstructorRole, LearnerExamSummary, LearnerResult, LearningClass, LearningCourse, LearningExam, LearningMaterial, LearningNotification, LearningQuestion, LiveSession, QuestionImportResult, RegradeRequest, SupportAttachment, SupportTicket, TicketComment } from "./learning.types.js";
 import type * as classes_ops from "../operations/classes/learning-classes.js";
 import type * as courses_ops from "../operations/courses/learning-courses.js";
 import type * as forum_ops from "../operations/forum/learning-forum.js";
@@ -1147,75 +1147,6 @@ export class LearningService {
     authorId: string,
   ): Promise<TicketComment> {
     return await this.engagementSupport.addTicketComment(ticketId, body, role, authorId);
-  }
-
-  /** Tổng hợp điểm số, hoàn thành học liệu và sinh phân loại rủi ro từng học viên. */
-  async getClassProgress(
-    classId: string,
-    input: { from?: string; to?: string } & Partial<RiskThresholds>,
-    actorId: string,
-    actorRole: string,
-  ): Promise<ClassProgressReport> {
-    return await this.engagementSupport.getClassProgress(classId, input, actorId, actorRole);
-  }
-
-  /** Tạo kế hoạch can thiệp, giao đúng giảng viên của lớp và lưu riêng người tạo. */
-  async createProgressIntervention(
-    classId: string,
-    input: Pick<
-      ProgressIntervention,
-      "learnerId" | "title" | "notes" | "dueAt"
-    > & { assigneeId: string },
-    createdById: string,
-    actorRole: string,
-  ): Promise<ProgressIntervention> {
-    return await this.engagementSupport.createProgressIntervention(
-      classId,
-      input,
-      createdById,
-      actorRole,
-    );
-  }
-
-  /** Liệt kê hành động hỗ trợ đang thuộc trách nhiệm của người dùng hiện tại. */
-  async listMyProgressInterventions(ownerId: string): Promise<ProgressIntervention[]> {
-    return await this.engagementSupport.listMyProgressInterventions(ownerId);
-  }
-
-  /** Nhận, hoàn tất hoặc hủy hành động hỗ trợ theo quyền sở hữu và điều kiện kết quả. */
-  async updateProgressIntervention(
-    interventionId: string,
-    input: {
-      status: "IN_PROGRESS" | "DONE" | "CANCELLED";
-      outcome?: string;
-      cancellationReason?: string;
-    },
-    actorId: string,
-    actorRole: string,
-  ): Promise<ProgressIntervention> {
-    return await this.engagementSupport.updateProgressIntervention(
-      interventionId,
-      input,
-      actorId,
-      actorRole,
-    );
-  }
-
-  /** Bàn giao hành động đang mở cho giảng viên khác và lưu toàn bộ dấu vết chuyển giao. */
-  async transferProgressIntervention(
-    interventionId: string,
-    assigneeId: string,
-    rawReason: string | undefined,
-    actorId: string,
-    actorRole: string,
-  ): Promise<ProgressIntervention> {
-    return await this.engagementSupport.transferProgressIntervention(
-      interventionId,
-      assigneeId,
-      rawReason,
-      actorId,
-      actorRole,
-    );
   }
 
   /** Phân tích phân bố điểm, tỷ lệ hoàn thành và hiệu suất câu hỏi trong phạm vi giảng viên. */

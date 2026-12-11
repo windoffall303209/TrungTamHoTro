@@ -1,16 +1,17 @@
 "use client";
+import { useState } from "react";
 import { AccessDenied } from "@/shared/auth/access-denied";
 import { AiAdminWorkspace } from "@/roles/admin/ai-admin-workspace";
-import {
-  AiModelGlyph,
-  AiModelIdentityBadge,
-  AiProviderGlyph,
-  resolveAiModelVisual,
-  resolveAiProviderVisual,
-} from "./ai-model-icons";
 import { PageHeader } from "@/shared/ui/page-header";
-import { SearchableSelect } from "@/shared/ui/searchable-select";
-import { Button, Field, inputClass, Modal, StatusBadge } from "@/shared/ui/ui";
+import { Button, Field, inputClass, Modal, StatusBadge, withInputError } from "@/shared/ui/ui";
+import {
+  sanitizeIntegerInput,
+  sanitizeSingleLineInput,
+  sanitizeUrlInput,
+  validateIntegerRange,
+  validateTextLength,
+  validateUrl,
+} from "@wind-of-fall/contracts";
 import { activeLocale } from "@/i18n/runtime";
 import {
   Activity,
@@ -19,7 +20,6 @@ import {
   CloudCog,
   DatabaseBackup,
   HardDrive,
-  RefreshCw,
   Save,
   ShieldCheck,
 } from "lucide-react";
@@ -41,16 +41,6 @@ export default function SettingsScreen() {
     storage,
     aiProviders,
     modelCatalog,
-    editingAi,
-    setEditingAi,
-    aiEditorOpen,
-    setAiEditorOpen,
-    aiForm,
-    setAiForm,
-    discoveredModels,
-    modelMode,
-    setModelMode,
-    loadingModels,
     saving,
     configuring,
     setConfiguring,
@@ -65,13 +55,77 @@ export default function SettingsScreen() {
     backup,
     saveLearnerEmailNotifications,
     saveAiTutorQuota,
-    loadProviderModels,
-    availableModelOptions,
-    saveAiProvider,
     testAiProvider,
     removeAiProvider,
     reload,
   } = model;
+  const [settingsErrors, setSettingsErrors] = useState<{
+    centerName?: string;
+    maxFileSizeMb?: string;
+    storageQuotaMb?: string;
+    aiTutorMaxPerQuestion?: string;
+    aiTutorMaxPerExam?: string;
+    notificationSender?: string;
+  }>({});
+  const [integrationErrors, setIntegrationErrors] = useState<{
+    credentialReference?: string;
+    webhookUrl?: string;
+  }>({});
+
+  /** Kiểm tra toàn bộ trường cấu hình chung trước khi gửi lưu lên máy chủ. */
+  const handleSaveGeneralSettings = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!settings) return;
+    const nextErrors = {
+      centerName: validateTextLength(settings.centerName, 2, 150, "Tên trung tâm") || undefined,
+      maxFileSizeMb:
+        validateIntegerRange(settings.maxFileSizeMb, 1, 500, "Tệp tối đa (MB)") || undefined,
+      storageQuotaMb:
+        validateIntegerRange(settings.storageQuotaMb, 100, 1_000_000, "Quota tổng (MB)") ||
+        undefined,
+      aiTutorMaxPerQuestion:
+        validateIntegerRange(settings.aiTutorMaxPerQuestion, 1, 20, "Hạn mức hỏi AI mỗi câu") ||
+        undefined,
+      aiTutorMaxPerExam:
+        validateIntegerRange(settings.aiTutorMaxPerExam, 1, 200, "Hạn mức hỏi AI mỗi đề") ||
+        (settings.aiTutorMaxPerExam < settings.aiTutorMaxPerQuestion
+          ? "Hạn mức hỏi AI mỗi đề không được nhỏ hơn hạn mức mỗi câu."
+          : undefined),
+      notificationSender: settings.notificationSender.trim()
+        ? validateTextLength(settings.notificationSender, 2, 191, "Tên người gửi thông báo") ||
+          undefined
+        : undefined,
+    };
+    setSettingsErrors(nextErrors);
+    if (Object.values(nextErrors).some(Boolean)) return;
+    await save(event);
+  };
+
+  /** Kiểm tra tham chiếu thông tin xác thực và Webhook URL trước khi lưu cấu hình tích hợp. */
+  const handleSaveIntegration = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const nextErrors = {
+      credentialReference:
+        configuring?.provider !== "JITSI"
+          ? validateTextLength(
+              integrationForm.credentialReference,
+              2,
+              150,
+              "Credential reference",
+            ) || undefined
+          : undefined,
+      webhookUrl: integrationForm.webhookUrl.trim()
+        ? validateUrl(integrationForm.webhookUrl, {
+            required: false,
+            allowHttpLocal: false,
+            fieldLabel: "Webhook HTTPS",
+          }) || undefined
+        : undefined,
+    };
+    setIntegrationErrors(nextErrors);
+    if (nextErrors.credentialReference || nextErrors.webhookUrl) return;
+    await configure(event);
+  };
 
   if (!canConfigure) return <AccessDenied />;
   const requestedSection = searchParams.get("section");
@@ -305,97 +359,135 @@ export default function SettingsScreen() {
             </h2>
           </div>
           {settings ? (
-            <form className="mt-6 space-y-4" onSubmit={(e) => void save(e)}>
-              <Field label="Tên trung tâm">
+            <form className="mt-6 space-y-4" noValidate onSubmit={(e) => void handleSaveGeneralSettings(e)}>
+              <Field error={settingsErrors.centerName} label="Tên trung tâm">
                 <input
-                  className={inputClass}
+                  aria-invalid={Boolean(settingsErrors.centerName) || undefined}
+                  className={withInputError(inputClass, settingsErrors.centerName)}
+                  maxLength={150}
                   value={settings.centerName}
-                  onChange={(e) =>
-                    setSettings({ ...settings, centerName: e.target.value })
-                  }
+                  onChange={(e) => {
+                    const cleaned = sanitizeSingleLineInput(e.target.value, 150);
+                    setSettings({ ...settings, centerName: cleaned });
+                    setSettingsErrors((prev) => ({
+                      ...prev,
+                      centerName: validateTextLength(cleaned, 2, 150, "Tên trung tâm") || undefined,
+                    }));
+                  }}
                 />
               </Field>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Múi giờ">
                   <input
                     className={inputClass}
+                    maxLength={64}
                     value={settings.timezone}
                     onChange={(e) =>
-                      setSettings({ ...settings, timezone: e.target.value })
+                      setSettings({
+                        ...settings,
+                        timezone: sanitizeSingleLineInput(e.target.value, 64),
+                      })
                     }
                   />
                 </Field>
                 <Field label="Ngôn ngữ">
                   <input
                     className={inputClass}
+                    maxLength={32}
                     value={settings.locale}
                     onChange={(e) =>
-                      setSettings({ ...settings, locale: e.target.value })
-                    }
-                  />
-                </Field>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Tệp tối đa (MB)">
-                  <input
-                    className={inputClass}
-                    min={1}
-                    max={500}
-                    type="number"
-                    value={settings.maxFileSizeMb}
-                    onChange={(e) =>
                       setSettings({
                         ...settings,
-                        maxFileSizeMb: Number(e.target.value),
-                      })
-                    }
-                  />
-                </Field>
-                <Field label="Quota tổng (MB)">
-                  <input
-                    className={inputClass}
-                    min={100}
-                    max={1000000}
-                    type="number"
-                    value={settings.storageQuotaMb}
-                    onChange={(e) =>
-                      setSettings({
-                        ...settings,
-                        storageQuotaMb: Number(e.target.value),
+                        locale: sanitizeSingleLineInput(e.target.value, 32),
                       })
                     }
                   />
                 </Field>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Hạn mức hỏi AI mỗi câu (lượt)">
+                <Field error={settingsErrors.maxFileSizeMb} label="Tệp tối đa (MB)">
                   <input
-                    className={inputClass}
-                    min={1}
-                    max={20}
-                    type="number"
-                    value={settings.aiTutorMaxPerQuestion}
-                    onChange={(e) =>
-                      setSettings({
-                        ...settings,
-                        aiTutorMaxPerQuestion: Number(e.target.value),
-                      })
-                    }
+                    aria-invalid={Boolean(settingsErrors.maxFileSizeMb) || undefined}
+                    className={withInputError(inputClass, settingsErrors.maxFileSizeMb)}
+                    inputMode="numeric"
+                    maxLength={3}
+                    type="text"
+                    value={settings.maxFileSizeMb || ""}
+                    onChange={(e) => {
+                      const digits = sanitizeIntegerInput(e.target.value, 3);
+                      const num = digits ? Number(digits) : 0;
+                      setSettings({ ...settings, maxFileSizeMb: num });
+                      setSettingsErrors((prev) => ({
+                        ...prev,
+                        maxFileSizeMb:
+                          validateIntegerRange(digits, 1, 500, "Tệp tối đa (MB)") || undefined,
+                      }));
+                    }}
                   />
                 </Field>
-                <Field label="Hạn mức hỏi AI mỗi đề (lượt)">
+                <Field error={settingsErrors.storageQuotaMb} label="Quota tổng (MB)">
                   <input
-                    className={inputClass}
-                    min={1}
-                    max={200}
-                    type="number"
-                    value={settings.aiTutorMaxPerExam}
-                    onChange={(e) =>
-                      setSettings({
-                        ...settings,
-                        aiTutorMaxPerExam: Number(e.target.value),
-                      })
-                    }
+                    aria-invalid={Boolean(settingsErrors.storageQuotaMb) || undefined}
+                    className={withInputError(inputClass, settingsErrors.storageQuotaMb)}
+                    inputMode="numeric"
+                    maxLength={7}
+                    type="text"
+                    value={settings.storageQuotaMb || ""}
+                    onChange={(e) => {
+                      const digits = sanitizeIntegerInput(e.target.value, 7);
+                      const num = digits ? Number(digits) : 0;
+                      setSettings({ ...settings, storageQuotaMb: num });
+                      setSettingsErrors((prev) => ({
+                        ...prev,
+                        storageQuotaMb:
+                          validateIntegerRange(digits, 100, 1_000_000, "Quota tổng (MB)") ||
+                          undefined,
+                      }));
+                    }}
+                  />
+                </Field>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field error={settingsErrors.aiTutorMaxPerQuestion} label="Hạn mức hỏi AI mỗi câu (lượt)">
+                  <input
+                    aria-invalid={Boolean(settingsErrors.aiTutorMaxPerQuestion) || undefined}
+                    className={withInputError(inputClass, settingsErrors.aiTutorMaxPerQuestion)}
+                    inputMode="numeric"
+                    maxLength={2}
+                    type="text"
+                    value={settings.aiTutorMaxPerQuestion || ""}
+                    onChange={(e) => {
+                      const digits = sanitizeIntegerInput(e.target.value, 2);
+                      const num = digits ? Number(digits) : 0;
+                      setSettings({ ...settings, aiTutorMaxPerQuestion: num });
+                      setSettingsErrors((prev) => ({
+                        ...prev,
+                        aiTutorMaxPerQuestion:
+                          validateIntegerRange(digits, 1, 20, "Hạn mức hỏi AI mỗi câu") ||
+                          undefined,
+                      }));
+                    }}
+                  />
+                </Field>
+                <Field error={settingsErrors.aiTutorMaxPerExam} label="Hạn mức hỏi AI mỗi đề (lượt)">
+                  <input
+                    aria-invalid={Boolean(settingsErrors.aiTutorMaxPerExam) || undefined}
+                    className={withInputError(inputClass, settingsErrors.aiTutorMaxPerExam)}
+                    inputMode="numeric"
+                    maxLength={3}
+                    type="text"
+                    value={settings.aiTutorMaxPerExam || ""}
+                    onChange={(e) => {
+                      const digits = sanitizeIntegerInput(e.target.value, 3);
+                      const num = digits ? Number(digits) : 0;
+                      setSettings({ ...settings, aiTutorMaxPerExam: num });
+                      setSettingsErrors((prev) => ({
+                        ...prev,
+                        aiTutorMaxPerExam:
+                          validateIntegerRange(digits, 1, 200, "Hạn mức hỏi AI mỗi đề") ||
+                          undefined,
+                      }));
+                    }}
                   />
                 </Field>
               </div>
@@ -415,16 +507,25 @@ export default function SettingsScreen() {
                   }
                 />
               </Field>
-              <Field label="Tên người gửi thông báo">
+              <Field error={settingsErrors.notificationSender} label="Tên người gửi thông báo">
                 <input
-                  className={inputClass}
+                  aria-invalid={Boolean(settingsErrors.notificationSender) || undefined}
+                  className={withInputError(inputClass, settingsErrors.notificationSender)}
+                  maxLength={191}
                   value={settings.notificationSender}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      notificationSender: e.target.value,
-                    })
-                  }
+                  onChange={(e) => {
+                    const cleaned = sanitizeSingleLineInput(e.target.value, 191);
+                    setSettings({ ...settings, notificationSender: cleaned });
+                    if (settingsErrors.notificationSender) {
+                      setSettingsErrors((prev) => ({
+                        ...prev,
+                        notificationSender: cleaned.trim()
+                          ? validateTextLength(cleaned, 2, 191, "Tên người gửi thông báo") ||
+                            undefined
+                          : undefined,
+                      }));
+                    }
+                  }}
                 />
               </Field>
               <label className="flex min-h-11 items-center justify-between rounded-xl bg-amber-50 p-4 text-sm font-bold text-amber-900">
@@ -629,255 +730,61 @@ export default function SettingsScreen() {
         title={`Cấu hình ${configuring?.provider ?? "provider"}`}
         description="Chỉ lưu tham chiếu tới kho bí mật; credential gốc không được trả lại giao diện hoặc ghi audit."
       >
-        <form className="space-y-4" onSubmit={(event) => void configure(event)}>
+        <form className="space-y-4" noValidate onSubmit={(event) => void handleSaveIntegration(event)}>
           {configuring?.provider !== "JITSI" ? (
-            <Field label="Credential reference">
+            <Field error={integrationErrors.credentialReference} label="Credential reference">
               <input
-                className={inputClass}
+                aria-invalid={Boolean(integrationErrors.credentialReference) || undefined}
+                className={withInputError(inputClass, integrationErrors.credentialReference)}
+                maxLength={150}
                 required
                 value={integrationForm.credentialReference}
-                onChange={(event) =>
+                onChange={(event) => {
+                  const cleaned = sanitizeSingleLineInput(event.target.value, 150);
                   setIntegrationForm({
                     ...integrationForm,
-                    credentialReference: event.target.value,
-                  })
-                }
+                    credentialReference: cleaned,
+                  });
+                  if (integrationErrors.credentialReference) {
+                    setIntegrationErrors((prev) => ({
+                      ...prev,
+                      credentialReference:
+                        validateTextLength(cleaned, 2, 150, "Credential reference") || undefined,
+                    }));
+                  }
+                }}
               />
             </Field>
           ) : null}
-          <Field label="Webhook HTTPS">
+          <Field error={integrationErrors.webhookUrl} label="Webhook HTTPS">
             <input
-              className={inputClass}
+              aria-invalid={Boolean(integrationErrors.webhookUrl) || undefined}
+              className={withInputError(inputClass, integrationErrors.webhookUrl)}
+              maxLength={1000}
               placeholder="https://..."
               value={integrationForm.webhookUrl}
-              onChange={(event) =>
+              onChange={(event) => {
+                const cleaned = sanitizeUrlInput(event.target.value, 1000);
                 setIntegrationForm({
                   ...integrationForm,
-                  webhookUrl: event.target.value,
-                })
-              }
+                  webhookUrl: cleaned,
+                });
+                if (integrationErrors.webhookUrl) {
+                  setIntegrationErrors((prev) => ({
+                    ...prev,
+                    webhookUrl: cleaned
+                      ? validateUrl(cleaned, {
+                          required: false,
+                          allowHttpLocal: false,
+                          fieldLabel: "Webhook HTTPS",
+                        }) || undefined
+                      : undefined,
+                  }));
+                }
+              }}
             />
           </Field>
           <Button type="submit">Lưu cấu hình</Button>
-        </form>
-      </Modal>
-      <Modal
-        open={aiEditorOpen}
-        onClose={() => {
-          if (!saving) {
-            setAiEditorOpen(false);
-            setEditingAi(null);
-          }
-        }}
-        title={
-          editingAi
-            ? `Cấu hình ${editingAi.name}`
-            : "Thêm nhà cung cấp tùy chỉnh"
-        }
-        description="Tải danh sách từ tài khoản provider để biết API key hiện tại nhìn thấy model nào. Bạn vẫn có thể nhập model thủ công."
-      >
-        <form
-          className="space-y-4"
-          onSubmit={(event) => void saveAiProvider(event)}
-        >
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/40 px-3.5 py-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <AiProviderGlyph provider={aiForm.provider} size="md" />
-              <div className="min-w-0">
-                <p className="truncate text-sm font-bold text-slate-900 dark:text-slate-100">
-                  {editingAi?.name || resolveAiProviderVisual(aiForm.provider).shortLabel}
-                </p>
-                <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                  {resolveAiProviderVisual(aiForm.provider).protocolLabel}
-                </p>
-              </div>
-            </div>
-            {editingAi ? <StatusBadge status={editingAi.healthStatus} /> : null}
-          </div>
-          {aiForm.provider === "CUSTOM" ? (
-            <Field label="Tên hiển thị">
-              <input
-                className={inputClass}
-                maxLength={100}
-                onChange={(event) =>
-                  setAiForm({ ...aiForm, name: event.target.value })
-                }
-                required
-                value={aiForm.name}
-              />
-            </Field>
-          ) : null}
-          <Field label="Model mặc định">
-            <div className="space-y-2.5">
-              {modelMode === "catalog" && availableModelOptions.length ? (
-                <SearchableSelect
-                  aria-label={`Tìm model ${aiForm.provider}`}
-                  emptyMessage="Không tìm thấy model phù hợp. Chuyển sang nhập thủ công để dùng model khác."
-                  onChange={(model) => setAiForm({ ...aiForm, model })}
-                  options={availableModelOptions.map((model) => {
-                    const modelMeta = resolveAiModelVisual(
-                      model.value,
-                      aiForm.provider,
-                    );
-                    return {
-                      ...model,
-                      badge: modelMeta.tierBadge,
-                      description: model.description || modelMeta.capabilityLabel,
-                      keywords: `${model.value} ${model.label} ${modelMeta.familyLabel}`,
-                      icon: (
-                        <AiModelGlyph
-                          model={model.value}
-                          provider={aiForm.provider}
-                          size="xs"
-                        />
-                      ),
-                    };
-                  })}
-                  placeholder="Gõ tên model để tìm trong danh sách…"
-                  value={aiForm.model}
-                />
-              ) : (
-                <div className="space-y-2">
-                  <input
-                    aria-label={`Nhập model ${aiForm.provider}`}
-                    className={inputClass}
-                    maxLength={200}
-                    onChange={(event) =>
-                      setAiForm({ ...aiForm, model: event.target.value })
-                    }
-                    placeholder="org/model-name"
-                    required
-                    value={aiForm.model}
-                  />
-                  {aiForm.model.trim() ? (
-                    <AiModelIdentityBadge
-                      model={aiForm.model}
-                      provider={aiForm.provider}
-                    />
-                  ) : null}
-                </div>
-              )}
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <span className="max-w-xl text-xs leading-5 text-[var(--ink-muted)]">
-                  {discoveredModels.length
-                    ? `${discoveredModels.length} model từ tài khoản provider. Danh sách phản ánh quyền của API key hiện tại, không bảo đảm mọi model hỗ trợ tác vụ này.`
-                    : aiForm.provider === "CUSTOM"
-                      ? "Nhập thủ công hoặc lưu provider rồi tải danh sách từ endpoint /models."
-                      : "Đây là danh sách gợi ý tích hợp, chưa xác nhận model khả dụng cho API key hiện tại."}
-                </span>
-                <div className="flex flex-wrap gap-2">
-                  {availableModelOptions.length || modelMode === "manual" ? (
-                    <Button
-                      onClick={() =>
-                        setModelMode((mode) =>
-                          mode === "catalog" ? "manual" : "catalog",
-                        )
-                      }
-                      type="button"
-                      variant="ghost"
-                    >
-                      {modelMode === "catalog"
-                        ? "Nhập thủ công"
-                        : "Chọn từ danh sách"}
-                    </Button>
-                  ) : null}
-                  <Button
-                    disabled={!editingAi?.hasApiKey}
-                    loading={loadingModels}
-                    onClick={() => void loadProviderModels()}
-                    type="button"
-                    variant="secondary"
-                  >
-                    <RefreshCw size={15} />
-                    {discoveredModels.length
-                      ? "Tải lại model"
-                      : "Tải model từ tài khoản"}
-                  </Button>
-                </div>
-              </div>
-              {!editingAi?.hasApiKey ? (
-                <p className="text-xs leading-5 text-[var(--ink-muted)]">
-                  Lưu cấu hình cùng API key trước để tải danh sách model thực
-                  tế.
-                </p>
-              ) : null}
-            </div>
-          </Field>
-          {aiForm.provider === "CUSTOM" ? (
-            <Field label="Endpoint Chat Completions">
-              <input
-                className={inputClass}
-                onChange={(event) =>
-                  setAiForm({ ...aiForm, baseUrl: event.target.value })
-                }
-                placeholder="https://ai.example.com/v1/chat/completions"
-                required
-                type="url"
-                value={aiForm.baseUrl}
-              />
-            </Field>
-          ) : null}
-          <Field
-            label={
-              editingAi?.hasApiKey
-                ? "API key mới (để trống nếu giữ nguyên)"
-                : "API key"
-            }
-          >
-            <input
-              autoComplete="new-password"
-              className={inputClass}
-              minLength={8}
-              onChange={(event) =>
-                setAiForm({ ...aiForm, apiKey: event.target.value })
-              }
-              placeholder={
-                editingAi?.hasApiKey
-                  ? editingAi.maskedApiKey
-                  : "Nhập khóa bí mật"
-              }
-              required={!editingAi?.hasApiKey}
-              type="password"
-              value={aiForm.apiKey}
-            />
-          </Field>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <label className="flex min-h-10 items-center gap-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 px-3 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300">
-              <input
-                checked={aiForm.enabled}
-                className="size-4 accent-sky-600"
-                onChange={(event) =>
-                  setAiForm({ ...aiForm, enabled: event.target.checked })
-                }
-                type="checkbox"
-              />
-              Bật cấu hình này
-            </label>
-            <label className="flex min-h-10 items-center gap-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 px-3 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300">
-              <input
-                checked={aiForm.isDefault}
-                className="size-4 accent-sky-600"
-                onChange={(event) =>
-                  setAiForm({ ...aiForm, isDefault: event.target.checked })
-                }
-                type="checkbox"
-              />
-              Dùng mặc định khi quét
-            </label>
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button
-              onClick={() => setAiEditorOpen(false)}
-              type="button"
-              variant="secondary"
-            >
-              Hủy
-            </Button>
-            <Button loading={saving} type="submit">
-              <Save size={16} />
-              Lưu cấu hình
-            </Button>
-          </div>
         </form>
       </Modal>
     </div>

@@ -25,17 +25,12 @@ suite("Khóa ngoại toàn vẹn cho các cột tham chiếu người dùng/lớ
     const rows = await prisma.$queryRaw<Array<{ name: string; action: string }>>`
       SELECT conname AS name, confdeltype::text AS action FROM pg_constraint
       WHERE contype = 'f' AND conname IN (
-        'progress_interventions_class_id_fkey', 'progress_interventions_learner_id_fkey', 'progress_interventions_owner_id_fkey',
-        'progress_interventions_created_by_id_fkey', 'chat_message_mentions_mentioned_user_id_fkey',
+        'chat_message_mentions_mentioned_user_id_fkey',
         'regrade_requests_assigned_to_id_fkey', 'regrade_requests_resolved_by_id_fkey',
         'assignments_closed_by_id_fkey', 'class_instructors_assigned_by_fkey')`;
     const actions = Object.fromEntries(rows.map((row) => [row.name, row.action]));
     // c = CASCADE, r = RESTRICT, n = SET NULL
     expect(actions).toEqual({
-      progress_interventions_class_id_fkey: "c",
-      progress_interventions_learner_id_fkey: "r",
-      progress_interventions_owner_id_fkey: "r",
-      progress_interventions_created_by_id_fkey: "r",
       chat_message_mentions_mentioned_user_id_fkey: "c",
       regrade_requests_assigned_to_id_fkey: "n",
       regrade_requests_resolved_by_id_fkey: "n",

@@ -35,6 +35,10 @@
     "./system": {
       "types": "./src/system.ts",
       "default": "./dist/system.js"
+    },
+    "./validation": {
+      "types": "./src/validation.ts",
+      "default": "./dist/validation.js"
     }
   },
   "scripts": {

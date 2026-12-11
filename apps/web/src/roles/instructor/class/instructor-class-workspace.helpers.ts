@@ -1,8 +1,30 @@
 import { translateText } from "@/i18n/catalog";
 import { activeLocale } from "@/i18n/runtime";
-import type { Assignment, GradebookRow, Material, Question } from "@/lib/learning-types";
-import { detectLectureLinkPlatform, getLectureSourceUrl, getLectureYoutubeId } from "@/lib/lecture-links";
-export { detectLectureLinkPlatform, getLectureEmbedUrl, getLectureYoutubeId } from "@/lib/lecture-links";
+import type { GradebookRow, Material, Question } from "@/lib/learning-types";
+import {
+  detectLectureLinkPlatform,
+  getLectureAttachedExamTitle,
+  getLectureAttachedWorkIds,
+  getLectureSourceUrl,
+  getLectureYoutubeId,
+} from "@/lib/lecture-links";
+import { resolveShortMaterialFormat } from "@/shared/ui/resource-source-icon";
+export {
+  buildLectureAttachmentTags,
+  detectLectureLinkPlatform,
+  getLectureAttachedExamTitle,
+  getLectureAttachedWorkIds,
+  getLectureEmbedUrl,
+  getLectureYoutubeId,
+  stripLectureAttachmentTags,
+} from "@/lib/lecture-links";
+export { resolveShortMaterialFormat };
+
+export interface AttachableClassWork {
+  id: string;
+  title: string;
+  kind: "EXAM" | "ESSAY";
+}
 
 export interface LectureItem {
   id: string;
@@ -13,6 +35,8 @@ export interface LectureItem {
   sourceUrl?: string;
   youtubeId?: string;
   platform?: "YOUTUBE" | "FACEBOOK" | "DRIVE" | "DIRECT" | "INVALID";
+  mimeType?: string;
+  sizeBytes?: number;
   fileType?: "mp4" | "mp3" | "pptx";
   duration?: string;
   teacher?: string;
@@ -24,6 +48,7 @@ export interface LectureItem {
   progressPercent?: number;
   viewsCount?: number;
   assignmentIds?: string[];
+  attachedWorkIds?: string[];
   materialIds?: string[];
   attachedExamId?: string;
   attachedExamTitle?: string;
@@ -154,10 +179,7 @@ export function filterClassQuestions(
 
 /** Chuyển metadata thực tế từ API thành dữ liệu hiển thị, không tự tạo số liệu thống kê. */
 export function toMaterialDisplayItem(material: Material): MaterialDisplayItem {
-  const extension = material.name.split(".").pop()?.toLowerCase();
-  const format = extension && extension !== material.name.toLowerCase()
-    ? extension
-    : material.mimeType.split("/").pop()?.toLowerCase() || "file";
+  const format = resolveShortMaterialFormat(material.name, material.mimeType);
   const date = new Date(material.createdAt);
   return {
     id: material.id,
@@ -182,6 +204,9 @@ export function toLectureItem(material: Material, authorName: string): LectureIt
   const metadata = (prefix: string) => material.tags.find((tag) => tag.startsWith(prefix))?.slice(prefix.length);
   const sourceUrl = getLectureSourceUrl(material.tags);
   const youtubeId = getLectureYoutubeId(sourceUrl) ?? metadata("youtube:") ?? undefined;
+  const attachedWorkIds = getLectureAttachedWorkIds(material.tags);
+  const attachedExamId = metadata("attachedExamId:")?.trim() || attachedWorkIds[0];
+  const attachedExamTitle = getLectureAttachedExamTitle(material.tags);
   const extension = material.name.split(".").pop()?.toLowerCase();
   const fileType: LectureItem["fileType"] = extension === "pptx" || extension === "ppt" ? "pptx"
     : material.mimeType.startsWith("audio/") ? "mp3"
@@ -195,13 +220,17 @@ export function toLectureItem(material: Material, authorName: string): LectureIt
     sourceUrl,
     youtubeId,
     platform: sourceUrl ? detectLectureLinkPlatform(sourceUrl) : "DIRECT",
+    mimeType: material.mimeType,
+    sizeBytes: material.sizeBytes,
     fileType,
     fileName: material.name,
     folder: material.folder,
     uploadedAt: material.createdAt,
     authorName,
-    attachedExamId: metadata("attachedExamId:"),
-    attachedExamTitle: metadata("attachedExamTitle:"),
+    assignmentIds: attachedWorkIds,
+    attachedWorkIds,
+    attachedExamId,
+    attachedExamTitle,
   };
 }
 
@@ -289,14 +318,5 @@ export function exportGradebookCsv(
     rows.map((row) => [row.learnerName, row.learnerEmail ?? "", row.examEarned, row.examPossible,
       row.assignmentEarned, row.assignmentPossible, row.totalPercent, row.awaitingGrade, row.notSubmitted]),
     fileName,
-  );
-}
-
-/** Xuất danh sách bài tập thực tế thay vì thông báo giả về tệp Excel. */
-export function exportAssignmentsCsv(rows: Assignment[], className: string): void {
-  exportCsv(
-    ["Mã bài tập", "Tiêu đề", "Trạng thái", "Hạn nộp", "Điểm tối đa", "Mô tả", "Hướng dẫn", "Phiên bản"],
-    rows.map((row) => [row.id, row.title, row.status, row.dueAt, row.maxScore, row.description, row.instructions, row.version]),
-    `bai-tap-${className.replace(/[^a-zA-Z0-9_-]/g, "-")}.csv`,
   );
 }

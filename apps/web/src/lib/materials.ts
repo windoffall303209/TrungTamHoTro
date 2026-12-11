@@ -87,20 +87,3 @@ export async function loadClassMaterials<T extends Material = Material>(
   }
   throw new Error("Danh sách học liệu của lớp vượt giới hạn phân trang của API.");
 }
-
-/** Nạp đủ các trang của API danh sách học liệu, giữ nguyên bộ lọc và định dạng mảng cũ. */
-export async function loadAllMaterials<T extends Material = Material>(
-  path = "/materials",
-  options: RequestInit & { roleCode?: RoleCode } = {},
-): Promise<T[]> {
-  const materials: T[] = [];
-  for (let page = 1; page <= MAX_MATERIALS_PAGE; page += 1) {
-    options.signal?.throwIfAborted();
-    const pagePath = page === 1 ? path : `${path}${path.includes("?") ? "&" : "?"}page=${page}`;
-    const batch = await apiRequest<T[]>(pagePath, options);
-    if (!Array.isArray(batch)) throw new Error("Phản hồi danh sách học liệu không hợp lệ.");
-    materials.push(...batch);
-    if (batch.length < MATERIALS_PAGE_SIZE) return materials;
-  }
-  throw new Error("Danh sách học liệu vượt giới hạn phân trang của API.");
-}

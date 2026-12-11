@@ -73,9 +73,14 @@ async function withHashSlot<T>(task: () => Promise<T>): Promise<T> {
 
 let dummyHash: Promise<string> | undefined;
 
-/** Hash scrypt giả (tạo một lần) để so khớp khi không có tài khoản, giữ thời gian phản hồi đăng nhập đồng đều. */
+/** Hash scrypt giả (tạo một lần) để so khớp khi không có tài khoản, tự xóa cache nếu khởi tạo lỗi tạm thời. */
 export function dummyPasswordHash(): Promise<string> {
-  dummyHash ??= hashPassword(randomBytes(24).toString("base64url"));
+  if (!dummyHash) {
+    dummyHash = hashPassword(randomBytes(24).toString("base64url")).catch((error: unknown) => {
+      dummyHash = undefined;
+      throw error;
+    });
+  }
   return dummyHash;
 }
 

@@ -58,4 +58,28 @@ describe("error localization", () => {
       "Cloudinary returned a file upload error (502).",
     );
   });
+
+  it("trả về bản dịch tiếng Anh chuẩn ngữ cảnh giáo dục cho các lỗi nghiệp vụ cốt lõi", () => {
+    expect(localizeErrorMessage("Chỉ lớp đã đóng mới có thể mở lại.", "en-US")).toBe(
+      "Only closed classes can be reopened.",
+    );
+    expect(localizeErrorMessage("Bài đã chấm không thể nộp lại.", "en-US")).toBe(
+      "Graded submissions cannot be resubmitted.",
+    );
+    expect(localizeErrorMessage("Lớp đã lưu trữ và chỉ cho phép đọc.", "en-US")).toBe(
+      "This class is archived and read-only.",
+    );
+    expect(localizeErrorMessage("Không thể nạp tài khoản sau đăng nhập Google.", "en-US")).toBe(
+      "Unable to load the account after Google sign-in.",
+    );
+    expect(localizeErrorMessage("Không thể duyệt tệp đang bị cách ly.", "en-US")).toBe(
+      "Cannot approve a quarantined file.",
+    );
+    expect(localizeErrorMessage("Chỉ được nhắc thành viên đang thuộc lớp.", "en-US")).toBe(
+      "You can only mention members belonging to this class.",
+    );
+    expect(localizeErrorMessage("Chỉ người đang xử lý mới có thể trả yêu cầu phúc khảo chưa kết thúc về hàng đợi.", "en-US")).toBe(
+      "Only the current reviewer can return an unfinished regrade request to the queue.",
+    );
+  });
 });

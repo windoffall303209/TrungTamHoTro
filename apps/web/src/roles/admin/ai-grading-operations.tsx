@@ -19,7 +19,6 @@ type State =
 
 type Domain =
   | "grading"
-  | "study"
   | "exams"
   | "document-answers"
   | "extractions";
@@ -37,13 +36,12 @@ const scopeHelp: Record<ExamScope, string> = {
 
 type Row = {
   id: string;
-  ownerId: string;
+  ownerId: string | null;
   state: State;
   createdAt: string;
   updatedAt: string;
 } & (
   | { submissionId: string; language: string }
-  | { materialId: string; sourceVersion: number }
   | { version: number }
 );
 
@@ -104,7 +102,6 @@ export function AiGradingOperations() {
               onChange={(event) => setDomain(event.target.value as Domain)}
             >
               <option value="grading">Gợi ý chấm bài</option>
-              <option value="study">Bộ ôn tập: tóm tắt và flashcard</option>
               <option value="exams">Sinh đề thi</option>
               <option value="document-answers">Hỏi đáp tài liệu</option>
               <option value="extractions">Trích xuất tài liệu OCR</option>
@@ -265,24 +262,20 @@ function OperationsPanel({ domain }: { domain: Domain }) {
   const title =
     domain === "grading"
       ? "Đối soát chấm AI"
-      : domain === "study"
-        ? "Đối soát bộ ôn tập AI"
-        : domain === "document-answers"
-          ? "Đối soát hỏi đáp AI"
-          : domain === "extractions"
-            ? "Đối soát trích xuất OCR"
-            : "Đối soát sinh đề AI";
+      : domain === "document-answers"
+        ? "Đối soát hỏi đáp AI"
+        : domain === "extractions"
+          ? "Đối soát trích xuất OCR"
+          : "Đối soát sinh đề AI";
 
   const reconciliationTitle =
     domain === "grading"
       ? "Đối soát chấm AI"
-      : domain === "study"
-        ? "Đối soát bộ ôn tập"
-        : domain === "document-answers"
-          ? "Đối soát hỏi đáp tài liệu"
-          : domain === "extractions"
-            ? "Đối soát trích xuất OCR"
-            : "Đối soát tác vụ sinh đề";
+      : domain === "document-answers"
+        ? "Đối soát hỏi đáp tài liệu"
+        : domain === "extractions"
+          ? "Đối soát trích xuất OCR"
+          : "Đối soát tác vụ sinh đề";
 
   const readyLabel =
     domain === "exams"
@@ -309,7 +302,7 @@ function OperationsPanel({ domain }: { domain: Domain }) {
               />
               <div className="space-y-1.5">
                 <p>
-                  Chỉ xem trạng thái và mã tác vụ, không xem bài làm, điểm hoặc nội dung bộ ôn tập. Tác vụ đã bắt đầu có thể vẫn chạy hoặc bị gián đoạn; thời gian chờ lâu không chứng minh AI chưa xử lý.
+                  Chỉ xem trạng thái và mã tác vụ, không xem bài làm, điểm hoặc nội dung riêng. Tác vụ đã bắt đầu có thể vẫn chạy hoặc bị gián đoạn; thời gian chờ lâu không chứng minh AI chưa xử lý.
                 </p>
                 <p>
                   Không tự gọi lại hoặc xóa khóa. Giữ mã tác vụ để đối chiếu nhật ký trước khi quyết định bước tiếp theo.
@@ -458,10 +451,6 @@ function OperationsPanel({ domain }: { domain: Domain }) {
                         >
                           {row.language}
                         </span>
-                      ) : "sourceVersion" in row ? (
-                        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 tabular-nums">
-                          <span>Phiên bản nguồn</span>: {row.sourceVersion}
-                        </p>
                       ) : (
                         <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 tabular-nums">
                           <span>Phiên bản tác vụ</span>: {row.version}
@@ -471,11 +460,7 @@ function OperationsPanel({ domain }: { domain: Domain }) {
 
                     <dl
                       className={`grid gap-3 text-xs sm:text-sm ${
-                        domain === "exams" ||
-                        domain === "document-answers" ||
-                        domain === "extractions"
-                          ? "md:grid-cols-2"
-                          : "md:grid-cols-3"
+                        domain === "grading" ? "md:grid-cols-3" : "md:grid-cols-2"
                       }`}
                     >
                       <div className="min-w-0 rounded-lg bg-slate-50 dark:bg-slate-800/50 px-3 py-2">
@@ -493,25 +478,29 @@ function OperationsPanel({ domain }: { domain: Domain }) {
                         <dt className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                           Mã người tạo
                         </dt>
-                        <dd
-                          translate="no"
-                          className="mt-0.5 select-text break-all font-mono text-slate-800 dark:text-slate-200"
-                        >
-                          {row.ownerId}
-                        </dd>
+                        {row.ownerId ? (
+                          <dd
+                            translate="no"
+                            className="mt-0.5 select-text break-all font-mono text-slate-800 dark:text-slate-200"
+                          >
+                            {row.ownerId}
+                          </dd>
+                        ) : (
+                          <dd className="mt-0.5 font-medium text-slate-600 dark:text-slate-300">
+                            Cache dùng chung
+                          </dd>
+                        )}
                       </div>
-                      {"materialId" in row || "submissionId" in row ? (
+                      {"submissionId" in row ? (
                         <div className="min-w-0 rounded-lg bg-slate-50 dark:bg-slate-800/50 px-3 py-2">
                           <dt className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                            {"materialId" in row ? "Mã tài liệu" : "Mã bài nộp"}
+                            Mã bài nộp
                           </dt>
                           <dd
                             translate="no"
                             className="mt-0.5 select-text break-all font-mono text-slate-800 dark:text-slate-200"
                           >
-                            {"materialId" in row
-                              ? row.materialId
-                              : row.submissionId}
+                            {row.submissionId}
                           </dd>
                         </div>
                       ) : null}
@@ -533,6 +522,7 @@ function OperationsPanel({ domain }: { domain: Domain }) {
                         </p>
                       </div>
                       {!(domain === "exams" && scope !== "canonical") &&
+                      row.ownerId !== null &&
                       ["GENERATING", "UNCERTAIN"].includes(row.state) ? (
                         <Button
                           type="button"

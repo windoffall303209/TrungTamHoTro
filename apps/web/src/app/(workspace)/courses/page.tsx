@@ -10,7 +10,13 @@ import { ClassAvatar } from "@/shared/ui/class-avatar";
 import { PageHeader } from "@/shared/ui/page-header";
 import { SectionState } from "@/shared/ui/section-state";
 import { useServerPagination, type PaginatedResponse } from "@/shared/hooks/use-server-pagination";
-import { Button, Field, inputClass, Modal, Pagination, StatusBadge } from "@/shared/ui/ui";
+import { Button, Field, inputClass, Modal, Pagination, StatusBadge, withInputError } from "@/shared/ui/ui";
+import {
+  sanitizeIntegerInput,
+  sanitizeSingleLineInput,
+  validateIntegerRange,
+  validateTextLength,
+} from "@wind-of-fall/contracts";
 import { apiRequest } from "@/lib/api-client";
 import { localDateTimeToIso, toLocalDateTimeInput } from "@/lib/date-time";
 import {
@@ -89,6 +95,18 @@ export default function CoursesPage() {
   const [mode, setMode] = useState<"course" | "class" | null>(null);
   const [courseForm, setCourseForm] = useState(blankCourse);
   const [classForm, setClassForm] = useState(blankClass);
+  const [courseErrors, setCourseErrors] = useState<{
+    name?: string;
+    grade?: string;
+    subject?: string;
+  }>({});
+  const [classErrors, setClassErrors] = useState<{
+    grade?: string;
+    subject?: string;
+    name?: string;
+    capacity?: string;
+  }>({});
+  const [classCapacityText, setClassCapacityText] = useState("40");
   const [newClassAvatarFile, setNewClassAvatarFile] = useState<File | null>(null);
   const [newClassAvatarPreview, setNewClassAvatarPreview] = useState<string | null>(null);
   const newClassAvatarInputRef = useRef<HTMLInputElement>(null);
@@ -131,6 +149,7 @@ export default function CoursesPage() {
     setEditingCourseId(null);
     const autoCode = `MH-${Math.floor(1000 + Math.random() * 9000)}`;
     setCourseForm({ ...blankCourse, code: autoCode });
+    setCourseErrors({});
     setMode("course");
   };
 
@@ -177,6 +196,8 @@ export default function CoursesPage() {
       startAt: toLocalDateTimeInput(now),
       endAt: toLocalDateTimeInput(future),
     });
+    setClassCapacityText("40");
+    setClassErrors({});
     setMode("class");
   };
 
@@ -306,6 +327,15 @@ export default function CoursesPage() {
   /** Tạo môn học mới hoặc tạo bản nháp phiên bản kế tiếp từ môn học đang sửa. */
   const createCourse = async (event: React.FormEvent) => {
     event.preventDefault();
+    const nextCourseErrors = {
+      name: validateTextLength(courseForm.name, 3, 200, "Tên môn học") || undefined,
+      grade: !effectiveCourseGrade ? "Vui lòng chọn hoặc nhập khối học." : undefined,
+      subject: !effectiveCourseSubject ? "Vui lòng chọn hoặc nhập môn học." : undefined,
+    };
+    setCourseErrors(nextCourseErrors);
+    if (nextCourseErrors.name || nextCourseErrors.grade || nextCourseErrors.subject) {
+      return;
+    }
     setSaving(true);
     try {
       const code = courseForm.code.trim() || `MH-${Math.floor(1000 + Math.random() * 9000)}`;
@@ -354,8 +384,19 @@ export default function CoursesPage() {
   /** Mở lớp mới trực tiếp theo Khối & Môn học (kèm tùy chọn Khác) và chuẩn hóa thời gian sang ISO trước khi gửi. */
   const createClass = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!effectiveClassGrade || !effectiveClassSubject) {
-      notify("Vui lòng chọn hoặc nhập đầy đủ Khối và Môn học để mở lớp.", "error");
+    const nextClassErrors = {
+      grade: !effectiveClassGrade ? "Vui lòng chọn hoặc nhập khối học." : undefined,
+      subject: !effectiveClassSubject ? "Vui lòng chọn hoặc nhập môn học." : undefined,
+      name: validateTextLength(classForm.name, 2, 200, "Tên lớp") || undefined,
+      capacity: validateIntegerRange(classCapacityText, 1, 500, "Sức chứa") || undefined,
+    };
+    setClassErrors(nextClassErrors);
+    if (
+      nextClassErrors.grade ||
+      nextClassErrors.subject ||
+      nextClassErrors.name ||
+      nextClassErrors.capacity
+    ) {
       return;
     }
     setSaving(true);
@@ -376,7 +417,7 @@ export default function CoursesPage() {
           timezone: classForm.timezone || "Asia/Bangkok",
           grade: effectiveClassGrade,
           subject: effectiveClassSubject,
-          capacity: Number(classForm.capacity),
+          capacity: Number(classCapacityText),
           allowPeerGradeViewing: classForm.allowPeerGradeViewing,
           allowLearnerFeedPosting: classForm.allowLearnerFeedPosting,
           startAt,
@@ -930,34 +971,47 @@ export default function CoursesPage() {
         title={editingCourseId ? "Sửa môn học" : "Tạo môn học"}
         description={editingCourseId ? "Thay đổi được lưu thành bản nháp mới; các lớp đang chạy vẫn giữ snapshot cũ." : "Môn học được lưu ở trạng thái nháp để rà soát trước khi xuất bản."}
       >
-        <form className="space-y-4" onSubmit={(e) => void createCourse(e)}>
-          <Field label="Tên môn học">
+        <form className="space-y-4" noValidate onSubmit={(e) => void createCourse(e)}>
+          <Field error={courseErrors.name} label="Tên môn học">
             <input
-              className={inputClass}
+              aria-invalid={Boolean(courseErrors.name) || undefined}
+              className={withInputError(inputClass, courseErrors.name)}
               required
               minLength={3}
+              maxLength={200}
               placeholder="VD: Tin học ứng dụng 11"
               value={courseForm.name}
-              onChange={(e) => setCourseForm({ ...courseForm, name: e.target.value })}
+              onChange={(e) => {
+                const cleaned = sanitizeSingleLineInput(e.target.value, 200);
+                setCourseForm({ ...courseForm, name: cleaned });
+                if (courseErrors.name) {
+                  setCourseErrors((prev) => ({
+                    ...prev,
+                    name: validateTextLength(cleaned, 3, 200, "Tên môn học") || undefined,
+                  }));
+                }
+              }}
             />
           </Field>
 
           {/* Phân cấp Khối & Môn học (12 khối + Khác, các môn + Khác) */}
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Khối">
+            <Field error={courseErrors.grade} label="Khối">
               <div className="space-y-2">
                 <select
-                  className={inputClass}
+                  aria-invalid={Boolean(courseErrors.grade) || undefined}
+                  className={withInputError(inputClass, courseErrors.grade)}
                   required
                   value={courseForm.grade}
-                  onChange={(e) =>
+                  onChange={(e) => {
                     setCourseForm({
                       ...courseForm,
                       grade: e.target.value,
                       customGrade:
                         e.target.value === CUSTOM_OPTION_VALUE ? courseForm.customGrade : "",
-                    })
-                  }
+                    });
+                    if (courseErrors.grade) setCourseErrors((prev) => ({ ...prev, grade: undefined }));
+                  }}
                 >
                   <option value="">-- Chọn khối --</option>
                   {K12_GRADES.map((g) => (
@@ -970,33 +1024,39 @@ export default function CoursesPage() {
                 {courseForm.grade === CUSTOM_OPTION_VALUE && (
                   <input
                     type="text"
-                    className={inputClass}
+                    className={withInputError(inputClass, courseErrors.grade)}
                     required
                     minLength={1}
                     maxLength={100}
                     placeholder="Nhập tên khối bất kỳ..."
                     value={courseForm.customGrade}
-                    onChange={(e) =>
-                      setCourseForm({ ...courseForm, customGrade: e.target.value })
-                    }
+                    onChange={(e) => {
+                      const cleaned = sanitizeSingleLineInput(e.target.value, 100);
+                      setCourseForm({ ...courseForm, customGrade: cleaned });
+                      if (courseErrors.grade && cleaned.trim()) {
+                        setCourseErrors((prev) => ({ ...prev, grade: undefined }));
+                      }
+                    }}
                   />
                 )}
               </div>
             </Field>
-            <Field label="Môn học">
+            <Field error={courseErrors.subject} label="Môn học">
               <div className="space-y-2">
                 <select
-                  className={inputClass}
+                  aria-invalid={Boolean(courseErrors.subject) || undefined}
+                  className={withInputError(inputClass, courseErrors.subject)}
                   required
                   value={courseForm.subject}
-                  onChange={(e) =>
+                  onChange={(e) => {
                     setCourseForm({
                       ...courseForm,
                       subject: e.target.value,
                       customSubject:
                         e.target.value === CUSTOM_OPTION_VALUE ? courseForm.customSubject : "",
-                    })
-                  }
+                    });
+                    if (courseErrors.subject) setCourseErrors((prev) => ({ ...prev, subject: undefined }));
+                  }}
                 >
                   <option value="">-- Chọn môn học --</option>
                   {K12_SUBJECTS.map((s) => (
@@ -1009,15 +1069,19 @@ export default function CoursesPage() {
                 {courseForm.subject === CUSTOM_OPTION_VALUE && (
                   <input
                     type="text"
-                    className={inputClass}
+                    className={withInputError(inputClass, courseErrors.subject)}
                     required
                     minLength={1}
                     maxLength={100}
                     placeholder="Nhập tên môn học bất kỳ..."
                     value={courseForm.customSubject}
-                    onChange={(e) =>
-                      setCourseForm({ ...courseForm, customSubject: e.target.value })
-                    }
+                    onChange={(e) => {
+                      const cleaned = sanitizeSingleLineInput(e.target.value, 100);
+                      setCourseForm({ ...courseForm, customSubject: cleaned });
+                      if (courseErrors.subject && cleaned.trim()) {
+                        setCourseErrors((prev) => ({ ...prev, subject: undefined }));
+                      }
+                    }}
                   />
                 )}
               </div>
@@ -1028,9 +1092,15 @@ export default function CoursesPage() {
             <input
               type="text"
               className={inputClass}
+              maxLength={500}
               placeholder="Nhập 1 dòng mô tả ngắn về môn học..."
               value={courseForm.description}
-              onChange={(e) => setCourseForm({ ...courseForm, description: e.target.value })}
+              onChange={(e) =>
+                setCourseForm({
+                  ...courseForm,
+                  description: sanitizeSingleLineInput(e.target.value, 500),
+                })
+              }
             />
           </Field>
 
@@ -1040,23 +1110,25 @@ export default function CoursesPage() {
 
       {/* MODAL MỞ LỚP HỌC */}
       <Modal open={mode === "class"} onClose={() => setMode(null)} title="Mở lớp học">
-        <form className="space-y-4" onSubmit={(e) => void createClass(e)}>
+        <form className="space-y-4" noValidate onSubmit={(e) => void createClass(e)}>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Khối">
+            <Field error={classErrors.grade} label="Khối">
               <div className="space-y-2">
                 <select
+                  aria-invalid={Boolean(classErrors.grade) || undefined}
                   aria-label="Chọn khối"
-                  className={inputClass}
+                  className={withInputError(inputClass, classErrors.grade)}
                   required
                   value={classForm.grade}
-                  onChange={(e) =>
+                  onChange={(e) => {
                     setClassForm({
                       ...classForm,
                       grade: e.target.value,
                       customGrade:
                         e.target.value === CUSTOM_OPTION_VALUE ? classForm.customGrade : "",
-                    })
-                  }
+                    });
+                    if (classErrors.grade) setClassErrors((prev) => ({ ...prev, grade: undefined }));
+                  }}
                 >
                   <option value="">-- Chọn khối --</option>
                   {K12_GRADES.map((g) => (
@@ -1070,35 +1142,41 @@ export default function CoursesPage() {
                   <input
                     type="text"
                     aria-label="Tên khối tùy chỉnh"
-                    className={inputClass}
+                    className={withInputError(inputClass, classErrors.grade)}
                     required
                     minLength={1}
                     maxLength={100}
                     placeholder="Nhập tên khối bất kỳ..."
                     value={classForm.customGrade}
-                    onChange={(e) =>
-                      setClassForm({ ...classForm, customGrade: e.target.value })
-                    }
+                    onChange={(e) => {
+                      const cleaned = sanitizeSingleLineInput(e.target.value, 100);
+                      setClassForm({ ...classForm, customGrade: cleaned });
+                      if (classErrors.grade && cleaned.trim()) {
+                        setClassErrors((prev) => ({ ...prev, grade: undefined }));
+                      }
+                    }}
                   />
                 )}
               </div>
             </Field>
 
-            <Field label="Môn học">
+            <Field error={classErrors.subject} label="Môn học">
               <div className="space-y-2">
                 <select
+                  aria-invalid={Boolean(classErrors.subject) || undefined}
                   aria-label="Chọn môn học"
-                  className={inputClass}
+                  className={withInputError(inputClass, classErrors.subject)}
                   required
                   value={classForm.subject}
-                  onChange={(e) =>
+                  onChange={(e) => {
                     setClassForm({
                       ...classForm,
                       subject: e.target.value,
                       customSubject:
                         e.target.value === CUSTOM_OPTION_VALUE ? classForm.customSubject : "",
-                    })
-                  }
+                    });
+                    if (classErrors.subject) setClassErrors((prev) => ({ ...prev, subject: undefined }));
+                  }}
                 >
                   <option value="">-- Chọn môn học --</option>
                   {K12_SUBJECTS.map((s) => (
@@ -1112,40 +1190,64 @@ export default function CoursesPage() {
                   <input
                     type="text"
                     aria-label="Tên môn học tùy chỉnh"
-                    className={inputClass}
+                    className={withInputError(inputClass, classErrors.subject)}
                     required
                     minLength={1}
                     maxLength={100}
                     placeholder="Nhập tên môn học bất kỳ..."
                     value={classForm.customSubject}
-                    onChange={(e) =>
-                      setClassForm({ ...classForm, customSubject: e.target.value })
-                    }
+                    onChange={(e) => {
+                      const cleaned = sanitizeSingleLineInput(e.target.value, 100);
+                      setClassForm({ ...classForm, customSubject: cleaned });
+                      if (classErrors.subject && cleaned.trim()) {
+                        setClassErrors((prev) => ({ ...prev, subject: undefined }));
+                      }
+                    }}
                   />
                 )}
               </div>
             </Field>
           </div>
 
-          <Field label="Tên lớp">
+          <Field error={classErrors.name} label="Tên lớp">
             <input
-              className={inputClass}
+              aria-invalid={Boolean(classErrors.name) || undefined}
+              className={withInputError(inputClass, classErrors.name)}
               required
               minLength={2}
+              maxLength={200}
               placeholder="VD: Lớp 11A1 - Chuyên Tin"
               value={classForm.name}
-              onChange={(e) => setClassForm({ ...classForm, name: e.target.value })}
+              onChange={(e) => {
+                const cleaned = sanitizeSingleLineInput(e.target.value, 200);
+                setClassForm({ ...classForm, name: cleaned });
+                if (classErrors.name || cleaned.trim().length > 0) {
+                  setClassErrors((prev) => ({
+                    ...prev,
+                    name: validateTextLength(cleaned, 2, 200, "Tên lớp") || undefined,
+                  }));
+                }
+              }}
             />
           </Field>
 
-          <Field label="Sức chứa">
+          <Field error={classErrors.capacity} label="Sức chứa">
             <input
-              className={inputClass}
-              min={1}
-              max={500}
-              type="number"
-              value={classForm.capacity}
-              onChange={(e) => setClassForm({ ...classForm, capacity: Number(e.target.value) })}
+              aria-invalid={Boolean(classErrors.capacity) || undefined}
+              className={withInputError(inputClass, classErrors.capacity)}
+              inputMode="numeric"
+              maxLength={3}
+              type="text"
+              value={classCapacityText}
+              onChange={(e) => {
+                const digits = sanitizeIntegerInput(e.target.value, 3);
+                setClassCapacityText(digits);
+                setClassForm({ ...classForm, capacity: digits ? Number(digits) : 0 });
+                setClassErrors((prev) => ({
+                  ...prev,
+                  capacity: validateIntegerRange(digits, 1, 500, "Sức chứa") || undefined,
+                }));
+              }}
             />
           </Field>
 
@@ -1153,9 +1255,15 @@ export default function CoursesPage() {
             <input
               type="text"
               className={inputClass}
+              maxLength={500}
               placeholder="1 dòng mô tả ngắn hoặc ghi chú về lớp học..."
               value={classForm.description}
-              onChange={(e) => setClassForm({ ...classForm, description: e.target.value })}
+              onChange={(e) =>
+                setClassForm({
+                  ...classForm,
+                  description: sanitizeSingleLineInput(e.target.value, 500),
+                })
+              }
             />
           </Field>
 

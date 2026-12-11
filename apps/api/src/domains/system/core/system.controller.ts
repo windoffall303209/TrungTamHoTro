@@ -7,21 +7,18 @@ import { DatabaseEventsService, type SnapshotStreamEvent } from "../../../databa
 import { MetricsService } from "../../../observability/metrics.service.js";
 import { ApiTags } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateNested } from "class-validator";
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateNested } from "class-validator";
 import { parseOptionalQueryString, parsePageQuery, type PaginatedResult } from "../../../common/pagination.js";
-import type { AuthenticatedSession } from "../../../auth/auth.service.js";
+import { AuthService, type AuthenticatedSession } from "../../../auth/auth.service.js";
 import { CurrentSession } from "../../../auth/current-session.decorator.js";
 import { RequirePermissions } from "../../../auth/require-permissions.decorator.js";
 import {
   SystemService,
   type AuditEvent,
   type BackupRun,
-  type DashboardSummary,
   type DataExport,
   type IntegrationConfig,
   type RestoreRun,
-  type SnapshotAssetAudit,
-  type StorageAuditRun,
   type StorageCleanupFailure,
   type StorageOverview,
   type SystemSettings,
@@ -34,18 +31,17 @@ import { AllowDuringMaintenance } from "../operations/allow-during-maintenance.d
 
 class ConfigureAiTaskDto {
   @IsOptional() @IsString() @MaxLength(200) contextProviderId?: string;
-  @IsIn(["SCAN_IMAGE", "GENERATE_EXAM", "DOCUMENT_CONTEXT", "DOCUMENT_QA", "GRADING_ASSIST", "TUTOR_ASSIST"]) task!: "SCAN_IMAGE" | "GENERATE_EXAM" | "DOCUMENT_CONTEXT" | "DOCUMENT_QA" | "GRADING_ASSIST" | "TUTOR_ASSIST";
+  @IsIn(["SCAN_IMAGE", "GENERATE_EXAM", "DOCUMENT_CONTEXT", "DOCUMENT_QA", "LECTURE_QA", "GRADING_ASSIST", "TUTOR_ASSIST"]) task!: "SCAN_IMAGE" | "GENERATE_EXAM" | "DOCUMENT_CONTEXT" | "DOCUMENT_QA" | "LECTURE_QA" | "GRADING_ASSIST" | "TUTOR_ASSIST";
   @IsString() @MinLength(1) @MaxLength(200) providerId!: string;
   @IsString() @MinLength(1) @MaxLength(200) model!: string;
 }
 
-class UpdateSettingsDto { @IsOptional() @IsString() centerName?: string; @IsOptional() @IsString() timezone?: string; @IsOptional() @IsString() locale?: string; @IsOptional() @IsInt() @Min(1) @Max(500) maxFileSizeMb?: number; @IsOptional() @IsInt() @Min(100) @Max(1_000_000) storageQuotaMb?: number; @IsOptional() @IsArray() @IsString({ each: true }) allowedMimeTypes?: string[]; @IsOptional() @IsString() notificationSender?: string; @IsOptional() @IsBoolean() maintenanceMode?: boolean; @IsOptional() @IsBoolean() learnerEmailNotificationsEnabled?: boolean; @IsOptional() @IsInt() @Min(1) @Max(20) aiTutorMaxPerQuestion?: number; @IsOptional() @IsInt() @Min(1) @Max(200) aiTutorMaxPerExam?: number }
+class UpdateSettingsDto { @IsOptional() @IsString() @MinLength(2) @MaxLength(150) centerName?: string; @IsOptional() @IsString() @MaxLength(64) timezone?: string; @IsOptional() @IsString() @MaxLength(32) locale?: string; @IsOptional() @IsInt() @Min(1) @Max(500) maxFileSizeMb?: number; @IsOptional() @IsInt() @Min(100) @Max(1_000_000) storageQuotaMb?: number; @IsOptional() @IsArray() @IsString({ each: true }) allowedMimeTypes?: string[]; @IsOptional() @IsString() @MaxLength(191) notificationSender?: string; @IsOptional() @IsBoolean() maintenanceMode?: boolean; @IsOptional() @IsBoolean() learnerEmailNotificationsEnabled?: boolean; @IsOptional() @IsInt() @Min(1) @Max(20) aiTutorMaxPerQuestion?: number; @IsOptional() @IsInt() @Min(1) @Max(200) aiTutorMaxPerExam?: number; @IsOptional() @IsInt() @Min(1) @Max(100) aiMaterialQaMaxPerMaterial?: number; @IsOptional() @IsInt() @Min(1) @Max(500) aiMaterialQaMaxPerDay?: number; @IsOptional() @IsInt() @Min(1) @Max(100) aiLectureQaMaxPerLecture?: number; @IsOptional() @IsInt() @Min(1) @Max(500) aiLectureQaMaxPerDay?: number }
 class ToggleIntegrationDto { @IsBoolean() enabled!: boolean }
 class ConfigureIntegrationDto { @IsIn(["GOOGLE_MEET", "ZOOM", "JITSI"]) provider!: IntegrationConfig["provider"]; @IsOptional() @IsString() @MaxLength(150) credentialReference?: string; @IsOptional() @IsString() @MaxLength(2048) webhookUrl?: string }
 class RunBackupDto { @IsIn(["FULL", "INCREMENTAL"]) type!: "FULL" | "INCREMENTAL" }
 class RestoreBackupDto { @IsString() backupId!: string; @IsIn(["DRILL", "OPERATIONAL"]) mode!: "DRILL" | "OPERATIONAL"; @IsOptional() @IsString() @MaxLength(500) reason?: string; @IsOptional() @IsString() @MaxLength(191) targetDatabase?: string }
 class ExportDataDto { @IsString() category!: string; @IsIn(["CSV", "JSON"]) format!: "CSV" | "JSON" }
-class QueueStorageAuditDto { @IsOptional() @IsNumber() @Min(0) @Max(1) sampleRate?: number }
 class AiApiKeySlotInputDto {
   @IsOptional() @IsString() @MaxLength(100) id?: string;
   @IsOptional() @IsString() @MaxLength(80) label?: string;
@@ -72,18 +68,19 @@ export class SystemController {
     private readonly outbox: OutboxDeliveryService,
     @Optional() private readonly databaseEvents?: DatabaseEventsService,
     @Optional() private readonly metrics?: MetricsService,
+    @Optional() private readonly auth?: AuthService,
   ) {}
   /** Chỉ báo dữ liệu vận hành thay đổi; client đọc lại qua các endpoint kiểm quyền hiện hành. */
   @Sse("operations/events") @RequirePermissions("system:configure")
-  watchOperations(): Observable<SnapshotStreamEvent<{ revision: number }>> {
+  watchOperations(@CurrentSession() session?: AuthenticatedSession): Observable<SnapshotStreamEvent<{ revision: number }>> {
     if (!this.databaseEvents) throw new Error("Database event listener is unavailable.");
     const events = this.databaseEvents;
     return defer(() => {
       const release = this.metrics?.trackSseConnection("operations");
       let revision = 0;
-      return events
-        .watchSnapshot("job", "operations", () => Promise.resolve({ revision: ++revision }))
-        .pipe(finalize(() => release?.()));
+      const stream$ = events.watchSnapshot("job", "operations", () => Promise.resolve({ revision: ++revision }));
+      const guarded$ = this.auth && session ? this.auth.guardSseStream(session, stream$) : stream$;
+      return guarded$.pipe(finalize(() => release?.()));
     });
   }
   /** Đọc cấu hình hệ thống hiện hành. */
@@ -174,22 +171,10 @@ export class SystemController {
   }
   /** Tổng hợp sức khỏe DB, storage và hàng đợi operational_jobs. */
   @Get("health-overview") @RequirePermissions("system:configure") healthOverview(): Promise<object> { return this.system.healthOverview(); }
-  /** Tổng hợp bảng chỉ số dashboard quản trị bằng SQL aggregate (COUNT/GROUP BY), không tải danh sách thô. */
-  @Get("dashboard-summary") @RequirePermissions("system:configure") dashboardSummary(): Promise<DashboardSummary> { return this.system.getDashboardSummary(); }
   /** Trả số email outbox theo trạng thái để giám sát backlog và lỗi retry. */
   @Get("outbox/stats") @RequirePermissions("system:configure") outboxStats(): Promise<Record<string, number>> { return this.outbox.stats(); }
-  /** Cho phép vận hành kích hoạt một batch retry ngay thay vì đợi worker định kỳ. */
-  @Post("outbox/drain") @RequirePermissions("system:configure") drainOutbox(): Promise<{ processed: number; delivered: number; failed: number }> { return this.outbox.drain(); }
   /** Tính dung lượng đã dùng, quota và phân bố theo loại tệp. */
   @Get("storage-overview") @RequirePermissions("system:configure") storageOverview(): Promise<StorageOverview> { return this.system.getStorageOverview(); }
-  /** Đối soát snapshot bị thiếu, object dùng chung và metadata trỏ tới object mất. */
-  @Get("snapshot-asset-audit") @RequirePermissions("system:configure") snapshotAssetAudit(): Promise<SnapshotAssetAudit> { return this.system.snapshotAssetAudit(); }
-  /** Xếp job nền đối soát lưu trữ phân trang (HEAD/metadata + checksum lấy mẫu) vào hàng đợi operational_jobs. */
-  @Post("storage-audits") @RequirePermissions("system:configure") queueStorageAudit(@Body() input: QueueStorageAuditDto, @CurrentSession() session: AuthenticatedSession): Promise<StorageAuditRun> { return this.system.queueStorageAudit(session.user.id, input.sampleRate); }
-  /** Liệt kê lịch sử và tiến độ các job nền đối soát lưu trữ. */
-  @Get("storage-audits") @RequirePermissions("system:configure") listStorageAudits(): Promise<StorageAuditRun[]> { return this.system.listStorageAudits(); }
-  /** Đọc tiến độ và báo cáo chi tiết của một job đối soát lưu trữ. */
-  @Get("storage-audits/:auditId") @RequirePermissions("system:configure") getStorageAudit(@Param("auditId") auditId: string): Promise<StorageAuditRun> { return this.system.getStorageAudit(auditId); }
   /** Liệt kê các object đã xóa mềm nhưng storage cleanup chưa thành công. */
   @Get("storage-cleanup-failures") @RequirePermissions("system:configure") storageCleanupFailures(): Promise<StorageCleanupFailure[]> { return this.system.listStorageCleanupFailures(); }
   /** Thử lại một object cleanup thất bại bằng actor của phiên quản trị. */

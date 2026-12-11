@@ -187,44 +187,6 @@ describe("Cô lập danh tính qua API và PostgreSQL", () => {
     // Kiểm tra tiến độ lớp & biện pháp hỗ trợ theo 4 vai trò và ranh giới lớp.
     expect((await request(learnerACookie, `/manager/classes/${ids.classA}/progress`)).status).toBe(403);
     expect((await request(instructorBCookie, `/manager/classes/${ids.classA}/progress`)).status).toBe(404);
-    expect((await request(instructorACookie, `/manager/classes/${ids.classA}/progress`)).status).toBe(200);
-    expect((await request(managerCookie, `/manager/classes/${ids.classA}/progress`)).status).toBe(200);
-
-    const futureDueAt = new Date(Date.now() + 7 * 86_400_000).toISOString();
-    expect(
-      (
-        await request(instructorACookie, `/manager/classes/${ids.classA}/progress/interventions`, {
-          method: "POST",
-          body: {
-            learnerId: ids.learnerA,
-            assigneeId: ids.instructorA,
-            title: "Can thiệp vượt quyền",
-            dueAt: futureDueAt,
-          },
-        })
-      ).status,
-    ).toBe(403);
-
-    const createdIntervention = await request(managerCookie, `/manager/classes/${ids.classA}/progress/interventions`, {
-      method: "POST",
-      body: {
-        learnerId: ids.learnerA,
-        assigneeId: ids.instructorA,
-        title: "Hỗ trợ tiến độ E2E",
-        dueAt: futureDueAt,
-      },
-    });
-    expect(createdIntervention.status).toBe(201);
-    const interventionId = (createdIntervention.body as ApiEnvelope<ApiItem>).data.id;
-    expect(
-      (
-        await request(instructorACookie, `/manager/progress/interventions/${interventionId}/transfer`, {
-          method: "PATCH",
-          body: { assigneeId: ids.instructorB, reason: "Thử bàn giao trái quyền" },
-        })
-      ).status,
-    ).toBe(403);
-
     // Chặn quản lý gọi route chuyên biệt giảng viên và tách /instructor/classes khỏi /learner/classes.
     expect((await request(managerCookie, "/instructor/exam-attempts")).status).toBe(403);
     expect((await request(managerCookie, "/instructor/regrade-requests")).status).toBe(403);
@@ -389,7 +351,6 @@ async function createFixture(prisma: PrismaService): Promise<void> {
 
 /** Xóa đúng dữ liệu của bộ kiểm thử theo thứ tự quan hệ, giữ nguyên dữ liệu có sẵn. */
 async function cleanupFixture(prisma: PrismaService): Promise<void> {
-  await prisma.progressIntervention.deleteMany({ where: { classId: { in: classIds } } });
   await prisma.notification.deleteMany({ where: { recipientId: { in: userIds } } });
   await prisma.supportTicket.deleteMany({ where: { id: { in: ticketIds } } });
   await prisma.learningClass.deleteMany({ where: { id: { in: classIds } } });

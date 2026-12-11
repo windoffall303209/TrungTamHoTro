@@ -267,7 +267,7 @@ function ClassFeedContent({ classItem, teacherName = "Wind Fall" }: ClassFeedVie
       } catch (error) {
         if (!controller.signal.aborted) {
           notify(
-            error instanceof Error ? error.message : "Không thể gửi bình luận.",
+            error instanceof Error ? error.message : "Không tải được bình luận.",
             "error",
           );
         }
@@ -733,10 +733,7 @@ function ClassFeedContent({ classItem, teacherName = "Wind Fall" }: ClassFeedVie
         "info",
       );
     } catch {
-      notify(
-        isReply ? "Đã sao chép liên kết phản hồi!" : "Đã sao chép liên kết bình luận!",
-        "info",
-      );
+      notify("Không thể sao chép liên kết.", "error");
     }
   };
 

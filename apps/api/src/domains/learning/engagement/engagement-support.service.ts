@@ -5,13 +5,10 @@ import type { ByteRange } from "../../../infrastructure/http-range-stream.js";
 import { LearningRuntimeService } from "../core/learning-runtime.service.js";
 import type { MaterialDownload, UploadedMaterialFile } from "../core/learning.shared.js";
 import type {
-  ClassProgressReport,
   ForumPost,
   ForumTopic,
   LearningNotification,
   LiveSession,
-  ProgressIntervention,
-  RiskThresholds,
   SupportAttachment,
   SupportTicket,
   TicketComment,
@@ -20,11 +17,10 @@ import * as forum_ops from "../operations/forum/learning-forum.js";
 import * as live_sessions_ops from "../operations/live/learning-live-sessions.js";
 import * as recordings_ops from "../operations/live/learning-recordings.js";
 import * as moderation_ops from "../operations/moderation/learning-moderation.js";
-import * as progress_ops from "../operations/progress/learning-progress.js";
 import * as support_ops from "../operations/support/learning-support.js";
 
 @Injectable()
-/** Service miền tương tác học tập: diễn đàn, thông báo, lớp trực tuyến, bản ghi, phiếu hỗ trợ và tiến độ học viên. */
+/** Service miền tương tác học tập: diễn đàn, thông báo, lớp trực tuyến, bản ghi và phiếu hỗ trợ. */
 export class EngagementSupportService {
   private readonly runtime: LearningRuntimeService;
 
@@ -425,83 +421,6 @@ export class EngagementSupportService {
       body,
       role,
       authorId,
-    );
-  }
-
-  /** Tổng hợp điểm số, hoàn thành học liệu và sinh phân loại rủi ro từng học viên. */
-  async getClassProgress(
-    classId: string,
-    input: { from?: string; to?: string } & Partial<RiskThresholds>,
-    actorId: string,
-    actorRole: string,
-  ): Promise<ClassProgressReport> {
-    return await progress_ops.getClassProgress(
-      this.runtime.context,
-      classId,
-      input,
-      actorId,
-      actorRole,
-    );
-  }
-
-  /** Tạo kế hoạch can thiệp, giao đúng giảng viên của lớp và lưu riêng người tạo. */
-  async createProgressIntervention(
-    classId: string,
-    input: Pick<ProgressIntervention, "learnerId" | "title" | "notes" | "dueAt"> & {
-      assigneeId: string;
-    },
-    createdById: string,
-    actorRole: string,
-  ): Promise<ProgressIntervention> {
-    return await progress_ops.createProgressIntervention(
-      this.runtime.context,
-      classId,
-      input,
-      createdById,
-      actorRole,
-    );
-  }
-
-  /** Liệt kê hành động hỗ trợ đang thuộc trách nhiệm của người dùng hiện tại. */
-  async listMyProgressInterventions(ownerId: string): Promise<ProgressIntervention[]> {
-    return await progress_ops.listMyProgressInterventions(this.runtime.context, ownerId);
-  }
-
-  /** Nhận, hoàn tất hoặc hủy hành động hỗ trợ theo quyền sở hữu và điều kiện kết quả. */
-  async updateProgressIntervention(
-    interventionId: string,
-    input: {
-      status: "IN_PROGRESS" | "DONE" | "CANCELLED";
-      outcome?: string;
-      cancellationReason?: string;
-    },
-    actorId: string,
-    actorRole: string,
-  ): Promise<ProgressIntervention> {
-    return await progress_ops.updateProgressIntervention(
-      this.runtime.context,
-      interventionId,
-      input,
-      actorId,
-      actorRole,
-    );
-  }
-
-  /** Bàn giao hành động đang mở cho giảng viên khác và lưu toàn bộ dấu vết chuyển giao. */
-  async transferProgressIntervention(
-    interventionId: string,
-    assigneeId: string,
-    rawReason: string | undefined,
-    actorId: string,
-    actorRole: string,
-  ): Promise<ProgressIntervention> {
-    return await progress_ops.transferProgressIntervention(
-      this.runtime.context,
-      interventionId,
-      assigneeId,
-      rawReason,
-      actorId,
-      actorRole,
     );
   }
 }

@@ -156,7 +156,10 @@ export async function getExamQuestions(
       where: {
         id: examId,
         hidden: false, status: "PUBLISHED",
-        class: { enrollments: { some: { learnerId, status: "ACTIVE" } } },
+        class: {
+          status: { not: "CLOSED" },
+          enrollments: { some: { learnerId, status: "ACTIVE" } },
+        },
         attempts: { some: { learnerId, status: "IN_PROGRESS" } },
       },
       include: {
@@ -203,6 +206,8 @@ export async function getExamQuestions(
   if (exam.hidden || exam.status !== "PUBLISHED")
     throw new BadRequestException("Đề chưa được phát hành.");
   const classItem = serviceContext.findClass(exam.classId);
+  if (classItem.status === "CLOSED")
+    throw new NotFoundException("Không tìm thấy lượt làm bài đang mở cho đề này.");
   if (!classItem.learnerIds.includes(learnerId))
     throw new NotFoundException("Học viên không thuộc lớp được giao đề.");
   if (

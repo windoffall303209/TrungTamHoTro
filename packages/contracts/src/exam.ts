@@ -76,13 +76,19 @@ export interface LearningExam {
   aiContext?: ExamAiContext;
 }
 
-export type AiTutorPresetKey =
+export type AiTutorRootPresetKey =
   | "CONCEPT_HINT"
   | "FIRST_STEP"
   | "KEY_CLUES"
   | "APPROACH_STRATEGY";
 
-/** Câu hỏi gợi mở mẫu cho phép học viên bấm chọn nhanh và tái sử dụng bộ nhớ đệm theo câu hỏi. */
+export type AiTutorFollowUpSlot = "F1" | "F2" | "F3";
+
+export type AiTutorPresetKey =
+  | AiTutorRootPresetKey
+  | `${AiTutorRootPresetKey}.${string}`;
+
+/** Câu hỏi gợi mở mẫu (gốc hoặc nối tiếp theo ngữ cảnh) cho phép bấm chọn nhanh và tái sử dụng bộ nhớ đệm DB. */
 export interface AiTutorPresetPrompt {
   key: AiTutorPresetKey;
   label: string;
@@ -96,6 +102,7 @@ export interface ExamTutorTurn {
   presetKey?: AiTutorPresetKey | null;
   userPrompt: string;
   aiReply: string;
+  followUpPresets?: AiTutorPresetPrompt[];
   fromCache: boolean;
   createdAt: IsoDateTimeString;
 }

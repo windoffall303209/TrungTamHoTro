@@ -1,6 +1,6 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AiProvider, ModelOption, Settings } from "../../../../src/features/settings/settings.shared";
+import type { Settings } from "../../../../src/features/settings/settings.shared";
 import { useSettingsModel } from "../../../../src/features/settings/use-settings-model";
 
 const mocks = vi.hoisted(() => ({ request: vi.fn(), notify: vi.fn() }));
@@ -22,7 +22,10 @@ function makeSettings(centerName: string): Settings {
     maxFileSizeMb: 10, storageQuotaMb: 100, allowedMimeTypes: [],
     notificationSender: "support@example.com", maintenanceMode: false,
     learnerEmailNotificationsEnabled: false,
-    aiTutorMaxPerQuestion: 3, aiTutorMaxPerExam: 15, version: 1,
+    aiTutorMaxPerQuestion: 3, aiTutorMaxPerExam: 15,
+    aiMaterialQaMaxPerMaterial: 15, aiMaterialQaMaxPerDay: 50,
+    aiLectureQaMaxPerLecture: 15, aiLectureQaMaxPerDay: 50,
+    version: 1,
     updatedAt: "2026-10-31T00:00:00Z", updatedBy: "admin",
   };
 }
@@ -38,24 +41,13 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-// Tạo cấu hình nhà cung cấp đầy đủ để mô phỏng việc đổi AI editor.
-function makeProvider(id: string): AiProvider {
-  return {
-    id, provider: "GEMINI", name: id, model: "gemini-model", enabled: true,
-    isDefault: false, healthStatus: "UNKNOWN", hasApiKey: true,
-    maskedApiKey: "***", updatedAt: "2026-10-31T00:00:00Z",
-  };
-}
-
 describe("useSettingsModel request lifecycle", () => {
   let initial: ReturnType<typeof deferred<Settings>>;
   let settingsReads: number;
-  const modelRequests = new Map<string, ReturnType<typeof deferred<ModelOption[]>>>();
 
   beforeEach(() => {
     initial = deferred<Settings>();
     settingsReads = 0;
-    modelRequests.clear();
     mocks.request.mockReset();
     mocks.notify.mockReset();
     mocks.request.mockImplementation((path: string, options?: { method?: string }) => {
@@ -64,11 +56,6 @@ describe("useSettingsModel request lifecycle", () => {
         return settingsReads === 1 ? initial.promise : Promise.resolve(makeSettings("New center"));
       }
       if (path === "/system/backups" && options?.method === "POST") return Promise.resolve({});
-      if (path.endsWith("/models")) {
-        const pending = deferred<ModelOption[]>();
-        modelRequests.set(path, pending);
-        return pending.promise;
-      }
       if (path === "/system/ai-providers/catalog") {
         return Promise.resolve({ GEMINI: [], NVIDIA_NIM: [], OPENAI: [] });
       }
@@ -108,47 +95,59 @@ describe("useSettingsModel request lifecycle", () => {
     expect(mocks.notify).not.toHaveBeenCalled();
   });
 
-  it("không để model của provider cũ ghi đè editor mới", async () => {
+  it("kiểm tra ràng buộc và gửi đầy đủ 6 hạn mức hỏi đáp AI khi gọi saveAiTutorQuota", async () => {
     const { result } = renderHook(() => useSettingsModel());
     await waitFor(() => expect(settingsReads).toBe(1));
-    act(() => result.current.openAiEditor(makeProvider("first")));
-    act(() => { void result.current.loadProviderModels(); });
-    await waitFor(() => expect(modelRequests.has("/system/ai-providers/first/models")).toBe(true));
+    await act(async () => initial.resolve(makeSettings("Wind EDU")));
+    await waitFor(() => expect(result.current.settings).not.toBeNull());
 
-    act(() => result.current.openAiEditor(makeProvider("second")));
-    act(() => { void result.current.loadProviderModels(); });
-    await waitFor(() => expect(modelRequests.has("/system/ai-providers/second/models")).toBe(true));
+    // Giá trị vi phạm: hạn mức ngày < hạn mức trên 1 bài giảng -> chặn phía client trước khi gọi API.
+    act(() => {
+      result.current.setSettings({
+        ...result.current.settings!,
+        aiLectureQaMaxPerLecture: 40,
+        aiLectureQaMaxPerDay: 20,
+      });
+    });
+    await act(async () => {
+      await result.current.saveAiTutorQuota();
+    });
+    expect(mocks.notify).toHaveBeenCalledWith(
+      "Giới hạn hỏi đáp AI bài giảng mỗi ngày không được nhỏ hơn giới hạn của một bài giảng.",
+      "error",
+    );
 
-    const latest = [{ value: "latest-model", label: "Latest", description: "" }];
-    await act(async () => modelRequests.get("/system/ai-providers/second/models")!.resolve(latest));
-    expect(result.current.discoveredModels).toEqual(latest);
-    await act(async () => modelRequests.get("/system/ai-providers/first/models")!.resolve([
-      { value: "old-model", label: "Old", description: "" },
-    ]));
-    expect(result.current.discoveredModels).toEqual(latest);
-    expect(result.current.loadingModels).toBe(false);
-    expect(mocks.notify).toHaveBeenCalledTimes(1);
-  });
-
-  it("không thông báo lỗi từ yêu cầu model khi editor đã đóng", async () => {
-    const { result } = renderHook(() => useSettingsModel());
-    await waitFor(() => expect(settingsReads).toBe(1));
-    act(() => result.current.openAiEditor(makeProvider("first")));
-    act(() => { void result.current.loadProviderModels(); });
-    await waitFor(() => expect(modelRequests.has("/system/ai-providers/first/models")).toBe(true));
-    act(() => result.current.setAiEditorOpen(false));
-    await act(async () => modelRequests.get("/system/ai-providers/first/models")!.reject(new Error("Closed editor")));
-    expect(mocks.notify).not.toHaveBeenCalled();
-  });
-
-  it("không thông báo lỗi từ yêu cầu model sau khi unmount", async () => {
-    const hook = renderHook(() => useSettingsModel());
-    await waitFor(() => expect(settingsReads).toBe(1));
-    act(() => hook.result.current.openAiEditor(makeProvider("first")));
-    act(() => { void hook.result.current.loadProviderModels(); });
-    await waitFor(() => expect(modelRequests.has("/system/ai-providers/first/models")).toBe(true));
-    hook.unmount();
-    await act(async () => modelRequests.get("/system/ai-providers/first/models")!.reject(new Error("Unmounted editor")));
-    expect(mocks.notify).not.toHaveBeenCalled();
+    // Giá trị hợp lệ -> gửi PATCH đầy đủ 6 hạn mức lên máy chủ.
+    const validSettings: Settings = {
+      ...result.current.settings!,
+      aiTutorMaxPerQuestion: 4,
+      aiTutorMaxPerExam: 20,
+      aiMaterialQaMaxPerMaterial: 25,
+      aiMaterialQaMaxPerDay: 80,
+      aiLectureQaMaxPerLecture: 18,
+      aiLectureQaMaxPerDay: 60,
+    };
+    mocks.request.mockImplementationOnce(() => Promise.resolve(validSettings));
+    act(() => {
+      result.current.setSettings(validSettings);
+    });
+    await act(async () => {
+      await result.current.saveAiTutorQuota();
+    });
+    expect(mocks.request).toHaveBeenCalledWith(
+      "/system/settings",
+      expect.objectContaining({
+        method: "PATCH",
+        body: JSON.stringify({
+          aiTutorMaxPerQuestion: 4,
+          aiTutorMaxPerExam: 20,
+          aiMaterialQaMaxPerMaterial: 25,
+          aiMaterialQaMaxPerDay: 80,
+          aiLectureQaMaxPerLecture: 18,
+          aiLectureQaMaxPerDay: 60,
+        }),
+      }),
+    );
+    expect(mocks.notify).toHaveBeenCalledWith("Đã lưu hạn mức hỏi đáp AI.");
   });
 });

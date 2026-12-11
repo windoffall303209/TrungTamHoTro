@@ -1,6 +1,14 @@
 "use client";
+import { useState } from "react";
 import { SearchableSelect } from "@/shared/ui/searchable-select";
-import { Button, Field, inputClass, Modal } from "@/shared/ui/ui";
+import { Button, Field, FieldError, inputClass, Modal, withInputError } from "@/shared/ui/ui";
+import {
+  sanitizeDecimalInput,
+  sanitizeMultilineInput,
+  sanitizeSingleLineInput,
+  validateDecimalRange,
+  validateTextLength,
+} from "@wind-of-fall/contracts";
 import { Plus } from "lucide-react";
 import type { useAcademicModel } from "./use-academic-model";
 
@@ -30,26 +38,73 @@ export function AssignmentEditorDialog({
     setEditingAssignment,
     createAssignment,
   } = model;
+  const [errors, setErrors] = useState<{
+    classId?: string;
+    title?: string;
+    description?: string;
+    instructions?: string;
+    dueAt?: string;
+    maxScore?: string;
+    rubric?: string;
+  }>({});
+  const [maxScoreDraft, setMaxScoreDraft] = useState<string | null>(null);
+  const [criterionDrafts, setCriterionDrafts] = useState<Record<number, string>>({});
+
+  /** Kiểm tra toàn bộ trường tạo/sửa bài tập và tổng điểm rubric trước khi gửi API. */
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const rubricSum = assignmentForm.rubric.reduce((sum, item) => sum + (Number(item.maxPoints) || 0), 0);
+    const hasInvalidCriterion = assignmentForm.rubric.some(
+      (item) =>
+        item.title.trim().length < 2 ||
+        item.description.trim().length < 2 ||
+        !Number.isFinite(item.maxPoints) ||
+        item.maxPoints < 0.25,
+    );
+    const nextErrors = {
+      classId: !assignmentForm.classId ? "Vui lòng chọn lớp nhận bài tập." : undefined,
+      title: validateTextLength(assignmentForm.title, 3, 255, "Tên bài tập") || undefined,
+      description: validateTextLength(assignmentForm.description, 10, 5000, "Mô tả") || undefined,
+      instructions:
+        validateTextLength(assignmentForm.instructions, 5, 10_000, "Hướng dẫn nộp") || undefined,
+      dueAt: !assignmentForm.dueAt ? "Vui lòng chọn hạn nộp." : undefined,
+      maxScore: validateDecimalRange(assignmentForm.maxScore, 0.25, 1000, "Điểm tối đa") || undefined,
+      rubric: hasInvalidCriterion
+        ? "Mỗi tiêu chí cần tên (tối thiểu 2 ký tự), mô tả và điểm từ 0,25 trở lên."
+        : Math.abs(rubricSum - assignmentForm.maxScore) > 0.01
+          ? `Tổng điểm các tiêu chí (${Math.round(rubricSum * 100) / 100}) phải bằng điểm tối đa (${assignmentForm.maxScore}).`
+          : undefined,
+    };
+    setErrors(nextErrors);
+    if (Object.values(nextErrors).some(Boolean)) return;
+    await createAssignment(event);
+  };
+
   return (
     <Modal
       open={creatingAssignment}
       onClose={() => {
         setCreatingAssignment(false);
         setEditingAssignment(null);
+        setErrors({});
+        setMaxScoreDraft(null);
+        setCriterionDrafts({});
       }}
       title={editingAssignment ? "Sửa bài tập nháp" : "Tạo bài tập"}
       description="Rubric là nguồn điểm chính thức; tổng điểm các tiêu chí phải bằng điểm tối đa."
     >
       <form
         className="space-y-4"
-        onSubmit={(event) => void createAssignment(event)}
+        noValidate
+        onSubmit={(event) => void handleSubmit(event)}
       >
-        <Field label="Lớp">
+        <Field error={errors.classId} label="Lớp">
           <SearchableSelect
             aria-label="Tìm và chọn lớp nhận bài tập"
-            onChange={(value) =>
-              setAssignmentForm({ ...assignmentForm, classId: value })
-            }
+            onChange={(value) => {
+              setAssignmentForm({ ...assignmentForm, classId: value });
+              if (errors.classId) setErrors((prev) => ({ ...prev, classId: undefined }));
+            }}
             options={classes.map((item) => ({
               value: item.id,
               label: `${item.code} — ${item.name}`,
@@ -60,79 +115,117 @@ export function AssignmentEditorDialog({
             value={assignmentForm.classId}
           />
         </Field>
-        <Field label="Tên bài tập">
+        <Field error={errors.title} label="Tên bài tập">
           <input
-            className={inputClass}
+            aria-invalid={Boolean(errors.title) || undefined}
+            className={withInputError(inputClass, errors.title)}
             minLength={3}
+            maxLength={255}
             required
             value={assignmentForm.title}
-            onChange={(event) =>
+            onChange={(event) => {
+              const cleaned = sanitizeSingleLineInput(event.target.value, 255);
               setAssignmentForm({
                 ...assignmentForm,
-                title: event.target.value,
-              })
-            }
+                title: cleaned,
+              });
+              if (errors.title) {
+                setErrors((prev) => ({
+                  ...prev,
+                  title: validateTextLength(cleaned, 3, 255, "Tên bài tập") || undefined,
+                }));
+              }
+            }}
           />
         </Field>
-        <Field label="Mô tả">
+        <Field error={errors.description} label="Mô tả">
           <textarea
-            className={inputClass}
+            aria-invalid={Boolean(errors.description) || undefined}
+            className={withInputError(inputClass, errors.description)}
             minLength={10}
+            maxLength={5000}
             required
             rows={3}
             value={assignmentForm.description}
-            onChange={(event) =>
+            onChange={(event) => {
+              const cleaned = sanitizeMultilineInput(event.target.value, 5000);
               setAssignmentForm({
                 ...assignmentForm,
-                description: event.target.value,
-              })
-            }
+                description: cleaned,
+              });
+              if (errors.description) {
+                setErrors((prev) => ({
+                  ...prev,
+                  description: validateTextLength(cleaned, 10, 5000, "Mô tả") || undefined,
+                }));
+              }
+            }}
           />
         </Field>
-        <Field label="Hướng dẫn nộp">
+        <Field error={errors.instructions} label="Hướng dẫn nộp">
           <textarea
-            className={inputClass}
+            aria-invalid={Boolean(errors.instructions) || undefined}
+            className={withInputError(inputClass, errors.instructions)}
             minLength={5}
+            maxLength={10_000}
             required
             rows={3}
             value={assignmentForm.instructions}
-            onChange={(event) =>
+            onChange={(event) => {
+              const cleaned = sanitizeMultilineInput(event.target.value, 10_000);
               setAssignmentForm({
                 ...assignmentForm,
-                instructions: event.target.value,
-              })
-            }
+                instructions: cleaned,
+              });
+              if (errors.instructions) {
+                setErrors((prev) => ({
+                  ...prev,
+                  instructions:
+                    validateTextLength(cleaned, 5, 10_000, "Hướng dẫn nộp") || undefined,
+                }));
+              }
+            }}
           />
         </Field>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Hạn nộp">
+          <Field error={errors.dueAt} label="Hạn nộp">
             <input
-              className={inputClass}
+              aria-invalid={Boolean(errors.dueAt) || undefined}
+              className={withInputError(inputClass, errors.dueAt)}
               required
               type="datetime-local"
               value={assignmentForm.dueAt}
-              onChange={(event) =>
+              onChange={(event) => {
                 setAssignmentForm({
                   ...assignmentForm,
                   dueAt: event.target.value,
-                })
-              }
+                });
+                if (errors.dueAt) setErrors((prev) => ({ ...prev, dueAt: undefined }));
+              }}
             />
           </Field>
-          <Field label="Điểm tối đa">
+          <Field error={errors.maxScore} label="Điểm tối đa">
             <input
-              className={inputClass}
-              min={0.25}
+              aria-invalid={Boolean(errors.maxScore) || undefined}
+              className={withInputError(inputClass, errors.maxScore)}
+              inputMode="decimal"
               required
-              step="0.25"
-              type="number"
-              value={assignmentForm.maxScore}
-              onChange={(event) =>
+              type="text"
+              value={maxScoreDraft ?? String(assignmentForm.maxScore)}
+              onBlur={() => setMaxScoreDraft(null)}
+              onChange={(event) => {
+                const cleaned = sanitizeDecimalInput(event.target.value, 2, 7);
+                setMaxScoreDraft(cleaned);
+                const parsed = cleaned && cleaned !== "." ? Number(cleaned) : 0;
                 setAssignmentForm({
                   ...assignmentForm,
-                  maxScore: Number(event.target.value),
-                })
-              }
+                  maxScore: Number.isFinite(parsed) ? parsed : 0,
+                });
+                setErrors((prev) => ({
+                  ...prev,
+                  maxScore: validateDecimalRange(cleaned, 0.25, 1000, "Điểm tối đa") || undefined,
+                }));
+              }}
             />
           </Field>
         </div>
@@ -149,6 +242,7 @@ export function AssignmentEditorDialog({
                   ],
                 })
               }
+              type="button"
               variant="ghost"
             >
               <Plus size={14} />
@@ -164,6 +258,7 @@ export function AssignmentEditorDialog({
                 <input
                   aria-label={`Tên tiêu chí ${index + 1}`}
                   className={inputClass}
+                  maxLength={120}
                   placeholder="Tên tiêu chí"
                   required
                   value={criterion.title}
@@ -171,30 +266,42 @@ export function AssignmentEditorDialog({
                     const rubric = [...assignmentForm.rubric];
                     rubric[index] = {
                       ...criterion,
-                      title: event.target.value,
+                      title: sanitizeSingleLineInput(event.target.value, 120),
                     };
                     setAssignmentForm({ ...assignmentForm, rubric });
+                    if (errors.rubric) setErrors((prev) => ({ ...prev, rubric: undefined }));
                   }}
                 />
                 <input
                   aria-label={`Điểm tiêu chí ${index + 1}`}
                   className={inputClass}
-                  min={0.25}
-                  step="0.25"
-                  type="number"
-                  value={criterion.maxPoints}
+                  inputMode="decimal"
+                  type="text"
+                  value={criterionDrafts[index] ?? String(criterion.maxPoints)}
+                  onBlur={() =>
+                    setCriterionDrafts((prev) => {
+                      const next = { ...prev };
+                      delete next[index];
+                      return next;
+                    })
+                  }
                   onChange={(event) => {
+                    const cleaned = sanitizeDecimalInput(event.target.value, 2, 7);
+                    setCriterionDrafts((prev) => ({ ...prev, [index]: cleaned }));
+                    const parsed = cleaned && cleaned !== "." ? Number(cleaned) : 0;
                     const rubric = [...assignmentForm.rubric];
                     rubric[index] = {
                       ...criterion,
-                      maxPoints: Number(event.target.value),
+                      maxPoints: Number.isFinite(parsed) ? parsed : 0,
                     };
                     setAssignmentForm({ ...assignmentForm, rubric });
+                    if (errors.rubric) setErrors((prev) => ({ ...prev, rubric: undefined }));
                   }}
                 />
                 <textarea
                   aria-label={`Mô tả tiêu chí ${index + 1}`}
                   className={`${inputClass} sm:col-span-2`}
+                  maxLength={500}
                   placeholder="Mô tả mức đạt yêu cầu"
                   required
                   rows={2}
@@ -203,14 +310,16 @@ export function AssignmentEditorDialog({
                     const rubric = [...assignmentForm.rubric];
                     rubric[index] = {
                       ...criterion,
-                      description: event.target.value,
+                      description: sanitizeMultilineInput(event.target.value, 500),
                     };
                     setAssignmentForm({ ...assignmentForm, rubric });
+                    if (errors.rubric) setErrors((prev) => ({ ...prev, rubric: undefined }));
                   }}
                 />
               </div>
             ))}
           </div>
+          <FieldError message={errors.rubric} />
         </div>
         <Button disabled={!assignmentForm.classId} type="submit">
           Lưu bản nháp

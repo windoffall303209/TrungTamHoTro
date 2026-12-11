@@ -1,6 +1,6 @@
 import JSZip from "jszip";
 import { BadRequestException } from "@nestjs/common";
-import type { ScannedQuestionDraft } from "./ai-provider.service.js";
+import type { ScannedQuestionDraft } from "./ai-provider.types.js";
 import { removeHiddenRuns } from "../../../infrastructure/docx-hidden-text.js";
 import { validateDocxArchive } from "../../../infrastructure/validate-docx-archive.js";
 

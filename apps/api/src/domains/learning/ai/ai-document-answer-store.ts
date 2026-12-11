@@ -14,7 +14,7 @@ type HistoryItem = { id: string; question: string; language: DocumentAnswerIdent
 
 type StoredAnswerRow = {
   id: string;
-  ownerId: string;
+  ownerId: string | null;
   materialId: string | null;
   sourceVersion: number | null;
   question: string | null;
@@ -72,6 +72,7 @@ export class AiDocumentAnswerStore {
     const db = this.database();
     const baseWhere: Prisma.AiDocumentAnswerWhereInput = {
       ownerId: scope.ownerId,
+      entryKind: "DIRECT_ANSWER",
       materialId: scope.materialId,
       sourceVersion: scope.version,
       question: { not: null },

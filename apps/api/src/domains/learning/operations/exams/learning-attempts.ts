@@ -1,5 +1,10 @@
-import { BadRequestException, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from "@nestjs/common";
 import type { Prisma } from "../../../../generated/prisma/client.js";
+import { isPrismaUniqueConstraintError } from "../../../../infrastructure/prisma-errors.js";
 import { id, now } from "../../core/learning.shared.js";
 import type { ExamAttempt, LearnerResult, LearningExam } from "../../core/learning.types.js";
 import type { LearningServiceContext } from "../../core/learning.context.js";
@@ -33,48 +38,68 @@ export async function startAttempt(
       ) <= new Date()
     )
       await serviceContext.submitAttempt(active.id, learnerId, "SYSTEM");
-    return prisma.$transaction(async (transaction) => {
-      const exam = await transaction.exam.findUnique({
-        where: { id: examId },
-        include: {
-          class: {
-            include: {
-              enrollments: { where: { learnerId, status: "ACTIVE" } },
+    try {
+      return await prisma.$transaction(async (transaction) => {
+        const exam = await transaction.exam.findUnique({
+          where: { id: examId },
+          include: {
+            class: {
+              include: {
+                enrollments: { where: { learnerId, status: "ACTIVE" } },
+              },
             },
           },
-        },
+        });
+        if (!exam) throw new NotFoundException("Không tìm thấy đề.");
+        if (exam.hidden) throw new NotFoundException("Không tìm thấy đề.");
+        if (exam.status !== "PUBLISHED")
+          throw new BadRequestException("Đề chưa được phát hành.");
+        if (exam.class.status === "CLOSED")
+          throw new ConflictException("Lớp đã lưu trữ và chỉ cho phép đọc.");
+        if (!exam.class.enrollments.length)
+          throw new NotFoundException("Học viên không thuộc lớp được giao đề.");
+        // Khóa dòng ghi danh của học viên để tuần tự hóa yêu cầu bắt đầu làm bài gửi đồng thời.
+        await transaction.$queryRaw`
+          SELECT id FROM class_enrollments
+          WHERE class_id = ${exam.classId} AND learner_id = ${learnerId}
+          FOR UPDATE
+        `;
+        const timestamp = new Date();
+        if (timestamp < exam.openAt || timestamp > exam.closeAt)
+          throw new BadRequestException("Đề chưa mở hoặc đã đóng.");
+        const attempts = await transaction.examAttempt.findMany({
+          where: { examId, learnerId },
+          include: { answers: true },
+          orderBy: { attemptNo: "asc" },
+        });
+        const existing = attempts.find((item) => item.status === "IN_PROGRESS");
+        if (existing) {
+          return serviceContext.mapAttempt(existing);
+        }
+        if (attempts.length >= exam.attemptLimit)
+          throw new BadRequestException("Đã hết số lần làm bài.");
+        const created = await transaction.examAttempt.create({
+          data: {
+            id: id("attempt"),
+            examId,
+            learnerId,
+            attemptNo: attempts.length + 1,
+          },
+          include: { answers: true },
+        });
+        return serviceContext.mapAttempt(created);
       });
-      if (!exam) throw new NotFoundException("Không tìm thấy đề.");
-      if (exam.hidden) throw new NotFoundException("Không tìm thấy đề.");
-    if (exam.status !== "PUBLISHED")
-        throw new BadRequestException("Đề chưa được phát hành.");
-      if (!exam.class.enrollments.length)
-        throw new NotFoundException("Học viên không thuộc lớp được giao đề.");
-      const timestamp = new Date();
-      if (timestamp < exam.openAt || timestamp > exam.closeAt)
-        throw new BadRequestException("Đề chưa mở hoặc đã đóng.");
-      const attempts = await transaction.examAttempt.findMany({
-        where: { examId, learnerId },
-        include: { answers: true },
-        orderBy: { attemptNo: "asc" },
-      });
-      const existing = attempts.find((item) => item.status === "IN_PROGRESS");
-      if (existing) {
-        return serviceContext.mapAttempt(existing);
+    } catch (error) {
+      if (isPrismaUniqueConstraintError(error)) {
+        const duplicated = await prisma.examAttempt.findFirst({
+          where: { examId, learnerId, status: "IN_PROGRESS" },
+          include: { answers: true },
+          orderBy: { attemptNo: "desc" },
+        });
+        if (duplicated) return serviceContext.mapAttempt(duplicated);
       }
-      if (attempts.length >= exam.attemptLimit)
-        throw new BadRequestException("Đã hết số lần làm bài.");
-      const created = await transaction.examAttempt.create({
-        data: {
-          id: id("attempt"),
-          examId,
-          learnerId,
-          attemptNo: attempts.length + 1,
-        },
-        include: { answers: true },
-      });
-      return serviceContext.mapAttempt(created);
-    });
+      throw error;
+    }
   }
   const exam = serviceContext.findExam(examId);
   if (exam.hidden) throw new NotFoundException("Không tìm thấy đề.");
@@ -84,6 +109,8 @@ export async function startAttempt(
   if (timestamp < new Date(exam.openAt) || timestamp > new Date(exam.closeAt))
     throw new BadRequestException("Đề chưa mở hoặc đã đóng.");
   const classItem = serviceContext.findClass(exam.classId);
+  if (classItem.status === "CLOSED")
+    throw new ConflictException("Lớp đã lưu trữ và chỉ cho phép đọc.");
   if (!classItem.learnerIds.includes(learnerId))
     throw new NotFoundException("Học viên không thuộc lớp được giao đề.");
   const attempts = serviceContext.attempts.filter(

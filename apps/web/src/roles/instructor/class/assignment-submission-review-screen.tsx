@@ -301,6 +301,15 @@ const SubmissionGradingForm = memo(function SubmissionGradingForm({
     [assignment.rubric, rubricScores],
   );
 
+  const hasExistingDraft = useMemo(
+    () =>
+      feedback.trim().length > 0 ||
+      assignment.rubric.some(
+        (criterion) => (rubricScores[criterion.id] ?? "").trim().length > 0,
+      ),
+    [assignment.rubric, feedback, rubricScores],
+  );
+
   // Kiểm tra điểm hợp lệ, cho phép nhận xét rỗng và gửi lên API chấm bài.
   const submitGrade = async (advanceNext: boolean) => {
     if (saving || !canGrade) return;
@@ -365,7 +374,7 @@ const SubmissionGradingForm = memo(function SubmissionGradingForm({
   };
 
   return (
-    <aside className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 p-4 sm:p-5 shadow-xs space-y-4 xl:sticky xl:top-4">
+    <aside className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 p-4 sm:p-5 shadow-xs space-y-4 xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:overflow-y-auto">
       <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
         <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-100 flex items-center gap-2">
           <BookOpenCheck size={16} className="text-sky-600" />
@@ -380,6 +389,8 @@ const SubmissionGradingForm = memo(function SubmissionGradingForm({
         <AssignmentAiGrading
           assignment={assignment}
           submission={submission}
+          hasExistingDraft={hasExistingDraft}
+          persistOpenKey="wind-edu:assignment-ai-grading-open"
           onUse={(scores, nextFeedback) => {
             setRubricScores(
               Object.fromEntries(
@@ -390,6 +401,25 @@ const SubmissionGradingForm = memo(function SubmissionGradingForm({
               ),
             );
             setFeedback(nextFeedback);
+          }}
+          onApplyScores={(scores) => {
+            setRubricScores(
+              Object.fromEntries(
+                assignment.rubric.map((criterion) => [
+                  criterion.id,
+                  scores[criterion.id] !== undefined ? String(scores[criterion.id]) : "",
+                ]),
+              ),
+            );
+          }}
+          onApplyFeedback={(nextFeedback) => {
+            setFeedback(nextFeedback);
+          }}
+          onApplyCriterion={(criterionId, score) => {
+            setRubricScores((prev) => ({
+              ...prev,
+              [criterionId]: String(score),
+            }));
           }}
         />
       )}
@@ -588,6 +618,7 @@ export function AssignmentSubmissionReviewScreen({
   const [layoutMode, setLayoutMode] = useState<ReviewLayoutMode>(
     () => (initialMode === "view" ? "READ_ONLY" : "FULL"),
   );
+  const [pendingOnly, setPendingOnly] = useState(false);
   const [showSourceMaterialViewer, setShowSourceMaterialViewer] = useState(false);
   const loadSeqRef = useRef(0);
 
@@ -656,23 +687,55 @@ export function AssignmentSubmissionReviewScreen({
     [assignment],
   );
 
-  const selectedIndex = submissions.findIndex((item) => item.id === selectedSubmissionId);
-  const activeSubmission =
-    (selectedIndex >= 0 ? submissions[selectedIndex] : submissions[0]) ?? null;
   const gradedCount = submissions.filter((item) => item.status === "GRADED").length;
+  const pendingCount = submissions.length - gradedCount;
+  const visibleSubmissions = useMemo(() => {
+    if (!pendingOnly) return submissions;
+    const pendingList = submissions.filter((item) => item.status !== "GRADED");
+    if (!pendingList.length) return submissions;
+    if (
+      selectedSubmissionId &&
+      !pendingList.some((item) => item.id === selectedSubmissionId)
+    ) {
+      const current = submissions.find((item) => item.id === selectedSubmissionId);
+      return current ? [current, ...pendingList] : pendingList;
+    }
+    return pendingList;
+  }, [pendingOnly, selectedSubmissionId, submissions]);
+
+  const selectedIndex = visibleSubmissions.findIndex((item) => item.id === selectedSubmissionId);
+  const activeSubmission =
+    (selectedIndex >= 0 ? visibleSubmissions[selectedIndex] : visibleSubmissions[0]) ?? null;
   const notSubmittedLearners = learners.filter(
     (learner) => !submissions.some((item) => item.learnerId === learner.id),
   );
 
-  // Chọn bài nộp theo chỉ số mảng và đồng bộ submissionId lên query string URL.
-  const selectByIndex = (nextIndex: number) => {
-    const target = submissions[nextIndex];
-    if (!target) return;
-    setSelectedSubmissionId(target.id);
+  // Chọn bài nộp theo chỉ số mảng hiển thị và đồng bộ submissionId lên query string URL.
+  const selectSubmissionById = (targetId: string) => {
+    if (!targetId) return;
+    setSelectedSubmissionId(targetId);
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
-      url.searchParams.set("submissionId", target.id);
+      url.searchParams.set("submissionId", targetId);
       window.history.replaceState({}, "", url.toString());
+    }
+  };
+
+  // Chọn bài nộp theo chỉ số mảng hiện hành.
+  const selectByIndex = (nextIndex: number) => {
+    const target = visibleSubmissions[nextIndex];
+    if (!target) return;
+    selectSubmissionById(target.id);
+  };
+
+  // Chuyển giữa toàn bộ bài nộp và chỉ bài đang chờ chấm; tự chuyển sang bài chờ chấm đầu tiên khi bật lọc.
+  const togglePendingFilter = (nextPendingOnly: boolean) => {
+    setPendingOnly(nextPendingOnly);
+    if (nextPendingOnly) {
+      const firstPending = submissions.find((item) => item.status !== "GRADED");
+      if (firstPending && activeSubmission?.status === "GRADED") {
+        selectSubmissionById(firstPending.id);
+      }
     }
   };
 
@@ -753,7 +816,7 @@ export function AssignmentSubmissionReviewScreen({
           </div>
         </div>
 
-        {/* Thanh chọn học sinh & điều hướng Trước / Sau */}
+        {/* Thanh chọn học sinh, lọc chờ chấm & điều hướng Trước / Sau */}
         {submissions.length > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 dark:border-slate-800 pt-3">
             <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
@@ -764,12 +827,12 @@ export function AssignmentSubmissionReviewScreen({
                 id="submission-learner-select"
                 value={activeSubmission?.id ?? ""}
                 onChange={(event) => {
-                  const idx = submissions.findIndex((item) => item.id === event.target.value);
+                  const idx = visibleSubmissions.findIndex((item) => item.id === event.target.value);
                   if (idx >= 0) selectByIndex(idx);
                 }}
                 className="min-w-[240px] max-w-md rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-900 dark:text-slate-100"
               >
-                {submissions.map((item, idx) => (
+                {visibleSubmissions.map((item, idx) => (
                   <option key={item.id} value={item.id}>
                     {`${idx + 1}. ${item.learnerName} — ${
                       item.status === "GRADED"
@@ -779,6 +842,38 @@ export function AssignmentSubmissionReviewScreen({
                   </option>
                 ))}
               </select>
+
+              <div
+                role="group"
+                aria-label="Lọc danh sách bài nộp"
+                className="inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800 p-0.5 text-[11px] font-bold"
+              >
+                <button
+                  type="button"
+                  aria-pressed={!pendingOnly}
+                  onClick={() => togglePendingFilter(false)}
+                  className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${
+                    !pendingOnly
+                      ? "bg-white dark:bg-slate-900 text-sky-700 dark:text-sky-300 shadow-2xs"
+                      : "text-slate-600 dark:text-slate-300"
+                  }`}
+                >
+                  Tất cả ({submissions.length})
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={pendingOnly}
+                  disabled={pendingCount === 0}
+                  onClick={() => togglePendingFilter(true)}
+                  className={`rounded-lg px-2.5 py-1 transition cursor-pointer disabled:opacity-45 ${
+                    pendingOnly
+                      ? "bg-white dark:bg-slate-900 text-amber-700 dark:text-amber-300 shadow-2xs"
+                      : "text-slate-600 dark:text-slate-300"
+                  }`}
+                >
+                  Chờ chấm ({pendingCount})
+                </button>
+              </div>
             </div>
 
             <div className="flex items-center gap-2">
@@ -792,11 +887,11 @@ export function AssignmentSubmissionReviewScreen({
                 <span>Học sinh trước</span>
               </button>
               <span className="text-xs font-bold text-slate-500 tabular-nums">
-                {selectedIndex >= 0 ? selectedIndex + 1 : 1} / {submissions.length}
+                {selectedIndex >= 0 ? selectedIndex + 1 : 1} / {visibleSubmissions.length}
               </span>
               <button
                 type="button"
-                disabled={selectedIndex < 0 || selectedIndex >= submissions.length - 1}
+                disabled={selectedIndex < 0 || selectedIndex >= visibleSubmissions.length - 1}
                 onClick={() => selectByIndex(selectedIndex + 1)}
                 className="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
               >
@@ -944,14 +1039,32 @@ export function AssignmentSubmissionReviewScreen({
                 submission={activeSubmission}
                 canGrade={canGrade}
                 layoutMode={layoutMode}
-                hasNextStudent={selectedIndex >= 0 && selectedIndex < submissions.length - 1}
+                hasNextStudent={selectedIndex >= 0 && selectedIndex < visibleSubmissions.length - 1}
                 onNextStudent={() => selectByIndex(selectedIndex + 1)}
                 onSaved={(updated, advanceNext) => {
-                  setSubmissions((prev) =>
-                    prev.map((item) => (item.id === updated.id ? updated : item)),
+                  const nextList = submissions.map((item) =>
+                    item.id === updated.id ? updated : item,
                   );
-                  if (advanceNext && selectedIndex >= 0 && selectedIndex < submissions.length - 1) {
-                    selectByIndex(selectedIndex + 1);
+                  setSubmissions(nextList);
+                  const remainingPending = nextList.filter(
+                    (item) => item.status !== "GRADED",
+                  );
+                  if (pendingOnly && remainingPending.length === 0) {
+                    setPendingOnly(false);
+                  }
+                  if (advanceNext) {
+                    if (pendingOnly) {
+                      const nextPending = remainingPending.find(
+                        (item) => item.id !== updated.id,
+                      );
+                      if (nextPending) {
+                        selectSubmissionById(nextPending.id);
+                      } else {
+                        setPendingOnly(false);
+                      }
+                    } else if (selectedIndex >= 0 && selectedIndex < visibleSubmissions.length - 1) {
+                      selectByIndex(selectedIndex + 1);
+                    }
                   }
                 }}
               />

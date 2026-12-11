@@ -200,12 +200,12 @@ export async function releaseRegrade(
       data: { status: "OPEN", assignedToId: null },
     });
     if (released.count !== 1)
-      throw new ConflictException("Chỉ người đang xử lý mới nhả được yêu cầu phúc khảo chưa kết thúc.");
+      throw new ConflictException("Chỉ người đang xử lý mới có thể trả yêu cầu phúc khảo chưa kết thúc về hàng đợi.");
     return serviceContext.mapRegradeRequest(await prisma.regradeRequest.findUniqueOrThrow({ where: { id: requestId } }));
   }
   const request = serviceContext.regradeRequests.find((item) => item.id === requestId);
   if (!request || request.status !== "IN_REVIEW" || request.assignedToId !== actorId)
-    throw new ConflictException("Chỉ người đang xử lý mới nhả được yêu cầu phúc khảo chưa kết thúc.");
+    throw new ConflictException("Chỉ người đang xử lý mới có thể trả yêu cầu phúc khảo chưa kết thúc về hàng đợi.");
   request.status = "OPEN";
   request.assignedToId = undefined;
   return { ...request };

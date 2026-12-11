@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WorkspaceShell } from "../../../../src/shared/layout/workspace-shell";
 
@@ -6,6 +7,11 @@ const apiRequest = vi.fn();
 const notify = vi.fn();
 const useApp = vi.fn();
 const realtime = vi.hoisted(() => ({ subscribe: vi.fn(), unsubscribe: vi.fn() }));
+const navigation = vi.hoisted(() => ({
+  pathname: "/dashboard",
+  replace: vi.fn(),
+  refresh: vi.fn(),
+}));
 vi.mock("@/lib/realtime-client", () => ({ realtimeClient: { subscribe: realtime.subscribe } }));
 
 vi.mock("@/lib/api-client", () => ({ apiRequest: (...args: unknown[]) => apiRequest(...args), publicApiUrl: (path: string) => `http://localhost:4000/api/v1${path}` }));
@@ -15,7 +21,10 @@ vi.mock("@/providers/app-provider", () => ({
 vi.mock("@/providers/i18n-provider", () => ({
   useI18n: () => ({ locale: "vi-VN", setLocale: vi.fn(), t: (value: string) => value, formatDateTime: (value: string) => new Date(value).toLocaleString("vi-VN"), formatNumber: (value: number) => String(value) }),
 }));
-vi.mock("next/navigation", () => ({ usePathname: () => "/dashboard", useRouter: () => ({ replace: vi.fn() }) }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => navigation.pathname,
+  useRouter: () => ({ replace: navigation.replace, refresh: navigation.refresh }),
+}));
 
 describe("WorkspaceShell", () => {
   afterEach(() => {
@@ -27,6 +36,9 @@ describe("WorkspaceShell", () => {
   });
 
   beforeEach(() => {
+    navigation.pathname = "/dashboard";
+    navigation.replace.mockReset();
+    navigation.refresh.mockReset();
     realtime.subscribe.mockReset().mockReturnValue(realtime.unsubscribe);
     realtime.unsubscribe.mockReset();
     document.documentElement.dataset.theme = "light";
@@ -273,5 +285,112 @@ describe("WorkspaceShell", () => {
 
     expect(screen.getAllByRole("link", { name: /Nghiệp vụ giảng dạy/i })).not.toHaveLength(0);
     expect(screen.getAllByRole("link", { name: /Ngân hàng câu hỏi/i })).not.toHaveLength(0);
+  });
+
+  it("chuyển về /courses và làm mới router khi đổi từ SYSTEM_ADMIN ở trang cấu hình sang LEARNER", async () => {
+    navigation.pathname = "/admin/settings";
+    const setRole = vi.fn().mockResolvedValue(undefined);
+    useApp.mockReturnValue({
+      session: {
+        roleCode: "SYSTEM_ADMIN",
+        permissions: ["system:configure", "class:view"],
+        availableRoles: [
+          { code: "SYSTEM_ADMIN", name: "Quản trị hệ thống" },
+          { code: "LEARNER", name: "Học viên" },
+        ],
+        user: { id: "usr-multi", name: "Đa vai trò", roleName: "Quản trị hệ thống" },
+      },
+      setRole,
+      logout: vi.fn(),
+      notify,
+    });
+
+    render(<WorkspaceShell><p>Cấu hình hệ thống nhạy cảm</p></WorkspaceShell>);
+    fireEvent.click(screen.getByRole("button", { name: "Mở menu tài khoản" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Chuyển đổi vai trò/i }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Học viên" }));
+
+    await waitFor(() => {
+      expect(setRole).toHaveBeenCalledWith("LEARNER");
+      expect(navigation.replace).toHaveBeenCalledWith("/courses");
+      expect(navigation.refresh).toHaveBeenCalled();
+    });
+  });
+
+  it("ẩn nội dung trang quản trị và tự động chuyển hướng nếu vai trò hiện tại không có quyền truy cập tuyến đường", async () => {
+    navigation.pathname = "/admin/settings";
+    useApp.mockReturnValue({
+      session: {
+        roleCode: "LEARNER",
+        permissions: ["class:view"],
+        availableRoles: [{ code: "LEARNER", name: "Học viên" }],
+        user: { id: "usr-learner", name: "Học viên", roleName: "Học viên" },
+      },
+      setRole: vi.fn(),
+      logout: vi.fn(),
+      notify,
+    });
+
+    render(<WorkspaceShell><p>Cấu hình hệ thống nhạy cảm</p></WorkspaceShell>);
+
+    expect(screen.queryByText("Cấu hình hệ thống nhạy cảm")).not.toBeInTheDocument();
+    expect(screen.getByText("Đang chuyển sang không gian làm việc phù hợp...")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(navigation.replace).toHaveBeenCalledWith("/courses");
+    });
+  });
+
+  it("remount sạch cây nội dung khi đổi vai trò trên tuyến dùng chung /courses để không rò rỉ state cũ", () => {
+    navigation.pathname = "/courses";
+
+    // Component con giữ state cục bộ để xác minh việc remount khi vai trò thay đổi.
+    function StatefulProbe() {
+      const [draft, setDraft] = useState("mặc định");
+      return (
+        <div>
+          <span data-testid="probe-state">{draft}</span>
+          <button type="button" onClick={() => setDraft("dữ liệu vai trò cũ")}>
+            Ghi nháp
+          </button>
+        </div>
+      );
+    }
+
+    useApp.mockReturnValue({
+      session: {
+        roleCode: "SYSTEM_ADMIN",
+        permissions: ["class:view"],
+        availableRoles: [
+          { code: "SYSTEM_ADMIN", name: "Quản trị hệ thống" },
+          { code: "LEARNER", name: "Học viên" },
+        ],
+        user: { id: "usr-multi", name: "Đa vai trò", roleName: "Quản trị hệ thống" },
+      },
+      setRole: vi.fn(),
+      logout: vi.fn(),
+      notify,
+    });
+
+    const { rerender } = render(<WorkspaceShell><StatefulProbe /></WorkspaceShell>);
+    fireEvent.click(screen.getByRole("button", { name: "Ghi nháp" }));
+    expect(screen.getByTestId("probe-state")).toHaveTextContent("dữ liệu vai trò cũ");
+
+    useApp.mockReturnValue({
+      session: {
+        roleCode: "LEARNER",
+        permissions: ["class:view"],
+        availableRoles: [
+          { code: "SYSTEM_ADMIN", name: "Quản trị hệ thống" },
+          { code: "LEARNER", name: "Học viên" },
+        ],
+        user: { id: "usr-multi", name: "Đa vai trò", roleName: "Học viên" },
+      },
+      setRole: vi.fn(),
+      logout: vi.fn(),
+      notify,
+    });
+
+    rerender(<WorkspaceShell><StatefulProbe /></WorkspaceShell>);
+    expect(screen.getByTestId("probe-state")).toHaveTextContent("mặc định");
   });
 });

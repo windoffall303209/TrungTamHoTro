@@ -1,6 +1,6 @@
 "use client";
 
-export type OperationsView = "monitoring" | "data";
+export type OperationsView = "monitoring" | "data" | "ai";
 
 const sections: Array<{
   value: OperationsView;
@@ -17,6 +17,11 @@ const sections: Array<{
     label: "Dữ liệu",
     description: "Sao lưu, khôi phục và xuất dữ liệu",
   },
+  {
+    value: "ai",
+    label: "Đối soát AI",
+    description: "Theo dõi và mở khóa tác vụ AI bị treo hoặc chưa rõ kết quả",
+  },
 ];
 
 /** Chọn nhóm nghiệp vụ, giữ các biểu mẫu đã nhập khi chuyển vùng làm việc. */
@@ -30,7 +35,7 @@ export function OperationsNavigation({
   return (
     <nav
       aria-label="Nhóm công việc vận hành"
-      className="mb-7 grid grid-cols-1 sm:grid-cols-2 gap-3"
+      className="mb-7 grid grid-cols-1 sm:grid-cols-3 gap-3"
     >
       {sections.map((section) => {
         const active = value === section.value;

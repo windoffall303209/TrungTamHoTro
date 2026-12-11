@@ -8,8 +8,8 @@ export const AUTH_THROTTLER = "auth";
 export const IP_THROTTLER = "ip";
 const SESSION_COOKIE = "wind_edu_session";
 const AUTH_RATE_LIMIT_KEY = "wind-edu:auth-rate-limit";
-// Các trường định danh tài khoản/thử thách có thể xuất hiện trong body của route xác thực.
-const ACCOUNT_FIELDS = ["username", "email", "identifier", "challengeToken", "setupToken", "verificationId", "token"] as const;
+// Ưu tiên token thử thách/thiết lập trước username/email để không lách rate-limit bằng cách xoay tên đăng nhập hay email.
+const ACCOUNT_FIELDS = ["setupToken", "challengeToken", "verificationId", "token", "username", "email", "identifier"] as const;
 
 /** Đánh dấu route chịu thêm giới hạn chặt theo cặp tài khoản + IP (mặc định 5 lần/15 phút). */
 export function AuthRateLimit(): CustomDecorator {

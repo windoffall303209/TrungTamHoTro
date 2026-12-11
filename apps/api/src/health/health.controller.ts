@@ -13,8 +13,8 @@ export class HealthController {
   @SkipThrottle()
   @ApiOperation({ summary: "Kiểm tra trạng thái API" })
   @ApiOkResponse({ description: "API đang hoạt động" })
-  /** Trả snapshot nhẹ, không tạo query database trong mỗi lần probe. */
-  getHealth(): HealthStatus {
+  /** Trả trạng thái hoạt động của API và xác minh sẵn sàng cơ sở dữ liệu khi bật kết nối sớm. */
+  async getHealth(): Promise<HealthStatus> {
     return this.healthService.getStatus();
   }
 }

@@ -48,7 +48,7 @@ export const InstructorRolesTab = memo(function InstructorRolesTab({
               <div className="flex items-center gap-2">
                 <strong className="text-xs font-bold">{currentUserName}</strong>
                 <span className="px-2 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-bold">
-                  Giảng viên chính (Primary)
+                  Giảng viên chính
                 </span>
               </div>
               <p className="text-[11px] text-slate-500">{currentUserEmail}</p>

@@ -36,12 +36,40 @@ describe("validateEnvironment", () => {
       DB_USER: "root",
       DB_PASSWORD: "secret",
       DB_NAME: "trung_tam_giang_day",
+      DATABASE_CONNECT_ON_START: "true",
       STORAGE_PROVIDER: "cloudinary",
       STORAGE_SIGNING_SECRET: "production-signing-secret-at-least-32-characters",
       AUTH_ENCRYPTION_SECRET: "production-auth-encryption-secret-at-least-32-characters",
       ANTIVIRUS_PROVIDER: "clamav",
     };
     expect(() => validateEnvironment(base)).toThrow("CLOUDINARY_CLOUD_NAME");
+    expect(() => validateEnvironment({
+      ...base,
+      DATABASE_CONNECT_ON_START: "false",
+      CLOUDINARY_CLOUD_NAME: "wind-edu",
+      CLOUDINARY_API_KEY: "cloudinary-key",
+      CLOUDINARY_API_SECRET: "cloudinary-secret",
+      RESEND_API_KEY: "resend-key",
+      RESEND_FROM: "Wind EDU <noreply@wind.edu.vn>",
+    })).toThrow("DATABASE_CONNECT_ON_START=true");
+    expect(() => validateEnvironment({
+      ...base,
+      STORAGE_SIGNING_SECRET: "local-development-storage-key-change-me",
+      CLOUDINARY_CLOUD_NAME: "wind-edu",
+      CLOUDINARY_API_KEY: "cloudinary-key",
+      CLOUDINARY_API_SECRET: "cloudinary-secret",
+      RESEND_API_KEY: "resend-key",
+      RESEND_FROM: "Wind EDU <noreply@wind.edu.vn>",
+    })).toThrow("STORAGE_SIGNING_SECRET");
+    expect(() => validateEnvironment({
+      ...base,
+      LIVE_PROVIDER_SIMULATED_FAILURES: "GOOGLE_MEET",
+      CLOUDINARY_CLOUD_NAME: "wind-edu",
+      CLOUDINARY_API_KEY: "cloudinary-key",
+      CLOUDINARY_API_SECRET: "cloudinary-secret",
+      RESEND_API_KEY: "resend-key",
+      RESEND_FROM: "Wind EDU <noreply@wind.edu.vn>",
+    })).toThrow("LIVE_PROVIDER_SIMULATED_FAILURES");
     expect(() => validateEnvironment({
       ...base,
       CLOUDINARY_CLOUD_NAME: "wind-edu",

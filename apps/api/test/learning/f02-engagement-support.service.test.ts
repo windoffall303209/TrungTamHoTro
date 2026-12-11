@@ -3,7 +3,7 @@ import { createLearningTestRuntime } from "../../src/domains/learning/core/learn
 import { EngagementSupportService } from "../../src/domains/learning/engagement/engagement-support.service.js";
 
 describe("F02c EngagementSupportService slice", () => {
-  it("vận hành trọn vòng đời diễn đàn, phiếu hỗ trợ và biện pháp tiến độ độc lập với LearningService", async () => {
+  it("vận hành trọn vòng đời diễn đàn và phiếu hỗ trợ độc lập với LearningService", async () => {
     const runtime = createLearningTestRuntime();
     const engagement = new EngagementSupportService(runtime);
 
@@ -46,21 +46,5 @@ describe("F02c EngagementSupportService slice", () => {
 
     const closed = await engagement.closeTicketByReporter(ticket.id, "usr-learner");
     expect(closed.status).toBe("CLOSED");
-
-    const intervention = await engagement.createProgressIntervention(
-      "class-web-01",
-      {
-        learnerId: "usr-learner",
-        title: "Nhắc hoàn thành bài tập tuần 2",
-        notes: "Theo dõi tiến độ trước kỳ thi giữa kỳ.",
-        dueAt: new Date(Date.now() + 72 * 60 * 60_000).toISOString(),
-        assigneeId: "usr-instructor",
-      },
-      "usr-manager",
-      "CENTER_MANAGER",
-    );
-    expect(intervention.status).toBe("OPEN");
-    const mine = await engagement.listMyProgressInterventions("usr-instructor");
-    expect(mine.some((item) => item.id === intervention.id)).toBe(true);
   });
 });

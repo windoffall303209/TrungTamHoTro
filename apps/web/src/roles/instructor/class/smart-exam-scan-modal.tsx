@@ -28,7 +28,8 @@ import { toLocalDateTimeInput } from "@/lib/date-time";
 import type { Question, QuestionImportResult } from "@/lib/learning-types";
 import { useApp } from "@/providers/app-provider";
 import { ScoreStepperInput } from "@/shared/ui/score-stepper-input";
-import { RichText } from "@/shared/ui/ui";
+import { FieldError, RichText, withInputError } from "@/shared/ui/ui";
+import { sanitizeIntegerInput, validateIntegerRange } from "@wind-of-fall/contracts";
 
 const MAX_SCAN_IMAGES = 5;
 const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
@@ -1181,12 +1182,26 @@ export function SmartExamScanModal({
                         </label>
                         <input
                           id="scan-exam-duration"
-                          type="number"
-                          min={1}
-                          max={600}
-                          value={durationMinutes}
-                          onChange={(event) => setDurationMinutes(Number(event.target.value))}
-                          className={fieldInputClass}
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={3}
+                          value={durationMinutes || ""}
+                          onChange={(event) => {
+                            const digits = sanitizeIntegerInput(event.target.value, 3);
+                            setDurationMinutes(digits ? Number(digits) : 0);
+                          }}
+                          className={withInputError(
+                            fieldInputClass,
+                            validateIntegerRange(durationMinutes, 1, 600, "Thời lượng (phút)"),
+                          )}
+                        />
+                        <FieldError
+                          message={validateIntegerRange(
+                            durationMinutes || "",
+                            1,
+                            600,
+                            "Thời lượng (phút)",
+                          )}
                         />
                       </div>
                       <div>
@@ -1198,12 +1213,21 @@ export function SmartExamScanModal({
                         </label>
                         <input
                           id="scan-exam-attempts"
-                          type="number"
-                          min={1}
-                          max={10}
-                          value={maxAttempts}
-                          onChange={(event) => setMaxAttempts(Number(event.target.value))}
-                          className={fieldInputClass}
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={2}
+                          value={maxAttempts || ""}
+                          onChange={(event) => {
+                            const digits = sanitizeIntegerInput(event.target.value, 2);
+                            setMaxAttempts(digits ? Number(digits) : 0);
+                          }}
+                          className={withInputError(
+                            fieldInputClass,
+                            validateIntegerRange(maxAttempts, 1, 10, "Số lượt làm"),
+                          )}
+                        />
+                        <FieldError
+                          message={validateIntegerRange(maxAttempts || "", 1, 10, "Số lượt làm")}
                         />
                       </div>
                     </div>

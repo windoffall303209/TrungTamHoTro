@@ -1,5 +1,12 @@
 "use client";
-import { Button, Field, inputClass, Modal, RichText } from "@/shared/ui/ui";
+import { useState } from "react";
+import { Button, Field, inputClass, Modal, RichText, withInputError } from "@/shared/ui/ui";
+import {
+  sanitizeDecimalInput,
+  sanitizeMultilineInput,
+  validateDecimalRange,
+  validateTextLength,
+} from "@wind-of-fall/contracts";
 import { CheckCircle2, XCircle } from "lucide-react";
 
 import type { useTeachingModel } from "./use-teaching-model";
@@ -50,6 +57,31 @@ export function ExamGradingDialog({
     objectiveScore,
     manualScore,
   } = model;
+  const [scoreDrafts, setScoreDrafts] = useState<Record<string, string>>({});
+  const [scoreErrors, setScoreErrors] = useState<Record<string, string>>({});
+  const [feedbackError, setFeedbackError] = useState("");
+  const [regradeError, setRegradeError] = useState("");
+
+  /** Kiểm tra điểm từng câu tự luận, phản hồi và kết luận phúc khảo trước khi công bố điểm. */
+  const handleSaveGrade = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const nextScoreErrors: Record<string, string> = {};
+    for (const [idx, question] of (review?.questions ?? []).entries()) {
+      if (!question.requiresManualGrade) continue;
+      const raw = scoreDrafts[question.questionId] ?? String(questionScores[question.questionId] ?? 0);
+      const err = validateDecimalRange(raw, 0, question.maxScore, `Điểm câu ${idx + 1}`);
+      if (err) nextScoreErrors[question.questionId] = err;
+    }
+    const nextFeedbackErr = validateTextLength(grade.feedback, 3, 5000, "Phản hồi");
+    const nextRegradeErr = activeRegrade
+      ? validateTextLength(regradeResolution, 5, 1000, "Kết luận phúc khảo")
+      : "";
+    setScoreErrors(nextScoreErrors);
+    setFeedbackError(nextFeedbackErr);
+    setRegradeError(nextRegradeErr);
+    if (Object.keys(nextScoreErrors).length > 0 || nextFeedbackErr || nextRegradeErr) return;
+    await saveGrade(event);
+  };
   return (
     <Modal
       open={Boolean(grading)}
@@ -80,7 +112,8 @@ export function ExamGradingDialog({
       ) : (
         <form
           className="grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(18rem,.65fr)]"
-          onSubmit={(e) => void saveGrade(e)}
+          noValidate
+          onSubmit={(e) => void handleSaveGrade(e)}
         >
           <div className="space-y-4">
             {review.questions.map((question, index) => (
@@ -121,21 +154,42 @@ export function ExamGradingDialog({
                   )}
                 </div>
                 {question.requiresManualGrade ? (
-                  <Field label={`Điểm câu ${index + 1}`}>
+                  <Field error={scoreErrors[question.questionId]} label={`Điểm câu ${index + 1}`}>
                     <input
-                      className={`${inputClass} mt-3`}
-                      max={question.maxScore}
-                      min={0}
-                      onChange={(event) =>
-                        setQuestionScores({
-                          ...questionScores,
-                          [question.questionId]: Number(event.target.value),
+                      aria-invalid={Boolean(scoreErrors[question.questionId]) || undefined}
+                      className={withInputError(`${inputClass} mt-3`, scoreErrors[question.questionId])}
+                      inputMode="decimal"
+                      onBlur={() =>
+                        setScoreDrafts((prev) => {
+                          const next = { ...prev };
+                          delete next[question.questionId];
+                          return next;
                         })
                       }
+                      onChange={(event) => {
+                        const cleaned = sanitizeDecimalInput(event.target.value, 2, 7);
+                        setScoreDrafts((prev) => ({ ...prev, [question.questionId]: cleaned }));
+                        const parsed = cleaned && cleaned !== "." ? Number(cleaned) : 0;
+                        setQuestionScores({
+                          ...questionScores,
+                          [question.questionId]: Number.isFinite(parsed) ? parsed : 0,
+                        });
+                        const err = validateDecimalRange(
+                          cleaned,
+                          0,
+                          question.maxScore,
+                          `Điểm câu ${index + 1}`,
+                        );
+                        setScoreErrors((prev) => {
+                          const next = { ...prev };
+                          if (err) next[question.questionId] = err;
+                          else delete next[question.questionId];
+                          return next;
+                        });
+                      }}
                       required
-                      step="0.01"
-                      type="number"
-                      value={questionScores[question.questionId] ?? 0}
+                      type="text"
+                      value={scoreDrafts[question.questionId] ?? String(questionScores[question.questionId] ?? 0)}
                     />
                   </Field>
                 ) : (
@@ -161,20 +215,26 @@ export function ExamGradingDialog({
                 Tự động {objectiveScore} · Tự luận {manualScore}
               </p>
             </div>
-            <Field label="Phản hồi">
+            <Field error={feedbackError} label="Phản hồi">
               <textarea
-                className={inputClass}
+                aria-invalid={Boolean(feedbackError) || undefined}
+                className={withInputError(inputClass, feedbackError)}
                 minLength={3}
+                maxLength={5000}
                 required
                 rows={4}
                 value={grade.feedback}
-                onChange={(e) =>
-                  setGrade({ ...grade, feedback: e.target.value })
-                }
+                onChange={(e) => {
+                  const cleaned = sanitizeMultilineInput(e.target.value, 5000);
+                  setGrade({ ...grade, feedback: cleaned });
+                  if (feedbackError) {
+                    setFeedbackError(validateTextLength(cleaned, 3, 5000, "Phản hồi"));
+                  }
+                }}
               />
             </Field>
             {activeRegrade ? (
-              <Field label="Kết luận phúc khảo">
+              <Field error={regradeError} label="Kết luận phúc khảo">
                 <div className="mb-2 flex flex-wrap gap-1.5">
                   {[
                     "Chấp nhận khiếu nại, đã rà soát và cộng bổ sung điểm.",
@@ -185,7 +245,10 @@ export function ExamGradingDialog({
                     <button
                       key={res}
                       type="button"
-                      onClick={() => setRegradeResolution(res)}
+                      onClick={() => {
+                        setRegradeResolution(res);
+                        setRegradeError("");
+                      }}
                       className="rounded-full border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-300 hover:border-sky-400 hover:text-sky-600 dark:hover:text-sky-400 transition-colors"
                     >
                       {res}
@@ -193,14 +256,21 @@ export function ExamGradingDialog({
                   ))}
                 </div>
                 <textarea
-                  className={inputClass}
+                  aria-invalid={Boolean(regradeError) || undefined}
+                  className={withInputError(inputClass, regradeError)}
                   maxLength={1000}
                   minLength={5}
                   placeholder="Chọn gợi ý nhanh ở trên hoặc tự nhập lý do giải quyết phúc khảo..."
                   required
                   rows={4}
                   value={regradeResolution}
-                  onChange={(event) => setRegradeResolution(event.target.value)}
+                  onChange={(event) => {
+                    const cleaned = sanitizeMultilineInput(event.target.value, 1000);
+                    setRegradeResolution(cleaned);
+                    if (regradeError) {
+                      setRegradeError(validateTextLength(cleaned, 5, 1000, "Kết luận phúc khảo"));
+                    }
+                  }}
                 />
               </Field>
             ) : null}

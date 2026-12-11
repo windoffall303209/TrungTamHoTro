@@ -24,7 +24,13 @@ import {
   Field,
   inputClass,
   Modal,
+  withInputError,
 } from "@/shared/ui/ui";
+import {
+  sanitizeSingleLineInput,
+  sanitizeUrlInput,
+  validateTextLength,
+} from "@wind-of-fall/contracts";
 import type { PaginatedResponse } from "@/shared/hooks/use-server-pagination";
 import { apiRequest } from "@/lib/api-client";
 import { localDateTimeToIso, toLocalDateTimeInput } from "@/lib/date-time";
@@ -143,6 +149,13 @@ export default function LiveClassesPage() {
     provider: "GOOGLE_MEET",
     meetingUrl: "",
   });
+  const [formErrors, setFormErrors] = useState<{
+    classId?: string;
+    title?: string;
+    startsAt?: string;
+    endsAt?: string;
+    meetingUrl?: string;
+  }>({});
 
   const [currentDate, setCurrentDate] = useState(() => new Date());
   const currentMonday = useMemo(() => getMonday(currentDate), [currentDate]);
@@ -410,20 +423,40 @@ export default function LiveClassesPage() {
     return () => window.clearInterval(timer);
   }, [hasAggregatedSchedule]);
 
+  /** Kiểm tra hợp lệ từng trường của form tạo hoặc đổi lịch buổi học. */
+  const validateLiveSessionForm = (isEditing: boolean): string | null => {
+    const normalizedMeetUrl = normalizeGoogleMeetUrlInput(form.meetingUrl);
+    const startMs = form.startsAt ? Date.parse(localDateTimeToIso(form.startsAt)) : NaN;
+    const endMs = form.endsAt ? Date.parse(localDateTimeToIso(form.endsAt)) : NaN;
+    const nextErrors = {
+      classId: !isEditing && !form.classId ? "Vui lòng chọn lớp học." : undefined,
+      title: validateTextLength(form.title, 3, 255, "Tên buổi học") || undefined,
+      startsAt: !form.startsAt || !Number.isFinite(startMs) ? "Vui lòng chọn thời gian bắt đầu hợp lệ." : undefined,
+      endsAt:
+        !form.endsAt || !Number.isFinite(endMs)
+          ? "Vui lòng chọn thời gian kết thúc hợp lệ."
+          : Number.isFinite(startMs) && endMs <= startMs
+            ? "Thời gian kết thúc phải muộn hơn thời gian bắt đầu."
+            : undefined,
+      meetingUrl:
+        form.provider === "GOOGLE_MEET" && !normalizedMeetUrl ? GOOGLE_MEET_URL_ERROR : undefined,
+    };
+    setFormErrors(nextErrors);
+    if (Object.values(nextErrors).some(Boolean)) return null;
+    return normalizedMeetUrl ?? "";
+  };
+
   /** Tạo buổi học mới gắn link Google Meet và chuẩn hóa mốc thời gian sang ISO. */
   const create = async (event: React.FormEvent) => {
     event.preventDefault();
-    const normalizedMeetUrl = normalizeGoogleMeetUrlInput(form.meetingUrl);
-    if (form.provider === "GOOGLE_MEET" && !normalizedMeetUrl) {
-      notify(GOOGLE_MEET_URL_ERROR, "error");
-      return;
-    }
+    const normalizedMeetUrl = validateLiveSessionForm(false);
+    if (normalizedMeetUrl === null) return;
     try {
       await apiRequest(`/instructor/classes/${form.classId}/sessions`, {
         method: "POST",
         roleCode: session.roleCode,
         body: JSON.stringify({
-          title: form.title,
+          title: form.title.trim(),
           startsAt: localDateTimeToIso(form.startsAt),
           endsAt: localDateTimeToIso(form.endsAt),
           provider: form.provider,
@@ -432,6 +465,7 @@ export default function LiveClassesPage() {
       });
       notify("Đã thêm buổi học mới thành công.");
       setOpen(false);
+      setFormErrors({});
       await load();
     } catch (error) {
       notify(
@@ -444,6 +478,7 @@ export default function LiveClassesPage() {
   /** Chuẩn hóa dữ liệu buổi học vào input datetime-local theo giờ địa phương và mở hộp thoại đổi lịch. */
   const openEdit = (item: LiveSession) => {
     setEditing(item);
+    setFormErrors({});
     setForm({
       classId: item.classId,
       title: item.title,
@@ -459,17 +494,14 @@ export default function LiveClassesPage() {
   const update = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!editing) return;
-    const normalizedMeetUrl = normalizeGoogleMeetUrlInput(form.meetingUrl);
-    if (form.provider === "GOOGLE_MEET" && !normalizedMeetUrl) {
-      notify(GOOGLE_MEET_URL_ERROR, "error");
-      return;
-    }
+    const normalizedMeetUrl = validateLiveSessionForm(true);
+    if (normalizedMeetUrl === null) return;
     try {
       await apiRequest(`/instructor/sessions/${editing.id}`, {
         method: "PATCH",
         roleCode: session.roleCode,
         body: JSON.stringify({
-          title: form.title,
+          title: form.title.trim(),
           startsAt: localDateTimeToIso(form.startsAt),
           endsAt: localDateTimeToIso(form.endsAt),
           provider: form.provider,
@@ -479,6 +511,7 @@ export default function LiveClassesPage() {
       notify("Đã đổi lịch và gửi thông báo cho lớp.");
       setOpen(false);
       setEditing(null);
+      setFormErrors({});
       await load();
     } catch (error) {
       notify(
@@ -972,13 +1005,17 @@ export default function LiveClassesPage() {
         >
           <form
             className="space-y-4"
+            noValidate
             onSubmit={(e) => void (editing ? update(e) : create(e))}
           >
-            <Field label="Lớp học">
+            <Field error={formErrors.classId} label="Lớp học">
               <SearchableSelect
                 aria-label="Tìm và chọn lớp học"
                 disabled={Boolean(editing)}
-                onChange={(value) => setForm({ ...form, classId: value })}
+                onChange={(value) => {
+                  setForm({ ...form, classId: value });
+                  if (formErrors.classId) setFormErrors((prev) => ({ ...prev, classId: undefined }));
+                }}
                 options={classes.map((item) => ({
                   value: item.id,
                   label: `${item.code} — ${item.name}`,
@@ -989,42 +1026,75 @@ export default function LiveClassesPage() {
                 value={form.classId}
               />
             </Field>
-            <Field label="Tên buổi học">
+            <Field error={formErrors.title} label="Tên buổi học">
               <input
-                className={inputClass}
+                aria-invalid={Boolean(formErrors.title) || undefined}
+                className={withInputError(inputClass, formErrors.title)}
+                maxLength={255}
                 required
                 value={form.title}
-                onChange={(e) => setForm({ ...form, title: e.target.value })}
+                onChange={(e) => {
+                  const cleaned = sanitizeSingleLineInput(e.target.value, 255);
+                  setForm({ ...form, title: cleaned });
+                  if (formErrors.title) {
+                    setFormErrors((prev) => ({
+                      ...prev,
+                      title: validateTextLength(cleaned, 3, 255, "Tên buổi học") || undefined,
+                    }));
+                  }
+                }}
               />
             </Field>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Bắt đầu">
+              <Field error={formErrors.startsAt} label="Bắt đầu">
                 <input
-                  className={inputClass}
+                  aria-invalid={Boolean(formErrors.startsAt) || undefined}
+                  className={withInputError(inputClass, formErrors.startsAt)}
                   required
                   type="datetime-local"
                   value={form.startsAt}
-                  onChange={(e) => setForm({ ...form, startsAt: e.target.value })}
+                  onChange={(e) => {
+                    setForm({ ...form, startsAt: e.target.value });
+                    if (formErrors.startsAt) setFormErrors((prev) => ({ ...prev, startsAt: undefined }));
+                  }}
                 />
               </Field>
-              <Field label="Kết thúc">
+              <Field error={formErrors.endsAt} label="Kết thúc">
                 <input
-                  className={inputClass}
+                  aria-invalid={Boolean(formErrors.endsAt) || undefined}
+                  className={withInputError(inputClass, formErrors.endsAt)}
                   required
                   type="datetime-local"
                   value={form.endsAt}
-                  onChange={(e) => setForm({ ...form, endsAt: e.target.value })}
+                  onChange={(e) => {
+                    setForm({ ...form, endsAt: e.target.value });
+                    if (formErrors.endsAt) setFormErrors((prev) => ({ ...prev, endsAt: undefined }));
+                  }}
                 />
               </Field>
             </div>
-            <Field label="Link Google Meet">
+            <Field error={formErrors.meetingUrl} label="Link Google Meet">
               <input
-                className={inputClass}
+                aria-invalid={Boolean(formErrors.meetingUrl) || undefined}
+                className={withInputError(inputClass, formErrors.meetingUrl)}
+                maxLength={1000}
                 placeholder="https://meet.google.com/abc-defg-hij"
                 required={form.provider === "GOOGLE_MEET"}
                 type="url"
                 value={form.meetingUrl}
-                onChange={(e) => setForm({ ...form, meetingUrl: e.target.value })}
+                onChange={(e) => {
+                  const cleaned = sanitizeUrlInput(e.target.value, 1000);
+                  setForm({ ...form, meetingUrl: cleaned });
+                  if (formErrors.meetingUrl) {
+                    setFormErrors((prev) => ({
+                      ...prev,
+                      meetingUrl:
+                        form.provider === "GOOGLE_MEET" && !normalizeGoogleMeetUrlInput(cleaned)
+                          ? GOOGLE_MEET_URL_ERROR
+                          : undefined,
+                    }));
+                  }
+                }}
               />
             </Field>
             <Button disabled={!editing && !form.classId} type="submit">

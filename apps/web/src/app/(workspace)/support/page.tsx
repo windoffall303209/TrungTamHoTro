@@ -15,11 +15,18 @@ import { SectionState } from "@/shared/ui/section-state";
 import {
   Button,
   Field,
+  FieldError,
   inputClass,
   Modal,
   Pagination,
   StatusBadge,
+  withInputError,
 } from "@/shared/ui/ui";
+import {
+  sanitizeMultilineInput,
+  sanitizeSingleLineInput,
+  validateTextLength,
+} from "@wind-of-fall/contracts";
 import { useServerPagination, type PaginatedResponse } from "@/shared/hooks/use-server-pagination";
 import { apiRequest, downloadApiFile, previewApiFile } from "@/lib/api-client";
 import type {
@@ -68,9 +75,15 @@ export default function SupportPage() {
     contextId: "",
     description: "",
   });
+  const [formErrors, setFormErrors] = useState<{
+    description?: string;
+    comment?: string;
+    resolution?: string;
+  }>({});
   /** Mở biểu mẫu bằng khóa idempotency mới và giữ khóa đó cho mọi lần retry của cùng yêu cầu. */
   const beginCreate = () => {
     setClientRequestId(crypto.randomUUID());
+    setFormErrors((prev) => ({ ...prev, description: undefined }));
     setOpen(true);
   };
   /** Nạp danh sách phiếu phân trang từ DB theo vai trò và cập nhật hội thoại đang mở nếu cần. */
@@ -137,6 +150,9 @@ export default function SupportPage() {
   /** Tạo phiếu hỗ trợ mới với loại, mức ưu tiên và nội dung người dùng nhập. */
   const create = async (event: React.FormEvent) => {
     event.preventDefault();
+    const descError = validateTextLength(form.description, 10, 5000, "Mô tả chi tiết");
+    setFormErrors((prev) => ({ ...prev, description: descError || undefined }));
+    if (descError) return;
     if (creatingRef.current) return;
     creatingRef.current = true;
     setCreating(true);
@@ -261,6 +277,9 @@ export default function SupportPage() {
   const resolve = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!resolutionTarget) return;
+    const resError = validateTextLength(resolution, 5, 2000, "Kết quả xử lý");
+    setFormErrors((prev) => ({ ...prev, resolution: resError || undefined }));
+    if (resError) return;
     try {
       await apiRequest(`/admin/support/tickets/${resolutionTarget.id}`, {
         method: "PATCH",
@@ -320,6 +339,9 @@ export default function SupportPage() {
   const addComment = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!selected) return;
+    const commentErr = validateTextLength(commentBody, 2, 2000, "Nội dung phản hồi");
+    setFormErrors((prev) => ({ ...prev, comment: commentErr || undefined }));
+    if (commentErr) return;
     try {
       await apiRequest(`/support/tickets/${selected.id}/comments`, {
         method: "POST",
@@ -501,7 +523,7 @@ export default function SupportPage() {
         }}
         title="Gửi yêu cầu hỗ trợ"
       >
-        <form className="space-y-4" onSubmit={(e) => void create(e)}>
+        <form className="space-y-4" noValidate onSubmit={(e) => void create(e)}>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Nhóm vấn đề">
               <select
@@ -535,20 +557,32 @@ export default function SupportPage() {
               placeholder="Ví dụ: class-web-01 hoặc exam-mid-web"
               value={form.contextId}
               onChange={(event) =>
-                setForm({ ...form, contextId: event.target.value })
+                setForm({
+                  ...form,
+                  contextId: event.target.value.replace(/[^A-Za-z0-9._-]/g, "").slice(0, 191),
+                })
               }
             />
           </Field>
-          <Field label="Mô tả chi tiết">
+          <Field error={formErrors.description} label="Mô tả chi tiết">
             <textarea
-              className={inputClass}
+              aria-invalid={Boolean(formErrors.description) || undefined}
+              className={withInputError(inputClass, formErrors.description)}
               minLength={10}
+              maxLength={5000}
               required
               rows={5}
               value={form.description}
-              onChange={(e) =>
-                setForm({ ...form, description: e.target.value })
-              }
+              onChange={(e) => {
+                const cleaned = sanitizeMultilineInput(e.target.value, 5000);
+                setForm({ ...form, description: cleaned });
+                if (formErrors.description) {
+                  setFormErrors((prev) => ({
+                    ...prev,
+                    description: validateTextLength(cleaned, 10, 5000, "Mô tả chi tiết") || undefined,
+                  }));
+                }
+              }}
             />
           </Field>
           <Field label="Bằng chứng (PDF, PNG, JPEG hoặc TXT; tối đa 10 MB)">
@@ -592,35 +626,64 @@ export default function SupportPage() {
         </div>
         {selected?.status !== "CLOSED" ? (
           <form
-            className="mt-4 flex gap-2"
+            className="mt-4 space-y-1.5"
+            noValidate
             onSubmit={(event) => void addComment(event)}
           >
-            <input
-              className={inputClass}
-              minLength={2}
-              required
-              placeholder="Nhập nội dung phản hồi…"
-              value={commentBody}
-              onChange={(event) => setCommentBody(event.target.value)}
-            />
-            <Button aria-label="Gửi trao đổi" type="submit">
-              <Send size={16} />
-            </Button>
+            <div className="flex gap-2">
+              <input
+                aria-invalid={Boolean(formErrors.comment) || undefined}
+                className={withInputError(inputClass, formErrors.comment)}
+                minLength={2}
+                maxLength={2000}
+                required
+                placeholder="Nhập nội dung phản hồi…"
+                value={commentBody}
+                onChange={(event) => {
+                  const cleaned = sanitizeSingleLineInput(event.target.value, 2000);
+                  setCommentBody(cleaned);
+                  if (formErrors.comment) {
+                    setFormErrors((prev) => ({
+                      ...prev,
+                      comment: validateTextLength(cleaned, 2, 2000, "Nội dung phản hồi") || undefined,
+                    }));
+                  }
+                }}
+              />
+              <Button aria-label="Gửi trao đổi" type="submit">
+                <Send size={16} />
+              </Button>
+            </div>
+            <FieldError message={formErrors.comment} />
           </form>
         ) : null}
       </Modal>
       <Modal
         open={Boolean(resolutionTarget)}
-        onClose={() => setResolutionTarget(null)}
+        onClose={() => {
+          setResolutionTarget(null);
+          setFormErrors((prev) => ({ ...prev, resolution: undefined }));
+        }}
         title="Hoàn tất phiếu hỗ trợ"
         description="Kết luận sẽ được gửi tới người báo và chỉ họ mới có thể xác nhận đóng phiếu."
       >
-        <form className="space-y-4" onSubmit={(event) => void resolve(event)}>
-          <Field label="Kết quả xử lý">
+        <form className="space-y-4" noValidate onSubmit={(event) => void resolve(event)}>
+          <Field error={formErrors.resolution} label="Kết quả xử lý">
             <textarea
-              className={inputClass}
+              aria-invalid={Boolean(formErrors.resolution) || undefined}
+              className={withInputError(inputClass, formErrors.resolution)}
               minLength={5}
-              onChange={(event) => setResolution(event.target.value)}
+              maxLength={2000}
+              onChange={(event) => {
+                const cleaned = sanitizeMultilineInput(event.target.value, 2000);
+                setResolution(cleaned);
+                if (formErrors.resolution) {
+                  setFormErrors((prev) => ({
+                    ...prev,
+                    resolution: validateTextLength(cleaned, 5, 2000, "Kết quả xử lý") || undefined,
+                  }));
+                }
+              }}
               required
               rows={5}
               value={resolution}

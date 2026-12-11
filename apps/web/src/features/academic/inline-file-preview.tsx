@@ -40,7 +40,7 @@ export function InlineFilePreview({ path = "", materialId, title }: { path?: str
   if (error) return <p role="alert" className="p-3 text-sm">{error}</p>;
   if (!preview) return <p role="status" className="p-3 text-sm">Đang tải bản xem trước…</p>;
   if (preview.kind === "image") return <img src={preview.url} alt={title} onError={() => setError("Không hiển thị được ảnh.")} className="mx-auto max-h-[52dvh] max-w-full rounded-lg object-contain" />;
-  if (preview.kind === "video") return <video src={preview.url} controls playsInline aria-label={title} className="mx-auto max-h-[65dvh] w-full bg-black" />;
+  if (preview.kind === "video") return <video src={preview.url} controls playsInline aria-label={title} className="mx-auto max-h-[75dvh] w-full bg-black" />;
   if (preview.kind === "audio") return <audio src={preview.url} controls aria-label={title} className="w-full" />;
-  return <iframe title={title} src={preview.url} className="h-[55dvh] w-full rounded-lg border" />;
+  return <iframe title={title} src={preview.url} className="h-[78dvh] min-h-[640px] w-full rounded-lg border" />;
 }

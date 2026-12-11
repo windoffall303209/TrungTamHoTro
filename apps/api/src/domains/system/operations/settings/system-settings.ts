@@ -17,6 +17,10 @@ function serializeSettingPayload(settings: SystemSettings): Record<string, unkno
     learnerEmailNotificationsEnabled: settings.learnerEmailNotificationsEnabled,
     aiTutorMaxPerQuestion: settings.aiTutorMaxPerQuestion,
     aiTutorMaxPerExam: settings.aiTutorMaxPerExam,
+    aiMaterialQaMaxPerMaterial: settings.aiMaterialQaMaxPerMaterial,
+    aiMaterialQaMaxPerDay: settings.aiMaterialQaMaxPerDay,
+    aiLectureQaMaxPerLecture: settings.aiLectureQaMaxPerLecture,
+    aiLectureQaMaxPerDay: settings.aiLectureQaMaxPerDay,
   };
 }
 
@@ -76,6 +80,42 @@ export async function updateSettings(
     throw new BadRequestException(
       "Giới hạn hỏi AI mỗi đề phải từ 1 đến 200 lượt.",
     );
+  if (
+    input.aiMaterialQaMaxPerMaterial !== undefined &&
+    (!Number.isInteger(input.aiMaterialQaMaxPerMaterial) ||
+      input.aiMaterialQaMaxPerMaterial < 1 ||
+      input.aiMaterialQaMaxPerMaterial > 100)
+  )
+    throw new BadRequestException(
+      "Giới hạn hỏi đáp AI mỗi tài liệu phải từ 1 đến 100 lượt.",
+    );
+  if (
+    input.aiMaterialQaMaxPerDay !== undefined &&
+    (!Number.isInteger(input.aiMaterialQaMaxPerDay) ||
+      input.aiMaterialQaMaxPerDay < 1 ||
+      input.aiMaterialQaMaxPerDay > 500)
+  )
+    throw new BadRequestException(
+      "Giới hạn hỏi đáp AI tài liệu mỗi ngày phải từ 1 đến 500 lượt.",
+    );
+  if (
+    input.aiLectureQaMaxPerLecture !== undefined &&
+    (!Number.isInteger(input.aiLectureQaMaxPerLecture) ||
+      input.aiLectureQaMaxPerLecture < 1 ||
+      input.aiLectureQaMaxPerLecture > 100)
+  )
+    throw new BadRequestException(
+      "Giới hạn hỏi đáp AI mỗi bài giảng phải từ 1 đến 100 lượt.",
+    );
+  if (
+    input.aiLectureQaMaxPerDay !== undefined &&
+    (!Number.isInteger(input.aiLectureQaMaxPerDay) ||
+      input.aiLectureQaMaxPerDay < 1 ||
+      input.aiLectureQaMaxPerDay > 500)
+  )
+    throw new BadRequestException(
+      "Giới hạn hỏi đáp AI bài giảng mỗi ngày phải từ 1 đến 500 lượt.",
+    );
   if (input.allowedMimeTypes) assertNoActiveContentMimeTypes(input.allowedMimeTypes);
   if (input.timezone) {
     try {
@@ -107,6 +147,14 @@ export async function updateSettings(
       if (merged.aiTutorMaxPerExam < merged.aiTutorMaxPerQuestion)
         throw new BadRequestException(
           "Giới hạn hỏi AI mỗi đề không được nhỏ hơn giới hạn của một câu hỏi.",
+        );
+      if (merged.aiMaterialQaMaxPerDay < merged.aiMaterialQaMaxPerMaterial)
+        throw new BadRequestException(
+          "Giới hạn hỏi đáp AI tài liệu mỗi ngày không được nhỏ hơn giới hạn của một tài liệu.",
+        );
+      if (merged.aiLectureQaMaxPerDay < merged.aiLectureQaMaxPerLecture)
+        throw new BadRequestException(
+          "Giới hạn hỏi đáp AI bài giảng mỗi ngày không được nhỏ hơn giới hạn của một bài giảng.",
         );
       const next = serializeSettingPayload(merged) as Record<
         string,
@@ -153,6 +201,14 @@ export async function updateSettings(
   if (next.aiTutorMaxPerExam < next.aiTutorMaxPerQuestion)
     throw new BadRequestException(
       "Giới hạn hỏi AI mỗi đề không được nhỏ hơn giới hạn của một câu hỏi.",
+    );
+  if (next.aiMaterialQaMaxPerDay < next.aiMaterialQaMaxPerMaterial)
+    throw new BadRequestException(
+      "Giới hạn hỏi đáp AI tài liệu mỗi ngày không được nhỏ hơn giới hạn của một tài liệu.",
+    );
+  if (next.aiLectureQaMaxPerDay < next.aiLectureQaMaxPerLecture)
+    throw new BadRequestException(
+      "Giới hạn hỏi đáp AI bài giảng mỗi ngày không được nhỏ hơn giới hạn của một bài giảng.",
     );
   serviceContext.settings = next;
   serviceContext.log(

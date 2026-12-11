@@ -157,5 +157,28 @@ describe("i18n catalog", () => {
     );
     expect(translateText("Đề bài", "en-US")).toBe("Prompt");
   });
+
+  it("chuẩn hóa thuật ngữ song ngữ mới và sửa các lỗi dịch máy sai ngữ cảnh giáo dục", () => {
+    expect(translateText("Ghi danh hàng loạt", "en-US")).toBe("Bulk enrollment");
+    expect(translateText("Ghi danh hàng loạt học viên", "en-US")).toBe("Bulk student enrollment");
+    expect(translateText("Trả về hàng đợi", "en-US")).toBe("Return to queue");
+    expect(translateText("Nộp bài", "en-US")).toBe("Submit");
+    expect(translateText("Gia hạn", "en-US")).toBe("Extend deadline");
+    expect(translateText("Có xáo trộn", "en-US")).toBe("Shuffled");
+    expect(translateText("Đang tắt", "en-US")).toBe("Off");
+    expect(translateText("Bản ghi sẵn sàng đến", "en-US")).toBe("Recording available until");
+    expect(translateText("Còn", "en-US")).toBe("Remaining");
+    expect(translateText("Gắn bản ghi", "en-US")).toBe("Attach recording");
+    expect(translateText("Hoạt động", "en-US")).toBe("Active");
+    expect(translateText("Xuất bản", "en-US")).toBe("Publish");
+    expect(translateText("Thao tác", "en-US")).toBe("Actions");
+    expect(translateText("Tin cậy", "en-US")).toBe("Confidence");
+    expect(translateText("· Hoạt động gần nhất:", "en-US")).toBe("· Last active:");
+    expect(translateText("Đăng nhập lúc:", "en-US")).toBe("Signed in:");
+    expect(translateText("Chờ chấm (", "en-US")).toBe("Pending (");
+    expect(translateText("Bài nộp có 6 tệp đính kèm (AI hỗ trợ tối đa 5 tệp).", "en-US")).toBe(
+      "Submission has 6 attachments (AI supports up to 5 files).",
+    );
+  });
 });
 

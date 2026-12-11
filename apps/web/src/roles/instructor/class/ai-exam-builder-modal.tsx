@@ -24,7 +24,13 @@ import type { RoleCode } from "@/lib/app-types";
 import { toLocalDateTimeInput } from "@/lib/date-time";
 import { useApp } from "@/providers/app-provider";
 import { ScoreStepperInput } from "@/shared/ui/score-stepper-input";
-import { RichText } from "@/shared/ui/ui";
+import { FieldError, RichText, withInputError } from "@/shared/ui/ui";
+import {
+  sanitizeIntegerInput,
+  sanitizeSingleLineInput,
+  validateIntegerRange,
+  validateTextLength,
+} from "@wind-of-fall/contracts";
 
 export type AiAssignmentMode = "MULTIPLE_CHOICE" | "ESSAY";
 
@@ -230,6 +236,14 @@ export function AiExamBuilderModal({
   const [showAnswersAfterSubmit, setShowAnswersAfterSubmit] = useState(false);
   const [targetScaleScore, setTargetScaleScore] = useState(10);
   const [essayMaxScore, setEssayMaxScore] = useState(10);
+  const [fieldErrors, setFieldErrors] = useState<{
+    subject?: string;
+    topic?: string;
+    questionCount?: string;
+    title?: string;
+    durationMinutes?: string;
+    maxAttempts?: string;
+  }>({});
 
   const totalObjectiveScore = useMemo(
     () =>
@@ -579,11 +593,20 @@ export function AiExamBuilderModal({
                 <input
                   id="ai-draft-subject"
                   list="ai-subject-suggestions"
+                  maxLength={100}
                   value={subject}
-                  onChange={(event) => setSubject(event.target.value)}
+                  onChange={(event) => {
+                    const cleaned = sanitizeSingleLineInput(event.target.value, 100);
+                    setSubject(cleaned);
+                    setFieldErrors((prev) => ({
+                      ...prev,
+                      subject: validateTextLength(cleaned, 2, 100, "Môn học") || undefined,
+                    }));
+                  }}
                   placeholder="Ví dụ: Toán học, Lập trình Web..."
-                  className={fieldInputClass}
+                  className={withInputError(fieldInputClass, fieldErrors.subject)}
                 />
+                <FieldError message={fieldErrors.subject} />
                 <datalist id="ai-subject-suggestions">
                   {SUBJECT_SUGGESTIONS.map((item) => (
                     <option key={item} value={item} />
@@ -599,13 +622,23 @@ export function AiExamBuilderModal({
                   Chuyên đề / Bài học trọng tâm <span className="text-rose-500">*</span>:
                 </label>
                 <input
+                  aria-invalid={Boolean(fieldErrors.topic) || undefined}
                   id="ai-draft-topic"
                   type="text"
+                  maxLength={300}
                   value={topic}
-                  onChange={(event) => setTopic(event.target.value)}
+                  onChange={(event) => {
+                    const cleaned = sanitizeSingleLineInput(event.target.value, 300);
+                    setTopic(cleaned);
+                    setFieldErrors((prev) => ({
+                      ...prev,
+                      topic: validateTextLength(cleaned, 5, 300, "Chuyên đề") || undefined,
+                    }));
+                  }}
                   placeholder="Ví dụ: Hàm số & Khảo sát đồ thị..."
-                  className={fieldInputClass}
+                  className={withInputError(fieldInputClass, fieldErrors.topic)}
                 />
+                <FieldError message={fieldErrors.topic} />
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
@@ -617,14 +650,24 @@ export function AiExamBuilderModal({
                     Số lượng câu:
                   </label>
                   <input
+                    aria-invalid={Boolean(fieldErrors.questionCount) || undefined}
                     id="ai-draft-count"
-                    type="number"
-                    min={1}
-                    max={30}
-                    value={questionCount}
-                    onChange={(event) => setQuestionCount(Number(event.target.value))}
-                    className={fieldInputClass}
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={2}
+                    value={questionCount || ""}
+                    onChange={(event) => {
+                      const digits = sanitizeIntegerInput(event.target.value, 2);
+                      setQuestionCount(digits ? Number(digits) : 0);
+                      setFieldErrors((prev) => ({
+                        ...prev,
+                        questionCount:
+                          validateIntegerRange(digits, 1, 30, "Số lượng câu") || undefined,
+                      }));
+                    }}
+                    className={withInputError(fieldInputClass, fieldErrors.questionCount)}
                   />
+                  <FieldError message={fieldErrors.questionCount} />
                 </div>
 
                 <div>
@@ -722,18 +765,29 @@ export function AiExamBuilderModal({
                   Tên bài tập <span className="text-rose-500">*</span>
                 </label>
                 <input
+                  aria-invalid={Boolean(fieldErrors.title) || undefined}
                   id="ai-exam-title"
                   type="text"
                   maxLength={255}
                   value={title}
-                  onChange={(event) => setTitle(event.target.value)}
+                  onChange={(event) => {
+                    const cleaned = sanitizeSingleLineInput(event.target.value, 255);
+                    setTitle(cleaned);
+                    if (fieldErrors.title || cleaned.trim().length > 0) {
+                      setFieldErrors((prev) => ({
+                        ...prev,
+                        title: validateTextLength(cleaned, 3, 255, "Tên bài tập") || undefined,
+                      }));
+                    }
+                  }}
                   placeholder={
                     mode === "ESSAY"
                       ? "Ví dụ: Bài tự luận AI chương 1..."
                       : "Ví dụ: Đề trắc nghiệm AI chương 1..."
                   }
-                  className={fieldInputClass}
+                  className={withInputError(fieldInputClass, fieldErrors.title)}
                 />
+                <FieldError message={fieldErrors.title} />
               </div>
 
               <div>
@@ -785,14 +839,24 @@ export function AiExamBuilderModal({
                         Thời lượng (phút)
                       </label>
                       <input
+                        aria-invalid={Boolean(fieldErrors.durationMinutes) || undefined}
                         id="ai-exam-duration"
-                        type="number"
-                        min={1}
-                        max={600}
-                        value={durationMinutes}
-                        onChange={(event) => setDurationMinutes(Number(event.target.value))}
-                        className={fieldInputClass}
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={3}
+                        value={durationMinutes || ""}
+                        onChange={(event) => {
+                          const digits = sanitizeIntegerInput(event.target.value, 3);
+                          setDurationMinutes(digits ? Number(digits) : 0);
+                          setFieldErrors((prev) => ({
+                            ...prev,
+                            durationMinutes:
+                              validateIntegerRange(digits, 1, 600, "Thời lượng (phút)") || undefined,
+                          }));
+                        }}
+                        className={withInputError(fieldInputClass, fieldErrors.durationMinutes)}
                       />
+                      <FieldError message={fieldErrors.durationMinutes} />
                     </div>
                     <div>
                       <label
@@ -802,14 +866,24 @@ export function AiExamBuilderModal({
                         Số lượt làm
                       </label>
                       <input
+                        aria-invalid={Boolean(fieldErrors.maxAttempts) || undefined}
                         id="ai-exam-attempts"
-                        type="number"
-                        min={1}
-                        max={10}
-                        value={maxAttempts}
-                        onChange={(event) => setMaxAttempts(Number(event.target.value))}
-                        className={fieldInputClass}
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={2}
+                        value={maxAttempts || ""}
+                        onChange={(event) => {
+                          const digits = sanitizeIntegerInput(event.target.value, 2);
+                          setMaxAttempts(digits ? Number(digits) : 0);
+                          setFieldErrors((prev) => ({
+                            ...prev,
+                            maxAttempts:
+                              validateIntegerRange(digits, 1, 10, "Số lượt làm") || undefined,
+                          }));
+                        }}
+                        className={withInputError(fieldInputClass, fieldErrors.maxAttempts)}
                       />
+                      <FieldError message={fieldErrors.maxAttempts} />
                     </div>
                   </div>
 

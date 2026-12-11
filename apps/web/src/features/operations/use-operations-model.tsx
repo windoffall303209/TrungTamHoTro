@@ -299,11 +299,11 @@ export function useOperationsModel(view: OperationsView = "monitoring") {
         method: "POST",
         roleCode: session.roleCode,
       });
-      notify("Đã dọn object tồn đọng và đóng lỗi cleanup.");
+      notify("Đã dọn tệp tồn đọng và đóng lỗi dọn dẹp.");
       await load();
     } catch (error) {
       notify(
-        error instanceof Error ? error.message : "Retry cleanup thất bại.",
+        error instanceof Error ? error.message : "Thử lại dọn dẹp thất bại.",
         "error",
       );
     }

@@ -16,7 +16,8 @@ import type {
   GradebookRow,
 } from "@/lib/learning-types";
 import { useApp } from "@/providers/app-provider";
-import { RichText } from "@/shared/ui/ui";
+import { RichText, withInputError } from "@/shared/ui/ui";
+import { sanitizeDecimalInput, validateDecimalRange } from "@wind-of-fall/contracts";
 import { exportGradebookCsv } from "../instructor-class-workspace.helpers";
 
 export interface InstructorGradebookTabProps {
@@ -290,20 +291,38 @@ export const InstructorGradebookTab = memo(function InstructorGradebookTab({
                         <label className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-200">
                           <span>Điểm:</span>
                           <input
-                            type="number"
-                            step="0.25"
-                            min={0}
-                            max={question.maxScore}
+                            type="text"
+                            inputMode="decimal"
                             required
                             aria-label={`Điểm câu ${idx + 1}`}
+                            aria-invalid={
+                              Boolean(
+                                (manualScores[question.questionId] ?? "").length > 0 &&
+                                  validateDecimalRange(
+                                    manualScores[question.questionId] ?? "",
+                                    0,
+                                    question.maxScore,
+                                    `Điểm câu ${idx + 1}`,
+                                  ),
+                              ) || undefined
+                            }
                             value={manualScores[question.questionId] ?? ""}
                             onChange={(event) =>
                               setManualScores((current) => ({
                                 ...current,
-                                [question.questionId]: event.target.value,
+                                [question.questionId]: sanitizeDecimalInput(event.target.value, 2, 7),
                               }))
                             }
-                            className="w-20 rounded-lg border border-blue-300 dark:border-blue-700 bg-white dark:bg-slate-950 px-2 py-1 text-right font-bold"
+                            className={withInputError(
+                              "w-20 rounded-lg border border-blue-300 dark:border-blue-700 bg-white dark:bg-slate-950 px-2 py-1 text-right font-bold",
+                              (manualScores[question.questionId] ?? "").length > 0 &&
+                                validateDecimalRange(
+                                  manualScores[question.questionId] ?? "",
+                                  0,
+                                  question.maxScore,
+                                  `Điểm câu ${idx + 1}`,
+                                ),
+                            )}
                           />
                           <span className="text-slate-400">/ {question.maxScore}</span>
                         </label>

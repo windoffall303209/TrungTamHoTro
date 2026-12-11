@@ -10,6 +10,7 @@ const mockPreviewApiFile = vi.hoisted(() => vi.fn());
 const mockLoadClassMaterials = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/api-client", () => ({
+  publicApiUrl: (path: string) => path,
   apiRequest: mockApiRequest,
   downloadApiFile: mockDownloadApiFile,
   previewApiFile: mockPreviewApiFile,
@@ -172,6 +173,8 @@ function ManagerWorkspaceHarness() {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 beforeEach(() => {
@@ -224,5 +227,42 @@ describe("ManagerClassWorkspace visibility controls", () => {
     fireEvent.click(screen.getByRole("button", { name: "Tài liệu" }));
     expect(screen.getByText("Đáp án đang ẩn.pdf")).toBeInTheDocument();
     expect(mockLoadClassMaterials).toHaveBeenCalledTimes(1);
+  });
+
+  it("mở trang xem tài liệu 3 cột khi bấm Xem trước trên tài liệu công khai và quay lại danh sách", async () => {
+    const openSpy = vi.spyOn(window, "open").mockReturnValue(null);
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:manager-mat-preview");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        blob: async () => new Blob(["%PDF"], { type: "application/pdf" }),
+      }),
+    );
+    mockApiRequest.mockImplementation(async (path: string) => {
+      if (path.includes("/access?action=PREVIEW")) {
+        return { url: "/materials/mat-pub/download?preview=1" };
+      }
+      return { url: "/materials/mat-pub/download" };
+    });
+
+    render(<ManagerWorkspaceHarness />);
+    fireEvent.click(screen.getByRole("button", { name: "Tài liệu" }));
+    expect((await screen.findAllByText("Đề cương công khai.pdf")).length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "Xem trước" }));
+    expect(screen.getByRole("button", { name: "Quay lại tài liệu" })).toBeInTheDocument();
+    expect(screen.getByText("Thư mục tài liệu")).toBeInTheDocument();
+    expect(openSpy).not.toHaveBeenCalled();
+
+    await waitFor(() => {
+      const iframe = document.querySelector('iframe[title="Đề cương công khai.pdf"]');
+      expect(iframe).not.toBeNull();
+      expect(iframe).toHaveAttribute("src", "blob:manager-mat-preview");
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Quay lại tài liệu" }));
+    expect(screen.getByRole("button", { name: "Xem trước" })).toBeInTheDocument();
   });
 });

@@ -22,66 +22,18 @@ import {
 } from "class-validator";
 import { Transform, Type } from "class-transformer";
 import { OmitType } from "@nestjs/swagger";
-import type { AiTutorPresetKey, LearningQuestion } from "./learning.types.js";
+import { FOLDER_NAME_REGEX, TERM_REGEX, VALIDATION_MESSAGES } from "@wind-of-fall/contracts";
+import type { AiTutorPresetKey, LearningQuestion, MaterialAiPresetKey } from "./learning.types.js";
 
 /** Từ khóa tùy chọn để tìm đoạn trong tài liệu đã được kiểm tra quyền. */
 export class ClassFolderDto {
   @IsIn(["lectures", "materials", "assignments"]) kind!: string;
-  @IsString() @MinLength(1) @MaxLength(255) name!: string;
-}
-
-export class MaterialAiContextDto {
-  @IsOptional() @IsString() @MinLength(2) @MaxLength(1000) query?: string;
-}
-
-/** Câu hỏi và ngôn ngữ trả lời; nguồn chỉ được server lấy từ materialId đã kiểm tra quyền. */
-export class MaterialAiQuestionDto {
-  @IsString() @MinLength(2) @MaxLength(2000) question!: string;
-  @IsOptional() @IsIn(["VI", "EN", "BILINGUAL"]) language: "VI" | "EN" | "BILINGUAL" = "VI";
-}
-
-/** Chỉ yêu cầu đọc trạng thái mới được chọn phiên bản nguồn trong lịch sử. */
-export class MaterialAiQuestionStatusDto extends MaterialAiQuestionDto {
-  @IsOptional() @IsInt() @Min(1) @Max(2147483647) version?: number;
-}
-
-/** Lịch sử chọn phiên bản nguồn cụ thể; định danh chủ sở hữu luôn lấy từ phiên đăng nhập. */
-export class MaterialAiHistoryQueryDto {
-  @Transform(({ value }: { value: unknown }) => typeof value === "string" && /^[1-9]\d*$/.test(value) ? Number(value) : value)
-  @IsInt() @Min(1) @Max(2147483647) version!: number;
-  @IsOptional() @IsString() @Matches(/^[a-f0-9]{64}$/) cursor?: string;
-}
-
-/** Bộ ôn tập chỉ nhận phạm vi trang, số thẻ và ngôn ngữ; nguồn và model do máy chủ quản lý. */
-export class MaterialStudyGuideDto {
-  @IsInt() @Min(1) @Max(20) cardCount = 5;
-  @IsIn(["VI", "EN", "BILINGUAL"]) language: "VI" | "EN" | "BILINGUAL" = "VI";
-  @IsOptional() @IsInt() @Min(1) @Max(200) fromPage?: number;
-  @IsOptional() @IsInt() @Min(1) @Max(200) toPage?: number;
-}
-
-/** Cursor chỉ định vị một bản nháp trong lịch sử của chính người gọi. */
-export class StudyDraftListQueryDto {
-  @IsOptional() @IsString() @MinLength(1) @MaxLength(191) cursor?: string;
-}
-
-/** Xác nhận duyệt toàn bộ nội dung và khóa hai revision khi phát hành. */
-export class PublishStudyDraftDto {
-  @IsInt() @Min(0) @Max(2147483646) expectedRevision!: number;
-  @IsInt() @Min(0) @Max(2147483646) expectedPublicationRevision!: number;
-  @IsBoolean() confirmReview!: boolean;
-}
-
-/** Revision trạng thái để thu hồi mà không đè lên lần phát hành mới. */
-export class UnpublishStudyDraftDto {
-  @IsInt() @Min(0) @Max(2147483646) expectedPublicationRevision!: number;
-}
-
-/** Kiểm tra cấu trúc ngoài; nội dung, nguồn và quy tắc liên trường được service xác thực thống nhất. */
-export class EditStudyDraftDto {
-  @IsInt() @Min(0) @Max(2147483646) expectedRevision!: number;
-  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(8) summary!: Array<{ text: string; citationIds: string[] }>;
-  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(20) flashcards!: Array<{ front: string; back: string; citationIds: string[] }>;
+  @Transform(({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value))
+  @IsString()
+  @MinLength(1)
+  @MaxLength(120)
+  @Matches(FOLDER_NAME_REGEX, { message: VALIDATION_MESSAGES.folderNameInvalid })
+  name!: string;
 }
 
 /** Nội dung và đáp án sửa trong một đề nháp cụ thể. */
@@ -113,8 +65,15 @@ function normalizeOptionalLabel(value: unknown): unknown {
 
 /** Dữ liệu tạo khóa học và phiên bản nội dung đầu tiên. */
 export class CreateCourseDto {
-  @IsString() @MinLength(2) @MaxLength(50) code!: string;
+  @Transform(({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value))
+  @IsString()
+  @MinLength(2)
+  @MaxLength(50)
+  @Matches(/^[A-Za-z0-9][A-Za-z0-9._-]{1,49}$/, { message: VALIDATION_MESSAGES.entityCodeInvalid })
+  code!: string;
+  @Transform(({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value))
   @IsString() @MinLength(3) @MaxLength(200) name!: string;
+  @Transform(({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value))
   @IsString() @MinLength(10) description!: string;
   @Transform(({ value }: { value: unknown }) => normalizeOptionalLabel(value))
   @IsOptional() @IsString() @MinLength(1) @MaxLength(100) grade?: string;
@@ -141,9 +100,16 @@ export class ArchiveCourseDto {
 export class CreateClassDto {
   @Transform(({ value }: { value: unknown }) => normalizeOptionalLabel(value))
   @IsOptional() @IsString() @MinLength(1) @MaxLength(191) courseId?: string;
-  @IsString() @MinLength(2) code!: string;
-  @IsString() @MinLength(2) name!: string;
-  @IsString() term!: string;
+  @Transform(({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value))
+  @IsString()
+  @MinLength(2)
+  @MaxLength(50)
+  @Matches(/^[A-Za-z0-9][A-Za-z0-9._-]{1,49}$/, { message: VALIDATION_MESSAGES.entityCodeInvalid })
+  code!: string;
+  @Transform(({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value))
+  @IsString() @MinLength(2) @MaxLength(200) name!: string;
+  @Transform(({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value))
+  @IsString() @Matches(TERM_REGEX, { message: VALIDATION_MESSAGES.termInvalid }) term!: string;
   @Transform(({ value }: { value: unknown }) => normalizeOptionalLabel(value))
   @IsOptional() @IsString() @MinLength(1) @MaxLength(100) grade?: string;
   @Transform(({ value }: { value: unknown }) => normalizeOptionalLabel(value))
@@ -307,10 +273,43 @@ export class CreateExamDto {
   scoreAllocations?: ExamScoreAllocationDto[];
 }
 
+/** Biểu thức kiểm tra khóa câu hỏi mẫu tài liệu gốc hoặc đường dẫn nhánh gợi ý nối tiếp tối đa 20 tầng. */
+export const MATERIAL_AI_PRESET_KEY_PATTERN =
+  /^(?:OVERVIEW_SUMMARY|KEY_CONCEPTS|PRACTICAL_TAKEAWAYS|SELF_CHECK_QUESTIONS)(?:\.F[1-3]){0,19}$/;
+
+/** Yêu cầu hỏi đáp hội thoại AI trên tài liệu học tập (hỗ trợ cả câu hỏi mẫu có cache CSDL và câu hỏi tự nhập). */
+export class AskMaterialAiTutorDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(191)
+  @Matches(MATERIAL_AI_PRESET_KEY_PATTERN, {
+    message: "Câu hỏi gợi ý mẫu tài liệu không hợp lệ.",
+  })
+  presetKey?: MaterialAiPresetKey;
+
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value))
+  @IsString()
+  @MaxLength(1_000)
+  message?: string;
+
+  @IsOptional()
+  @IsIn(["VI", "EN", "BILINGUAL"])
+  language: "VI" | "EN" | "BILINGUAL" = "VI";
+}
+
+/** Biểu thức kiểm tra khóa câu hỏi mẫu gốc hoặc đường dẫn nhánh gợi ý nối tiếp tối đa 20 tầng. */
+export const AI_TUTOR_PRESET_KEY_PATTERN =
+  /^(?:CONCEPT_HINT|FIRST_STEP|KEY_CLUES|APPROACH_STRATEGY)(?:\.F[1-3]){0,19}$/;
+
 /** Yêu cầu hỏi đáp dẫn dắt AI cho một câu hỏi trong lượt làm bài đang mở. */
 export class AskExamTutorDto {
   @IsOptional()
-  @IsIn(["CONCEPT_HINT", "FIRST_STEP", "KEY_CLUES", "APPROACH_STRATEGY"])
+  @IsString()
+  @MaxLength(191)
+  @Matches(AI_TUTOR_PRESET_KEY_PATTERN, {
+    message: "Câu hỏi gợi ý mẫu không hợp lệ.",
+  })
   presetKey?: AiTutorPresetKey;
 
   @IsOptional()
@@ -563,40 +562,6 @@ export class CompleteRecordingDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(3650) retentionDays =
     90;
   @IsOptional() @IsString() @MinLength(5) @MaxLength(500) errorMessage?: string;
-}
-
-/** Bộ ngưỡng lọc dùng khi tổng hợp tiến độ lớp và phát hiện học viên cần hỗ trợ. */
-export class ProgressQueryDto {
-  @IsOptional() @IsDateString() from?: string;
-  @IsOptional() @IsDateString() to?: string;
-  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) scoreBelow = 50;
-  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) completionBelow =
-    60;
-}
-
-export class CreateProgressInterventionDto {
-  @IsString() @IsNotEmpty() learnerId!: string;
-  @IsString() @IsNotEmpty() assigneeId!: string;
-  @IsString() @MinLength(3) @MaxLength(255) title!: string;
-  @IsOptional() @IsString() @MaxLength(2000) notes?: string;
-  @IsDateString() dueAt!: string;
-}
-
-export class UpdateProgressInterventionDto {
-  @IsIn(["IN_PROGRESS", "DONE", "CANCELLED"]) status!:
-    | "IN_PROGRESS"
-    | "DONE"
-    | "CANCELLED";
-  @IsOptional() @IsString() @MinLength(5) @MaxLength(2000) outcome?: string;
-  @IsOptional()
-  @IsString()
-  @MaxLength(1000)
-  cancellationReason?: string;
-}
-
-export class TransferProgressInterventionDto {
-  @IsString() @IsNotEmpty() assigneeId!: string;
-  @IsOptional() @IsString() @MaxLength(1000) reason?: string;
 }
 
 /** Nội dung phiếu hỗ trợ và mức ưu tiên do người dùng gửi. */

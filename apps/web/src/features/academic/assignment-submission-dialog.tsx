@@ -1,4 +1,5 @@
 "use client";
+import { useEffect, useState, type FormEvent } from "react";
 import { SubmissionFile } from "@/features/academic/submission-file";
 import { Button, Field, inputClass, Modal } from "@/shared/ui/ui";
 import {
@@ -57,18 +58,51 @@ export function AssignmentSubmissionDialog({
     removedStoredIds.includes(file.id),
   );
   const canEditSubmission = submitting?.submission?.status !== "GRADED";
+  const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
+
+  useEffect(() => {
+    setConfirmSubmitOpen(false);
+  }, [submitting?.id]);
+
+  /** Kiểm tra dữ liệu hợp lệ rồi mở hộp thoại xác nhận trước khi nộp bài tập. */
+  function handleRequestSubmit(event: FormEvent): void {
+    event.preventDefault();
+    if (!submitting || submissionBusy || !canEditSubmission) return;
+    if (
+      !submissionContent.trim() &&
+      !keptStoredAttachments.length &&
+      !submissionFiles.length
+    ) {
+      setSubmissionError("Cần nhập nội dung hoặc đính kèm ít nhất một tệp.");
+      return;
+    }
+    setSubmissionError("");
+    setConfirmSubmitOpen(true);
+  }
+
+  /** Xác nhận và gửi bài làm sau khi học viên đồng ý nộp bài. */
+  async function handleConfirmSubmit(): Promise<void> {
+    await submitAssignment({ preventDefault: () => undefined } as FormEvent);
+    setConfirmSubmitOpen(false);
+  }
+
+  const totalAttachmentCount = keptStoredAttachments.length + submissionFiles.length;
   return (
+    <>
     <Modal
       open={Boolean(submitting)}
       onClose={() => {
-        if (!submissionBusy) closeSubmissionDialog();
+        if (!submissionBusy) {
+          setConfirmSubmitOpen(false);
+          closeSubmissionDialog();
+        }
       }}
       title={submitting?.title ?? "Nộp bài"}
       description={submitting?.instructions}
     >
       <form
         className="space-y-5"
-        onSubmit={(event) => void submitAssignment(event)}
+        onSubmit={handleRequestSubmit}
       >
         <Field label="Nội dung bài làm (không bắt buộc khi có tệp)">
           <textarea
@@ -214,5 +248,44 @@ export function AssignmentSubmissionDialog({
         </Button>
       </form>
     </Modal>
+    <Modal
+      open={confirmSubmitOpen && Boolean(submitting)}
+      onClose={() => {
+        if (!submissionBusy) setConfirmSubmitOpen(false);
+      }}
+      title="Xác nhận nộp bài"
+      description={submitting?.title}
+    >
+      <div className="space-y-4">
+        <p className="text-sm text-[var(--ink-soft)]">
+          {submitting?.submission
+            ? "Bạn có chắc chắn muốn lưu và nộp lại bài làm này không?"
+            : "Bạn có chắc chắn muốn nộp bài tập này không?"}
+        </p>
+        <p className="text-xs text-[var(--ink-muted)]">
+          Nội dung: {submissionContent.trim() ? `${submissionContent.trim().length} ký tự` : "Không nhập chữ"} · Tệp đính kèm: {totalAttachmentCount} tệp.
+        </p>
+        <div className="flex flex-wrap justify-end gap-2 pt-2">
+          <Button
+            disabled={submissionBusy}
+            onClick={() => setConfirmSubmitOpen(false)}
+            type="button"
+            variant="secondary"
+          >
+            Kiểm tra lại
+          </Button>
+          <Button
+            disabled={submissionBusy}
+            loading={submissionBusy}
+            onClick={() => void handleConfirmSubmit()}
+            type="button"
+          >
+            <Send size={15} />
+            Xác nhận nộp bài
+          </Button>
+        </div>
+      </div>
+    </Modal>
+    </>
   );
 }

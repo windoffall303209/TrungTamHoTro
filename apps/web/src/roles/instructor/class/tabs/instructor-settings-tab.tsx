@@ -7,6 +7,13 @@ import type { RoleCode } from "@/lib/app-types";
 import { formatGradeLabel, type Course, type LearningClass } from "@/lib/learning-types";
 import { useApp } from "@/providers/app-provider";
 import { ClassAvatar } from "@/shared/ui/class-avatar";
+import { FieldError, withInputError } from "@/shared/ui/ui";
+import {
+  sanitizeIntegerInput,
+  sanitizeSingleLineInput,
+  validateIntegerRange,
+  validateTextLength,
+} from "@wind-of-fall/contracts";
 
 const MAX_AVATAR_BYTES = 3 * 1024 * 1024;
 const AVATAR_ACCEPT = "image/png,image/jpeg,image/webp";
@@ -30,7 +37,8 @@ export const InstructorSettingsTab = memo(function InstructorSettingsTab({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [name, setName] = useState(item.name);
-  const [capacity, setCapacity] = useState(item.capacity);
+  const [capacityText, setCapacityText] = useState(String(item.capacity));
+  const [fieldErrors, setFieldErrors] = useState<{ name?: string; capacity?: string }>({});
   const [allowPeerGradeViewing, setAllowPeerGradeViewing] = useState(
     Boolean(item.allowPeerGradeViewing),
   );
@@ -42,7 +50,8 @@ export const InstructorSettingsTab = memo(function InstructorSettingsTab({
 
   useEffect(() => {
     setName(item.name);
-    setCapacity(item.capacity);
+    setCapacityText(String(item.capacity));
+    setFieldErrors({});
     setAllowPeerGradeViewing(Boolean(item.allowPeerGradeViewing));
     setAllowLearnerFeedPosting(item.allowLearnerFeedPosting ?? true);
   }, [
@@ -58,8 +67,12 @@ export const InstructorSettingsTab = memo(function InstructorSettingsTab({
     event.preventDefault();
     if (saving || isClosed) return;
     const trimmedName = name.trim();
-    if (trimmedName.length < 2) {
-      notify("Tên lớp học cần ít nhất 2 ký tự.", "error");
+    const nextErrors = {
+      name: validateTextLength(trimmedName, 2, 200, "Tên lớp học") || undefined,
+      capacity: validateIntegerRange(capacityText, 1, 1000, "Sức chứa tối đa") || undefined,
+    };
+    setFieldErrors(nextErrors);
+    if (nextErrors.name || nextErrors.capacity) {
       return;
     }
     setSaving(true);
@@ -71,7 +84,7 @@ export const InstructorSettingsTab = memo(function InstructorSettingsTab({
           roleCode,
           body: JSON.stringify({
             name: trimmedName,
-            capacity: Number(capacity),
+            capacity: Number(capacityText),
             allowPeerGradeViewing,
             allowLearnerFeedPosting,
           }),
@@ -219,6 +232,7 @@ export const InstructorSettingsTab = memo(function InstructorSettingsTab({
 
       {/* Biểu mẫu cài đặt lớp học */}
       <form
+        noValidate
         onSubmit={(event) => void handleSave(event)}
         className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 shadow-xs space-y-5"
       >
@@ -230,15 +244,27 @@ export const InstructorSettingsTab = memo(function InstructorSettingsTab({
             <label className="space-y-1.5 block">
               <span className="font-bold text-slate-700 dark:text-slate-200">Tên lớp học</span>
               <input
+                aria-invalid={Boolean(fieldErrors.name) || undefined}
                 type="text"
                 required
                 minLength={2}
                 maxLength={200}
                 disabled={isClosed}
                 value={name}
-                onChange={(event) => setName(event.target.value)}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-medium text-slate-900 dark:text-slate-100 disabled:opacity-60"
+                onChange={(event) => {
+                  const cleaned = sanitizeSingleLineInput(event.target.value, 200);
+                  setName(cleaned);
+                  setFieldErrors((prev) => ({
+                    ...prev,
+                    name: validateTextLength(cleaned, 2, 200, "Tên lớp học") || undefined,
+                  }));
+                }}
+                className={withInputError(
+                  "w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-medium text-slate-900 dark:text-slate-100 disabled:opacity-60",
+                  fieldErrors.name,
+                )}
               />
+              <FieldError message={fieldErrors.name} />
             </label>
 
             <label className="space-y-1.5 block">
@@ -246,15 +272,27 @@ export const InstructorSettingsTab = memo(function InstructorSettingsTab({
                 Sức chứa tối đa (học viên)
               </span>
               <input
-                type="number"
+                aria-invalid={Boolean(fieldErrors.capacity) || undefined}
+                type="text"
+                inputMode="numeric"
                 required
-                min={1}
-                max={1000}
+                maxLength={4}
                 disabled={isClosed}
-                value={capacity}
-                onChange={(event) => setCapacity(Number(event.target.value))}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-medium text-slate-900 dark:text-slate-100 disabled:opacity-60"
+                value={capacityText}
+                onChange={(event) => {
+                  const digits = sanitizeIntegerInput(event.target.value, 4);
+                  setCapacityText(digits);
+                  setFieldErrors((prev) => ({
+                    ...prev,
+                    capacity: validateIntegerRange(digits, 1, 1000, "Sức chứa tối đa") || undefined,
+                  }));
+                }}
+                className={withInputError(
+                  "w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-medium text-slate-900 dark:text-slate-100 disabled:opacity-60",
+                  fieldErrors.capacity,
+                )}
               />
+              <FieldError message={fieldErrors.capacity} />
             </label>
           </div>
 

@@ -3,7 +3,7 @@
 import { lazy, Suspense } from "react";
 import type { RichTextProps } from "./rich-text-renderer";
 
-const RICH_SYNTAX_PATTERN = /[*_`~#$\\[\]|<>]|^\s*(?:[-+*]|\d+\.)\s|https?:\/\//m;
+const RICH_SYNTAX_PATTERN = /[*_`~#$\\[\]|<>\t\u0008\u000c]|^\s*(?:[-+*]|\d+\.)\s|https?:\/\//m;
 
 const LazyRichTextRenderer = lazy(() => import("./rich-text-renderer"));
 

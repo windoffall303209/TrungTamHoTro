@@ -20,6 +20,10 @@ export interface Settings {
   learnerEmailNotificationsEnabled: boolean;
   aiTutorMaxPerQuestion: number;
   aiTutorMaxPerExam: number;
+  aiMaterialQaMaxPerMaterial: number;
+  aiMaterialQaMaxPerDay: number;
+  aiLectureQaMaxPerLecture: number;
+  aiLectureQaMaxPerDay: number;
   version: number;
   updatedBy: string;
   updatedAt: string;

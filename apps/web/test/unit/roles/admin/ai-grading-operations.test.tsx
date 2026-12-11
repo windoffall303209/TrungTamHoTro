@@ -1,11 +1,17 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AiGradingOperations } from "../../../../src/roles/admin/ai-grading-operations";
+import OperationsScreen from "../../../../src/features/operations/operations-screen";
 
 const api = vi.fn();
-const session = { roleCode: "SYSTEM_ADMIN", permissions: ["system:configure"], user: { id: "admin" } };
-vi.mock("@/lib/api-client", () => ({ apiRequest: (...args: unknown[]) => api(...args) }));
-vi.mock("@/providers/app-provider", () => ({ useApp: () => ({ session }) }));
+const session = { sessionId: "sess-1", roleCode: "SYSTEM_ADMIN", permissions: ["system:configure"], user: { id: "admin" } };
+vi.mock("@/lib/api-client", () => ({
+  apiRequest: (...args: unknown[]) => api(...args),
+  downloadApiFile: vi.fn(),
+}));
+vi.mock("@/providers/app-provider", () => ({
+  useApp: () => ({ session, notify: vi.fn() }),
+}));
 const row = { id: "claim-1", ownerId: "teacher-1", submissionId: "submission-1", language: "VI", state: "UNCERTAIN", createdAt: "2026-09-08T00:00:00Z", updatedAt: "2026-09-08T01:00:00Z" };
 
 describe("admin AI grading queue", () => {
@@ -51,26 +57,29 @@ describe("admin AI grading queue", () => {
     expect(screen.queryByRole("button", { name: /Tạo|Xóa|Thử lại/ })).not.toBeInTheDocument();
   });
 
-  it("loads study metadata from its own endpoint and resets the prior filter and cursor", async () => {
-    api.mockResolvedValueOnce({ items: [row], nextCursor: "grading-cursor" });
+  it("displays shared preset cache label and disables evidence recovery when ownerId is null", async () => {
+    api.mockResolvedValueOnce({
+      items: [{ id: "c".repeat(64), ownerId: null, state: "UNCERTAIN", version: 1, createdAt: row.createdAt, updatedAt: row.updatedAt }],
+      nextCursor: null,
+    });
     render(<AiGradingOperations />);
-    fireEvent.change(screen.getByRole("combobox", { name: "Trạng thái tác vụ AI" }), { target: { value: "READY" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Loại tác vụ đối soát" }), { target: { value: "document-answers" } });
     fireEvent.click(screen.getByRole("button", { name: "Tải lại danh sách" }));
-    await screen.findByText(row.id);
-    fireEvent.change(screen.getByRole("combobox", { name: "Loại tác vụ đối soát" }), { target: { value: "study" } });
-    expect(screen.queryByText(row.id)).not.toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: "Trạng thái tác vụ AI" })).toHaveValue("");
-    expect(api).toHaveBeenCalledTimes(1);
-    api.mockResolvedValueOnce({ items: [{ id: "study-1", ownerId: "owner-1", materialId: "material-1", sourceVersion: 3, state: "UNCERTAIN", createdAt: row.createdAt, updatedAt: row.updatedAt }], nextCursor: null });
-    fireEvent.click(screen.getByRole("button", { name: "Tải lại danh sách" }));
-    expect(await screen.findByText("material-1")).toHaveAttribute("translate", "no");
-    expect(screen.getByText("Phiên bản nguồn")).toBeInTheDocument();
-    expect(screen.queryByText("Mã bài nộp")).not.toBeInTheDocument();
-    expect(api.mock.calls[1]?.[0]).toBe("/admin/ai-operations/study?limit=20");
-    expect(screen.getByRole("button", { name: "Trang trước" })).toBeDisabled();
+    expect(await screen.findByText("Cache dùng chung")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Mở lại bằng bằng chứng" })).not.toBeInTheDocument();
   });
 
-  it.each(["study", "document-answers", "extractions"])("aborts the old queue when switching to %s and discards its late response", async (domain) => {
+  it("mounts AiGradingOperations inside OperationsScreen under the Đối soát AI tab", () => {
+    api.mockResolvedValue({ items: [], total: 0, page: 1, totalPages: 1 });
+    render(<OperationsScreen />);
+    const aiTab = screen.getByRole("button", { name: /Đối soát AI/ });
+    expect(aiTab).toBeInTheDocument();
+    fireEvent.click(aiTab);
+    expect(screen.getByRole("region", { name: "Đối soát chấm AI" })).toBeVisible();
+    expect(screen.queryByRole("option", { name: /Bộ ôn tập/ })).not.toBeInTheDocument();
+  });
+
+  it.each(["document-answers", "extractions"])("aborts the old queue when switching to %s and discards its late response", async (domain) => {
     let resolve!: (value: unknown) => void;
     api.mockImplementationOnce(() => new Promise((done) => { resolve = done; }));
     render(<AiGradingOperations />);
@@ -80,7 +89,7 @@ describe("admin AI grading queue", () => {
     expect(signal.aborted).toBe(true);
     await act(async () => { resolve({ items: [row], nextCursor: "old-cursor" }); });
     expect(screen.queryByText(row.id)).not.toBeInTheDocument();
-    expect(screen.getByRole("region", { name: domain === "study" ? "Đối soát bộ ôn tập AI" : domain === "extractions" ? "Đối soát trích xuất OCR" : "Đối soát hỏi đáp AI" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: domain === "extractions" ? "Đối soát trích xuất OCR" : "Đối soát hỏi đáp AI" })).toBeInTheDocument();
     expect(api).toHaveBeenCalledTimes(1);
   });
 
@@ -133,7 +142,6 @@ describe("admin AI grading queue", () => {
 
   it.each([
     ["grading", { ...row }, "expectedUpdatedAt", row.updatedAt],
-    ["study", { id: "study-retry", ownerId: "teacher-1", materialId: "material-1", sourceVersion: 2, state: "UNCERTAIN", createdAt: row.createdAt, updatedAt: row.updatedAt }, "expectedUpdatedAt", row.updatedAt],
     ["document-answers", { id: "a".repeat(64), ownerId: "teacher-1", version: 4, state: "UNCERTAIN", createdAt: row.createdAt, updatedAt: row.updatedAt }, "expectedVersion", 4],
     ["extractions", { id: "b".repeat(64), ownerId: "teacher-1", version: 5, state: "GENERATING", createdAt: row.createdAt, updatedAt: row.updatedAt }, "expectedVersion", 5],
   ] as const)("opens %s only with evidence and sends its authoritative CAS token", async (domain, claim, tokenName, tokenValue) => {
@@ -208,7 +216,7 @@ describe("admin AI grading queue", () => {
     expect(api.mock.calls[2]?.[0]).toBe("/admin/ai-operations/exams?limit=20");
     expect(screen.getByRole("button", { name: "Trang trước" })).toBeDisabled();
     fireEvent.change(scope, { target: { value: "unlinked" } });
-    fireEvent.change(screen.getByRole("combobox", { name: "Loại tác vụ đối soát" }), { target: { value: "study" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Loại tác vụ đối soát" }), { target: { value: "document-answers" } });
     expect(screen.queryByRole("combobox", { name: "Phạm vi đối soát sinh đề" })).not.toBeInTheDocument();
     fireEvent.change(screen.getByRole("combobox", { name: "Loại tác vụ đối soát" }), { target: { value: "exams" } });
     expect(screen.getByRole("combobox", { name: "Phạm vi đối soát sinh đề" })).toHaveValue("canonical");

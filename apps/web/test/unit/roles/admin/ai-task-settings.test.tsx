@@ -90,4 +90,38 @@ describe("AI task routing UI", () => {
       ),
     );
   });
+
+  it("cho phép định tuyến độc lập tác vụ Hỏi đáp bài giảng (LECTURE_QA)", async () => {
+    render(
+      <AiTaskSettings
+        providers={providers}
+        catalog={{
+          GEMINI: [{ value: "gemini-2.5-flash", label: "Gemini 2.5 Flash", description: "" }],
+        }}
+      />,
+    );
+    const lectureProvider = await screen.findByLabelText("Nhà cung cấp Hỏi đáp bài giảng");
+    expect(within(lectureProvider).getByRole("option", { name: "Gemini" })).toBeInTheDocument();
+    expect(within(lectureProvider).getByRole("option", { name: "NIM" })).toBeInTheDocument();
+    expect(within(lectureProvider).getByRole("option", { name: "Custom" })).toBeInTheDocument();
+    expect(within(lectureProvider).queryByRole("option", { name: "Disabled" })).not.toBeInTheDocument();
+    fireEvent.change(lectureProvider, { target: { value: "gemini" } });
+    fireEvent.change(screen.getByLabelText("Model Hỏi đáp bài giảng"), {
+      target: { value: "gemini-2.5-flash" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu hỏi đáp bài giảng" }));
+    await waitFor(() =>
+      expect(apiRequest).toHaveBeenCalledWith(
+        "/system/ai-tasks",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({
+            task: "LECTURE_QA",
+            providerId: "gemini",
+            model: "gemini-2.5-flash",
+          }),
+        }),
+      ),
+    );
+  });
 });
