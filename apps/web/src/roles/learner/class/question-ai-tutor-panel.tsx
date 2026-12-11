@@ -202,6 +202,7 @@ export function QuestionAiTutorPanel({
         `/learner/exam-attempts/${encodeURIComponent(attemptId!)}/questions/${encodeURIComponent(questionId)}/ai-tutor`,
         {
           method: "POST",
+          roleCode: "LEARNER",
           body: JSON.stringify({
             ...(options.presetKey ? { presetKey: options.presetKey } : { message: options.message?.trim() }),
             ...(draftAnswer?.trim() ? { draftAnswer: draftAnswer.trim().slice(0, 1000) } : {}),

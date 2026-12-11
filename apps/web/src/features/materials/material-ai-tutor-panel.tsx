@@ -21,6 +21,7 @@ import type {
   MaterialAiTutorAskResult,
   MaterialAiTutorState,
 } from "@/lib/learning-types";
+import { useApp } from "@/providers/app-provider";
 import { useI18n } from "@/providers/i18n-provider";
 import { RichText } from "@/shared/ui/ui";
 
@@ -127,6 +128,7 @@ export function MaterialAiTutorPanel({
   sourceUrl,
   youtubeId,
 }: MaterialAiTutorPanelProps) {
+  const { session } = useApp();
   const { locale } = useI18n();
   const [tutorState, setTutorState] = useState<MaterialAiTutorState | null>(null);
   const [loadingState, setLoadingState] = useState(false);
@@ -171,6 +173,7 @@ export function MaterialAiTutorPanel({
     try {
       const state = await apiRequest<MaterialAiTutorState>(
         `/materials/${encodeURIComponent(materialId)}/ai-tutor`,
+        { roleCode: session.roleCode },
       );
       setTutorState(state);
     } catch (error) {
@@ -180,7 +183,7 @@ export function MaterialAiTutorPanel({
     } finally {
       setLoadingState(false);
     }
-  }, [clientFormatSupported, exceedsSizeLimit, materialId]);
+  }, [clientFormatSupported, exceedsSizeLimit, materialId, session.roleCode]);
 
   // Đặt lại nháp hội thoại và tải lại trạng thái khi người dùng chuyển sang tài liệu khác.
   useEffect(() => {
@@ -249,6 +252,7 @@ export function MaterialAiTutorPanel({
         `/materials/${encodeURIComponent(materialId)}/ai-tutor`,
         {
           method: "POST",
+          roleCode: session.roleCode,
           body: JSON.stringify({
             ...(options.presetKey
               ? { presetKey: options.presetKey }
