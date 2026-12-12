@@ -517,8 +517,8 @@ export default function UsersPage() {
     <div className="w-full space-y-4">
       {/* Thanh công cụ tìm kiếm, lọc và Tạo tài khoản phẳng */}
       <div className="space-y-2.5 pb-3 border-b border-slate-200 dark:border-slate-800">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative min-w-[220px] flex-1">
+        <div className="flex flex-wrap lg:flex-nowrap items-center gap-2.5">
+          <div className="relative min-w-[200px] flex-1">
             <Search
               className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
               size={16}
@@ -548,37 +548,41 @@ export default function UsersPage() {
             )}
           </div>
 
-          <select
-            aria-label="Lọc theo vai trò"
-            className={`${inputClass} w-40 shrink-0 font-medium text-xs sm:text-sm cursor-pointer`}
-            value={roleFilter}
-            onChange={(e) => {
-              setRoleFilter(e.target.value as RoleCode | "");
-              setPage(1);
-            }}
-          >
-            <option value="">Tất cả vai trò</option>
-            {roles.map((r) => (
-              <option key={r.code} value={r.code}>
-                {r.label}
-              </option>
-            ))}
-          </select>
+          <div className="w-40 sm:w-44 shrink-0">
+            <select
+              aria-label="Lọc theo vai trò"
+              className={`${inputClass} font-medium text-xs sm:text-sm cursor-pointer`}
+              value={roleFilter}
+              onChange={(e) => {
+                setRoleFilter(e.target.value as RoleCode | "");
+                setPage(1);
+              }}
+            >
+              <option value="">Tất cả vai trò</option>
+              {roles.map((r) => (
+                <option key={r.code} value={r.code}>
+                  {r.label}
+                </option>
+              ))}
+            </select>
+          </div>
 
-          <select
-            aria-label="Lọc theo trạng thái"
-            className={`${inputClass} w-40 shrink-0 font-medium text-xs sm:text-sm cursor-pointer`}
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value as IdentityUser["status"] | "");
-              setPage(1);
-            }}
-          >
-            <option value="">Tất cả trạng thái</option>
-            <option value="ACTIVE">Đang hoạt động</option>
-            <option value="LOCKED">Đã khóa</option>
-            <option value="PENDING">Chưa xác thực</option>
-          </select>
+          <div className="w-40 sm:w-44 shrink-0">
+            <select
+              aria-label="Lọc theo trạng thái"
+              className={`${inputClass} font-medium text-xs sm:text-sm cursor-pointer`}
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value as IdentityUser["status"] | "");
+                setPage(1);
+              }}
+            >
+              <option value="">Tất cả trạng thái</option>
+              <option value="ACTIVE">Đang hoạt động</option>
+              <option value="LOCKED">Đã khóa</option>
+              <option value="PENDING">Chưa xác thực</option>
+            </select>
+          </div>
 
           {(Boolean(query) || Boolean(roleFilter) || Boolean(statusFilter)) && (
             <button
