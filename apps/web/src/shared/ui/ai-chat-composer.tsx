@@ -80,12 +80,16 @@ export function AiChatComposer({
   const canSend =
     !disabled && (value.trim().length >= 2 || Boolean(attachedImage));
 
-  // Tự động co giãn chiều cao textarea theo nội dung (tối đa ~4 dòng).
+  // Tự động co giãn chiều cao textarea theo nội dung (giữ đúng 1 dòng gọn khi trống, tối đa ~4 dòng khi gõ).
   useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 112)}px`;
+    if (!value) {
+      el.style.height = "";
+      return;
+    }
+    el.style.height = "0px";
+    el.style.height = `${Math.max(28, Math.min(el.scrollHeight, 112))}px`;
   }, [value]);
 
   const reportError = (message: string) => {
@@ -212,7 +216,7 @@ export function AiChatComposer({
             onPaste={handlePaste}
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
-            className="min-w-0 flex-1 resize-none border-0 bg-transparent py-1 text-[13.5px] leading-5 text-slate-900 placeholder:text-slate-400 outline-none focus:ring-0 disabled:opacity-60 dark:text-slate-100 dark:placeholder:text-slate-400"
+            className="min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent py-1 text-[13.5px] leading-5 h-7 text-slate-900 placeholder:text-slate-400 outline-none focus:ring-0 disabled:opacity-60 dark:text-slate-100 dark:placeholder:text-slate-400"
           />
 
           <button

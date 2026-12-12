@@ -549,7 +549,6 @@ export function ManagerClassWorkspace({
   return (
     <div>
       {activeManagerViewerMaterial ? (
-        <div className="w-full px-4 sm:px-6 lg:px-8 py-5">
         <MaterialViewerPage
           material={activeManagerViewerMaterial}
           materials={managerVisibleMaterials}
@@ -596,7 +595,6 @@ export function ManagerClassWorkspace({
             ),
           }}
         />
-        </div>
       ) : (
       <ClassWorkspaceShell
         classNameTitle={currentClass.name}

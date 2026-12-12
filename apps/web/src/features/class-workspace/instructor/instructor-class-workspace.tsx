@@ -2127,7 +2127,6 @@ export function InstructorClassWorkspace({
   return (
     <div>
       {selectedMaterialForPage ? (
-        <div className="w-full px-4 sm:px-6 lg:px-8 py-5">
         <MaterialViewerPage
           material={toInstructorViewerItem(selectedMaterialForPage)}
           materials={materialsList.map(toInstructorViewerItem)}
@@ -2178,7 +2177,6 @@ export function InstructorClassWorkspace({
               : undefined
           }
         />
-        </div>
       ) : (
       <ClassWorkspaceShell
         classNameTitle={item.name || item.code}
