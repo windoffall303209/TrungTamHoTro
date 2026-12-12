@@ -39,7 +39,7 @@ import { useI18n } from "@/providers/i18n-provider";
 import {
   GOOGLE_MEET_URL_ERROR,
   normalizeGoogleMeetUrlInput,
-} from "@/features/class-workspace/shared/live-session-utils";
+} from "@/features/class-workspace/shared/schedule/live-session-utils";
 import { safeExternalUrl } from "@/lib/safe-content";
 
 const WORKSPACE_ROLES = [

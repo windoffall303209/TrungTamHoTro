@@ -6,7 +6,7 @@ import {
   AiOfficialProviderLogo,
   resolveAiModelVisual,
   resolveAiProviderVisual,
-} from "@/features/settings/ai-model-icons";
+} from "./ai-model-icons";
 import type {
   AiProvider,
   AiProviderType,

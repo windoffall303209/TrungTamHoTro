@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import {
   AssignmentBuilderModal,
   distributeEqualQuestionScores,
-} from "../../../../src/features/academic/assignment-builder-modal";
+} from "@/features/academic/assignments/assignment-builder-modal";
 import { stepScoreByQuarter } from "../../../../src/shared/ui/score-stepper-input";
 
 const api = vi.hoisted(() => vi.fn());

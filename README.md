@@ -26,8 +26,8 @@ Các bài kiểm thử nằm trong `apps/api/test/{unit,integration,e2e}`, chia 
 
 ### Frontend
 
-- Bảy màn hình lớn nằm tại `apps/web/src/features/`: `exams`, `academic`, `operations`, `settings`, `teaching`, `messages`, `class-detail`. `page.tsx` chỉ trỏ tới màn hình; `*-screen.tsx` lắp ghép giao diện, `use-*-model.tsx` quản lý trạng thái/tải dữ liệu/hành động, `*-dialog.tsx` xử lý giao diện hộp thoại theo nghiệp vụ và `*.shared.tsx` chứa phần dùng chung trong tính năng.
-- Component riêng của tính năng không đưa vào thư viện UI chung. `apps/web/src/components/` tiếp tục chứa các thành phần dùng lại ở nhiều nơi.
+- Để tìm màn hình lớp học, bắt đầu tại `apps/web/src/features/class-workspace/shared/class-detail-screen.tsx`, sau đó xem workspace của `instructor`, `learner` hoặc `manager`. Trong `instructor`, mỗi nhóm nhiều tệp đặt tab, hộp thoại và màn hình chi tiết cạnh nhau theo nghiệp vụ.
+- Phần làm bài dùng chung cho học viên và giảng viên xem thử nằm ở `class-workspace/shared/exam`. Lịch lớp nằm ở `class-workspace/shared/schedule`. Khung lớp và hook lưu tab nằm ở `class-workspace/shared/class-workspace-shell.tsx`.
 - Chú thích tiếng Việt giải thích trách nhiệm của hàm và các ràng buộc quan trọng, không diễn giải từng dòng. `pnpm comments:check` kiểm tra hàm có tên, phương thức có thân và callback có tên qua `useCallback` trong mã nguồn, script và kiểm thử. Đây là kiểm tra sự hiện diện, không thay thế việc đọc và đánh giá chất lượng chú thích; callback nội tuyến đơn giản, getter/setter chuyển tiếp và mã sinh tự động không thuộc phép đếm.
 - `docs/` là tài liệu hỏi đáp riêng tại máy, giữ nguyên nội dung và quy tắc bỏ qua hiện tại; không dùng thư mục này làm nơi chứa mã thực thi hoặc tài liệu bắt buộc cho build. `.gitignore` không tự bỏ theo dõi file đã được Git quản lý từ trước.
 
@@ -166,13 +166,24 @@ TestDoAn/
 │   │   │   └── main.ts
 │   │   └── test/                # unit, integration, e2e và fixtures
 │   └── web/
-│       ├── src/app/            # Route adapter Next.js, giữ nguyên public URL
-│       ├── src/features/       # Capability dùng chung nhiều role
-│       ├── src/roles/          # Composition theo admin, manager, instructor, learner
-│       ├── src/shared/         # UI, auth và layout dùng chung
-│       ├── src/components/     # Thành phần cũ đang chờ phân loại, không thêm mới
-│       ├── src/i18n/            # Runtime và catalog Việt–Anh
-│       └── e2e/                # Playwright E2E
+│       ├── src/app/                    # Các tuyến trang Next.js
+│       ├── src/features/
+│       │   ├── academic/               # assignments, documents, questions và bảng điểm
+│       │   ├── class-workspace/
+│       │   │   ├── instructor/         # assignments, exams, lectures, materials, questions
+│       │   │   ├── learner/            # Không gian học viên
+│       │   │   ├── manager/            # Không gian quản lý
+│       │   │   └── shared/             # Khung lớp, lịch học và màn hình làm bài
+│       │   ├── account/                # Hồ sơ và bảo mật
+│       │   ├── class-feed/             # Bảng tin lớp
+│       │   ├── materials/              # Trình xem học liệu
+│       │   ├── messages/               # Tin nhắn
+│       │   └── settings/               # Cài đặt chung và nhóm ai/
+│       ├── src/shared/                 # UI, xác thực và bố cục dùng chung toàn web
+│       ├── src/lib/                    # API client, kiểu dữ liệu và tiện ích
+│       ├── src/providers/              # Trạng thái ứng dụng và ngôn ngữ
+│       ├── src/i18n/                   # Nội dung Việt–Anh
+│       └── test/                       # unit và e2e
 ├── packages/contracts/         # Hợp đồng dùng chung
 ├── docs/                       # Tài liệu kỹ thuật chuyên đề
 ├── scripts/                    # Load test và công cụ workspace
@@ -183,11 +194,10 @@ TestDoAn/
 
 ### Quy tắc phụ thuộc sau refactor
 
-- `src/app` của web chỉ làm route adapter; màn hình và trạng thái nằm trong `src/features` hoặc `src/roles`.
-- `src/shared` không import ngược từ `src/roles`; feature dùng chung không phụ thuộc vào một role cụ thể.
+- Đặt mã riêng của từng vai trò trong thư mục tương ứng ở `features/class-workspace`. Dùng `class-workspace/shared` cho phần dùng chung giữa các vai trò trong lớp.
+- Giữ thành phần dùng chung toàn ứng dụng ở `src/shared`. Đặt thành phần chỉ dùng trong một tính năng cạnh màn hình sử dụng nó.
 - API kiểm tra quyền tại guard và service của từng nghiệp vụ trong `src/modules/`.
 - `prisma/`, migration, generated client, `.env` và API route contract không thuộc phạm vi đổi cấu trúc.
-- `src/components` chỉ nhận code mới khi thành phần thực sự được dùng bởi nhiều capability; code nghiệp vụ mới phải đặt trong feature/role owner.
 
 Dự án chạy trực tiếp trên máy, không yêu cầu Docker.
 

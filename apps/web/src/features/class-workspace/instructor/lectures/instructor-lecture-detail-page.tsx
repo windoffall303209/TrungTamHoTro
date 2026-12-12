@@ -1,6 +1,6 @@
 "use client";
 
-import { InlineFilePreview } from "@/features/academic/inline-file-preview";
+import { InlineFilePreview } from "@/features/academic/documents/inline-file-preview";
 import { LectureSidebarNavigation } from "@/features/class-workspace/shared/lecture-sidebar-navigation";
 import { LectureRightSidebar } from "@/features/materials/lecture-right-sidebar";
 import { isMaterialAiQaSupported } from "@/features/materials/material-ai-tutor-panel";
@@ -25,8 +25,8 @@ import {
   getLectureEmbedUrl,
   type AttachableClassWork,
   type LectureItem,
-} from "./instructor-class-workspace.helpers";
-import type { InstructorSubTab } from "./instructor-class-workspace";
+} from "@/features/class-workspace/instructor/instructor-class-workspace.helpers";
+import type { InstructorSubTab } from "@/features/class-workspace/instructor/instructor-class-workspace";
 
 export interface InstructorLectureDetailPageProps {
   item: LearningClass;

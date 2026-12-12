@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { InlineFilePreview } from "./inline-file-preview";
+import { InlineFilePreview } from "@/features/academic/documents/inline-file-preview";
 import { Download, Eye } from "lucide-react";
 import { downloadApiFile } from "@/lib/api-client";
 import type { AssignmentSubmission } from "@/lib/learning-types";

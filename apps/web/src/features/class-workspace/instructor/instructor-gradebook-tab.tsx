@@ -7,7 +7,7 @@ import {
   ClassGradebookTable,
   type GradebookCellSelection,
 } from "@/features/academic/class-gradebook-table";
-import { QuestionImage } from "@/features/academic/question-image";
+import { QuestionImage } from "@/features/academic/questions/question-image";
 import { apiRequest } from "@/lib/api-client";
 import type { RoleCode } from "@/lib/app-types";
 import type {
@@ -18,7 +18,7 @@ import type {
 import { useApp } from "@/providers/app-provider";
 import { RichText, withInputError } from "@/shared/ui/ui";
 import { sanitizeDecimalInput, validateDecimalRange } from "@wind-of-fall/contracts";
-import { exportGradebookCsv } from "../instructor-class-workspace.helpers";
+import { exportGradebookCsv } from "./instructor-class-workspace.helpers";
 
 export interface InstructorGradebookTabProps {
   classId?: string;

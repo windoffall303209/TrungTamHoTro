@@ -7,7 +7,7 @@ import {
   getLectureYoutubeId,
   type AttachableClassWork,
   type LectureItem,
-} from "../instructor-class-workspace.helpers";
+} from "@/features/class-workspace/instructor/instructor-class-workspace.helpers";
 
 interface LectureAttachedWorksPickerProps {
   attachableWorks: AttachableClassWork[];

@@ -1,7 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import type { AiProviderType } from "./settings.shared";
+import type { AiProviderType } from "@/features/settings/settings.shared";
 
 export type AiModelGlyphKind =
   | "gemini-flash"

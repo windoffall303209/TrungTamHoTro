@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { ClassMaterialRow } from "@/features/class-workspace/shared/class-material-row";
 import { ResourceSourceIcon, resolveShortMaterialFormat } from "@/shared/ui/resource-source-icon";
-import { filterClassResources, type MaterialDisplayItem } from "../instructor-class-workspace.helpers";
+import { filterClassResources, type MaterialDisplayItem } from "@/features/class-workspace/instructor/instructor-class-workspace.helpers";
 
 export interface InstructorMaterialsTabProps {
   materials: MaterialDisplayItem[];

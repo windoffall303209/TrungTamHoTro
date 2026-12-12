@@ -20,8 +20,8 @@ import {
   Search,
   Trash2,
 } from "lucide-react";
-import { ClassWorkDetailView } from "../class-work-detail-view";
-import type { ClassQuestion } from "../instructor-class-workspace.helpers";
+import { ClassWorkDetailView } from "./class-work-detail-view";
+import type { ClassQuestion } from "@/features/class-workspace/instructor/instructor-class-workspace.helpers";
 
 export type AssignmentPreviewItem = Assignment & {
   folder?: string;

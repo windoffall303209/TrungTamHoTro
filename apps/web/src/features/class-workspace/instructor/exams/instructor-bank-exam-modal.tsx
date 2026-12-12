@@ -25,7 +25,7 @@ import type { Dispatch, RefObject, SetStateAction } from "react";
 import {
   BANK_DIFFICULTY_LEVELS,
   type ClassQuestion,
-} from "../instructor-class-workspace.helpers";
+} from "@/features/class-workspace/instructor/instructor-class-workspace.helpers";
 
 export interface ManualExamFromBankModalProps {
   open: boolean;

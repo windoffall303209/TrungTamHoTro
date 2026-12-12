@@ -21,7 +21,7 @@ import {
   distributeEqualQuestionScores,
   type AssignmentBuilderModalProps,
   type ParsedQuestionItem,
-} from "@/features/academic/assignment-builder-modal";
+} from "@/features/academic/assignments/assignment-builder-modal";
 import { apiRequest } from "@/lib/api-client";
 import type { RoleCode } from "@/lib/app-types";
 import { toLocalDateTimeInput } from "@/lib/date-time";

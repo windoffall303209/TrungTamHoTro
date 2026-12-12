@@ -20,9 +20,9 @@ import {
   Send,
   Sparkles,
 } from "lucide-react";
-import { AssignmentAiGrading } from "@/features/academic/assignment-ai-grading";
-import { parseEssayQuestions } from "@/features/academic/assignment-question-parser";
-import { DocumentRichViewer } from "@/features/academic/document-rich-viewer";
+import { AssignmentAiGrading } from "@/features/academic/assignments/assignment-ai-grading";
+import { parseEssayQuestions } from "@/features/academic/assignments/assignment-question-parser";
+import { DocumentRichViewer } from "@/features/academic/documents/document-rich-viewer";
 import { apiRequest } from "@/lib/api-client";
 import type {
   Assignment,

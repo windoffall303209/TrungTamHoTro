@@ -5,12 +5,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ClassFeedView } from "@/features/class-feed/class-feed-view";
 import { useI18n } from "@/providers/i18n-provider";
-import { ClassSchedulePanel } from "@/features/class-workspace/shared/class-schedule-panel";
+import { ClassSchedulePanel } from "@/features/class-workspace/shared/schedule/class-schedule-panel";
 import {
   MaterialViewerPage,
   type MaterialViewerItem,
 } from "@/features/materials/material-viewer-page";
-import { ExamTakingModal, type ExamTakingData } from "@/features/class-workspace/learner/exam-taking-modal";
+import { ExamTakingModal, type ExamTakingData } from "@/features/class-workspace/shared/exam/exam-taking-modal";
 import {
   Award,
   CalendarDays,
@@ -35,8 +35,8 @@ import type {
   Material,
   Question,
 } from "@/lib/learning-types";
-import { AiExamBuilderModal, type AiAssignmentMode } from "./ai-exam-builder-modal";
-import { SmartExamScanModal, type SmartScanTargetMode } from "./smart-exam-scan-modal";
+import { AiExamBuilderModal, type AiAssignmentMode } from "@/features/class-workspace/instructor/exams/ai-exam-builder-modal";
+import { SmartExamScanModal, type SmartScanTargetMode } from "@/features/class-workspace/instructor/exams/smart-exam-scan-modal";
 import { useClassExamPage } from "@/lib/class-exams";
 import { apiRequest, downloadApiFile } from "@/lib/api-client";
 import { copyTextToClipboard } from "@/lib/clipboard";
@@ -48,7 +48,7 @@ import {
   AssignmentBuilderModal,
   distributeEqualQuestionScores,
   type AssignmentBuilderModalProps,
-} from "@/features/academic/assignment-builder-modal";
+} from "@/features/academic/assignments/assignment-builder-modal";
 import {
   BANK_DIFFICULTY_LEVELS,
   buildLectureAttachmentTags,
@@ -66,40 +66,40 @@ import {
   type LectureItem,
   type MaterialDisplayItem,
 } from "./instructor-class-workspace.helpers";
-import { InstructorGradebookTab } from "./tabs/instructor-gradebook-tab";
+import { InstructorGradebookTab } from "./instructor-gradebook-tab";
 import { normalizeGradebookResponse } from "@/features/academic/class-gradebook-table";
-import { InstructorLecturesTab } from "./tabs/instructor-lectures-tab";
-import { InstructorMaterialsTab } from "./tabs/instructor-materials-tab";
-import { InstructorMembersTab } from "./tabs/instructor-members-tab";
-import { InstructorQuestionsTab } from "./tabs/instructor-questions-tab";
-import { InstructorSettingsTab } from "./tabs/instructor-settings-tab";
+import { InstructorLecturesTab } from "@/features/class-workspace/instructor/lectures/instructor-lectures-tab";
+import { InstructorMaterialsTab } from "@/features/class-workspace/instructor/materials/instructor-materials-tab";
+import { InstructorMembersTab } from "./instructor-members-tab";
+import { InstructorQuestionsTab } from "@/features/class-workspace/instructor/questions/instructor-questions-tab";
+import { InstructorSettingsTab } from "./instructor-settings-tab";
 import {
   InstructorAssignmentsTab,
   type AssignmentPreviewItem,
-} from "./tabs/instructor-assignments-tab";
-import { InstructorLectureDetailPage } from "./instructor-lecture-detail-page";
-import { AddLectureModal, EditLectureModal } from "./modals/instructor-lecture-modals";
+} from "@/features/class-workspace/instructor/assignments/instructor-assignments-tab";
+import { InstructorLectureDetailPage } from "@/features/class-workspace/instructor/lectures/instructor-lecture-detail-page";
+import { AddLectureModal, EditLectureModal } from "@/features/class-workspace/instructor/lectures/instructor-lecture-modals";
 import {
   AddMaterialModal,
   AssignmentStatsModal,
   EditMaterialModal,
-} from "./modals/instructor-resource-modals";
+} from "@/features/class-workspace/instructor/materials/instructor-resource-modals";
 import {
   CreationHubModal,
   EditBankQuestionModal,
   ManualQuestionAuthoringModal,
   type EditingBankQuestionData,
-} from "./modals/instructor-question-modals";
-import { ManualExamFromBankModal } from "./modals/instructor-bank-exam-modal";
-import { ClassAssignmentEditModal } from "./modals/class-assignment-edit-modal";
-import { ClassAssignmentTrialModal } from "./modals/class-assignment-trial-modal";
-import { ClassExamEditModal } from "./modals/class-exam-edit-modal";
+} from "@/features/class-workspace/instructor/questions/instructor-question-modals";
+import { ManualExamFromBankModal } from "@/features/class-workspace/instructor/exams/instructor-bank-exam-modal";
+import { ClassAssignmentEditModal } from "@/features/class-workspace/instructor/assignments/class-assignment-edit-modal";
+import { ClassAssignmentTrialModal } from "@/features/class-workspace/instructor/assignments/class-assignment-trial-modal";
+import { ClassExamEditModal } from "@/features/class-workspace/instructor/assignments/class-exam-edit-modal";
 import {
   ClassAssignmentPreviewModal,
   ClassExamPreviewModal,
-} from "./modals/class-work-preview-modals";
+} from "@/features/class-workspace/instructor/assignments/class-work-preview-modals";
 import { detachOpener } from "@/lib/safe-content";
-import { ClassWorkspaceShell } from "@/shared/layout/class-workspace-shell";
+import { ClassWorkspaceShell, useClassWorkspaceTab } from "@/features/class-workspace/shared/class-workspace-shell";
 
 export interface InstructorClassWorkspaceProps {
   item: LearningClass;
@@ -130,7 +130,7 @@ const invalidLectureLinkMessage = "Chỉ chấp nhận liên kết từ YouTube,
 
 type AssignmentPreview = AssignmentPreviewItem;
 
-/** Đảm nhiệm InstructorClassWorkspace trong phạm vi module hiện tại. */
+/** Điều phối các tab, dữ liệu và thao tác quản lý lớp của giảng viên. */
 export function InstructorClassWorkspace({
   item,
   course,
@@ -146,46 +146,17 @@ export function InstructorClassWorkspace({
     item.status !== "CLOSED" &&
     item.instructorIds.includes(session.user.id);
 
-  // Tab điều hướng dọc của giáo viên: mặc định là bảng tin ("feed"), lưu bền vững qua URL và sessionStorage
-  const [activeTab, setActiveTab] = useState<InstructorSubTab>(() => {
-    if (typeof window !== "undefined") {
-      const tabParam = new URLSearchParams(window.location.search).get("tab") as InstructorSubTab | null;
-      const validTabs: InstructorSubTab[] = [
-        "feed",
-        "schedule",
-        "members",
-        "assignments",
-        "gradebook",
-        "lectures",
-        "materials",
-        "questions",
-        "settings",
-      ];
-      if (tabParam && validTabs.includes(tabParam)) return tabParam;
-
-      const stored = sessionStorage.getItem(`class_tab_instructor_${item.id}`) as InstructorSubTab | null;
-      if (stored && validTabs.includes(stored)) return stored;
-    }
-    return "feed";
-  });
-
-  /** Chuyển tab và đồng bộ vào URL query params cùng sessionStorage để khi F5 không bị mất trang */
-  const handleSelectTab = useCallback(
-    (tab: InstructorSubTab) => {
-      setActiveTab(tab);
-      if (typeof window !== "undefined") {
-        try {
-          sessionStorage.setItem(`class_tab_instructor_${item.id}`, tab);
-          const url = new URL(window.location.href);
-          url.searchParams.set("tab", tab);
-          window.history.replaceState({}, "", url.toString());
-        } catch (e) {
-          console.error("Lỗi cập nhật query param tab:", e);
-        }
-      }
-    },
-    [item.id],
-  );
+  const { activeTab, handleSelectTab } = useClassWorkspaceTab<InstructorSubTab>("instructor", item.id, [
+    "feed",
+    "schedule",
+    "members",
+    "assignments",
+    "gradebook",
+    "lectures",
+    "materials",
+    "questions",
+    "settings",
+  ]);
 
   // Dữ liệu lớp học
   const [learners, setLearners] = useState<DirectoryUser[]>([]);

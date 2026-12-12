@@ -468,7 +468,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!notificationOpen) return;
-    /** Đảm nhiệm closeOnOutsidePointer trong phạm vi module hiện tại. */
+    /** Đóng danh sách thông báo khi nhấn ra ngoài. */
     const closeOnOutsidePointer = (event: PointerEvent) => {
       if (!notificationRef.current?.contains(event.target as Node)) {
         setNotificationOpen(false);
@@ -480,7 +480,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
     };
   }, [notificationOpen]);
 
-  /** Đảm nhiệm markRead trong phạm vi module hiện tại. */
+  /** Đánh dấu một thông báo chưa đọc và cập nhật danh sách. */
   async function markRead(item: LearningNotification): Promise<void> {
     if (item.readAt) return;
     try {
@@ -503,7 +503,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
     }
   }
 
-  /** Đảm nhiệm markAllRead trong phạm vi module hiện tại. */
+  /** Đánh dấu các thông báo chưa đọc bằng một yêu cầu gộp. */
   async function markAllRead(): Promise<void> {
     const unread = notifications.filter((item) => !item.readAt);
     if (!unread.length) return;
@@ -532,7 +532,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
     return resolveNotificationHref(item, session.roleCode);
   }
 
-  /** Đảm nhiệm signOut trong phạm vi module hiện tại. */
+  /** Đăng xuất rồi chuyển về màn hình đăng nhập. */
   async function signOut(): Promise<void> {
     await logout();
     router.replace("/login");

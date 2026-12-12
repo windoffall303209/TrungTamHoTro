@@ -769,7 +769,6 @@ describe("AiMaterialTutorService - Hỏi đáp tài liệu đa lượt trên b�
     } as unknown as MaterialService;
 
     const resolveTaskMock = vi.fn().mockResolvedValue({ providerId: "prov-doc", model: "doc-model" });
-    const resolveLectureQaTaskMock = vi.fn().mockResolvedValue({ providerId: "prov-lec", model: "lec-model" });
     const answerMaterialConversationMock = vi.fn().mockResolvedValue({
       answer: "Câu trả lời bám sát nội dung.",
       insufficientContext: false,
@@ -779,7 +778,6 @@ describe("AiMaterialTutorService - Hỏi đáp tài liệu đa lượt trên b�
     });
     const ai = {
       resolveTask: resolveTaskMock,
-      resolveLectureQaTask: resolveLectureQaTaskMock,
       answerMaterialConversation: answerMaterialConversationMock,
     } as unknown as AiProviderService;
 
@@ -809,11 +807,11 @@ describe("AiMaterialTutorService - Hỏi đáp tài liệu đa lượt trên b�
       }),
     ).rejects.toThrow(ForbiddenException);
 
-    // 2. Bài giảng: gọi resolveLectureQaTask + task "LECTURE_QA", tách biệt quota ngày với tài liệu (2 lượt/ngày).
+    // 2. Bài giảng: gọi resolveTask("LECTURE_QA"), tách biệt quota ngày với tài liệu (2 lượt/ngày).
     await service.askMaterialTutor(lectureA.id, "learner-quota", "LEARNER", {
       message: "Tóm tắt bài giảng A.",
     });
-    expect(resolveLectureQaTaskMock).toHaveBeenCalled();
+    expect(resolveTaskMock).toHaveBeenCalledWith("LECTURE_QA");
     expect(answerMaterialConversationMock).toHaveBeenLastCalledWith(
       expect.objectContaining({ task: "LECTURE_QA" }),
     );
@@ -864,7 +862,6 @@ describe("AiMaterialTutorService - Hỏi đáp tài liệu đa lượt trên b�
     });
     const ai = {
       resolveTask: vi.fn().mockResolvedValue({ providerId: "p1", model: "m1" }),
-      resolveLectureQaTask: vi.fn().mockResolvedValue({ providerId: "p1", model: "m1" }),
       answerMaterialConversation,
     } as unknown as AiProviderService;
 

@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Assignment, AssignmentSubmission, DirectoryUser, LearningClass } from "@/lib/learning-types";
-import { AssignmentSubmissionReviewScreen } from "@/features/class-workspace/instructor/assignment-submission-review-screen";
-import { ClassWorkDetailView } from "@/features/class-workspace/instructor/class-work-detail-view";
-import { InstructorQuestionsTab } from "@/features/class-workspace/instructor/tabs/instructor-questions-tab";
+import { AssignmentSubmissionReviewScreen } from "@/features/class-workspace/instructor/assignments/assignment-submission-review-screen";
+import { ClassWorkDetailView } from "@/features/class-workspace/instructor/assignments/class-work-detail-view";
+import { InstructorQuestionsTab } from "@/features/class-workspace/instructor/questions/instructor-questions-tab";
 
 const mocks = vi.hoisted(() => ({
   apiRequest: vi.fn(),
@@ -35,10 +35,10 @@ vi.mock("@/providers/app-provider", () => ({
 vi.mock("@/providers/i18n-provider", () => ({
   useI18n: () => ({ locale: "vi-VN", t: (value: string) => value }),
 }));
-vi.mock("@/features/academic/assignment-ai-grading", () => ({
+vi.mock("@/features/academic/assignments/assignment-ai-grading", () => ({
   AssignmentAiGrading: () => <div data-testid="mock-ai-grading" />,
 }));
-vi.mock("@/features/academic/document-rich-viewer", () => ({
+vi.mock("@/features/academic/documents/document-rich-viewer", () => ({
   DocumentRichViewer: function MockDocumentRichViewer() {
     mocks.documentViewerRenders += 1;
     return <div data-testid="mock-document-viewer">Document Viewer</div>;

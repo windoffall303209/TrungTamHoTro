@@ -1270,11 +1270,7 @@ export class AiMaterialTutorService {
     const targetTask: "DOCUMENT_QA" | "LECTURE_QA" = isLectureMaterialRecord(material)
       ? "LECTURE_QA"
       : "DOCUMENT_QA";
-    if (targetTask === "LECTURE_QA" && typeof this.ai.resolveLectureQaTask === "function") {
-      await this.ai.resolveLectureQaTask();
-    } else {
-      await this.ai.resolveTask("DOCUMENT_QA");
-    }
+    await this.ai.resolveTask(targetTask);
     const canDirectFileQa = typeof this.ai.answerDirectDocumentFile === "function";
     const youtubeUrl = extractCanonicalYoutubeWatchUrl(material);
     if (youtubeUrl) {

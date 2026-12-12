@@ -1,6 +1,6 @@
 "use client";
 
-import { QuestionImage } from "@/features/academic/question-image";
+import { QuestionImage } from "./question-image";
 import { RichText } from "@/shared/ui/ui";
 
 export interface QuestionRenderPreviewProps {

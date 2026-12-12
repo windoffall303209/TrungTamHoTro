@@ -834,7 +834,7 @@ describe("AI provider configuration and image scanning", () => {
       { providerId: gemini.id, model: "gemini-2.5-flash" },
       "usr-admin",
     );
-    await expect(service.resolveLectureQaTask()).resolves.toEqual({
+    await expect(service.resolveTask("LECTURE_QA")).resolves.toEqual({
       providerId: gemini.id,
       model: "gemini-2.5-flash",
     });
@@ -844,7 +844,7 @@ describe("AI provider configuration and image scanning", () => {
       { providerId: gemini.id, model: "gemini-2.5-pro" },
       "usr-admin",
     );
-    await expect(service.resolveLectureQaTask()).resolves.toEqual({
+    await expect(service.resolveTask("LECTURE_QA")).resolves.toEqual({
       providerId: gemini.id,
       model: "gemini-2.5-pro",
     });

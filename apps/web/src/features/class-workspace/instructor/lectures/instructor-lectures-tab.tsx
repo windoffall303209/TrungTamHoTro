@@ -18,7 +18,7 @@ import {
   detectResourceIconKind,
   getResourceKindLabel,
 } from "@/shared/ui/resource-source-icon";
-import { filterClassResources, type LectureItem } from "../instructor-class-workspace.helpers";
+import { filterClassResources, type LectureItem } from "@/features/class-workspace/instructor/instructor-class-workspace.helpers";
 
 export interface InstructorLecturesTabProps {
   lectures: LectureItem[];

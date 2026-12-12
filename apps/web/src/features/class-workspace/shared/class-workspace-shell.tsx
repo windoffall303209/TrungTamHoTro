@@ -1,8 +1,45 @@
 "use client";
 
+import { useCallback, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import { ArrowLeft, Share2 } from "lucide-react";
 import { ClassAvatar } from "@/shared/ui/class-avatar";
+
+/** Khôi phục tab từ URL rồi đến phiên của từng lớp và vai trò, mặc định mở bảng tin. */
+export function useClassWorkspaceTab<T extends string>(
+  role: "instructor" | "learner",
+  classId: string,
+  validTabs: readonly [T, ...T[]],
+) {
+  const storageKey = `class_tab_${role}_${classId}`;
+  const [activeTab, setActiveTab] = useState<T>(() => {
+    const [fallback] = validTabs;
+    if (typeof window === "undefined") return fallback;
+
+    const requested = new URLSearchParams(window.location.search).get("tab");
+    const fromUrl = validTabs.find((tab) => tab === requested);
+    if (fromUrl) return fromUrl;
+
+    const stored = sessionStorage.getItem(storageKey);
+    return validTabs.find((tab) => tab === stored) ?? fallback;
+  });
+
+  /** Ghi tab đang chọn vào phiên và URL mà không thêm mục mới vào lịch sử duyệt. */
+  const handleSelectTab = useCallback((tab: T) => {
+    setActiveTab(tab);
+    if (typeof window === "undefined") return;
+    try {
+      sessionStorage.setItem(storageKey, tab);
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", tab);
+      window.history.replaceState({}, "", url.toString());
+    } catch (error) {
+      console.error("Lỗi cập nhật query param tab:", error);
+    }
+  }, [storageKey]);
+
+  return { activeTab, handleSelectTab };
+}
 
 export interface ClassWorkspaceNavItem<T extends string = string> {
   id: T;

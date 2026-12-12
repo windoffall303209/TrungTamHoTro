@@ -5,7 +5,7 @@ import {
   AiProviderGlyph,
   resolveAiModelVisual,
   resolveAiProviderVisual,
-} from "@/features/settings/ai-model-icons";
+} from "./ai-model-icons";
 import { apiRequest } from "@/lib/api-client";
 import { useApp } from "@/providers/app-provider";
 import { useI18n } from "@/providers/i18n-provider";

@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AssignmentAiGrading } from "../../../../src/features/academic/assignment-ai-grading";
+import { AssignmentAiGrading } from "@/features/academic/assignments/assignment-ai-grading";
 import type { Assignment, AssignmentSubmission } from "@/lib/learning-types";
 
 const api = vi.fn();

@@ -16,9 +16,9 @@ import {
 } from "lucide-react";
 import { Button } from "@/shared/ui/ui";
 import type { usePagination } from "@/shared/ui/ui";
-import { ClassWorkspaceShell } from "@/shared/layout/class-workspace-shell";
+import { ClassWorkspaceShell } from "@/features/class-workspace/shared/class-workspace-shell";
 import { ClassFeedView } from "@/features/class-feed/class-feed-view";
-import { ClassSchedulePanel } from "@/features/class-workspace/shared/class-schedule-panel";
+import { ClassSchedulePanel } from "@/features/class-workspace/shared/schedule/class-schedule-panel";
 import { MaterialViewerPage, type MaterialViewerItem } from "@/features/materials/material-viewer-page";
 import { hasPermission } from "@/lib/access-control";
 import { useI18n } from "@/providers/i18n-provider";

@@ -1,6 +1,6 @@
 "use client";
 
-import { SubmissionFile } from "@/features/academic/submission-file";
+import { SubmissionFile } from "@/features/academic/assignments/submission-file";
 import { formatFileSize } from "@/lib/materials";
 import type {
   Assignment,
@@ -12,7 +12,7 @@ import { sanitizeSingleLineInput } from "@wind-of-fall/contracts";
 import {
   getScoreColorClass,
   type MaterialDisplayItem,
-} from "../instructor-class-workspace.helpers";
+} from "@/features/class-workspace/instructor/instructor-class-workspace.helpers";
 
 export interface AssignmentStatsModalProps {
   open: boolean;

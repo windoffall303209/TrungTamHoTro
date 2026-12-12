@@ -2,9 +2,9 @@
 
 import { memo, useEffect, useState } from "react";
 import { Edit3, FileCheck2, FileQuestion, Plus, Search, Sparkles } from "lucide-react";
-import { QuestionRenderPreview } from "@/features/academic/question-render-preview";
+import { QuestionRenderPreview } from "@/features/academic/questions/question-render-preview";
 import { Pagination } from "@/shared/ui/ui";
-import type { ClassQuestion } from "../instructor-class-workspace.helpers";
+import type { ClassQuestion } from "@/features/class-workspace/instructor/instructor-class-workspace.helpers";
 
 export interface InstructorQuestionsTabProps {
   className?: string;

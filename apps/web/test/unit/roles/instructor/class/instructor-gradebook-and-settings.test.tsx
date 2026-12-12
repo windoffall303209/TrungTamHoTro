@@ -2,8 +2,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ClassGradebookTable } from "../../../../../src/features/academic/class-gradebook-table";
 import { ClassFeedView } from "../../../../../src/features/class-feed/class-feed-view";
-import { InstructorGradebookTab } from "../../../../../src/features/class-workspace/instructor/tabs/instructor-gradebook-tab";
-import { InstructorSettingsTab } from "../../../../../src/features/class-workspace/instructor/tabs/instructor-settings-tab";
+import { InstructorGradebookTab } from "@/features/class-workspace/instructor/instructor-gradebook-tab";
+import { InstructorSettingsTab } from "@/features/class-workspace/instructor/instructor-settings-tab";
 import type { GradebookAssessmentColumn, GradebookRow, LearningClass } from "../../../../../src/lib/learning-types";
 
 const { apiRequest, notify, push, session } = vi.hoisted(() => ({

@@ -16,7 +16,7 @@ import {
   validateIntegerRange,
   validateTextLength,
 } from "@wind-of-fall/contracts";
-import type { ClassQuestion } from "../instructor-class-workspace.helpers";
+import type { ClassQuestion } from "@/features/class-workspace/instructor/instructor-class-workspace.helpers";
 import {
   QUESTION_TYPE_LABELS,
   fieldClass,

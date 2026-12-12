@@ -18,7 +18,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { QuestionImage } from "@/features/academic/question-image";
+import { QuestionImage } from "@/features/academic/questions/question-image";
 import { apiRequest } from "@/lib/api-client";
 import type { RoleCode } from "@/lib/app-types";
 import type {
@@ -32,7 +32,7 @@ import type {
 } from "@/lib/learning-types";
 import { useApp } from "@/providers/app-provider";
 import { RichText } from "@/shared/ui/ui";
-import { getScoreColorClass } from "./instructor-class-workspace.helpers";
+import { getScoreColorClass } from "@/features/class-workspace/instructor/instructor-class-workspace.helpers";
 
 export type DetailSubTab = "gradebook" | "overview" | "stats" | "exam_content";
 export type DetailStatusFilter = "ALL" | "NOT_STARTED" | "IN_PROGRESS" | "SUBMITTED";
