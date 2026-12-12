@@ -5,6 +5,7 @@ import {
   GraduationCap,
   ImagePlus,
   Plus,
+  RotateCcw,
   Search,
   Trash2,
   UserCheck,
@@ -394,10 +395,11 @@ export default function CoursesPage() {
                 setSearchQuery("");
                 classPagination.resetPage();
               }}
-              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors shrink-0 cursor-pointer"
-              title="Xóa bộ lọc"
+              className="inline-flex items-center gap-1.5 h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
+              title="Đặt lại bộ lọc"
             >
-              Xóa lọc
+              <RotateCcw size={13} />
+              <span>Đặt lại</span>
             </button>
           )}
 
