@@ -111,10 +111,10 @@ export default function OperationsScreen() {
             type="button"
             aria-expanded={filtersOpen}
             onClick={() => setFiltersOpen((prev) => !prev)}
-            className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors cursor-pointer shrink-0 ${
+            className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 text-xs sm:text-sm font-semibold transition-colors cursor-pointer shrink-0 ${
               filtersOpen || activeFilterCount > 0
                 ? "border-sky-300 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-300"
-                : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
             }`}
           >
             <SlidersHorizontal aria-hidden="true" size={14} />
@@ -130,7 +130,7 @@ export default function OperationsScreen() {
             <button
               type="button"
               onClick={resetAuditFilters}
-              className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600 transition-colors cursor-pointer shrink-0"
             >
               <RotateCcw aria-hidden="true" size={14} />
               Đặt lại
@@ -232,7 +232,7 @@ export default function OperationsScreen() {
                   <th className="py-2.5 pl-4">Người thực hiện & chi tiết</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm">
+              <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
                 {auditPagination.pageItems.map((item) => (
                   <tr
                     key={item.id}
@@ -350,7 +350,7 @@ export default function OperationsScreen() {
             Bản sao lưu gần đây
           </h3>
           {backups.length ? (
-            <div className="divide-y divide-slate-100 dark:divide-slate-800 border-y border-slate-200 dark:border-slate-800">
+            <div className="divide-y divide-slate-200 dark:divide-slate-800 border-y border-slate-200 dark:border-slate-800">
               {backups.slice(0, 5).map((item) => (
                 <div
                   className="flex items-center justify-between gap-3 py-3"
@@ -384,7 +384,7 @@ export default function OperationsScreen() {
             Tệp xuất dữ liệu
           </h3>
           {exports.length ? (
-            <div className="divide-y divide-slate-100 dark:divide-slate-800 border-y border-slate-200 dark:border-slate-800">
+            <div className="divide-y divide-slate-200 dark:divide-slate-800 border-y border-slate-200 dark:border-slate-800">
               {exports.slice(0, 5).map((item) => (
                 <div
                   className="flex items-center justify-between gap-3 py-3"
@@ -434,7 +434,7 @@ export default function OperationsScreen() {
             Yêu cầu khôi phục
           </h3>
           {restores.length ? (
-            <div className="divide-y divide-slate-100 dark:divide-slate-800 border-y border-slate-200 dark:border-slate-800">
+            <div className="divide-y divide-slate-200 dark:divide-slate-800 border-y border-slate-200 dark:border-slate-800">
               {restores.slice(0, 5).map((item) => (
                 <div
                   className="flex items-start justify-between gap-3 py-3"

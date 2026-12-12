@@ -6,10 +6,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AiProvider,
-  Health,
   ModelCatalog,
   Settings,
-  StorageOverview,
 } from "./settings.shared";
 
 /** Quản lý trạng thái, tải dữ liệu và hành động của màn hình cấu hình hệ thống; giữ nguyên thứ tự hook. */
@@ -25,10 +23,6 @@ export function useSettingsModel() {
     hasPermission(session, "system:configure");
 
   const [settings, setSettings] = useState<Settings | null>(null);
-
-  const [health, setHealth] = useState<Health | null>(null);
-
-  const [storage, setStorage] = useState<StorageOverview | null>(null);
 
   const [aiProviders, setAiProviders] = useState<AiProvider[]>([]);
 
@@ -47,14 +41,8 @@ export function useSettingsModel() {
     const requestId = ++loadRequestId.current;
     if (!canConfigure) return;
     try {
-      const [a, d, e, g, h] = await Promise.all([
+      const [a, g, h] = await Promise.all([
         apiRequest<Settings>("/system/settings", {
-          roleCode: session.roleCode,
-        }),
-        apiRequest<Health>("/system/health-overview", {
-          roleCode: session.roleCode,
-        }),
-        apiRequest<StorageOverview>("/system/storage-overview", {
           roleCode: session.roleCode,
         }),
         apiRequest<AiProvider[]>("/system/ai-providers", {
@@ -66,8 +54,6 @@ export function useSettingsModel() {
       ]);
       if (requestId !== loadRequestId.current) return;
       setSettings(a);
-      setHealth(d);
-      setStorage(e);
       setAiProviders(g);
       setModelCatalog(h);
     } catch (error) {
@@ -236,8 +222,6 @@ export function useSettingsModel() {
     canConfigure,
     settings,
     setSettings,
-    health,
-    storage,
     aiProviders,
     modelCatalog,
     saving,

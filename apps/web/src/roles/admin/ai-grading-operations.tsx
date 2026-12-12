@@ -371,12 +371,12 @@ function OperationsPanel({
           </Button>
         </div>
 
-        <div className="border-l-2 border-l-sky-500 pl-3 py-0.5 space-y-1 text-xs leading-5 text-slate-600 dark:text-slate-400">
+        <div className="border-l-2 border-l-sky-600 dark:border-l-sky-500 bg-slate-50/70 dark:bg-slate-900/50 pl-3 pr-2 py-2 space-y-1 text-xs leading-5 text-slate-600 dark:text-slate-400">
           <p className="flex items-start gap-1.5">
             <ShieldAlert
               aria-hidden="true"
               size={14}
-              className="mt-0.5 shrink-0 text-sky-600 dark:text-sky-400"
+              className="mt-0.5 shrink-0 text-sky-700 dark:text-sky-400"
             />
             <span>
               Chỉ xem trạng thái và mã tác vụ, không xem bài làm, điểm hoặc nội dung riêng. Tác vụ đã bắt đầu có thể vẫn chạy hoặc bị gián đoạn; thời gian chờ lâu không chứng minh AI chưa xử lý. Không tự gọi lại hoặc xóa khóa.

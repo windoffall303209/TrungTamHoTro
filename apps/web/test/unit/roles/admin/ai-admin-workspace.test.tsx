@@ -261,10 +261,12 @@ describe("AiAdminWorkspace 4-icon launcher & multi-API-key detail view", () => {
     render(<SettingsScreen />);
     expect(screen.queryByRole("heading", { level: 1, name: "Cấu hình hệ thống" })).not.toBeInTheDocument();
     const aiTab = screen.getByRole("tab", { name: "AI và quét đề" });
-    const storageTab = screen.getByRole("tab", { name: "Phân bổ lưu trữ" });
+    const notifTab = screen.getByRole("tab", { name: "Cài đặt thông báo" });
+    expect(screen.queryByRole("tab", { name: "Phân bổ lưu trữ" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Tình trạng dịch vụ" })).not.toBeInTheDocument();
     expect(aiTab).toHaveAttribute("aria-selected", "true");
-    fireEvent.click(storageTab);
-    expect(push).toHaveBeenCalledWith("/admin/settings?section=storage");
+    fireEvent.click(notifTab);
+    expect(push).toHaveBeenCalledWith("/admin/settings?section=notifications");
   });
 
   it("hiển thị đủ 7 tác vụ định tuyến và cho phép cấu hình hạn mức hỏi đáp bài tập, tài liệu và bài giảng", () => {
