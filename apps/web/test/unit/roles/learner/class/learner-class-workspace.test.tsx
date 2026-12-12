@@ -229,7 +229,6 @@ describe("LearnerClassWorkspace", () => {
     renderWorkspace();
 
     fireEvent.click(screen.getByText("Lịch học"));
-    expect(screen.getByText(/Lịch học của Lớp Toán 6/i)).toBeInTheDocument();
     expect(screen.getByText("Tuần")).toBeInTheDocument();
 
     // Chuyển sang dạng tháng

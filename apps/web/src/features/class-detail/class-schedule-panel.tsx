@@ -419,29 +419,19 @@ export function ClassSchedulePanel({
   const findSessionById = (rowId?: string): LiveSession | undefined =>
     sessions.find((entry) => entry.id === rowId);
 
-  const classWindowText = `${new Date(classItem.startAt).toLocaleDateString(locale)} - ${new Date(classItem.endAt).toLocaleDateString(locale)}`;
   const now = new Date();
 
   return (
-    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
-        <div>
-          <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-            Lịch học của {classItem.name || classItem.code}
-          </h3>
-          <p className="text-xs text-slate-500">
-            Theo dõi và quản lý các ca học, phòng học trực tuyến của lớp này.
-          </p>
-        </div>
-
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-slate-200 dark:border-slate-800">
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="inline-flex p-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+          <div className="inline-flex p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
             <button
               type="button"
               onClick={() => setScheduleView("week")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
                 scheduleView === "week"
-                  ? "bg-white dark:bg-slate-900 text-blue-600"
+                  ? "bg-white dark:bg-slate-900 text-sky-600 dark:text-sky-400"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
               }`}
             >
@@ -451,9 +441,9 @@ export function ClassSchedulePanel({
             <button
               type="button"
               onClick={() => setScheduleView("month")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
                 scheduleView === "month"
-                  ? "bg-white dark:bg-slate-900 text-blue-600"
+                  ? "bg-white dark:bg-slate-900 text-sky-600 dark:text-sky-400"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
               }`}
             >
@@ -466,19 +456,14 @@ export function ClassSchedulePanel({
             <button
               type="button"
               onClick={openCreateModal}
-              className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Plus size={14} />
               <span>{addButtonLabel}</span>
             </button>
           ) : null}
         </div>
-      </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-        <span className="text-xs text-slate-500">
-          Thời gian lớp: {classWindowText}
-        </span>
         <div className="flex items-center gap-1.5">
           <button
             type="button"
@@ -858,11 +843,7 @@ export function ClassSchedulePanel({
                 <p className="text-[11px] text-rose-600 dark:text-rose-400">
                   {fieldErrors.time}
                 </p>
-              ) : (
-                <p className="text-[11px] text-slate-400">
-                  Buổi học phải nằm trong khoảng thời gian của lớp ({classWindowText}).
-                </p>
-              )}
+              ) : null}
 
               <div>
                 <label

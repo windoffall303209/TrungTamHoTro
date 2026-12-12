@@ -5,7 +5,7 @@ import type { LiveSession } from "@/lib/learning-types";
 import { LayoutGrid, List, MessageCircle } from "lucide-react";
 
 export interface LearnerScheduleTabProps {
-  classTitle: string;
+  classTitle?: string;
   locale: string;
   scheduleView: "week" | "month";
   classSessions: LiveSession[];
@@ -15,7 +15,6 @@ export interface LearnerScheduleTabProps {
 
 /** Hiển thị lịch học trực tuyến dạng tuần (lưới) hoặc dạng tháng (danh sách) cho học viên. */
 export function LearnerScheduleTab({
-  classTitle,
   locale,
   scheduleView,
   classSessions,
@@ -23,24 +22,15 @@ export function LearnerScheduleTab({
   onJoinSession,
 }: LearnerScheduleTabProps) {
   return (
-    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
-        <div>
-          <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-            Lịch học của {classTitle}
-          </h3>
-          <p className="text-xs text-slate-500">
-            Theo dõi các ca học và thời khóa biểu của lớp học.
-          </p>
-        </div>
-
-        <div className="inline-flex p-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+        <div className="inline-flex p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
           <button
             type="button"
             onClick={() => onSetScheduleView("week")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
               scheduleView === "week"
-                ? "bg-white dark:bg-slate-900 text-blue-600"
+                ? "bg-white dark:bg-slate-900 text-sky-600 dark:text-sky-400"
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
             }`}
           >
@@ -50,9 +40,9 @@ export function LearnerScheduleTab({
           <button
             type="button"
             onClick={() => onSetScheduleView("month")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
               scheduleView === "month"
-                ? "bg-white dark:bg-slate-900 text-blue-600"
+                ? "bg-white dark:bg-slate-900 text-sky-600 dark:text-sky-400"
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
             }`}
           >
