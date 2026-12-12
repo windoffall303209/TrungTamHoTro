@@ -219,4 +219,28 @@ describe("CoursesPage class pagination and creation", () => {
     expect("courseId" in body).toBe(false);
     expect("allowLateEnrollment" in body).toBe(false);
   });
+
+  it("hiển thị bộ lọc khối, môn học cho cả học viên/giảng viên và gửi đúng query lọc lên /classes/page", async () => {
+    mocks.session.roleCode = "LEARNER";
+    mocks.request.mockImplementation((path: string) => {
+      if (path.startsWith("/classes/page?")) return Promise.resolve(toPage([makeClass("Lớp Toán 10A")]));
+      throw new Error(`Unexpected request: ${path}`);
+    });
+
+    render(<CoursesPage />);
+    expect(await screen.findByText("Lớp Toán 10A")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Lọc theo khối"), { target: { value: "10" } });
+    fireEvent.change(screen.getByLabelText("Lọc theo môn học"), { target: { value: "Toán" } });
+    fireEvent.change(screen.getByPlaceholderText("Tìm kiếm lớp học theo tên, mã lớp, học kỳ..."), {
+      target: { value: "10A" },
+    });
+
+    await waitFor(() =>
+      expect(mocks.request).toHaveBeenCalledWith(
+        "/classes/page?page=1&pageSize=10&query=10A&grade=10&subject=To%C3%A1n",
+        expect.objectContaining({ roleCode: "LEARNER" }),
+      ),
+    );
+  });
 });

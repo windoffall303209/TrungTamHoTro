@@ -184,7 +184,7 @@ export default function CoursesPage() {
         page: String(classPage),
         pageSize: String(classPageSize),
       });
-      if (searchQuery.trim()) params.set("q", searchQuery.trim());
+      if (searchQuery.trim()) params.set("query", searchQuery.trim());
       if (gradeFilter) params.set("grade", gradeFilter);
       if (subjectFilter) params.set("subject", subjectFilter);
       const classData = await apiRequest<PaginatedResponse<LearningClass>>(
@@ -364,47 +364,45 @@ export default function CoursesPage() {
             )}
           </div>
 
-          {manager && (
-            <div className="w-32 sm:w-36 shrink-0">
-              <select
-                value={gradeFilter}
-                onChange={(e) => {
-                  setGradeFilter(e.target.value);
-                  classPagination.resetPage();
-                }}
-                className={`${inputClass} h-9 text-xs font-semibold`}
-              >
-                <option value="">Tất cả khối</option>
-                {K12_GRADES.map((g) => (
-                  <option key={g.value} value={g.value}>
-                    {g.label}
-                  </option>
-                ))}
-                <option value={CUSTOM_OPTION_VALUE}>Khác</option>
-              </select>
-            </div>
-          )}
+          <div className="w-36 sm:w-40 shrink-0">
+            <select
+              aria-label="Lọc theo khối"
+              value={gradeFilter}
+              onChange={(e) => {
+                setGradeFilter(e.target.value);
+                classPagination.resetPage();
+              }}
+              className={`${inputClass} h-9 text-xs font-semibold`}
+            >
+              <option value="">Tất cả khối</option>
+              {K12_GRADES.map((g) => (
+                <option key={g.value} value={g.value}>
+                  {g.label}
+                </option>
+              ))}
+              <option value={CUSTOM_OPTION_VALUE}>Khác</option>
+            </select>
+          </div>
 
-          {manager && (
-            <div className="w-36 sm:w-40 shrink-0">
-              <select
-                value={subjectFilter}
-                onChange={(e) => {
-                  setSubjectFilter(e.target.value);
-                  classPagination.resetPage();
-                }}
-                className={`${inputClass} h-9 text-xs font-semibold`}
-              >
-                <option value="">Tất cả môn</option>
-                {availableSubjects.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-                <option value={CUSTOM_OPTION_VALUE}>Khác (tùy chỉnh)</option>
-              </select>
-            </div>
-          )}
+          <div className="w-40 sm:w-44 shrink-0">
+            <select
+              aria-label="Lọc theo môn học"
+              value={subjectFilter}
+              onChange={(e) => {
+                setSubjectFilter(e.target.value);
+                classPagination.resetPage();
+              }}
+              className={`${inputClass} h-9 text-xs font-semibold`}
+            >
+              <option value="">Tất cả môn</option>
+              {availableSubjects.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+              <option value={CUSTOM_OPTION_VALUE}>Khác (tùy chỉnh)</option>
+            </select>
+          </div>
 
           {(gradeFilter || subjectFilter || searchQuery) && (
             <button
@@ -432,8 +430,8 @@ export default function CoursesPage() {
                   Không tìm thấy lớp học nào
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
-                  {searchQuery
-                    ? "Thử tìm kiếm với từ khóa khác hoặc xóa ô tìm kiếm."
+                  {searchQuery || gradeFilter || subjectFilter
+                    ? "Thử thay đổi bộ lọc khối/môn hoặc từ khóa tìm kiếm."
                     : manager
                       ? "Chưa có lớp học nào được mở trong hệ thống."
                       : "Bạn hiện chưa tham gia lớp học nào."}
