@@ -576,25 +576,6 @@ export function MaterialAiTutorPanel({
 
           {/* Thanh nhập kiểu Gemini / ChatGPT / Claude */}
           <div className="pt-2">
-            {turns.length > 0 && presets.some((p) => !turns.some((t) => t.presetKey === p.key)) && !isQuotaExhausted && (
-              <div className="mb-2 flex items-center gap-1.5 overflow-x-auto pb-1">
-                {presets
-                  .filter((p) => !turns.some((t) => t.presetKey === p.key))
-                  .map((preset) => (
-                    <button
-                      key={preset.key}
-                      type="button"
-                      title={preset.prompt}
-                      disabled={asking || isQuotaExhausted}
-                      onClick={() => void sendQuestion({ presetKey: preset.key })}
-                      className="shrink-0 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:border-sky-300 hover:text-sky-700 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-sky-600 cursor-pointer"
-                    >
-                      {preset.label}
-                    </button>
-                  ))}
-              </div>
-            )}
-
             <form
               onSubmit={handleFormSubmit}
               className="flex items-end gap-2 rounded-2xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 transition-colors focus-within:border-sky-500 focus-within:bg-white dark:border-slate-700 dark:bg-slate-900/80 dark:focus-within:border-sky-500 dark:focus-within:bg-slate-950"

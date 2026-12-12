@@ -439,50 +439,30 @@ export function QuestionAiTutorPanel({
                 Bạn đã dùng hết tổng cộng {maxPerExam} lượt hỏi AI của bài làm này.
               </p>
             ) : (
-              <>
-                {turns.length > 0 && presets.some((p) => !turns.some((t) => t.presetKey === p.key)) && (
-                  <div className="mb-2 flex items-center gap-1.5 overflow-x-auto pb-1">
-                    {presets
-                      .filter((p) => !turns.some((t) => t.presetKey === p.key))
-                      .map((preset) => (
-                        <button
-                          key={preset.key}
-                          type="button"
-                          disabled={asking || effectiveRemaining <= 0}
-                          onClick={() => void sendInquiry({ presetKey: preset.key })}
-                          className="shrink-0 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:border-sky-300 hover:text-sky-700 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-sky-600 cursor-pointer"
-                        >
-                          {preset.label}
-                        </button>
-                      ))}
-                  </div>
-                )}
-
-                <form
-                  onSubmit={handleFormSubmit}
-                  className="flex items-end gap-2 rounded-2xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 transition-colors focus-within:border-sky-500 focus-within:bg-white dark:border-slate-700 dark:bg-slate-900/80 dark:focus-within:border-sky-500 dark:focus-within:bg-slate-950"
+              <form
+                onSubmit={handleFormSubmit}
+                className="flex items-end gap-2 rounded-2xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 transition-colors focus-within:border-sky-500 focus-within:bg-white dark:border-slate-700 dark:bg-slate-900/80 dark:focus-within:border-sky-500 dark:focus-within:bg-slate-950"
+              >
+                <textarea
+                  aria-label={`Nhập câu hỏi cho gia sư AI ở câu ${questionNumber}`}
+                  rows={2}
+                  maxLength={1000}
+                  disabled={asking}
+                  value={currentInput}
+                  onChange={(event) => updateQuestionInput(event.target.value)}
+                  onKeyDown={handleInputKeyDown}
+                  placeholder="Hỏi cách suy luận hoặc nêu bước làm của bạn..."
+                  className="min-w-0 flex-1 resize-none border-0 bg-transparent p-0 text-[13.5px] leading-relaxed text-slate-900 placeholder:text-slate-400 outline-none focus:ring-0 disabled:opacity-60 dark:text-slate-100"
+                />
+                <button
+                  type="submit"
+                  aria-label="Gửi câu hỏi tới gia sư AI"
+                  disabled={asking || currentInput.trim().length < 2}
+                  className="grid size-8 shrink-0 place-items-center rounded-full bg-sky-600 text-white transition-colors hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                 >
-                  <textarea
-                    aria-label={`Nhập câu hỏi cho gia sư AI ở câu ${questionNumber}`}
-                    rows={2}
-                    maxLength={1000}
-                    disabled={asking}
-                    value={currentInput}
-                    onChange={(event) => updateQuestionInput(event.target.value)}
-                    onKeyDown={handleInputKeyDown}
-                    placeholder="Hỏi cách suy luận hoặc nêu bước làm của bạn..."
-                    className="min-w-0 flex-1 resize-none border-0 bg-transparent p-0 text-[13.5px] leading-relaxed text-slate-900 placeholder:text-slate-400 outline-none focus:ring-0 disabled:opacity-60 dark:text-slate-100"
-                  />
-                  <button
-                    type="submit"
-                    aria-label="Gửi câu hỏi tới gia sư AI"
-                    disabled={asking || currentInput.trim().length < 2}
-                    className="grid size-8 shrink-0 place-items-center rounded-full bg-sky-600 text-white transition-colors hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
-                  >
-                    <ArrowUp size={16} />
-                  </button>
-                </form>
-              </>
+                  <ArrowUp size={16} />
+                </button>
+              </form>
             )}
           </div>
         </>
