@@ -61,6 +61,7 @@ type Props = {
   onApplyCriterion?: (criterionId: string, score: number) => void;
   hasExistingDraft?: boolean;
   persistOpenKey?: string;
+  embedded?: boolean;
 };
 
 const OCR_TYPES: Record<string, RegExp> = {
@@ -305,9 +306,10 @@ function GradingPanel({
   onApplyCriterion,
   hasExistingDraft = false,
   persistOpenKey,
+  embedded = false,
 }: Props) {
   const { session } = useApp();
-  const [open, setOpen] = useState(() => readPersistedOpen(persistOpenKey));
+  const [open, setOpen] = useState(() => embedded || readPersistedOpen(persistOpenKey));
   const [language, setLanguage] = useState<GradingLanguage>(() =>
     activeLocale() === "en-US" ? "EN" : "VI",
   );
@@ -553,43 +555,55 @@ function GradingPanel({
   return (
     <section
       aria-label="Gợi ý chấm AI"
-      className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-800/40"
+      className={
+        embedded
+          ? "space-y-3"
+          : "rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-800/40"
+      }
     >
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={toggleOpen}
-        className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 rounded-lg transition cursor-pointer"
-      >
-        <span className="inline-flex items-center gap-2 min-w-0">
-          <Sparkles
+      {!embedded && (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={toggleOpen}
+          className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 rounded-lg transition cursor-pointer"
+        >
+          <span className="inline-flex items-center gap-2 min-w-0">
+            <Sparkles
+              size={15}
+              className="text-sky-600 dark:text-sky-400 shrink-0"
+            />
+            <span className="truncate">Gợi ý chấm AI</span>
+            {busy ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 dark:bg-sky-950/70 px-2 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300">
+                <Loader2 size={10} className="animate-spin" />
+                <span>{busyMode === "GENERATE" ? "Đang chấm" : "Đang kiểm tra"}</span>
+              </span>
+            ) : result && !result.insufficientEvidence && result.suggestedTotal !== null ? (
+              <span className="rounded-full bg-emerald-100 dark:bg-emerald-950/70 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                {result.suggestedTotal}/{assignment.maxScore}đ
+              </span>
+            ) : status?.state === "GENERATING" || status?.state === "UNCERTAIN" ? (
+              <span className="rounded-full bg-amber-100 dark:bg-amber-950/70 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
+                Đang xử lý
+              </span>
+            ) : null}
+          </span>
+          <ChevronDown
             size={15}
-            className="text-sky-600 dark:text-sky-400 shrink-0"
+            className={`text-slate-400 transition-transform duration-150 shrink-0 ${open ? "rotate-180" : ""}`}
           />
-          <span className="truncate">Gợi ý chấm AI</span>
-          {busy ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 dark:bg-sky-950/70 px-2 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300">
-              <Loader2 size={10} className="animate-spin" />
-              <span>{busyMode === "GENERATE" ? "Đang chấm" : "Đang kiểm tra"}</span>
-            </span>
-          ) : result && !result.insufficientEvidence && result.suggestedTotal !== null ? (
-            <span className="rounded-full bg-emerald-100 dark:bg-emerald-950/70 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums">
-              {result.suggestedTotal}/{assignment.maxScore}đ
-            </span>
-          ) : status?.state === "GENERATING" || status?.state === "UNCERTAIN" ? (
-            <span className="rounded-full bg-amber-100 dark:bg-amber-950/70 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
-              Đang xử lý
-            </span>
-          ) : null}
-        </span>
-        <ChevronDown
-          size={15}
-          className={`text-slate-400 transition-transform duration-150 shrink-0 ${open ? "rotate-180" : ""}`}
-        />
-      </button>
+        </button>
+      )}
 
       {open ? (
-        <div className="space-y-3 border-t border-slate-200 dark:border-slate-800 px-3.5 py-3">
+        <div
+          className={
+            embedded
+              ? "space-y-4"
+              : "space-y-3 border-t border-slate-200 dark:border-slate-800 px-3.5 py-3"
+          }
+        >
           {unavailable ? (
             <div className="rounded-lg border border-amber-200/80 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/25 p-3 space-y-1.5 text-xs leading-5 text-amber-950 dark:text-amber-200">
               <p className="font-bold inline-flex items-center gap-1.5">
@@ -738,12 +752,12 @@ function GradingPanel({
                   ) : (
                     <>
                       {/* Thanh tổng điểm + hành động áp dụng 1-chạm */}
-                      <div className="rounded-lg border border-sky-200/90 dark:border-sky-900/70 bg-white dark:bg-slate-900/90 p-3 space-y-2.5">
+                      <div className="border-t border-b border-slate-200/80 dark:border-slate-800 py-3 space-y-2.5">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                             Tổng điểm đề xuất
                           </span>
-                          <span className="text-sm font-black text-sky-700 dark:text-sky-300 tabular-nums">
+                          <span className="text-base font-extrabold text-sky-700 dark:text-sky-300 tabular-nums">
                             {result.suggestedTotal} / {assignment.maxScore} điểm
                           </span>
                         </div>
@@ -818,16 +832,16 @@ function GradingPanel({
                         {appliedNotice ? (
                           <p
                             role="status"
-                            className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300"
+                            className="text-xs font-semibold text-emerald-700 dark:text-emerald-300"
                           >
                             {appliedNotice}
                           </p>
                         ) : null}
                       </div>
 
-                      {/* Khu vực chi tiết cuộn nội bộ để không đẩy trôi ô nhập điểm và nút Lưu điểm bên dưới */}
-                      <div className="max-h-[380px] overflow-y-auto space-y-3 pr-1">
-                        <ol className="divide-y divide-slate-200/80 dark:divide-slate-800 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/80">
+                      {/* Chi tiết phân tích từng tiêu chí & nhận xét */}
+                      <div className={embedded ? "space-y-4" : "max-h-[380px] overflow-y-auto space-y-3 pr-1"}>
+                        <ol className="divide-y divide-slate-200/80 dark:divide-slate-800">
                           {result.criteria.map((item) => {
                             const matched = assignment.rubric.find(
                               (entry) => entry.id === item.criterionId,
@@ -836,12 +850,12 @@ function GradingPanel({
                             return (
                               <li
                                 key={item.criterionId}
-                                className="space-y-1.5 p-3"
+                                className="space-y-2 py-3 first:pt-0"
                               >
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                   <span
                                     translate="no"
-                                    className="text-xs font-bold text-slate-900 dark:text-slate-100"
+                                    className="text-[13px] font-bold text-slate-900 dark:text-slate-100"
                                   >
                                     {title}
                                   </span>
@@ -859,7 +873,7 @@ function GradingPanel({
                                             score: item.suggestedPoints,
                                           })
                                         }
-                                        className="rounded-md border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/50 px-1.5 py-0.5 text-[10px] font-bold text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60 cursor-pointer"
+                                        className="rounded-md border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/50 px-2 py-0.5 text-[11px] font-bold text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60 cursor-pointer"
                                       >
                                         Áp điểm
                                       </button>
@@ -869,18 +883,18 @@ function GradingPanel({
 
                                 <div
                                   translate="no"
-                                  className="text-xs leading-5 text-slate-700 dark:text-slate-200"
+                                  className="text-[13px] leading-6 text-slate-700 dark:text-slate-200"
                                 >
-                                  <RichText className="prose-xs max-w-none [&>p]:my-1">
+                                  <RichText className="prose-sm max-w-none [&>p]:my-1">
                                     {item.reasoning}
                                   </RichText>
                                 </div>
 
                                 <details className="pt-0.5">
-                                  <summary className="cursor-pointer text-[11px] font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">
+                                  <summary className="cursor-pointer text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">
                                     Đối chiếu trích dẫn bài làm ({item.evidence.length})
                                   </summary>
-                                  <div className="mt-1.5 space-y-2">
+                                  <div className="mt-2 space-y-2">
                                     {item.evidence.map((quote, index) => {
                                       const matchedSource = result.sources?.find(
                                         (source) => source.text.includes(quote),
@@ -888,10 +902,10 @@ function GradingPanel({
                                       return (
                                         <div
                                           key={index}
-                                          className="rounded-md border border-slate-200/80 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/40 p-2 space-y-1"
+                                          className="border-l-2 border-sky-300 dark:border-sky-700 bg-slate-50/80 dark:bg-slate-900/50 pl-3 pr-2 py-2 space-y-1"
                                         >
                                           {result.sources ? (
-                                            <p className="break-words text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                                            <p className="break-words text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                                               <span>Nguồn trích dẫn</span>:{" "}
                                               {matchedSource?.attachmentId ? (
                                                 <span translate="no">
@@ -921,9 +935,9 @@ function GradingPanel({
                         </ol>
 
                         {/* Phản hồi đề xuất kèm hỗ trợ RichText và nút sao chép */}
-                        <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/80 p-3 space-y-1.5">
+                        <div className="border-t border-slate-200/80 dark:border-slate-800 pt-3 space-y-2">
                           <div className="flex items-center justify-between gap-2">
-                            <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                            <h4 className="text-[13px] font-bold text-slate-900 dark:text-slate-100">
                               Phản hồi đề xuất
                             </h4>
                             <button
@@ -931,7 +945,7 @@ function GradingPanel({
                               onClick={() =>
                                 void handleCopyFeedback(result.feedback)
                               }
-                              className="inline-flex items-center gap-1 rounded-md border border-slate-200 dark:border-slate-700 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-md border border-slate-200 dark:border-slate-700 px-2 py-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                             >
                               {copiedFeedback ? (
                                 <Check size={11} className="text-emerald-600" />
@@ -945,9 +959,9 @@ function GradingPanel({
                           </div>
                           <div
                             translate="no"
-                            className="text-xs leading-5 text-slate-700 dark:text-slate-200"
+                            className="text-[13px] leading-6 text-slate-700 dark:text-slate-200"
                           >
-                            <RichText className="prose-xs max-w-none [&>p]:my-1">
+                            <RichText className="prose-sm max-w-none [&>p]:my-1">
                               {result.feedback}
                             </RichText>
                           </div>

@@ -12,9 +12,11 @@ import {
   Clock,
   Copy,
   FileText,
+  GripVertical,
   LayoutGrid,
   Maximize2,
   Paperclip,
+  RotateCcw,
   Send,
   Sparkles,
 } from "lucide-react";
@@ -36,6 +38,108 @@ import { Button, Field, RichText, StatusBadge, inputClass } from "@/shared/ui/ui
 import { UserAvatar } from "@/shared/ui/user-avatar";
 
 type ReviewLayoutMode = "FULL" | "DOCUMENT_FOCUS" | "READ_ONLY";
+
+const DEFAULT_LEFT_WIDTH = 300;
+const DEFAULT_RIGHT_WIDTH = 460;
+const MIN_LEFT_WIDTH = 220;
+const MAX_LEFT_WIDTH = 480;
+const MIN_RIGHT_WIDTH = 340;
+const MAX_RIGHT_WIDTH = 720;
+
+// Đọc độ rộng cột đã lưu trong sessionStorage, kẹp trong khoảng hợp lệ.
+function readPersistedWidth(key: string, fallback: number, min: number, max: number): number {
+  if (typeof window === "undefined") return fallback;
+  try {
+    const raw = Number(window.sessionStorage.getItem(key));
+    if (Number.isFinite(raw) && raw >= min && raw <= max) return Math.round(raw);
+  } catch {
+    // Bỏ qua khi trình duyệt chặn storage.
+  }
+  return fallback;
+}
+
+// Lưu độ rộng cột sau khi kéo chỉnh vào sessionStorage.
+function writePersistedWidth(key: string, value: number): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(key, String(Math.round(value)));
+  } catch {
+    // Bỏ qua khi trình duyệt chặn storage.
+  }
+}
+
+/** Thanh kéo tăng giảm kích cỡ giữa các cột chấm bài; hỗ trợ nháy đúp để đặt lại kích cỡ mặc định. */
+function ColumnResizeHandle({
+  ariaLabel,
+  onResizeDelta,
+  onReset,
+}: {
+  ariaLabel: string;
+  onResizeDelta: (deltaX: number) => void;
+  onReset: () => void;
+}) {
+  const [dragging, setDragging] = useState(false);
+
+  const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    let lastX = event.clientX;
+    setDragging(true);
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+
+    const handleMove = (moveEvent: PointerEvent) => {
+      const delta = moveEvent.clientX - lastX;
+      if (delta !== 0) {
+        lastX = moveEvent.clientX;
+        onResizeDelta(delta);
+      }
+    };
+
+    const handleUp = () => {
+      setDragging(false);
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+      window.removeEventListener("pointermove", handleMove);
+      window.removeEventListener("pointerup", handleUp);
+      window.removeEventListener("pointercancel", handleUp);
+    };
+
+    window.addEventListener("pointermove", handleMove);
+    window.addEventListener("pointerup", handleUp);
+    window.addEventListener("pointercancel", handleUp);
+  };
+
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={ariaLabel}
+      title="Kéo để chỉnh độ rộng cột (nháy đúp để đặt lại)"
+      onPointerDown={handlePointerDown}
+      onDoubleClick={onReset}
+      className={`hidden xl:flex w-3 shrink-0 cursor-col-resize items-center justify-center group select-none ${
+        dragging ? "bg-sky-50/70 dark:bg-sky-950/40" : ""
+      }`}
+    >
+      <div
+        className={`h-full w-px transition-colors ${
+          dragging
+            ? "bg-sky-500"
+            : "bg-slate-200 dark:bg-slate-800 group-hover:bg-sky-400"
+        }`}
+      />
+      <span
+        className={`absolute flex items-center justify-center rounded-full border py-1.5 px-0.5 transition-opacity ${
+          dragging
+            ? "opacity-100 border-sky-400 bg-sky-50 text-sky-600 dark:bg-sky-950 dark:text-sky-300"
+            : "opacity-0 group-hover:opacity-100 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-400"
+        }`}
+      >
+        <GripVertical size={12} />
+      </span>
+    </div>
+  );
+}
 
 /** Trả nhãn định dạng ngắn cho từng tệp bài nộp ở thanh chuyển tab. */
 function shortFileTag(mimeType: string, fileName: string): string {
@@ -82,117 +186,114 @@ const SubmissionContentColumn = memo(function SubmissionContentColumn({
     }
   };
 
+  const hasDirectText = submission.content.trim().length > 0;
+
   return (
     <div className="space-y-4 min-w-0">
-      {/* Thẻ thông tin học sinh nộp bài */}
-      <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <UserAvatar name={submission.learnerName} className="size-10 text-sm shrink-0" />
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base font-extrabold text-slate-900 dark:text-slate-100 truncate">
-                  {submission.learnerName}
-                </h2>
-                <StatusBadge status={submission.status} />
-                {typeof submission.score === "number" && (
-                  <span className="rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 text-xs font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums">
-                    {submission.score} / {assignment.maxScore} điểm
-                  </span>
-                )}
-              </div>
-              <p className="mt-0.5 text-xs text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-1">
-                {submission.learnerEmail && <span>{submission.learnerEmail}</span>}
-                <span className="inline-flex items-center gap-1">
-                  <Clock size={12} />
-                  Nộp lúc {new Date(submission.submittedAt).toLocaleString(locale)}
+      {/* Dải thông tin học sinh nộp bài phẳng gọn */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+        <div className="flex items-center gap-3 min-w-0">
+          <UserAvatar name={submission.learnerName} className="size-9 text-xs shrink-0" />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 truncate">
+                {submission.learnerName}
+              </h2>
+              <StatusBadge status={submission.status} />
+              {typeof submission.score === "number" && (
+                <span className="rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 text-xs font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                  {submission.score} / {assignment.maxScore} điểm
                 </span>
-                <span>Phiên bản nộp #{submission.revision}</span>
-              </p>
+              )}
             </div>
+            <p className="mt-0.5 text-xs text-slate-500 flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+              {submission.learnerEmail && <span>{submission.learnerEmail}</span>}
+              <span className="inline-flex items-center gap-1">
+                <Clock size={12} />
+                Nộp lúc {new Date(submission.submittedAt).toLocaleString(locale)}
+              </span>
+              <span>#{submission.revision}</span>
+            </p>
           </div>
         </div>
       </div>
 
-      {/* Nội dung văn bản học sinh nhập trực tiếp */}
-      <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 p-4 sm:p-5 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-xs font-extrabold uppercase tracking-wide text-slate-500 flex items-center gap-1.5">
-            <FileText size={14} className="text-sky-600" />
-            <span>Nội dung trả lời trực tiếp của học sinh</span>
-          </h3>
-          {submission.content.trim() && (
-            <button
-              type="button"
-              onClick={() => void handleCopyContent()}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-            >
-              {copiedAnswer ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
-              <span>{copiedAnswer ? "Đã sao chép" : "Sao chép bài viết"}</span>
-            </button>
-          )}
-        </div>
-        {submission.content.trim() ? (
-          <div className="max-h-72 overflow-y-auto rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 p-4 text-sm leading-7 text-slate-800 dark:text-slate-100">
-            <RichText className="prose-sm max-w-none">{submission.content}</RichText>
+      {/* Nội dung văn bản học sinh nhập trực tiếp (ẩn khung trống nếu đã có tệp đính kèm) */}
+      {(hasDirectText || submission.attachments.length === 0) && (
+        <section className="space-y-2 pb-3 border-b border-slate-200/80 dark:border-slate-800">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500 flex items-center gap-1.5">
+              <FileText size={14} className="text-sky-600" />
+              <span>Nội dung trả lời trực tiếp</span>
+            </h3>
+            {hasDirectText && (
+              <button
+                type="button"
+                onClick={() => void handleCopyContent()}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                {copiedAnswer ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
+                <span>{copiedAnswer ? "Đã sao chép" : "Sao chép"}</span>
+              </button>
+            )}
           </div>
-        ) : (
-          <p className="rounded-lg border border-dashed border-slate-200 dark:border-slate-800 px-4 py-3 text-xs text-slate-500">
-            Học sinh không nhập văn bản trực tiếp (chỉ nộp tệp đính kèm bên dưới).
-          </p>
-        )}
-      </section>
+          {hasDirectText ? (
+            <div className="max-h-64 overflow-y-auto rounded-lg bg-slate-50/80 dark:bg-slate-900/50 px-4 py-3 text-sm leading-7 text-slate-800 dark:text-slate-100">
+              <RichText className="prose-sm max-w-none">{submission.content}</RichText>
+            </div>
+          ) : (
+            <p className="py-2 text-xs text-slate-500">
+              Học sinh chưa nhập nội dung văn bản và chưa có tệp đính kèm.
+            </p>
+          )}
+        </section>
+      )}
 
       {/* Trình xem tệp đính kèm toàn diện */}
-      <section className="space-y-3" aria-label="Tệp đính kèm bài làm">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-xs font-extrabold uppercase tracking-wide text-slate-500 flex items-center gap-1.5">
-            <Paperclip size={14} className="text-sky-600" />
-            <span>Tệp bài làm đính kèm ({submission.attachments.length})</span>
-          </h3>
-        </div>
-
-        {submission.attachments.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-8 text-center text-xs text-slate-500">
-            Bài nộp này không có tệp đính kèm.
-          </div>
-        ) : (
-          <>
-            <div className="flex flex-wrap gap-2">
-              {submission.attachments.map((file, idx) => {
-                const active = activeAttachment?.id === file.id;
-                return (
-                  <button
-                    key={file.id}
-                    type="button"
-                    onClick={() => setSelectedAttachmentId(file.id)}
-                    className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-bold transition cursor-pointer ${
-                      active
-                        ? "border-sky-500 bg-sky-50 text-sky-800 dark:border-sky-500 dark:bg-sky-950/60 dark:text-sky-200"
-                        : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-sky-300"
-                    }`}
-                  >
-                    <span className="rounded bg-slate-900/10 dark:bg-white/10 px-1.5 py-0.5 text-[10px] font-extrabold">
-                      {shortFileTag(file.mimeType, file.originalName)}
-                    </span>
-                    <span className="max-w-[180px] truncate">{`${idx + 1}. ${file.originalName}`}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {activeAttachment && (
-              <DocumentRichViewer
-                key={`${submission.id}:${activeAttachment.id}`}
-                kind="SUBMISSION_ATTACHMENT"
-                submissionId={submission.id}
-                attachment={activeAttachment}
-                heightClass={layoutMode === "DOCUMENT_FOCUS" ? "h-[78dvh]" : "h-[68dvh]"}
-              />
+      {submission.attachments.length > 0 && (
+        <section className="space-y-3" aria-label="Tệp đính kèm bài làm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500 flex items-center gap-1.5">
+              <Paperclip size={14} className="text-sky-600" />
+              <span>Tệp bài làm ({submission.attachments.length})</span>
+            </h3>
+            {submission.attachments.length > 1 && (
+              <div className="flex flex-wrap gap-1.5">
+                {submission.attachments.map((file, idx) => {
+                  const active = activeAttachment?.id === file.id;
+                  return (
+                    <button
+                      key={file.id}
+                      type="button"
+                      onClick={() => setSelectedAttachmentId(file.id)}
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                        active
+                          ? "border-sky-500 bg-sky-50 text-sky-800 dark:border-sky-500 dark:bg-sky-950/60 dark:text-sky-200"
+                          : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-sky-300"
+                      }`}
+                    >
+                      <span className="rounded bg-slate-900/10 dark:bg-white/10 px-1 py-0.5 text-[10px] font-bold">
+                        {shortFileTag(file.mimeType, file.originalName)}
+                      </span>
+                      <span className="max-w-[160px] truncate">{`${idx + 1}. ${file.originalName}`}</span>
+                    </button>
+                  );
+                })}
+              </div>
             )}
-          </>
-        )}
-      </section>
+          </div>
+
+          {activeAttachment && (
+            <DocumentRichViewer
+              key={`${submission.id}:${activeAttachment.id}`}
+              kind="SUBMISSION_ATTACHMENT"
+              submissionId={submission.id}
+              attachment={activeAttachment}
+              heightClass={layoutMode === "DOCUMENT_FOCUS" ? "h-[78dvh]" : "h-[72dvh]"}
+            />
+          )}
+        </section>
+      )}
     </div>
   );
 });
@@ -283,6 +384,8 @@ const SubmissionGradingForm = memo(function SubmissionGradingForm({
   );
   const [feedback, setFeedback] = useState(() => submission.feedback ?? "");
   const [saving, setSaving] = useState(false);
+  const [rightTab, setRightTab] = useState<"GRADE" | "AI">("GRADE");
+  const [aiMounted, setAiMounted] = useState(false);
 
   const gradingRows = useMemo(
     () => resolveGradingRows(assignment.rubric),
@@ -374,158 +477,203 @@ const SubmissionGradingForm = memo(function SubmissionGradingForm({
   };
 
   return (
-    <aside className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 p-4 sm:p-5 space-y-4 xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:overflow-y-auto">
-      <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-        <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-          <BookOpenCheck size={16} className="text-sky-600" />
-          <span>Chấm điểm & Nhận xét</span>
-        </h3>
-        <span className="rounded-full bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 px-2.5 py-0.5 text-xs font-black text-sky-700 dark:text-sky-300 tabular-nums">
+    <aside className="flex flex-col min-w-0 xl:sticky xl:top-3 xl:h-[calc(100dvh-148px)]">
+      {/* Thanh tab chuyển đổi giữa Chấm điểm & Gợi ý AI + tổng điểm hiện tại */}
+      <div className="flex items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-2.5 shrink-0">
+        <div className="inline-flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-slate-800/80 p-0.5 text-xs font-bold">
+          <button
+            type="button"
+            onClick={() => setRightTab("GRADE")}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 transition cursor-pointer ${
+              rightTab === "GRADE"
+                ? "bg-white dark:bg-slate-900 text-sky-700 dark:text-sky-300"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+            }`}
+          >
+            <BookOpenCheck size={14} />
+            <span>Chấm điểm</span>
+          </button>
+          {canGrade && (
+            <button
+              type="button"
+              onClick={() => {
+                setAiMounted(true);
+                setRightTab("AI");
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 transition cursor-pointer ${
+                rightTab === "AI"
+                  ? "bg-white dark:bg-slate-900 text-sky-700 dark:text-sky-300"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+              }`}
+            >
+              <Sparkles size={14} />
+              <span>Gợi ý AI</span>
+            </button>
+          )}
+        </div>
+
+        <span className="rounded-full bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 px-2.5 py-0.5 text-xs font-black text-sky-700 dark:text-sky-300 tabular-nums shrink-0">
           {computedTotal} / {assignment.maxScore}
         </span>
       </div>
 
-      {canGrade && (
-        <AssignmentAiGrading
-          assignment={assignment}
-          submission={submission}
-          hasExistingDraft={hasExistingDraft}
-          persistOpenKey="wind-edu:assignment-ai-grading-open"
-          onUse={(scores, nextFeedback) => {
-            setRubricScores(
-              Object.fromEntries(
-                assignment.rubric.map((criterion) => [
-                  criterion.id,
-                  scores[criterion.id] !== undefined ? String(scores[criterion.id]) : "",
-                ]),
-              ),
-            );
-            setFeedback(nextFeedback);
-          }}
-          onApplyScores={(scores) => {
-            setRubricScores(
-              Object.fromEntries(
-                assignment.rubric.map((criterion) => [
-                  criterion.id,
-                  scores[criterion.id] !== undefined ? String(scores[criterion.id]) : "",
-                ]),
-              ),
-            );
-          }}
-          onApplyFeedback={(nextFeedback) => {
-            setFeedback(nextFeedback);
-          }}
-          onApplyCriterion={(criterionId, score) => {
-            setRubricScores((prev) => ({
-              ...prev,
-              [criterionId]: String(score),
-            }));
-          }}
-        />
-      )}
-
-      <form
-        noValidate
-        className="space-y-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submitGrade(false);
-        }}
-      >
-        <div className="space-y-2.5 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 p-3.5">
-          {gradingRows.map((row) => {
-            const isVirtualZero = !row.criterionId || row.maxPoints <= 0;
-            const rawValue = row.criterionId ? (rubricScores[row.criterionId] ?? "") : "0";
-            return (
-              <div
-                key={row.key}
-                className="flex items-center justify-between gap-3"
-              >
-                <label
-                  htmlFor={`rubric-score-${row.key}`}
-                  className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100"
-                >
-                  {row.label} :
-                </label>
-                <div className="flex items-center gap-2 shrink-0">
-                  <ScoreStepperInput
-                    id={`rubric-score-${row.key}`}
-                    ariaLabel={`Điểm ${row.label}`}
-                    stepTargetLabel={row.label}
-                    max={row.maxPoints}
-                    min={0}
-                    placeholder="?"
-                    disabled={!canGrade || saving || isVirtualZero}
-                    value={rawValue}
-                    onChange={(_val, rawText) => {
-                      if (!row.criterionId) return;
-                      setRubricScores((prev) => ({
-                        ...prev,
-                        [row.criterionId!]: rawText,
-                      }));
-                    }}
-                  />
-                  <span className="text-xs sm:text-sm font-extrabold text-slate-600 dark:text-slate-300 tabular-nums min-w-[2.75rem]">
-                    / {row.maxPoints}
-                  </span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        <Field label="Nhận xét chi tiết cho học sinh">
-          <textarea
-            aria-label="Nhận xét chi tiết"
-            className={inputClass}
-            maxLength={5000}
-            placeholder="Ghi nhận ưu điểm, lỗi cần khắc phục hoặc gợi ý sửa bài..."
-            rows={4}
-            disabled={!canGrade || saving}
-            value={feedback}
-            onChange={(event) => setFeedback(event.target.value)}
-          />
-        </Field>
-
-        {canGrade && (
-          <div className="flex flex-col gap-2 pt-1">
-            <Button type="submit" disabled={saving}>
-              <Send size={14} />
-              <span>{saving ? "Đang lưu điểm..." : "Lưu điểm"}</span>
-            </Button>
-            {hasNextStudent && (
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={saving}
-                onClick={() => void submitGrade(true)}
-              >
-                <CheckCircle2 size={14} />
-                <span>Lưu & sang học sinh tiếp theo</span>
-              </Button>
-            )}
+      {/* Thân cuộn độc lập của cột phải */}
+      <div className="flex-1 overflow-y-auto py-4 pr-1 space-y-4 min-h-0">
+        {canGrade && aiMounted && (
+          <div className={rightTab === "AI" ? "block" : "hidden"}>
+            <AssignmentAiGrading
+              assignment={assignment}
+              submission={submission}
+              hasExistingDraft={hasExistingDraft}
+              embedded
+              onUse={(scores, nextFeedback) => {
+                setRubricScores(
+                  Object.fromEntries(
+                    assignment.rubric.map((criterion) => [
+                      criterion.id,
+                      scores[criterion.id] !== undefined ? String(scores[criterion.id]) : "",
+                    ]),
+                  ),
+                );
+                setFeedback(nextFeedback);
+              }}
+              onApplyScores={(scores) => {
+                setRubricScores(
+                  Object.fromEntries(
+                    assignment.rubric.map((criterion) => [
+                      criterion.id,
+                      scores[criterion.id] !== undefined ? String(scores[criterion.id]) : "",
+                    ]),
+                  ),
+                );
+              }}
+              onApplyFeedback={(nextFeedback) => {
+                setFeedback(nextFeedback);
+              }}
+              onApplyCriterion={(criterionId, score) => {
+                setRubricScores((prev) => ({
+                  ...prev,
+                  [criterionId]: String(score),
+                }));
+              }}
+            />
           </div>
         )}
 
-        {!hasNextStudent && canGrade && submissionsDoneBadge(submission)}
-      </form>
+        <form
+          id={`grading-form-${submission.id}`}
+          noValidate
+          className={rightTab === "GRADE" ? "space-y-4" : "hidden"}
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submitGrade(false);
+          }}
+        >
+          <div className="divide-y divide-slate-200/80 dark:divide-slate-800 border-t border-b border-slate-200/80 dark:border-slate-800">
+            {gradingRows.map((row) => {
+              const isVirtualZero = !row.criterionId || row.maxPoints <= 0;
+              const rawValue = row.criterionId ? (rubricScores[row.criterionId] ?? "") : "0";
+              return (
+                <div
+                  key={row.key}
+                  className="flex items-center justify-between gap-3 py-3"
+                >
+                  <label
+                    htmlFor={`rubric-score-${row.key}`}
+                    className="text-[13px] font-semibold text-slate-800 dark:text-slate-100"
+                  >
+                    {row.label}
+                  </label>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <ScoreStepperInput
+                      id={`rubric-score-${row.key}`}
+                      ariaLabel={`Điểm ${row.label}`}
+                      stepTargetLabel={row.label}
+                      max={row.maxPoints}
+                      min={0}
+                      placeholder="?"
+                      disabled={!canGrade || saving || isVirtualZero}
+                      value={rawValue}
+                      onChange={(_val, rawText) => {
+                        if (!row.criterionId) return;
+                        setRubricScores((prev) => ({
+                          ...prev,
+                          [row.criterionId!]: rawText,
+                        }));
+                      }}
+                    />
+                    <span className="text-xs sm:text-sm font-bold text-slate-500 dark:text-slate-400 tabular-nums min-w-[2.75rem]">
+                      / {row.maxPoints}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
 
-      {!canGrade && (
-        <p className="text-xs text-slate-500">
-          Bạn đang ở chế độ chỉ xem; chỉ giảng viên phân công mới có quyền chấm điểm.
-        </p>
+          <Field label="Nhận xét chi tiết cho học sinh">
+            <textarea
+              aria-label="Nhận xét chi tiết"
+              className={inputClass}
+              maxLength={5000}
+              placeholder="Ghi nhận ưu điểm, lỗi cần khắc phục hoặc gợi ý sửa bài..."
+              rows={6}
+              disabled={!canGrade || saving}
+              value={feedback}
+              onChange={(event) => setFeedback(event.target.value)}
+            />
+          </Field>
+
+          {!hasNextStudent && canGrade && submissionsDoneBadge(submission)}
+        </form>
+
+        {!canGrade && (
+          <p className="text-xs text-slate-500">
+            Bạn đang ở chế độ chỉ xem; chỉ giảng viên phân công mới có quyền chấm điểm.
+          </p>
+        )}
+      </div>
+
+      {/* Thanh Lưu điểm cố định dưới đáy để lưu ngay từ cả 2 tab Chấm điểm & Gợi ý AI */}
+      {canGrade && (
+        <div className="shrink-0 border-t border-slate-200 dark:border-slate-800 pt-3 flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            disabled={saving}
+            onClick={() => void submitGrade(false)}
+            className="flex-1 justify-center"
+          >
+            <Send size={14} />
+            <span>{saving ? "Đang lưu điểm..." : "Lưu điểm"}</span>
+          </Button>
+          {hasNextStudent && (
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={saving}
+              onClick={() => void submitGrade(true)}
+              className="flex-1 justify-center"
+            >
+              <CheckCircle2 size={14} />
+              <span>Lưu & tiếp theo</span>
+            </Button>
+          )}
+        </div>
       )}
     </aside>
   );
 });
 
-/** Khung nội dung chi tiết cho một bài nộp tự luận, tách cột tài liệu và biểu mẫu chấm điểm độc lập. */
+/** Khung nội dung chi tiết cho một bài nộp tự luận, tách cột tài liệu và biểu mẫu chấm điểm độc lập có thanh kéo chỉnh kích cỡ. */
 const SubmissionWorkAndGradingPane = memo(function SubmissionWorkAndGradingPane({
   assignment,
   submission,
   canGrade,
   layoutMode,
   hasNextStudent,
+  rightWidth,
+  onResizeRight,
+  onResetRightWidth,
   onSaved,
   onNextStudent,
 }: {
@@ -534,6 +682,9 @@ const SubmissionWorkAndGradingPane = memo(function SubmissionWorkAndGradingPane(
   canGrade: boolean;
   layoutMode: ReviewLayoutMode;
   hasNextStudent: boolean;
+  rightWidth: number;
+  onResizeRight: (deltaX: number) => void;
+  onResetRightWidth: () => void;
   onSaved: (updated: AssignmentSubmission, advanceNext: boolean) => void;
   onNextStudent: () => void;
 }) {
@@ -543,24 +694,38 @@ const SubmissionWorkAndGradingPane = memo(function SubmissionWorkAndGradingPane(
     <div
       className={
         showGradingPanel
-          ? "grid gap-5 xl:grid-cols-[minmax(0,1fr)_416px] items-start"
-          : "space-y-5"
+          ? "flex flex-col xl:flex-row items-stretch gap-5 xl:gap-0 min-w-0"
+          : "space-y-5 min-w-0"
       }
     >
-      <SubmissionContentColumn
-        assignment={assignment}
-        submission={submission}
-        layoutMode={layoutMode}
-      />
-
-      {showGradingPanel && (
-        <SubmissionGradingForm
+      <div className="flex-1 min-w-0 xl:pr-3">
+        <SubmissionContentColumn
           assignment={assignment}
           submission={submission}
-          canGrade={canGrade}
-          hasNextStudent={hasNextStudent}
-          onSaved={onSaved}
+          layoutMode={layoutMode}
         />
+      </div>
+
+      {showGradingPanel && (
+        <>
+          <ColumnResizeHandle
+            ariaLabel="Thay đổi kích cỡ cột chấm điểm và gợi ý AI"
+            onResizeDelta={(delta) => onResizeRight(-delta)}
+            onReset={onResetRightWidth}
+          />
+          <div
+            className="w-full xl:shrink-0 xl:pl-3 min-w-0"
+            style={{ flexBasis: `${rightWidth}px`, maxWidth: "100%" }}
+          >
+            <SubmissionGradingForm
+              assignment={assignment}
+              submission={submission}
+              canGrade={canGrade}
+              hasNextStudent={hasNextStudent}
+              onSaved={onSaved}
+            />
+          </div>
+        </>
       )}
       {!showGradingPanel && hasNextStudent && (
         <div className="flex justify-end">
@@ -600,7 +765,6 @@ export function AssignmentSubmissionReviewScreen({
 }) {
   const router = useRouter();
   const { session, notify } = useApp();
-  const { locale } = useI18n();
   const backTab = returnTab === "gradebook" ? "gradebook" : "assignments";
   const canAccess = ["INSTRUCTOR", "CENTER_MANAGER", "SYSTEM_ADMIN"].includes(session.roleCode);
   const canGrade =
@@ -620,7 +784,38 @@ export function AssignmentSubmissionReviewScreen({
   );
   const [pendingOnly, setPendingOnly] = useState(false);
   const [showSourceMaterialViewer, setShowSourceMaterialViewer] = useState(false);
+  const [leftWidth, setLeftWidth] = useState(() =>
+    readPersistedWidth("wind-edu:grading-left-width", DEFAULT_LEFT_WIDTH, MIN_LEFT_WIDTH, MAX_LEFT_WIDTH),
+  );
+  const [rightWidth, setRightWidth] = useState(() =>
+    readPersistedWidth("wind-edu:grading-right-width", DEFAULT_RIGHT_WIDTH, MIN_RIGHT_WIDTH, MAX_RIGHT_WIDTH),
+  );
   const loadSeqRef = useRef(0);
+
+  const handleResizeLeft = useCallback((deltaX: number) => {
+    setLeftWidth((prev) => {
+      const next = Math.max(MIN_LEFT_WIDTH, Math.min(MAX_LEFT_WIDTH, prev + deltaX));
+      writePersistedWidth("wind-edu:grading-left-width", next);
+      return next;
+    });
+  }, []);
+
+  const handleResizeRight = useCallback((deltaX: number) => {
+    setRightWidth((prev) => {
+      const next = Math.max(MIN_RIGHT_WIDTH, Math.min(MAX_RIGHT_WIDTH, prev + deltaX));
+      writePersistedWidth("wind-edu:grading-right-width", next);
+      return next;
+    });
+  }, []);
+
+  const handleResetColumnWidths = useCallback(() => {
+    setLeftWidth(DEFAULT_LEFT_WIDTH);
+    setRightWidth(DEFAULT_RIGHT_WIDTH);
+    writePersistedWidth("wind-edu:grading-left-width", DEFAULT_LEFT_WIDTH);
+    writePersistedWidth("wind-edu:grading-right-width", DEFAULT_RIGHT_WIDTH);
+  }, []);
+
+  const hasCustomWidths = leftWidth !== DEFAULT_LEFT_WIDTH || rightWidth !== DEFAULT_RIGHT_WIDTH;
 
   // Tải thông tin lớp, bài tập tự luận, học viên và danh sách bài nộp ban đầu.
   const loadWorkspace = useCallback(async () => {
@@ -742,86 +937,99 @@ export function AssignmentSubmissionReviewScreen({
   if (!canAccess) return <AccessDenied />;
 
   return (
-    <div className="mx-auto max-w-[1620px] px-4 py-4 sm:px-6 space-y-5">
-      {/* Thanh điều hướng trên cùng */}
-      <header className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 p-4 space-y-3">
+    <div className="w-full max-w-[1840px] mx-auto px-4 py-3 sm:px-6 space-y-4">
+      {/* Thanh điều hướng phẳng trên cùng */}
+      <header className="border-b border-slate-200 dark:border-slate-800 pb-3 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3 min-w-0">
+          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => router.push(`/courses/classes/${encodeURIComponent(classId)}?tab=${backTab}`)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 cursor-pointer shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer shrink-0"
             >
               <ArrowLeft size={14} />
-              <span>Quay lại lớp học</span>
+              <span>Quay lại</span>
             </button>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 {classItem && (
-                  <span className="rounded-md bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 px-2 py-0.5 text-[11px] font-extrabold text-sky-700 dark:text-sky-300">
+                  <span className="rounded bg-sky-50 dark:bg-sky-950/60 px-1.5 py-0.5 text-[11px] font-mono font-bold text-sky-700 dark:text-sky-300">
                     {classItem.code}
                   </span>
                 )}
-                <h1 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100 truncate">
+                <h1 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 truncate">
                   {assignment?.title ?? "Chi tiết chấm bài tự luận"}
                 </h1>
+                {assignment && (
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                    · Đã chấm {gradedCount}/{submissions.length}
+                    {learners.length > 0 ? ` (${notSubmittedLearners.length} chưa nộp)` : ""}
+                  </span>
+                )}
               </div>
-              {assignment && (
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Hạn nộp: {new Date(assignment.dueAt).toLocaleString(locale)} · Thang {assignment.maxScore} điểm · Đã chấm {gradedCount}/{submissions.length} bài nộp
-                  {learners.length > 0 ? ` (${notSubmittedLearners.length} học viên chưa nộp)` : ""}
-                </p>
-              )}
             </div>
           </div>
 
-          {/* Bộ chuyển chế độ bố cục */}
-          <div className="flex flex-wrap items-center gap-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 p-1 text-xs font-bold">
-            <button
-              type="button"
-              onClick={() => setLayoutMode("FULL")}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 cursor-pointer ${
-                layoutMode === "FULL"
-                  ? "bg-white dark:bg-slate-900 text-sky-700 dark:text-sky-300"
-                  : "text-slate-600 dark:text-slate-300"
-              }`}
-            >
-              <LayoutGrid size={13} />
-              <span>Đầy đủ 3 vùng</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setLayoutMode("DOCUMENT_FOCUS")}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 cursor-pointer ${
-                layoutMode === "DOCUMENT_FOCUS"
-                  ? "bg-white dark:bg-slate-900 text-sky-700 dark:text-sky-300"
-                  : "text-slate-600 dark:text-slate-300"
-              }`}
-            >
-              <Maximize2 size={13} />
-              <span>Tập trung tài liệu</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setLayoutMode("READ_ONLY")}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 cursor-pointer ${
-                layoutMode === "READ_ONLY"
-                  ? "bg-white dark:bg-slate-900 text-sky-700 dark:text-sky-300"
-                  : "text-slate-600 dark:text-slate-300"
-              }`}
-            >
-              <Sparkles size={13} />
-              <span>Chỉ xem bài & đề</span>
-            </button>
+          {/* Bộ chuyển chế độ bố cục + nút đặt lại kích cỡ cột */}
+          <div className="flex flex-wrap items-center gap-2">
+            {hasCustomWidths && (
+              <button
+                type="button"
+                onClick={handleResetColumnWidths}
+                title="Đặt lại độ rộng mặc định các cột"
+                className="hidden xl:inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <RotateCcw size={12} />
+                <span>Đặt lại cột</span>
+              </button>
+            )}
+            <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => setLayoutMode("FULL")}
+                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 cursor-pointer ${
+                  layoutMode === "FULL"
+                    ? "bg-white dark:bg-slate-900 text-sky-700 dark:text-sky-300"
+                    : "text-slate-600 dark:text-slate-300"
+                }`}
+              >
+                <LayoutGrid size={13} />
+                <span>3 cột</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setLayoutMode("DOCUMENT_FOCUS")}
+                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 cursor-pointer ${
+                  layoutMode === "DOCUMENT_FOCUS"
+                    ? "bg-white dark:bg-slate-900 text-sky-700 dark:text-sky-300"
+                    : "text-slate-600 dark:text-slate-300"
+                }`}
+              >
+                <Maximize2 size={13} />
+                <span>Tập trung bài làm</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setLayoutMode("READ_ONLY")}
+                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 cursor-pointer ${
+                  layoutMode === "READ_ONLY"
+                    ? "bg-white dark:bg-slate-900 text-sky-700 dark:text-sky-300"
+                    : "text-slate-600 dark:text-slate-300"
+                }`}
+              >
+                <Sparkles size={13} />
+                <span>Chỉ xem</span>
+              </button>
+            </div>
           </div>
         </div>
 
         {/* Thanh chọn học sinh, lọc chờ chấm & điều hướng Trước / Sau */}
         {submissions.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 dark:border-slate-800 pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
-              <label htmlFor="submission-learner-select" className="text-xs font-bold text-slate-600 dark:text-slate-300 shrink-0">
-                Chọn học sinh:
+              <label htmlFor="submission-learner-select" className="text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0">
+                Học sinh:
               </label>
               <select
                 id="submission-learner-select"
@@ -846,13 +1054,13 @@ export function AssignmentSubmissionReviewScreen({
               <div
                 role="group"
                 aria-label="Lọc danh sách bài nộp"
-                className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800 p-0.5 text-[11px] font-bold"
+                className="inline-flex items-center rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 text-[11px] font-semibold"
               >
                 <button
                   type="button"
                   aria-pressed={!pendingOnly}
                   onClick={() => togglePendingFilter(false)}
-                  className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${
+                  className={`rounded-md px-2.5 py-1 transition cursor-pointer ${
                     !pendingOnly
                       ? "bg-white dark:bg-slate-900 text-sky-700 dark:text-sky-300"
                       : "text-slate-600 dark:text-slate-300"
@@ -865,7 +1073,7 @@ export function AssignmentSubmissionReviewScreen({
                   aria-pressed={pendingOnly}
                   disabled={pendingCount === 0}
                   onClick={() => togglePendingFilter(true)}
-                  className={`rounded-lg px-2.5 py-1 transition cursor-pointer disabled:opacity-45 ${
+                  className={`rounded-md px-2.5 py-1 transition cursor-pointer disabled:opacity-45 ${
                     pendingOnly
                       ? "bg-white dark:bg-slate-900 text-amber-700 dark:text-amber-300"
                       : "text-slate-600 dark:text-slate-300"
@@ -876,26 +1084,26 @@ export function AssignmentSubmissionReviewScreen({
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 disabled={selectedIndex <= 0}
                 onClick={() => selectByIndex(selectedIndex - 1)}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
               >
                 <ArrowLeft size={13} />
-                <span>Học sinh trước</span>
+                <span>Trước</span>
               </button>
-              <span className="text-xs font-bold text-slate-500 tabular-nums">
+              <span className="px-1.5 text-xs font-semibold text-slate-500 tabular-nums">
                 {selectedIndex >= 0 ? selectedIndex + 1 : 1} / {visibleSubmissions.length}
               </span>
               <button
                 type="button"
                 disabled={selectedIndex < 0 || selectedIndex >= visibleSubmissions.length - 1}
                 onClick={() => selectByIndex(selectedIndex + 1)}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
               >
-                <span>Học sinh tiếp theo</span>
+                <span>Tiếp</span>
                 <ArrowRight size={13} />
               </button>
             </div>
@@ -904,7 +1112,7 @@ export function AssignmentSubmissionReviewScreen({
       </header>
 
       {loading ? (
-        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-12 text-center text-sm text-slate-500">
+        <div className="py-16 text-center text-sm text-slate-500">
           Đang tải đề bài và bài làm tự luận...
         </div>
       ) : error || !assignment ? (
@@ -924,106 +1132,121 @@ export function AssignmentSubmissionReviewScreen({
         <div
           className={
             layoutMode === "DOCUMENT_FOCUS"
-              ? "space-y-5"
-              : "grid gap-5 lg:grid-cols-[288px_minmax(0,1fr)] items-start"
+              ? "space-y-4"
+              : "flex flex-col xl:flex-row items-stretch gap-5 xl:gap-0 min-w-0"
           }
         >
-          {/* Cột Trái (hoặc hàng trên khi tập trung tài liệu): Đề bài & tệp đề */}
-          <section
-            aria-label="Đề bài"
-            className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 p-3.5 sm:p-4 space-y-4 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto"
-          >
-            <div className="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
-              <h2 className="text-sm font-extrabold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <ClipboardList size={16} className="text-sky-600" />
-                <span>Đề bài</span>
-              </h2>
-            </div>
-
-            {assignment.description.trim() &&
-              assignment.description.trim() !== `Bài tập tự luận: ${assignment.title.trim()}` && (
-                <div className="rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/40 p-3 space-y-1">
-                  <p className="text-[11px] font-extrabold uppercase text-slate-500">Mô tả chung</p>
-                  <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-200 whitespace-pre-wrap">
-                    {assignment.description}
-                  </p>
+          {/* Cột Trái (ẩn khi ở chế độ Tập trung bài làm): Đề bài & tệp đề */}
+          {layoutMode !== "DOCUMENT_FOCUS" && (
+            <>
+              <section
+                aria-label="Đề bài"
+                style={{ flexBasis: `${leftWidth}px`, maxWidth: "100%" }}
+                className="w-full xl:shrink-0 xl:pr-3 space-y-4 xl:sticky xl:top-3 xl:max-h-[calc(100dvh-148px)] xl:overflow-y-auto min-w-0"
+              >
+                <div className="flex items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-2.5">
+                  <h2 className="text-xs font-bold uppercase tracking-wide text-slate-500 flex items-center gap-1.5">
+                    <ClipboardList size={14} className="text-sky-600" />
+                    <span>Đề bài</span>
+                  </h2>
+                  <span className="text-xs font-bold text-sky-700 dark:text-sky-300 tabular-nums">
+                    Thang {assignment.maxScore}đ
+                  </span>
                 </div>
-              )}
 
-            <ol className="space-y-3">
-              {parsedQuestions.map((question, idx) => (
-                <li
-                  key={`${question.label}-${idx}`}
-                  className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-950/30 p-3 space-y-2"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center rounded-lg bg-sky-600 px-2 py-0.5 text-[11px] font-extrabold text-white">
-                      {question.label}
-                    </span>
-                  </div>
-                  <RichText className="text-xs sm:text-sm leading-relaxed text-slate-800 dark:text-slate-100 [&>p]:my-1">
-                    {question.prompt}
-                  </RichText>
-                </li>
-              ))}
-            </ol>
+                {assignment.description.trim() &&
+                  assignment.description.trim() !== `Bài tập tự luận: ${assignment.title.trim()}` && (
+                    <div className="space-y-1 pb-2 border-b border-slate-100 dark:border-slate-800">
+                      <p className="text-[11px] font-bold uppercase text-slate-400">Mô tả</p>
+                      <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-200 whitespace-pre-wrap">
+                        {assignment.description}
+                      </p>
+                    </div>
+                  )}
 
-            {assignment.sourceMaterial && (
-              <div className="rounded-lg border border-sky-200 dark:border-sky-900/60 bg-sky-50/60 dark:bg-sky-950/25 p-3 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-extrabold uppercase text-sky-700 dark:text-sky-300">
-                      Tệp đề đính kèm
-                    </p>
-                    <p className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
-                      {assignment.sourceMaterial.name}
-                    </p>
+                <ol className="divide-y divide-slate-200/70 dark:divide-slate-800">
+                  {parsedQuestions.map((question, idx) => (
+                    <li
+                      key={`${question.label}-${idx}`}
+                      className="py-3 first:pt-0 space-y-1.5"
+                    >
+                      <span className="inline-flex items-center rounded bg-sky-50 dark:bg-sky-950/60 px-2 py-0.5 text-[11px] font-bold text-sky-700 dark:text-sky-300">
+                        {question.label}
+                      </span>
+                      <RichText className="text-[13px] leading-6 text-slate-800 dark:text-slate-100 [&>p]:my-1">
+                        {question.prompt}
+                      </RichText>
+                    </li>
+                  ))}
+                </ol>
+
+                {assignment.sourceMaterial && (
+                  <div className="border-t border-slate-200/80 dark:border-slate-800 pt-3 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-bold uppercase text-sky-700 dark:text-sky-300">
+                          Tệp đề đính kèm
+                        </p>
+                        <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">
+                          {assignment.sourceMaterial.name}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowSourceMaterialViewer((prev) => !prev)}
+                        className="rounded-lg bg-sky-600 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-sky-700 shrink-0 cursor-pointer"
+                      >
+                        {showSourceMaterialViewer ? "Ẩn tệp đề" : "Xem tệp đề"}
+                      </button>
+                    </div>
+                    {showSourceMaterialViewer && (
+                      <DocumentRichViewer
+                        key={`source:${assignment.sourceMaterial.id}`}
+                        kind="MATERIAL"
+                        material={assignment.sourceMaterial}
+                        heightClass="h-[46dvh]"
+                      />
+                    )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowSourceMaterialViewer((prev) => !prev)}
-                    className="rounded-lg bg-sky-600 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-sky-700 shrink-0 cursor-pointer"
-                  >
-                    {showSourceMaterialViewer ? "Ẩn tệp đề" : "Xem tệp đề"}
-                  </button>
-                </div>
-                {showSourceMaterialViewer && (
-                  <DocumentRichViewer
-                    key={`source:${assignment.sourceMaterial.id}`}
-                    kind="MATERIAL"
-                    material={assignment.sourceMaterial}
-                    heightClass="h-[46dvh]"
-                  />
                 )}
-              </div>
-            )}
 
-            <div className="border-t border-slate-100 dark:border-slate-800 pt-3 space-y-2">
-              <p className="text-[11px] font-extrabold uppercase text-slate-500">
-                Thang điểm ({assignment.maxScore}đ)
-              </p>
-              <ul className="space-y-1.5 text-xs">
-                {assignment.rubric.map((criterion) => (
-                  <li
-                    key={criterion.id}
-                    className="flex items-start justify-between gap-2 rounded-lg bg-slate-50 dark:bg-slate-800/40 px-2.5 py-1.5"
-                  >
-                    <span className="font-semibold text-slate-700 dark:text-slate-200">
-                      {normalizeCriterionLabel(criterion.title)}
-                    </span>
-                    <span className="font-extrabold text-sky-700 dark:text-sky-300 shrink-0">
-                      {criterion.maxPoints}đ
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </section>
+                <div className="border-t border-slate-200/80 dark:border-slate-800 pt-3 space-y-2">
+                  <p className="text-[11px] font-bold uppercase text-slate-400">
+                    Thang điểm ({assignment.maxScore}đ)
+                  </p>
+                  <ul className="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs">
+                    {assignment.rubric.map((criterion) => (
+                      <li
+                        key={criterion.id}
+                        className="flex items-start justify-between gap-2 py-1.5"
+                      >
+                        <span className="font-medium text-slate-700 dark:text-slate-200">
+                          {normalizeCriterionLabel(criterion.title)}
+                        </span>
+                        <span className="font-bold text-sky-700 dark:text-sky-300 shrink-0 tabular-nums">
+                          {criterion.maxPoints}đ
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </section>
+
+              <ColumnResizeHandle
+                ariaLabel="Thay đổi kích cỡ cột đề bài"
+                onResizeDelta={handleResizeLeft}
+                onReset={() => {
+                  setLeftWidth(DEFAULT_LEFT_WIDTH);
+                  writePersistedWidth("wind-edu:grading-left-width", DEFAULT_LEFT_WIDTH);
+                }}
+              />
+            </>
+          )}
 
           {/* Khung xem bài nộp & chấm điểm */}
-          <div className="min-w-0">
+          <div className={`min-w-0 flex-1 ${layoutMode !== "DOCUMENT_FOCUS" ? "xl:pl-3" : ""}`}>
             {!activeSubmission ? (
-              <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-800 bg-white dark:bg-slate-900 p-12 text-center space-y-2">
+              <div className="py-16 text-center space-y-2">
                 <FileText size={32} className="mx-auto text-slate-400" />
                 <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
                   Chưa có học viên nào nộp bài cho bài tập này.
@@ -1040,6 +1263,12 @@ export function AssignmentSubmissionReviewScreen({
                 canGrade={canGrade}
                 layoutMode={layoutMode}
                 hasNextStudent={selectedIndex >= 0 && selectedIndex < visibleSubmissions.length - 1}
+                rightWidth={rightWidth}
+                onResizeRight={handleResizeRight}
+                onResetRightWidth={() => {
+                  setRightWidth(DEFAULT_RIGHT_WIDTH);
+                  writePersistedWidth("wind-edu:grading-right-width", DEFAULT_RIGHT_WIDTH);
+                }}
                 onNextStudent={() => selectByIndex(selectedIndex + 1)}
                 onSaved={(updated, advanceNext) => {
                   const nextList = submissions.map((item) =>
