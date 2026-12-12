@@ -1198,7 +1198,7 @@ export function ExamTakingModal({
             {/* Thân Bài Thi (Bố cục 2 cột chuyên nghiệp) */}
             <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0 overflow-hidden">
               {/* CỘT TRÁI: Nội dung câu hỏi và các đáp án trắc nghiệm */}
-              <div className={`${examAiTutorEnabled ? "lg:col-span-7" : "lg:col-span-8"} flex flex-col min-h-0 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 p-5 sm:p-6 overflow-y-auto`}>
+              <div className={`${examAiTutorEnabled ? "lg:col-span-6" : "lg:col-span-8"} flex flex-col min-h-0 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 p-5 sm:p-6 overflow-y-auto`}>
                 <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
                   <div className="flex items-center gap-2">
                     <span className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
@@ -1337,14 +1337,14 @@ export function ExamTakingModal({
               </div>
 
               {/* CỘT PHẢI: Bảng Ô Số Thứ Tự Các Câu Hỏi + Khung Gia Sư AI Dẫn Dắt (khi giảng viên bật) */}
-              <div className={`${examAiTutorEnabled ? "lg:col-span-5" : "lg:col-span-4"} flex flex-col min-h-0 p-4 sm:p-5 bg-slate-50/50 dark:bg-[#16171f] overflow-y-auto space-y-4`}>
-                <div>
-                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <div className={`${examAiTutorEnabled ? "lg:col-span-6 overflow-hidden" : "lg:col-span-4 overflow-y-auto"} flex flex-col min-h-0 p-4 sm:p-5 bg-white dark:bg-[#16171f] space-y-3`}>
+                <div className="flex items-center justify-between gap-2 shrink-0">
+                  <h3 className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                     Danh sách câu hỏi
                   </h3>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    Nhấn vào số câu để chuyển đến câu hỏi tương ứng.
-                  </p>
+                  <span className="text-[11px] text-slate-400 tabular-nums">
+                    {answeredCount}/{questions.length} đã làm
+                  </span>
                 </div>
 
                 {/* CHÚ THÍCH TRẠNG THÁI MÀU SẮC CHO BẢO TOÀN TEST DOM */}
@@ -1355,7 +1355,7 @@ export function ExamTakingModal({
                 </div>
 
                 {/* LƯỚI CÁC Ô SỐ THỨ TỰ CÂU HỎI */}
-                <div className={`grid ${examAiTutorEnabled ? "grid-cols-6 sm:grid-cols-8 lg:grid-cols-6" : "grid-cols-5"} gap-2 pt-1 shrink-0`}>
+                <div className={`grid ${examAiTutorEnabled ? "grid-cols-8 sm:grid-cols-10 gap-1.5 max-h-28 overflow-y-auto pr-0.5" : "grid-cols-5 gap-2"} shrink-0`}>
                   {questions.map((q, idx) => {
                     const hasAnswer = answers[idx] !== undefined;
                     const isFlagged = flagged[idx];
@@ -1372,7 +1372,7 @@ export function ExamTakingModal({
                         "bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-200 border-2 border-amber-500 font-bold";
                     }
                     if (isCurrent) {
-                      bgClass += " ring-2 ring-blue-500 ring-offset-2 dark:ring-offset-[#13141a]";
+                      bgClass += " ring-2 ring-sky-500 ring-offset-1 dark:ring-offset-[#13141a]";
                     }
 
                     return (
@@ -1380,14 +1380,14 @@ export function ExamTakingModal({
                         key={q.id}
                         type="button"
                         onClick={() => setCurrentIdx(idx)}
-                        className={`h-9 rounded-lg border flex items-center justify-center text-xs font-bold transition-all hover:scale-105 cursor-pointer relative ${bgClass}`}
+                        className={`${examAiTutorEnabled ? "h-8 text-[11px]" : "h-9 text-xs"} rounded-lg border flex items-center justify-center font-bold transition-colors cursor-pointer relative ${bgClass}`}
                       >
                         <span>{idx + 1}</span>
                         {isFlagged && (
                           <span className="absolute top-1 right-1 size-1.5 rounded-full bg-amber-500" />
                         )}
                         {hasTutorChat && !isFlagged && (
-                          <span className="absolute top-1 right-1 size-1.5 rounded-full bg-indigo-500" />
+                          <span className="absolute top-1 right-1 size-1.5 rounded-full bg-sky-500" />
                         )}
                       </button>
                     );
