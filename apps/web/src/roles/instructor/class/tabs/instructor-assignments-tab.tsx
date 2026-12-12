@@ -7,8 +7,10 @@ import type {
   Exam,
 } from "@/lib/learning-types";
 import { Pagination } from "@/shared/ui/ui";
+import { useRouter } from "next/navigation";
 import {
   BarChart3,
+  CheckSquare,
   ChevronDown,
   Edit2,
   Eye,
@@ -101,6 +103,12 @@ export function InstructorAssignmentsTab({
   onPreviewMaterial,
   onDownloadMaterial,
 }: InstructorAssignmentsTabProps) {
+  const router = useRouter();
+  const pendingSubmissions = selectedAssignment
+    ? selectedSubmissions.filter((submission) => submission.status !== "GRADED" && submission.score == null)
+    : [];
+  const firstPendingSubmission = pendingSubmissions[0];
+
   if (assignmentViewMode === "detail" && selectedWork) {
     return (
       <ClassWorkDetailView
@@ -323,6 +331,24 @@ export function InstructorAssignmentsTab({
                     <span>{selectedWork.hidden ? "Hiện bài tập" : "Ẩn bài tập"}</span>
                   </button>
                 </div>
+
+                {selectedAssignment && pendingSubmissions.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const basePath = `/courses/classes/${encodeURIComponent(selectedAssignment.classId)}/assignments/${encodeURIComponent(selectedAssignment.id)}/submissions`;
+                      router.push(
+                        firstPendingSubmission
+                          ? `${basePath}?submissionId=${encodeURIComponent(firstPendingSubmission.id)}`
+                          : basePath,
+                      );
+                    }}
+                    className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    <CheckSquare size={14} className="shrink-0" />
+                    <span>Chấm điểm ({pendingSubmissions.length})</span>
+                  </button>
+                ) : null}
 
                 <button
                   type="button"

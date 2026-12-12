@@ -35,7 +35,6 @@ export function ClassWorkspaceShell<T extends string>({
   classNameTitle,
   classCode,
   avatarUrl,
-  metaText,
   statusNode,
   backLabel = "Danh sách lớp",
   onBack,
@@ -50,9 +49,9 @@ export function ClassWorkspaceShell<T extends string>({
   children,
 }: ClassWorkspaceShellProps<T>) {
   return (
-    <div className="w-full px-4 sm:px-6 lg:px-8 py-5">
-      {/* Thanh tiêu đề lớp học phẳng, thống nhất giữa 3 vai trò */}
-      <div className="mb-5 flex flex-col gap-3 border-b border-slate-200 dark:border-slate-800 pb-3.5 sm:flex-row sm:items-center sm:justify-between">
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-4">
+      {/* Thanh tiêu đề lớp học phẳng 1 hàng gọn, thống nhất giữa 3 vai trò */}
+      <div className="mb-4 flex flex-col gap-2.5 border-b border-slate-200 dark:border-slate-800 pb-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2.5 flex-wrap min-w-0">
           <button
             type="button"
@@ -82,11 +81,6 @@ export function ClassWorkspaceShell<T extends string>({
               </span>
               {statusNode}
             </div>
-            {metaText ? (
-              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                {metaText}
-              </p>
-            ) : null}
           </div>
         </div>
 
