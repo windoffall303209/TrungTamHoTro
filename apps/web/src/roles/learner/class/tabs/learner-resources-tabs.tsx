@@ -103,7 +103,7 @@ export function LearnerAssignmentsTab({
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="divide-y divide-slate-100 dark:divide-slate-800/80 border-t border-b border-slate-200/80 dark:border-slate-800">
             {filteredAssignments.length === 0 ? (
               <div className="py-12 text-center space-y-2">
                 <FileText size={32} className="mx-auto text-slate-300 dark:text-slate-400" />
@@ -120,17 +120,17 @@ export function LearnerAssignmentsTab({
                   <div
                     key={assign.id}
                     onClick={() => onSelectAssignmentId(assign.id)}
-                    className={`flex items-center justify-between p-3 rounded-lg border transition-all cursor-pointer ${
+                    className={`flex items-center justify-between px-2.5 py-2.5 border-l-2 transition-colors cursor-pointer ${
                       isSelected
-                        ? "bg-sky-50/85 dark:bg-blue-950/40 border-blue-400 dark:border-blue-500"
-                        : "bg-white dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-800"
+                        ? "border-l-sky-500 bg-sky-50/75 dark:bg-sky-950/35"
+                        : "border-l-transparent hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
                     }`}
                   >
-                    <div className="flex items-center gap-3 min-w-0 flex-1 pr-3">
-                      <div className="size-8 rounded-lg bg-blue-600 text-white font-black text-sm flex items-center justify-center shrink-0">
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1 pr-3">
+                      <div className="size-8 rounded-lg bg-sky-600 text-white font-black text-sm flex items-center justify-center shrink-0">
                         W
                       </div>
-                      <div className="min-w-0 flex-1 space-y-1">
+                      <div className="min-w-0 flex-1 space-y-0.5">
                         <strong className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 block truncate">
                           {assign.title}
                         </strong>
@@ -350,7 +350,7 @@ export function LearnerLecturesTab({
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="divide-y divide-slate-100 dark:divide-slate-800/80 border-t border-b border-slate-200/80 dark:border-slate-800">
             {filteredLectures.length === 0 ? (
               <div className="py-12 text-center space-y-2">
                 <Video size={32} className="mx-auto text-slate-300 dark:text-slate-400" />
@@ -365,13 +365,13 @@ export function LearnerLecturesTab({
                     onClick={() => onSelectLectureId(lec.id)}
                     onDoubleClick={() => onOpenLecturePage(lec)}
                     title="Bấm đúp để xem bài giảng"
-                    className={`flex items-center justify-between p-3 rounded-lg border transition-all cursor-pointer ${
+                    className={`flex items-center justify-between px-2.5 py-2.5 border-l-2 transition-colors cursor-pointer ${
                       isSelected
-                        ? "bg-sky-50/80 dark:bg-sky-950/35 border-sky-400 dark:border-sky-500"
-                        : "bg-white dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 hover:border-sky-300 dark:hover:border-sky-800"
+                        ? "border-l-sky-500 bg-sky-50/75 dark:bg-sky-950/35"
+                        : "border-l-transparent hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
                     }`}
                   >
-                    <div className="flex items-center gap-3 min-w-0 flex-1 pr-3">
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1 pr-3">
                       <ResourceSourceIcon
                         platform={lec.platform}
                         sourceUrl={lec.sourceUrl}
@@ -379,9 +379,9 @@ export function LearnerLecturesTab({
                         fileName={lec.title}
                         mimeType={lec.mimeType}
                         fileType={lec.fileType}
-                        sizeClass="size-9"
+                        sizeClass="size-8"
                       />
-                      <div className="min-w-0 flex-1 space-y-1">
+                      <div className="min-w-0 flex-1 space-y-0.5">
                         <strong className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 block truncate">
                           {lec.title}
                         </strong>
@@ -527,7 +527,7 @@ export function LearnerMaterialsTab({
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="divide-y divide-slate-100 dark:divide-slate-800/80 border-t border-b border-slate-200/80 dark:border-slate-800">
             {filteredMaterials.length === 0 ? (
               <div className="py-12 text-center space-y-2">
                 <FileText size={32} className="mx-auto text-slate-300 dark:text-slate-400" />

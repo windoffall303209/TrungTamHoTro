@@ -106,7 +106,7 @@ export const InstructorLecturesTab = memo(function InstructorLecturesTab({
             )}
           </div>
 
-          <div className="space-y-2">
+          <div className="divide-y divide-slate-100 dark:divide-slate-800/80 border-t border-b border-slate-200/80 dark:border-slate-800">
             {filteredLectures.length === 0 ? (
               <div className="py-12 text-center space-y-2">
                 <Video size={32} className="mx-auto text-slate-300 dark:text-slate-400" />
@@ -121,13 +121,13 @@ export const InstructorLecturesTab = memo(function InstructorLecturesTab({
                     onClick={() => onSelectLectureId(lec.id)}
                     onDoubleClick={() => onOpenLecturePage(lec)}
                     title="Bấm đúp để xem bài giảng"
-                    className={`flex items-center justify-between p-3 rounded-lg border transition-all cursor-pointer ${
+                    className={`flex items-center justify-between px-2.5 py-2.5 border-l-2 transition-colors cursor-pointer ${
                       isSelected
-                        ? "bg-sky-50/80 dark:bg-sky-950/35 border-sky-400 dark:border-sky-500"
-                        : "bg-white dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 hover:border-sky-300 dark:hover:border-sky-800"
+                        ? "border-l-sky-500 bg-sky-50/75 dark:bg-sky-950/35"
+                        : "border-l-transparent hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
                     }`}
                   >
-                    <div className="flex items-center gap-3 min-w-0 flex-1 pr-3">
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1 pr-3">
                       <ResourceSourceIcon
                         platform={lec.platform}
                         sourceUrl={lec.sourceUrl}
@@ -135,9 +135,9 @@ export const InstructorLecturesTab = memo(function InstructorLecturesTab({
                         fileName={lec.fileName || lec.title}
                         mimeType={lec.mimeType}
                         fileType={lec.fileType}
-                        sizeClass="size-9"
+                        sizeClass="size-8"
                       />
-                      <div className="min-w-0 flex-1 space-y-1">
+                      <div className="min-w-0 flex-1 space-y-0.5">
                         <div className="flex items-center gap-2">
                           <strong className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 block truncate">
                             {lec.title}

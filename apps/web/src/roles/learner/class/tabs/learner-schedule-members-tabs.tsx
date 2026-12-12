@@ -45,7 +45,7 @@ export function LearnerScheduleTab({
             }`}
           >
             <LayoutGrid size={14} />
-            <span>Dạng tuần (Lưới)</span>
+            <span>Tuần</span>
           </button>
           <button
             type="button"
@@ -57,7 +57,7 @@ export function LearnerScheduleTab({
             }`}
           >
             <List size={14} />
-            <span>Dạng tháng (Danh sách)</span>
+            <span>Tháng</span>
           </button>
         </div>
       </div>

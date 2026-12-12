@@ -106,7 +106,7 @@ export const InstructorMaterialsTab = memo(function InstructorMaterialsTab({
             )}
           </div>
 
-          <div className="space-y-2">
+          <div className="divide-y divide-slate-100 dark:divide-slate-800/80 border-t border-b border-slate-200/80 dark:border-slate-800">
             {filteredMaterials.length === 0 ? (
               <div className="py-12 text-center space-y-2">
                 <FileText size={32} className="mx-auto text-slate-300 dark:text-slate-400" />

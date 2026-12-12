@@ -130,7 +130,7 @@ export function ManagerAssignmentsTab({
         <div className="flex-1 min-w-0 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 py-4 lg:pr-4 space-y-3">
           <ManagerFolderSearch value={assignmentSearch} onChange={onSearchChange} placeholder="Tìm kiếm bài tập..." />
 
-          <div className="space-y-2">
+          <div className="divide-y divide-slate-100 dark:divide-slate-800/80 border-t border-b border-slate-200/80 dark:border-slate-800">
             {filtered.length === 0 ? (
               <div className="py-12 text-center space-y-2">
                 <FileText size={32} className="mx-auto text-slate-300 dark:text-slate-400" />
@@ -147,17 +147,17 @@ export function ManagerAssignmentsTab({
                   <div
                     key={assign.id}
                     onClick={() => onSelectAssignmentId(assign.id)}
-                    className={`flex items-center justify-between p-3 rounded-lg border transition-all cursor-pointer ${
+                    className={`flex items-center justify-between px-2.5 py-2.5 border-l-2 transition-colors cursor-pointer ${
                       isSelected
-                        ? "bg-sky-50/85 dark:bg-sky-950/40 border-sky-400 dark:border-sky-500"
-                        : "bg-white dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 hover:border-sky-300 dark:hover:border-sky-800"
+                        ? "border-l-sky-500 bg-sky-50/75 dark:bg-sky-950/35"
+                        : "border-l-transparent hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
                     }`}
                   >
-                    <div className="flex items-center gap-3 min-w-0 flex-1 pr-3">
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1 pr-3">
                       <div className="size-8 rounded-lg bg-sky-600 text-white font-black text-sm flex items-center justify-center shrink-0">
                         W
                       </div>
-                      <div className="min-w-0 flex-1 space-y-1">
+                      <div className="min-w-0 flex-1 space-y-0.5">
                         <strong className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 block truncate">
                           {assign.title}
                         </strong>
@@ -288,7 +288,7 @@ export function ManagerMaterialsTab({
         <div className="flex-1 min-w-0 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 pb-4 lg:pr-4 space-y-3">
           <ManagerFolderSearch value={materialSearch} onChange={onSearchChange} placeholder="Tìm kiếm tài liệu..." />
 
-          <div className="space-y-2">
+          <div className="divide-y divide-slate-100 dark:divide-slate-800/80 border-t border-b border-slate-200/80 dark:border-slate-800">
             {filtered.length === 0 ? (
               <div className="py-12 text-center space-y-2">
                 <FileText size={32} className="mx-auto text-slate-300 dark:text-slate-400" />
@@ -496,7 +496,7 @@ export function ManagerLecturesTab({
         <div className="flex-1 min-w-0 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 pb-4 lg:pr-4 space-y-3">
           <ManagerFolderSearch value={lectureSearch} onChange={onSearchChange} placeholder="Tìm kiếm bài giảng..." />
 
-          <div className="space-y-2">
+          <div className="divide-y divide-slate-100 dark:divide-slate-800/80 border-t border-b border-slate-200/80 dark:border-slate-800">
             {filtered.length === 0 ? (
               <div className="py-12 text-center space-y-2">
                 <Video size={32} className="mx-auto text-slate-300 dark:text-slate-400" />
@@ -513,13 +513,13 @@ export function ManagerLecturesTab({
                   <div
                     key={lec.id}
                     onClick={() => onSelectLectureId(lec.id)}
-                    className={`flex items-center justify-between p-3 rounded-lg border transition-all cursor-pointer ${
+                    className={`flex items-center justify-between px-2.5 py-2.5 border-l-2 transition-colors cursor-pointer ${
                       isSelected
-                        ? "bg-sky-50/85 dark:bg-sky-950/40 border-sky-400 dark:border-sky-500"
-                        : "bg-white dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 hover:border-sky-300 dark:hover:border-sky-800"
+                        ? "border-l-sky-500 bg-sky-50/75 dark:bg-sky-950/35"
+                        : "border-l-transparent hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
                     }`}
                   >
-                    <div className="flex items-center gap-3 min-w-0 flex-1 pr-3">
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1 pr-3">
                       <ResourceSourceIcon
                         platform={lec.platform}
                         sourceUrl={lec.sourceUrl}
@@ -527,9 +527,9 @@ export function ManagerLecturesTab({
                         fileName={lec.title}
                         mimeType={lec.mimeType}
                         fileType={lec.fileType}
-                        sizeClass="size-9"
+                        sizeClass="size-8"
                       />
-                      <div className="min-w-0 flex-1 space-y-1">
+                      <div className="min-w-0 flex-1 space-y-0.5">
                         <strong className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 block truncate">
                           {lec.title}
                         </strong>

@@ -230,10 +230,10 @@ describe("LearnerClassWorkspace", () => {
 
     fireEvent.click(screen.getByText("Lịch học"));
     expect(screen.getByText(/Lịch học của Lớp Toán 6/i)).toBeInTheDocument();
-    expect(screen.getByText("Dạng tuần (Lưới)")).toBeInTheDocument();
+    expect(screen.getByText("Tuần")).toBeInTheDocument();
 
     // Chuyển sang dạng tháng
-    fireEvent.click(screen.getByText("Dạng tháng (Danh sách)"));
+    fireEvent.click(screen.getByText("Tháng"));
     expect(await screen.findByText(/Buổi 01:/i)).toBeInTheDocument();
   });
 
@@ -246,7 +246,7 @@ describe("LearnerClassWorkspace", () => {
 
     renderWorkspace();
     fireEvent.click(screen.getByText("Lịch học"));
-    fireEvent.click(screen.getByText("Dạng tháng (Danh sách)"));
+    fireEvent.click(screen.getByText("Tháng"));
     fireEvent.click(await screen.findByText("Vào phòng"));
 
     expect(openSpy).toHaveBeenCalledWith("", "_blank");
@@ -287,7 +287,7 @@ describe("LearnerClassWorkspace", () => {
 
     renderWorkspace();
     fireEvent.click(screen.getByText("Lịch học"));
-    fireEvent.click(screen.getByText("Dạng tháng (Danh sách)"));
+    fireEvent.click(screen.getByText("Tháng"));
 
     expect(await screen.findByText("Đã kết thúc")).toBeInTheDocument();
     expect(screen.queryByText("COMPLETED")).not.toBeInTheDocument();
@@ -304,7 +304,7 @@ describe("LearnerClassWorkspace", () => {
 
     renderWorkspace();
     fireEvent.click(screen.getByText("Lịch học"));
-    fireEvent.click(screen.getByText("Dạng tháng (Danh sách)"));
+    fireEvent.click(screen.getByText("Tháng"));
     fireEvent.click(await screen.findByText("Vào phòng"));
 
     rejectJoin?.(new Error("Chưa được phép tham gia."));

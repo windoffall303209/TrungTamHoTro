@@ -204,7 +204,9 @@ export function InstructorAssignmentsTab({
 
           <div
             className={`flex-1 overflow-y-auto max-h-[540px] pr-1 ${
-              assignmentListDisplayMode === "grid" ? "grid content-start gap-3 sm:grid-cols-2" : "space-y-2"
+              assignmentListDisplayMode === "grid"
+                ? "grid content-start gap-2.5 sm:grid-cols-2"
+                : "divide-y divide-slate-100 dark:divide-slate-800/80 border-t border-b border-slate-200/80 dark:border-slate-800"
             }`}
           >
             {assignments.length === 0 && visibleExams.length === 0 ? (
@@ -237,18 +239,22 @@ export function InstructorAssignmentsTab({
                         if (exam) onSelectExam(work.id);
                         else onSelectAssignment(work);
                       }}
-                      className={`w-full rounded-lg border text-left cursor-pointer transition ${
+                      className={`w-full text-left cursor-pointer transition-colors ${
                         assignmentListDisplayMode === "grid"
-                          ? "flex min-h-36 flex-col items-start justify-between gap-4 p-4"
-                          : "flex items-center justify-between gap-3 p-3.5"
-                      } ${
-                        isSelected
-                          ? "border-sky-400 dark:border-sky-500 bg-sky-50/80 dark:bg-sky-950/35"
-                          : "border-slate-200 dark:border-slate-800 hover:border-sky-300 dark:hover:border-sky-800 bg-white dark:bg-slate-900"
+                          ? `flex min-h-32 flex-col items-start justify-between gap-3 p-3.5 rounded-lg border ${
+                              isSelected
+                                ? "border-sky-400 dark:border-sky-500 bg-sky-50/75 dark:bg-sky-950/35"
+                                : "border-slate-200 dark:border-slate-800 hover:border-sky-300 dark:hover:border-sky-800 bg-white dark:bg-slate-900"
+                            }`
+                          : `flex items-center justify-between gap-3 px-2.5 py-2.5 border-l-2 ${
+                              isSelected
+                                ? "border-l-sky-500 bg-sky-50/75 dark:bg-sky-950/35"
+                                : "border-l-transparent hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
+                            }`
                       }`}
                     >
                       <div
-                        className={`flex min-w-0 gap-3 ${
+                        className={`flex min-w-0 gap-2.5 ${
                           assignmentListDisplayMode === "grid" ? "w-full flex-col items-start" : "items-center"
                         }`}
                       >
