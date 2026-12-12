@@ -14,9 +14,7 @@ import {
 } from "class-validator";
 import { Transform, type TransformFnParams } from "class-transformer";
 import {
-  PERMISSIONS,
   ROLE_CODES,
-  type PermissionCode,
   type RoleCode,
 } from "../auth/permissions.js";
 import type { AccountStatus } from "./identity.types.js";
@@ -108,23 +106,4 @@ export class UserChangeImpactQueryDto {
   @IsIn(ROLE_CODES, { each: true })
   roleCodes?: RoleCode[];
   @IsOptional() @IsIn(["PENDING", "ACTIVE", "INACTIVE", "LOCKED"]) status?: AccountStatus;
-}
-
-/** Hợp đồng nội bộ gồm vai trò và tập quyền duy nhất đã kiểm tra theo danh mục. */
-export class UpdateRolePermissionsDto {
-  @IsIn(ROLE_CODES)
-  roleCode!: RoleCode;
-
-  @IsArray()
-  @ArrayUnique()
-  @IsIn(PERMISSIONS, { each: true })
-  permissions!: PermissionCode[];
-}
-
-/** Body cập nhật quyền; roleCode được lấy từ tham số đường dẫn. */
-export class UpdatePermissionsBodyDto {
-  @IsArray()
-  @ArrayUnique()
-  @IsIn(PERMISSIONS, { each: true })
-  permissions!: PermissionCode[];
 }

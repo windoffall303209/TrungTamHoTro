@@ -407,7 +407,6 @@ export default function UsersPage() {
             </label>
           ))}
         </div>
-        <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">Người dùng chuyển vai trò đang dùng trong header; thêm vai trò không xóa các vai trò còn lại.</p>
       </Field>
       {!creating ? (
         <Field label="Trạng thái">
@@ -797,7 +796,6 @@ export default function UsersPage() {
         totalItems={totals.total}
       />
       <Modal
-        description="Tài khoản mới được tạo ở trạng thái chưa xác thực với mật khẩu tạm thời do bạn cấp."
         onClose={() => setCreateOpen(false)}
         open={canCreate && createOpen}
         title="Tạo tài khoản"

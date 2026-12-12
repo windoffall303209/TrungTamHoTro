@@ -19,7 +19,6 @@ import { AuthService } from "../auth/auth.service.js";
 import type {
   CreateUserDto,
   UserListQueryDto,
-  UpdateRolePermissionsDto,
   UpdateUserDto,
 } from "./identity.dto.js";
 import { hashPassword } from "../auth/password.js";
@@ -124,11 +123,6 @@ export class IdentityService {
     @Optional() private readonly prisma?: PrismaService,
     @Optional() private readonly auth?: AuthService,
   ) {}
-
-  /** Quyền cốt lõi SYSTEM_ADMIN luôn phải giữ để không tự khóa vĩnh viễn trang phân quyền/quản trị. */
-  private static readonly ADMIN_CORE_PERMISSIONS = ["role:view", "role:update", "user:view", "user:update", "user:suspend", "system:configure"] as const;
-  /** Quyền tối cao không được cấp cho vai trò ngoài SYSTEM_ADMIN. */
-  private static readonly ADMIN_ONLY_PERMISSIONS = ["role:update", "system:configure"] as const;
 
   /**
    * Kiểm tra chung trước khi đổi trạng thái/vai trò: đổi trạng thái khóa/mở cần user:suspend, không được tự khóa hay
@@ -571,87 +565,6 @@ export class IdentityService {
       permissions: [...role.permissions],
     }));
   }
-
-  /** Thay thế tập quyền nguyên tử, giữ quyền tự quản trị bắt buộc và tăng version để theo dõi thay đổi. */
-  async updateRolePermissions(
-    input: UpdateRolePermissionsDto,
-    actorId: string,
-    actorRoleCode: RoleCode,
-  ): Promise<IdentityRole> {
-    if (actorRoleCode !== "SYSTEM_ADMIN")
-      throw new ForbiddenException("Chỉ quản trị hệ thống được thay đổi ma trận quyền.");
-    if (
-      input.roleCode === "SYSTEM_ADMIN" &&
-      !input.permissions.includes("role:update")
-    ) {
-      throw new BadRequestException(
-        "Vai trò quản trị phải giữ quyền role:update.",
-      );
-    }
-    if (input.roleCode === "SYSTEM_ADMIN" && IdentityService.ADMIN_CORE_PERMISSIONS.some((code) => !input.permissions.includes(code)))
-      throw new BadRequestException("Vai trò quản trị phải giữ các quyền cốt lõi role:view, role:update, user:view, user:update, user:suspend và system:configure.");
-    if (input.roleCode !== "SYSTEM_ADMIN" && IdentityService.ADMIN_ONLY_PERMISSIONS.some((code) => input.permissions.includes(code)))
-      throw new BadRequestException("Không được cấp quyền role:update hoặc system:configure cho vai trò ngoài quản trị hệ thống.");
-    const prisma = this.database();
-    if (prisma) {
-      return prisma.$transaction(async (transaction) => {
-        const role = await transaction.role.findUnique({
-          where: { code: input.roleCode },
-        });
-        if (!role) throw new NotFoundException("Không tìm thấy vai trò.");
-        const uniquePermissions = [...new Set(input.permissions)];
-        const permissionRows = await transaction.permission.findMany({
-          where: { code: { in: uniquePermissions } },
-          select: { id: true, code: true },
-        });
-        if (permissionRows.length !== uniquePermissions.length) {
-          throw new BadRequestException(
-            "PostgreSQL chưa có đủ danh mục quyền; cần chạy db:seed.",
-          );
-        }
-        await transaction.rolePermission.deleteMany({
-          where: { roleId: role.id },
-        });
-        if (permissionRows.length) {
-          await transaction.rolePermission.createMany({
-            data: permissionRows.map(({ id: permissionId }) => ({
-              roleId: role.id,
-              permissionId,
-            })),
-          });
-        }
-        await transaction.role.update({
-          where: { id: role.id },
-          data: { version: { increment: 1 } },
-        });
-        const updated = await transaction.role.findUniqueOrThrow({
-          where: { id: role.id },
-          include: { permissions: { include: { permission: true } } },
-        });
-        await transaction.auditLog.create({
-          data: {
-            actorId,
-            action: "ROLE_PERMISSIONS_UPDATED",
-            entityType: "role",
-            entityId: role.id,
-            context: {
-              roleCode: role.code,
-              version: updated.version,
-              permissions: uniquePermissions,
-            },
-          },
-        });
-        return this.mapRole(updated);
-      });
-    }
-
-    const role = this.roles.find((item) => item.code === input.roleCode);
-    if (!role) throw new NotFoundException("Không tìm thấy vai trò.");
-    role.permissions = [...new Set(input.permissions)];
-    role.version += 1;
-    return { ...role, permissions: [...role.permissions] };
-  }
-
 
   /** Chỉ chọn Prisma khi ứng dụng được cấu hình kết nối DB; nếu không dùng kho nhớ demo. */
   private database(): PrismaService | undefined {

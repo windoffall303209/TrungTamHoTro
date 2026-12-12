@@ -83,14 +83,4 @@ describe("IdentityService", () => {
     }, "usr-admin", "SYSTEM_ADMIN", ["user:suspend"]);
     expect(updated.status).toBe("LOCKED");
   });
-
-  it("tăng phiên bản khi cập nhật ma trận quyền", async () => {
-    const service = new IdentityService();
-    const role = await service.updateRolePermissions({
-      roleCode: "LEARNER",
-      permissions: ["course:view", "support:create"],
-    }, "usr-admin", "SYSTEM_ADMIN");
-    expect(role.version).toBe(2);
-    expect(role.permissions).toEqual(["course:view", "support:create"]);
-  });
 });

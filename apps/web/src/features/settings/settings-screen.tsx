@@ -1,24 +1,13 @@
 "use client";
-import { useState } from "react";
 import { AccessDenied } from "@/shared/auth/access-denied";
 import { AiAdminWorkspace } from "@/roles/admin/ai-admin-workspace";
 import { PageHeader } from "@/shared/ui/page-header";
-import { Button, Field, inputClass, withInputError } from "@/shared/ui/ui";
-import {
-  sanitizeIntegerInput,
-  sanitizeSingleLineInput,
-  validateIntegerRange,
-  validateTextLength,
-} from "@wind-of-fall/contracts";
-import { activeLocale } from "@/i18n/runtime";
 import { formatFileSize } from "@/lib/materials";
 import {
   Activity,
   ArrowLeft,
   ChevronRight,
   HardDrive,
-  Save,
-  ShieldCheck,
 } from "lucide-react";
 import { SettingsSection, settingsSections } from "./settings.shared";
 import { useSettingsModel } from "./use-settings-model";
@@ -37,50 +26,12 @@ export default function SettingsScreen() {
     aiProviders,
     modelCatalog,
     saving,
-    save,
     saveLearnerEmailNotifications,
     saveAiTutorQuota,
     testAiProvider,
     removeAiProvider,
     reload,
   } = model;
-  const [settingsErrors, setSettingsErrors] = useState<{
-    centerName?: string;
-    maxFileSizeMb?: string;
-    storageQuotaMb?: string;
-    aiTutorMaxPerQuestion?: string;
-    aiTutorMaxPerExam?: string;
-    notificationSender?: string;
-  }>({});
-
-  /** Kiểm tra toàn bộ trường cấu hình chung trước khi gửi lưu lên máy chủ. */
-  const handleSaveGeneralSettings = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!settings) return;
-    const nextErrors = {
-      centerName: validateTextLength(settings.centerName, 2, 150, "Tên trung tâm") || undefined,
-      maxFileSizeMb:
-        validateIntegerRange(settings.maxFileSizeMb, 1, 500, "Tệp tối đa (MB)") || undefined,
-      storageQuotaMb:
-        validateIntegerRange(settings.storageQuotaMb, 100, 1_000_000, "Quota tổng (MB)") ||
-        undefined,
-      aiTutorMaxPerQuestion:
-        validateIntegerRange(settings.aiTutorMaxPerQuestion, 1, 20, "Hạn mức hỏi AI mỗi câu") ||
-        undefined,
-      aiTutorMaxPerExam:
-        validateIntegerRange(settings.aiTutorMaxPerExam, 1, 200, "Hạn mức hỏi AI mỗi đề") ||
-        (settings.aiTutorMaxPerExam < settings.aiTutorMaxPerQuestion
-          ? "Hạn mức hỏi AI mỗi đề không được nhỏ hơn hạn mức mỗi câu."
-          : undefined),
-      notificationSender: settings.notificationSender.trim()
-        ? validateTextLength(settings.notificationSender, 2, 191, "Tên người gửi thông báo") ||
-          undefined
-        : undefined,
-    };
-    setSettingsErrors(nextErrors);
-    if (Object.values(nextErrors).some(Boolean)) return;
-    await save(event);
-  };
 
   if (!canConfigure) return <AccessDenied />;
   const requestedSection = searchParams.get("section");
@@ -255,224 +206,6 @@ export default function SettingsScreen() {
           </div>
         </section>
       ) : null}
-      <div
-        className={`${["general", "integrations", "backups"].includes(activeSection ?? "") ? "grid" : "hidden"} gap-7`}
-      >
-        <section
-          className={`${activeSection === "general" ? "block" : "hidden"} rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-6`}
-        >
-          <div className="flex items-center gap-3">
-            <ShieldCheck className="text-sky-700" />
-            <h2 className="font-heading text-xl font-extrabold">
-              Quy định vận hành
-            </h2>
-          </div>
-          {settings ? (
-            <form className="mt-6 space-y-4" noValidate onSubmit={(e) => void handleSaveGeneralSettings(e)}>
-              <Field error={settingsErrors.centerName} label="Tên trung tâm">
-                <input
-                  aria-invalid={Boolean(settingsErrors.centerName) || undefined}
-                  className={withInputError(inputClass, settingsErrors.centerName)}
-                  maxLength={150}
-                  value={settings.centerName}
-                  onChange={(e) => {
-                    const cleaned = sanitizeSingleLineInput(e.target.value, 150);
-                    setSettings({ ...settings, centerName: cleaned });
-                    setSettingsErrors((prev) => ({
-                      ...prev,
-                      centerName: validateTextLength(cleaned, 2, 150, "Tên trung tâm") || undefined,
-                    }));
-                  }}
-                />
-              </Field>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Múi giờ">
-                  <input
-                    className={inputClass}
-                    maxLength={64}
-                    value={settings.timezone}
-                    onChange={(e) =>
-                      setSettings({
-                        ...settings,
-                        timezone: sanitizeSingleLineInput(e.target.value, 64),
-                      })
-                    }
-                  />
-                </Field>
-                <Field label="Ngôn ngữ">
-                  <input
-                    className={inputClass}
-                    maxLength={32}
-                    value={settings.locale}
-                    onChange={(e) =>
-                      setSettings({
-                        ...settings,
-                        locale: sanitizeSingleLineInput(e.target.value, 32),
-                      })
-                    }
-                  />
-                </Field>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field error={settingsErrors.maxFileSizeMb} label="Tệp tối đa (MB)">
-                  <input
-                    aria-invalid={Boolean(settingsErrors.maxFileSizeMb) || undefined}
-                    className={withInputError(inputClass, settingsErrors.maxFileSizeMb)}
-                    inputMode="numeric"
-                    maxLength={3}
-                    type="text"
-                    value={settings.maxFileSizeMb || ""}
-                    onChange={(e) => {
-                      const digits = sanitizeIntegerInput(e.target.value, 3);
-                      const num = digits ? Number(digits) : 0;
-                      setSettings({ ...settings, maxFileSizeMb: num });
-                      setSettingsErrors((prev) => ({
-                        ...prev,
-                        maxFileSizeMb:
-                          validateIntegerRange(digits, 1, 500, "Tệp tối đa (MB)") || undefined,
-                      }));
-                    }}
-                  />
-                </Field>
-                <Field error={settingsErrors.storageQuotaMb} label="Quota tổng (MB)">
-                  <input
-                    aria-invalid={Boolean(settingsErrors.storageQuotaMb) || undefined}
-                    className={withInputError(inputClass, settingsErrors.storageQuotaMb)}
-                    inputMode="numeric"
-                    maxLength={7}
-                    type="text"
-                    value={settings.storageQuotaMb || ""}
-                    onChange={(e) => {
-                      const digits = sanitizeIntegerInput(e.target.value, 7);
-                      const num = digits ? Number(digits) : 0;
-                      setSettings({ ...settings, storageQuotaMb: num });
-                      setSettingsErrors((prev) => ({
-                        ...prev,
-                        storageQuotaMb:
-                          validateIntegerRange(digits, 100, 1_000_000, "Quota tổng (MB)") ||
-                          undefined,
-                      }));
-                    }}
-                  />
-                </Field>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field error={settingsErrors.aiTutorMaxPerQuestion} label="Hạn mức hỏi AI mỗi câu (lượt)">
-                  <input
-                    aria-invalid={Boolean(settingsErrors.aiTutorMaxPerQuestion) || undefined}
-                    className={withInputError(inputClass, settingsErrors.aiTutorMaxPerQuestion)}
-                    inputMode="numeric"
-                    maxLength={2}
-                    type="text"
-                    value={settings.aiTutorMaxPerQuestion || ""}
-                    onChange={(e) => {
-                      const digits = sanitizeIntegerInput(e.target.value, 2);
-                      const num = digits ? Number(digits) : 0;
-                      setSettings({ ...settings, aiTutorMaxPerQuestion: num });
-                      setSettingsErrors((prev) => ({
-                        ...prev,
-                        aiTutorMaxPerQuestion:
-                          validateIntegerRange(digits, 1, 20, "Hạn mức hỏi AI mỗi câu") ||
-                          undefined,
-                      }));
-                    }}
-                  />
-                </Field>
-                <Field error={settingsErrors.aiTutorMaxPerExam} label="Hạn mức hỏi AI mỗi đề (lượt)">
-                  <input
-                    aria-invalid={Boolean(settingsErrors.aiTutorMaxPerExam) || undefined}
-                    className={withInputError(inputClass, settingsErrors.aiTutorMaxPerExam)}
-                    inputMode="numeric"
-                    maxLength={3}
-                    type="text"
-                    value={settings.aiTutorMaxPerExam || ""}
-                    onChange={(e) => {
-                      const digits = sanitizeIntegerInput(e.target.value, 3);
-                      const num = digits ? Number(digits) : 0;
-                      setSettings({ ...settings, aiTutorMaxPerExam: num });
-                      setSettingsErrors((prev) => ({
-                        ...prev,
-                        aiTutorMaxPerExam:
-                          validateIntegerRange(digits, 1, 200, "Hạn mức hỏi AI mỗi đề") ||
-                          undefined,
-                      }));
-                    }}
-                  />
-                </Field>
-              </div>
-              <Field label="Loại MIME được phép — mỗi dòng một loại">
-                <textarea
-                  className={inputClass}
-                  rows={4}
-                  value={settings.allowedMimeTypes.join("\n")}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      allowedMimeTypes: e.target.value
-                        .split("\n")
-                        .map((value) => value.trim())
-                        .filter(Boolean),
-                    })
-                  }
-                />
-              </Field>
-              <Field error={settingsErrors.notificationSender} label="Tên người gửi thông báo">
-                <input
-                  aria-invalid={Boolean(settingsErrors.notificationSender) || undefined}
-                  className={withInputError(inputClass, settingsErrors.notificationSender)}
-                  maxLength={191}
-                  value={settings.notificationSender}
-                  onChange={(e) => {
-                    const cleaned = sanitizeSingleLineInput(e.target.value, 191);
-                    setSettings({ ...settings, notificationSender: cleaned });
-                    if (settingsErrors.notificationSender) {
-                      setSettingsErrors((prev) => ({
-                        ...prev,
-                        notificationSender: cleaned.trim()
-                          ? validateTextLength(cleaned, 2, 191, "Tên người gửi thông báo") ||
-                            undefined
-                          : undefined,
-                      }));
-                    }
-                  }}
-                />
-              </Field>
-              <label className="flex min-h-11 items-center justify-between rounded-lg bg-amber-50 p-4 text-sm font-bold text-amber-900">
-                <span>Chế độ bảo trì</span>
-                <input
-                  checked={settings.maintenanceMode}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      maintenanceMode: e.target.checked,
-                    })
-                  }
-                  className="size-5 accent-sky-600"
-                  type="checkbox"
-                />
-              </label>
-              <div className="rounded-lg border border-sky-100 bg-sky-50 p-4 text-xs text-sky-900">
-                <p className="font-extrabold">
-                  Phiên bản hiện tại: v{settings.version}
-                </p>
-                <p className="mt-1">
-                  Cập nhật lần cuối{" "}
-                  {new Date(settings.updatedAt).toLocaleString(
-                    activeLocale(),
-                  )}{" "}
-                  · cập nhật bởi {settings.updatedBy}
-                </p>
-              </div>
-              <Button loading={saving} type="submit">
-                <Save size={16} />
-                Lưu cấu hình
-              </Button>
-            </form>
-          ) : (
-            <div className="mt-6 h-80 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
-          )}
-        </section>
-      </div>
       {activeSection === "storage" && storage ? (
         <section className="mt-7 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-6">
           <div className="flex items-center justify-between gap-4">

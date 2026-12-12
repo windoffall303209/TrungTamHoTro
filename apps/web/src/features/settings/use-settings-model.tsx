@@ -88,48 +88,6 @@ export function useSettingsModel() {
     };
   }, [load]);
 
-  /** Lưu quy định vận hành chung sau khi chuẩn hóa các trường danh sách và giới hạn. */
-  const save = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!settings) return;
-    setSaving(true);
-    try {
-      setSettings(
-        await apiRequest<Settings>("/system/settings", {
-          method: "PATCH",
-          roleCode: session.roleCode,
-          body: JSON.stringify({
-            centerName: settings.centerName,
-            timezone: settings.timezone,
-            locale: settings.locale,
-            maxFileSizeMb: settings.maxFileSizeMb,
-            storageQuotaMb: settings.storageQuotaMb,
-            allowedMimeTypes: settings.allowedMimeTypes,
-            notificationSender: settings.notificationSender,
-            maintenanceMode: settings.maintenanceMode,
-            learnerEmailNotificationsEnabled:
-              settings.learnerEmailNotificationsEnabled,
-            aiTutorMaxPerQuestion: settings.aiTutorMaxPerQuestion,
-            aiTutorMaxPerExam: settings.aiTutorMaxPerExam,
-            aiMaterialQaMaxPerMaterial: settings.aiMaterialQaMaxPerMaterial,
-            aiMaterialQaMaxPerDay: settings.aiMaterialQaMaxPerDay,
-            aiLectureQaMaxPerLecture: settings.aiLectureQaMaxPerLecture,
-            aiLectureQaMaxPerDay: settings.aiLectureQaMaxPerDay,
-          }),
-        }),
-      );
-      notify("Đã lưu cấu hình hệ thống.");
-      await load();
-    } catch (error) {
-      notify(
-        error instanceof Error ? error.message : "Không lưu được cấu hình.",
-        "error",
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
-
   /** Kiểm tra và lưu toàn bộ hạn mức hỏi đáp AI (bài tập, tài liệu và bài giảng) ngay từ trang quản trị AI. */
   const saveAiTutorQuota = async () => {
     if (!settings) return;
@@ -283,7 +241,6 @@ export function useSettingsModel() {
     aiProviders,
     modelCatalog,
     saving,
-    save,
     saveLearnerEmailNotifications,
     saveAiTutorQuota,
     testAiProvider,

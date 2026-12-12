@@ -177,13 +177,6 @@ const allNavItems: NavigationItem[] = [
     roles: ["SYSTEM_ADMIN", "CENTER_MANAGER"],
   },
   {
-    href: "/admin/roles",
-    label: "Vai trò & quyền",
-    icon: ShieldCheck,
-    permissions: ["role:view"],
-    roles: ["SYSTEM_ADMIN"],
-  },
-  {
     href: "/admin/settings",
     label: "Cấu hình",
     icon: Settings,
@@ -346,7 +339,6 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
             "/class-lifecycle",
             "/teaching-operations",
             "/admin/users",
-            "/admin/roles",
             "/admin/settings",
             "/admin/operations",
           ].includes(i.href),

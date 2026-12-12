@@ -29,13 +29,6 @@ describe("Ràng buộc RBAC khi quản trị danh tính", () => {
       .rejects.toThrow(ForbiddenException);
   });
 
-  it("chỉ SYSTEM_ADMIN sửa ma trận quyền, giữ quyền cốt lõi và không cấp quyền tối cao cho vai trò thấp hơn", async () => {
-    const service = new IdentityService();
-    await expect(service.updateRolePermissions({ roleCode: "LEARNER", permissions: ["course:view"] }, "usr-manager", "CENTER_MANAGER")).rejects.toThrow(ForbiddenException);
-    await expect(service.updateRolePermissions({ roleCode: "CENTER_MANAGER", permissions: ["user:view", "role:update"] }, "usr-admin", "SYSTEM_ADMIN")).rejects.toThrow("role:update hoặc system:configure");
-    await expect(service.updateRolePermissions({ roleCode: "SYSTEM_ADMIN", permissions: ["role:update", "user:view"] }, "usr-admin", "SYSTEM_ADMIN")).rejects.toThrow("quyền cốt lõi");
-  });
-
   it("ẩn tài khoản quản trị hệ thống khỏi danh sách của quản lý trung tâm", async () => {
     const service = new IdentityService();
     const managerView = await service.listUsersPage({ page: 1, pageSize: 50 }, "CENTER_MANAGER");

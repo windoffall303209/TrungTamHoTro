@@ -1,6 +1,6 @@
 "use client";
 
-import { Settings, ShieldCheck, ShieldEllipsis, Users } from "lucide-react";
+import { Settings, ShieldEllipsis, Users } from "lucide-react";
 import { useApp } from "@/providers/app-provider";
 import { hasAnyPermission } from "@/lib/access-control";
 import type { PermissionCode } from "@/lib/app-types";
@@ -17,13 +17,6 @@ const adminSubNavItems: AdminSubNavItem[] = [
     description: "Tài khoản & phân quyền",
     icon: Users,
     permissions: ["user:view"],
-  },
-  {
-    href: "/admin/roles",
-    label: "Vai trò & quyền",
-    description: "Ma trận quyền hạn",
-    icon: ShieldCheck,
-    permissions: ["role:view"],
   },
   {
     href: "/admin/settings",

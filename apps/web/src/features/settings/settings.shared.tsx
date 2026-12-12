@@ -3,7 +3,6 @@ import {
   Bell,
   Bot,
   HardDrive,
-  ShieldCheck,
 } from "lucide-react";
 
 export interface Settings {
@@ -105,7 +104,6 @@ export type ModelCatalog = Record<
 >;
 
 export type SettingsSection =
-  | "general"
   | "notifications"
   | "ai-providers"
   | "storage"
@@ -117,13 +115,6 @@ export const settingsSections: Array<{
   description: string;
   icon: typeof Activity;
 }> = [
-  {
-    id: "general",
-    title: "Quy định vận hành",
-    description:
-      "Tên trung tâm, vùng thời gian, giới hạn tải tệp và bảo trì.",
-    icon: ShieldCheck,
-  },
   {
     id: "notifications",
     title: "Cài đặt thông báo",
