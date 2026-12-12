@@ -43,12 +43,12 @@ import { copyTextToClipboard } from "@/lib/clipboard";
 import { isExamQuestionPreviewCurrent } from "@/lib/exam-question-selection";
 import { formatFileSize, isMaterialForClass, loadClassMaterials } from "@/lib/materials";
 import { useApp } from "@/providers/app-provider";
-import { useServerPagination, type PaginatedResponse } from "@/shared/use-server-pagination";
+import { useServerPagination, type PaginatedResponse } from "@/lib/use-server-pagination";
 import {
   AssignmentBuilderModal,
   distributeEqualQuestionScores,
   type AssignmentBuilderModalProps,
-} from "@/features/exams/assignment-builder-modal";
+} from "@/features/academic/assignment-builder-modal";
 import {
   BANK_DIFFICULTY_LEVELS,
   buildLectureAttachmentTags,
@@ -91,13 +91,13 @@ import {
   type EditingBankQuestionData,
 } from "./modals/instructor-question-modals";
 import { ManualExamFromBankModal } from "./modals/instructor-bank-exam-modal";
+import { ClassAssignmentEditModal } from "./modals/class-assignment-edit-modal";
+import { ClassAssignmentTrialModal } from "./modals/class-assignment-trial-modal";
+import { ClassExamEditModal } from "./modals/class-exam-edit-modal";
 import {
-  ClassAssignmentEditModal,
   ClassAssignmentPreviewModal,
-  ClassAssignmentTrialModal,
-  ClassExamEditModal,
   ClassExamPreviewModal,
-} from "./class-work-modals";
+} from "./modals/class-work-preview-modals";
 import { detachOpener } from "@/lib/safe-content";
 import { ClassWorkspaceShell } from "@/shared/layout/class-workspace-shell";
 

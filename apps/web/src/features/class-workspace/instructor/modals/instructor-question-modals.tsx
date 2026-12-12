@@ -1,6 +1,6 @@
 "use client";
 
-import { QuestionRenderPreview } from "@/features/questions/question-render-preview";
+import { QuestionRenderPreview } from "@/features/academic/question-render-preview";
 import {
   ArrowLeft,
   Edit3,

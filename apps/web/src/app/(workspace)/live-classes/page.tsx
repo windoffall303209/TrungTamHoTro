@@ -30,7 +30,7 @@ import {
   sanitizeUrlInput,
   validateTextLength,
 } from "@wind-of-fall/contracts";
-import type { PaginatedResponse } from "@/shared/use-server-pagination";
+import type { PaginatedResponse } from "@/lib/use-server-pagination";
 import { apiRequest } from "@/lib/api-client";
 import { localDateTimeToIso, toLocalDateTimeInput } from "@/lib/date-time";
 import type { LearningClass, LiveSession } from "@/lib/learning-types";

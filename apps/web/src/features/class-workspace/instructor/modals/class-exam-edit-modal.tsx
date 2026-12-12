@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AlertTriangle, LoaderCircle, Plus, Trash2, X } from "lucide-react";
-import { toLocalDateTimeInput } from "@/features/exams/exams.shared";
+import { toLocalDateTimeInput } from "@/features/academic/exams.shared";
 import { apiRequest } from "@/lib/api-client";
 import { localDateTimeToIso, parseLocalDateTimeInput } from "@/lib/date-time";
 import type { RoleCode } from "@/lib/app-types";

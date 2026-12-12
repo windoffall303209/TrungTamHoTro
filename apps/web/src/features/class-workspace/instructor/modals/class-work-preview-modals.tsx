@@ -12,7 +12,7 @@ import {
   Play,
   X,
 } from "lucide-react";
-import { QuestionImage } from "@/features/questions/question-image";
+import { QuestionImage } from "@/features/academic/question-image";
 import { apiRequest } from "@/lib/api-client";
 import type { RoleCode } from "@/lib/app-types";
 import type { Assignment, Exam, Question } from "@/lib/learning-types";
