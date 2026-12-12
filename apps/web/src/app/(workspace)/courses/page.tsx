@@ -664,22 +664,6 @@ export default function CoursesPage() {
             />
           </Field>
 
-          <Field label="Mô tả lớp học (không bắt buộc)">
-            <input
-              type="text"
-              className={inputClass}
-              maxLength={500}
-              placeholder="1 dòng mô tả ngắn hoặc ghi chú về lớp học..."
-              value={classForm.description}
-              onChange={(e) =>
-                setClassForm({
-                  ...classForm,
-                  description: sanitizeSingleLineInput(e.target.value, 500),
-                })
-              }
-            />
-          </Field>
-
           <Field label="Ảnh đại diện lớp học (không bắt buộc)">
             <div className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-3">
               <ClassAvatar

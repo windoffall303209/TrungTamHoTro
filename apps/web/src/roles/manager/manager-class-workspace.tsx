@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   FileText,
   Folder,
-  LayoutDashboard,
   Lock,
   MessageSquare,
   Settings,
@@ -44,7 +43,6 @@ import { detachOpener } from "@/lib/safe-content";
 import {
   ManagerInstructorsTab,
   ManagerLearnersTab,
-  ManagerOverviewTab,
 } from "./tabs/manager-class-people-tabs";
 import {
   ManagerAssignmentsTab,
@@ -54,7 +52,6 @@ import {
 import { ManagerClassModals } from "./modals/manager-class-modals";
 
 export type ManagerSubTab =
-  | "overview"
   | "feed"
   | "instructors"
   | "learners"
@@ -154,7 +151,6 @@ export function ManagerClassWorkspace({
     if (typeof window !== "undefined") {
       const tabParam = new URLSearchParams(window.location.search).get("tab") as ManagerSubTab | null;
       const validTabs: ManagerSubTab[] = [
-        "overview",
         "feed",
         "instructors",
         "learners",
@@ -165,7 +161,7 @@ export function ManagerClassWorkspace({
       ];
       if (tabParam && validTabs.includes(tabParam)) return tabParam;
     }
-    return "overview";
+    return "feed";
   });
 
   useEffect(() => {
@@ -501,10 +497,9 @@ export function ManagerClassWorkspace({
   const navMenuItems: Array<{
     id: ManagerSubTab;
     label: string;
-    icon: typeof LayoutDashboard;
+    icon: typeof MessageSquare;
     count?: number;
   }> = [
-    { id: "overview", label: "Tổng quan", icon: LayoutDashboard },
     { id: "feed", label: "Bảng tin lớp học", icon: MessageSquare },
     {
       id: "instructors",
@@ -659,18 +654,7 @@ export function ManagerClassWorkspace({
           </div>
         }
       >
-          {/* TAB 1: TỔNG QUAN */}
-          {activeTab === "overview" && (
-            <ManagerOverviewTab
-              item={item}
-              currentClass={currentClass}
-              course={course}
-              classGradeLabel={classGradeLabel}
-              classSubject={classSubject}
-            />
-          )}
-
-          {/* TAB 2: BẢNG TIN LỚP HỌC (CLASS FEED) */}
+          {/* TAB 1: BẢNG TIN LỚP HỌC (CLASS FEED) */}
           {activeTab === "feed" && (
             <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5">
               <div className="pb-3 mb-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">

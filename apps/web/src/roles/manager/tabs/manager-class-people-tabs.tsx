@@ -2,7 +2,7 @@
 
 import { MessageCircle, Repeat2, Trash2, Upload, UserPlus, Users } from "lucide-react";
 import { activeLocale } from "@/i18n/runtime";
-import type { ClassRoster, Course, LearningClass } from "@/lib/learning-types";
+import type { ClassRoster } from "@/lib/learning-types";
 import { Button, Pagination, StatusBadge, type usePagination } from "@/shared/ui/ui";
 import { UserAvatar } from "@/shared/ui/user-avatar";
 import type { RemoveTarget } from "@/features/class-detail/class-detail.shared";
@@ -13,94 +13,6 @@ export interface ManagerInstructorItem {
   displayName?: string;
   email?: string | null;
   avatarUrl?: string;
-}
-
-export interface ManagerOverviewTabProps {
-  item: LearningClass;
-  currentClass: LearningClass;
-  course: Course | null;
-  classGradeLabel: string;
-  classSubject?: string;
-}
-
-/** Hiển thị tab Tổng quan lớp học cho quản lý trung tâm. */
-export function ManagerOverviewTab({
-  item,
-  currentClass,
-  course,
-  classGradeLabel,
-  classSubject,
-}: ManagerOverviewTabProps) {
-  return (
-    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 space-y-4">
-      <div className="pb-3 border-b border-slate-100 dark:border-slate-800">
-        <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
-          Tổng quan lớp học
-        </h2>
-        <p className="text-xs text-slate-500">
-          Thông tin định danh và thông số cơ bản của lớp học.
-        </p>
-      </div>
-
-      <div className="space-y-1 text-xs divide-y divide-slate-100 dark:divide-slate-800/80">
-        <div className="flex items-baseline gap-3 py-2">
-          <span className="w-28 sm:w-32 shrink-0 font-medium text-slate-500 dark:text-slate-400">
-            Mã lớp:
-          </span>
-          <span className="font-mono font-bold text-slate-900 dark:text-slate-100">
-            {item.code}
-          </span>
-        </div>
-
-        <div className="flex items-baseline gap-3 py-2">
-          <span className="w-28 sm:w-32 shrink-0 font-medium text-slate-500 dark:text-slate-400">
-            Tên lớp:
-          </span>
-          <span className="font-bold text-slate-900 dark:text-slate-100">
-            {currentClass.name}
-          </span>
-        </div>
-
-        <div className="flex items-baseline gap-3 py-2">
-          <span className="w-28 sm:w-32 shrink-0 font-medium text-slate-500 dark:text-slate-400">
-            Khối lớp:
-          </span>
-          <span className="font-bold text-purple-600 dark:text-purple-400">
-            {classGradeLabel || "Chưa xác định"}
-          </span>
-        </div>
-
-        <div className="flex items-baseline gap-3 py-2">
-          <span className="w-28 sm:w-32 shrink-0 font-medium text-slate-500 dark:text-slate-400">
-            Môn học:
-          </span>
-          <span className="font-bold text-emerald-600 dark:text-emerald-400">
-            {classSubject ? `Môn ${classSubject}` : course?.name || "Chưa xác định"}
-          </span>
-        </div>
-
-        <div className="flex items-baseline gap-3 py-2">
-          <span className="w-28 sm:w-32 shrink-0 font-medium text-slate-500 dark:text-slate-400">
-            Sức chứa:
-          </span>
-          <span className="font-bold text-slate-900 dark:text-slate-100 tabular-nums">
-            {currentClass.capacity ?? 40} học viên
-          </span>
-        </div>
-
-        <div className="flex items-baseline gap-3 py-2">
-          <span className="w-28 sm:w-32 shrink-0 font-medium text-slate-500 dark:text-slate-400">
-            Mô tả:
-          </span>
-          <span className="text-slate-700 dark:text-slate-300 leading-relaxed">
-            {("description" in currentClass && typeof currentClass.description === "string"
-              ? currentClass.description.trim()
-              : "") || "Chưa có mô tả cho lớp học này."}
-          </span>
-        </div>
-      </div>
-    </div>
-  );
 }
 
 export interface ManagerInstructorsTabProps {

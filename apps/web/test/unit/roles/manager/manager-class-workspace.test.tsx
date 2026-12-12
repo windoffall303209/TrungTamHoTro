@@ -228,7 +228,7 @@ describe("ManagerClassWorkspace visibility controls", () => {
       screen.getByText("Bài giảng đang ở trạng thái đã ẩn nên quản trị viên không thể xem hoặc tải xuống."),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Xem bài giảng" })).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Tổng quan" }));
+    fireEvent.click(screen.getByRole("button", { name: "Bảng tin lớp học" }));
     fireEvent.click(screen.getByRole("button", { name: "Tài liệu" }));
     expect(screen.getByText("Đáp án đang ẩn.pdf")).toBeInTheDocument();
     expect(mockLoadClassMaterials).toHaveBeenCalledTimes(1);
