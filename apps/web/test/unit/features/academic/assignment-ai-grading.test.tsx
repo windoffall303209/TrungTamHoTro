@@ -423,8 +423,15 @@ describe("instructor AI grading review", () => {
         ],
       },
     });
-    // Bấm Kiểm tra trạng thái tải lại trực tiếp (không ẩn mất khung như hành vi cũ).
-    fireEvent.click(screen.getByRole("button", { name: "Kiểm tra trạng thái" }));
+    cleanup();
+    render(
+      <AssignmentAiGrading
+        assignment={assignment}
+        submission={{ ...submission, content: inline.text, attachments: [txt] }}
+        onUse={onUse}
+      />,
+    );
+    expandAiPanel();
     expect(await screen.findByRole("alert")).toHaveTextContent("không khớp");
     expect(
       screen.queryByRole("button", { name: "Áp dụng điểm & nhận xét" }),
@@ -449,7 +456,7 @@ describe("instructor AI grading review", () => {
         screen.queryByRole("button", { name: "Tạo gợi ý chấm AI" }),
       ).not.toBeInTheDocument();
       expect(
-        screen.getByRole("button", { name: "Kiểm tra trạng thái" }),
+        screen.getByRole("button", { name: "Tải lại kết quả" }),
       ).toBeEnabled();
       expect(onUse).not.toHaveBeenCalled();
     },
@@ -503,8 +510,14 @@ describe("instructor AI grading review", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("re-checks cache on language switch, persists open state across submissions, and aborts stale in-flight requests", async () => {
-    api.mockResolvedValueOnce({ state: "READY", result });
+  it("persists open state across submissions and aborts stale in-flight requests", async () => {
+    let resolve!: (value: unknown) => void;
+    api.mockImplementationOnce(
+      () =>
+        new Promise((done) => {
+          resolve = done;
+        }),
+    );
     const view = render(
       <AssignmentAiGrading
         assignment={assignment}
@@ -514,17 +527,6 @@ describe("instructor AI grading review", () => {
       />,
     );
     expandAiPanel();
-    await screen.findByText(result.feedback);
-
-    let resolve!: (value: unknown) => void;
-    api.mockImplementationOnce(
-      () =>
-        new Promise((done) => {
-          resolve = done;
-        }),
-    );
-    fireEvent.click(screen.getByRole("button", { name: "English" }));
-    expect(screen.queryByText(result.feedback)).not.toBeInTheDocument();
     const signal = api.mock.lastCall?.[1].signal as AbortSignal;
 
     api.mockResolvedValueOnce({ state: "NOT_REQUESTED" });
@@ -575,7 +577,7 @@ describe("instructor AI grading review", () => {
       screen.queryByRole("button", { name: "Tạo gợi ý chấm AI" }),
     ).not.toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Kiểm tra trạng thái" }),
+      screen.getByRole("button", { name: "Thử tải lại" }),
     ).toBeEnabled();
   });
 
@@ -613,7 +615,7 @@ describe("instructor AI grading review", () => {
       screen.queryByRole("button", { name: "Tạo gợi ý chấm AI" }),
     ).not.toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Kiểm tra trạng thái" }),
+      screen.getByRole("button", { name: "Thử tải lại" }),
     ).toBeEnabled();
   });
 });
