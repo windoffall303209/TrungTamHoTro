@@ -1,6 +1,13 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
+import { ImagePlus, Trash2 } from "lucide-react";
+import {
+  sanitizeIntegerInput,
+  sanitizeSingleLineInput,
+  validateIntegerRange,
+  validateTextLength,
+} from "@wind-of-fall/contracts";
 import type { RemoveTarget } from "@/features/class-workspace/shared/class-detail.shared";
 import type {
   ClassClosureReadiness,
@@ -8,12 +15,32 @@ import type {
   InstructorRole,
   LearningClass,
 } from "@/lib/learning-types";
-import { Button, Field, Modal, inputClass } from "@/shared/ui/ui";
+import { ClassAvatar } from "@/shared/ui/class-avatar";
+import { Button, Field, Modal, inputClass, withInputError } from "@/shared/ui/ui";
 import { UserPicker } from "@/shared/ui/user-picker";
 
-export interface ClassAdminModalsProps {
+export interface ManagerClassSettingsForm {
+  name: string;
+  capacity: number;
+  description: string;
+  allowPeerGradeViewing: boolean;
+  allowLearnerFeedPosting: boolean;
+}
+
+export interface ManagerClassModalsProps {
   item: LearningClass;
+  currentClass: LearningClass;
   saving: boolean;
+  settingsModalOpen: boolean;
+  onCloseSettingsModal: () => void;
+  settingsForm: ManagerClassSettingsForm;
+  setSettingsForm: React.Dispatch<React.SetStateAction<ManagerClassSettingsForm>>;
+  savingSettings: boolean;
+  uploadingAvatar: boolean;
+  avatarInputRef: React.RefObject<HTMLInputElement | null>;
+  onSelectClassAvatar: (event: React.ChangeEvent<HTMLInputElement>) => Promise<void>;
+  onRemoveClassAvatar: () => Promise<void>;
+  onSaveSettings: (event: React.FormEvent) => Promise<void>;
   confirmActivateOpen: boolean;
   onCloseConfirmActivate: () => void;
   onConfirmActivate: () => Promise<void>;
@@ -48,10 +75,21 @@ export interface ClassAdminModalsProps {
   onRemoveMember: (event: React.FormEvent) => Promise<void>;
 }
 
-/** Tập hợp hộp thoại quản trị vòng đời lớp, phân công giảng viên và ghi danh học viên dùng chung cho Admin/Manager. */
-export function ClassAdminModals({
+/** Tập hợp toàn bộ hộp thoại quản trị cài đặt, vòng đời lớp, phân công giảng viên và ghi danh học viên. */
+export function ManagerClassModals({
   item,
+  currentClass,
   saving,
+  settingsModalOpen,
+  onCloseSettingsModal,
+  settingsForm,
+  setSettingsForm,
+  savingSettings,
+  uploadingAvatar,
+  avatarInputRef,
+  onSelectClassAvatar,
+  onRemoveClassAvatar,
+  onSaveSettings,
   confirmActivateOpen,
   onCloseConfirmActivate,
   onConfirmActivate,
@@ -84,14 +122,179 @@ export function ClassAdminModals({
   removeTarget,
   onCloseRemoveTarget,
   onRemoveMember,
-}: ClassAdminModalsProps) {
+}: ManagerClassModalsProps) {
+  const [settingsErrors, setSettingsErrors] = useState<{ name?: string; capacity?: string }>({});
+
+  /** Kiểm tra tên lớp và sức chứa trước khi lưu cài đặt lớp học. */
+  const handleSubmitSettings = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const nextErrors = {
+      name: validateTextLength(settingsForm.name, 2, 200, "Tên lớp học") || undefined,
+      capacity:
+        validateIntegerRange(settingsForm.capacity, 1, 1000, "Sức chứa tối đa") || undefined,
+    };
+    setSettingsErrors(nextErrors);
+    if (nextErrors.name || nextErrors.capacity) return;
+    await onSaveSettings(event);
+  };
+
   return (
     <>
+      <Modal
+        open={settingsModalOpen}
+        onClose={onCloseSettingsModal}
+        title="Cài đặt lớp học"
+        description="Chỉnh sửa các thông số vận hành và thiết lập của lớp học này."
+      >
+        <form noValidate onSubmit={(e) => void handleSubmitSettings(e)} className="space-y-4">
+          <Field label="Ảnh đại diện lớp học">
+            <div className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-3">
+              <ClassAvatar
+                avatarUrl={currentClass.avatarUrl}
+                name={currentClass.name}
+                sizeClass="size-12"
+                iconSize={22}
+              />
+              <div className="flex-1 min-w-44 space-y-1.5">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Chọn ảnh PNG, JPEG hoặc WebP (tối đa 3 MB) để thay icon mặc định.
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    ref={avatarInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    aria-label="Chọn ảnh đại diện lớp học"
+                    className="hidden"
+                    onChange={(event) => void onSelectClassAvatar(event)}
+                  />
+                  <button
+                    type="button"
+                    disabled={uploadingAvatar}
+                    onClick={() => avatarInputRef.current?.click()}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                  >
+                    <ImagePlus size={13} />
+                    <span>Chọn ảnh đại diện</span>
+                  </button>
+                  {currentClass.avatarUrl && (
+                    <button
+                      type="button"
+                      disabled={uploadingAvatar}
+                      onClick={() => void onRemoveClassAvatar()}
+                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 disabled:opacity-50 cursor-pointer"
+                    >
+                      <Trash2 size={13} />
+                      <span>Dùng icon mặc định</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </Field>
+
+          <Field error={settingsErrors.name} label="Tên lớp học">
+            <input
+              aria-invalid={Boolean(settingsErrors.name) || undefined}
+              className={withInputError(inputClass, settingsErrors.name)}
+              required
+              minLength={2}
+              maxLength={200}
+              value={settingsForm.name}
+              onChange={(e) => {
+                const cleaned = sanitizeSingleLineInput(e.target.value, 200);
+                setSettingsForm({ ...settingsForm, name: cleaned });
+                if (settingsErrors.name || cleaned.trim().length > 0) {
+                  setSettingsErrors((prev) => ({
+                    ...prev,
+                    name: validateTextLength(cleaned, 2, 200, "Tên lớp học") || undefined,
+                  }));
+                }
+              }}
+            />
+          </Field>
+
+          <Field error={settingsErrors.capacity} label="Sức chứa tối đa (học viên)">
+            <input
+              aria-invalid={Boolean(settingsErrors.capacity) || undefined}
+              type="text"
+              inputMode="numeric"
+              maxLength={4}
+              className={withInputError(inputClass, settingsErrors.capacity)}
+              required
+              value={settingsForm.capacity || ""}
+              onChange={(e) => {
+                const digits = sanitizeIntegerInput(e.target.value, 4);
+                const num = digits ? Number(digits) : 0;
+                setSettingsForm({ ...settingsForm, capacity: num });
+                setSettingsErrors((prev) => ({
+                  ...prev,
+                  capacity: validateIntegerRange(digits, 1, 1000, "Sức chứa tối đa") || undefined,
+                }));
+              }}
+            />
+          </Field>
+
+          <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/50">
+            <input
+              type="checkbox"
+              className="mt-1 h-4 w-4 accent-sky-600"
+              checked={settingsForm.allowPeerGradeViewing}
+              onChange={(event) =>
+                setSettingsForm((current) => ({
+                  ...current,
+                  allowPeerGradeViewing: event.target.checked,
+                }))
+              }
+            />
+            <span className="space-y-1">
+              <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">
+                Cho phép học sinh xem bảng điểm
+              </span>
+              <span className="block text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                Học sinh trong lớp có thể xem bảng điểm ở chế độ chỉ xem, không có thao tác chấm bài hay xem chi tiết bài làm.
+              </span>
+            </span>
+          </label>
+
+          <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/50">
+            <input
+              type="checkbox"
+              className="mt-1 h-4 w-4 accent-sky-600"
+              checked={settingsForm.allowLearnerFeedPosting}
+              onChange={(event) =>
+                setSettingsForm((current) => ({
+                  ...current,
+                  allowLearnerFeedPosting: event.target.checked,
+                }))
+              }
+            />
+            <span className="space-y-1">
+              <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">
+                Cho phép học sinh đăng bài trên bảng tin
+              </span>
+              <span className="block text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                Khi bật, học sinh được đăng bài mới trên bảng tin lớp; khi tắt chỉ giảng viên và quản lý được đăng bài.
+              </span>
+            </span>
+          </label>
+
+          <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+            <Button variant="secondary" onClick={onCloseSettingsModal} type="button">
+              Hủy
+            </Button>
+            <Button loading={savingSettings} type="submit">
+              Lưu cài đặt
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
       <Modal
         open={confirmActivateOpen}
         onClose={onCloseConfirmActivate}
         title="Xác nhận kích hoạt lớp học"
-        description={`Bạn có chắc chắn muốn kích hoạt lớp học "${item.name}"? Sau khi kích hoạt, học viên và giảng viên có thể truy cập đầy đủ các phân hệ học tập.`}
+        description={`Bạn có chắc chắn muốn kích hoạt lớp học "${currentClass.name}"? Sau khi kích hoạt, học viên và giảng viên có thể truy cập đầy đủ các phân hệ học tập.`}
       >
         <div className="space-y-4 pt-2">
           <p className="text-xs text-slate-600 dark:text-slate-400">
@@ -116,7 +319,7 @@ export function ClassAdminModals({
         open={confirmCloseOpen}
         onClose={onDismissCloseConfirmation}
         title="Xác nhận đóng lớp học"
-        description={`Bạn có chắc chắn muốn đóng lớp học "${item.name}"?`}
+        description={`Bạn có chắc chắn muốn đóng lớp học "${currentClass.name}"?`}
       >
         <div className="space-y-4 pt-2">
           <p className="text-xs text-slate-600 dark:text-slate-400">
@@ -138,6 +341,12 @@ export function ClassAdminModals({
                   <li key={blocker}>{blocker}</li>
                 ))}
               </ul>
+              <a
+                href={`/class-lifecycle?classId=${encodeURIComponent(item.id)}`}
+                className="mt-3 inline-block text-xs font-semibold text-amber-900 underline underline-offset-2 dark:text-amber-200"
+              >
+                Xem chi tiết và xử lý điều kiện đóng lớp
+              </a>
             </div>
           ) : null}
           {closeReadinessError && (

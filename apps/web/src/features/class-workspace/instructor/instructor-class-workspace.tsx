@@ -14,11 +14,9 @@ import { ExamTakingModal, type ExamTakingData } from "@/features/class-workspace
 import {
   Award,
   CalendarDays,
-  CheckCircle2,
   FileQuestion,
   FolderOpen,
   ListChecks,
-  Lock,
   MessageSquare,
   Settings,
   Users,
@@ -27,21 +25,16 @@ import {
 import type {
   Assignment,
   AssignmentSubmission,
-  ClassClosureReadiness,
   Course,
   DirectoryUser,
-  EnrollmentImportResult,
   Exam,
   GradebookAssessmentColumn,
   GradebookResponse,
   GradebookRow,
-  InstructorRole,
   LearningClass,
   Material,
   Question,
 } from "@/lib/learning-types";
-import type { RemoveTarget } from "@/features/class-workspace/shared/class-detail.shared";
-import { Button } from "@/shared/ui/ui";
 import { AiExamBuilderModal, type AiAssignmentMode } from "./ai-exam-builder-modal";
 import { SmartExamScanModal, type SmartScanTargetMode } from "./smart-exam-scan-modal";
 import { useClassExamPage } from "@/lib/class-exams";
@@ -101,35 +94,12 @@ import { ManualExamFromBankModal } from "./modals/instructor-bank-exam-modal";
 import { ClassAssignmentEditModal } from "./modals/class-assignment-edit-modal";
 import { ClassAssignmentTrialModal } from "./modals/class-assignment-trial-modal";
 import { ClassExamEditModal } from "./modals/class-exam-edit-modal";
-import { ClassAdminModals } from "./modals/class-admin-modals";
 import {
   ClassAssignmentPreviewModal,
   ClassExamPreviewModal,
 } from "./modals/class-work-preview-modals";
 import { detachOpener } from "@/lib/safe-content";
 import { ClassWorkspaceShell } from "@/shared/layout/class-workspace-shell";
-
-export interface ClassAdminManagementProps {
-  readiness: ClassClosureReadiness | null;
-  saving: boolean;
-  instructorForm: { userId: string; role: InstructorRole };
-  setInstructorForm: React.Dispatch<React.SetStateAction<{ userId: string; role: InstructorRole }>>;
-  learnerId: string;
-  setLearnerId: React.Dispatch<React.SetStateAction<string>>;
-  bulkLearners: string;
-  setBulkLearners: React.Dispatch<React.SetStateAction<string>>;
-  importResults: EnrollmentImportResult[];
-  removeTarget: RemoveTarget | null;
-  setRemoveTarget: React.Dispatch<React.SetStateAction<RemoveTarget | null>>;
-  transferTarget: { id: string; name: string } | null;
-  setTransferTarget: React.Dispatch<React.SetStateAction<{ id: string; name: string } | null>>;
-  assignInstructor: (event: React.FormEvent) => Promise<void>;
-  transferPrimary: (event: React.FormEvent) => Promise<void>;
-  enrollLearner: (event: React.FormEvent) => Promise<void>;
-  importEnrollments: (event: React.FormEvent) => Promise<void>;
-  removeMember: (event: React.FormEvent) => Promise<void>;
-  activate: () => Promise<void>;
-}
 
 export interface InstructorClassWorkspaceProps {
   item: LearningClass;
@@ -143,7 +113,6 @@ export interface InstructorClassWorkspaceProps {
   }>;
   onBack?: () => void;
   onClassUpdated?: (updated: LearningClass) => void;
-  adminManagement?: ClassAdminManagementProps;
 }
 
 export type InstructorSubTab =
@@ -168,67 +137,14 @@ export function InstructorClassWorkspace({
   instructors = [],
   onBack,
   onClassUpdated,
-  adminManagement,
 }: InstructorClassWorkspaceProps) {
   const router = useRouter();
   const { session, notify } = useApp();
   const { t, locale } = useI18n();
-  const isClassAdmin =
-    session.roleCode === "SYSTEM_ADMIN" || session.roleCode === "CENTER_MANAGER";
   const canManageClassContent =
+    session.roleCode === "INSTRUCTOR" &&
     item.status !== "CLOSED" &&
-    (isClassAdmin ||
-      (session.roleCode === "INSTRUCTOR" && item.instructorIds.includes(session.user.id)));
-
-  // Trạng thái hộp thoại quản trị lớp (chỉ dùng khi Admin/Manager mở lớp).
-  const [assignModalOpen, setAssignModalOpen] = useState(false);
-  const [enrollModalOpen, setEnrollModalOpen] = useState(false);
-  const [bulkModalOpen, setBulkModalOpen] = useState(false);
-  const [confirmActivateOpen, setConfirmActivateOpen] = useState(false);
-  const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
-  const [closingClass, setClosingClass] = useState(false);
-  const [closeReadiness, setCloseReadiness] = useState<ClassClosureReadiness | null>(
-    adminManagement?.readiness ?? null,
-  );
-  const [closeReadinessLoading, setCloseReadinessLoading] = useState(false);
-  const [closeReadinessError, setCloseReadinessError] = useState("");
-  const closeReadinessRequestRef = useRef(0);
-
-  // Làm mới điều kiện đóng lớp từ máy chủ trước khi Admin/Manager xác nhận đóng lớp.
-  const refreshCloseReadiness = async () => {
-    const requestId = ++closeReadinessRequestRef.current;
-    setCloseReadinessLoading(true);
-    setCloseReadinessError("");
-    try {
-      const latest = await apiRequest<ClassClosureReadiness>(
-        `/manager/classes/${item.id}/closure-readiness`,
-        { roleCode: session.roleCode },
-      );
-      if (requestId === closeReadinessRequestRef.current) setCloseReadiness(latest);
-    } catch (error) {
-      if (requestId === closeReadinessRequestRef.current) {
-        setCloseReadiness(null);
-        setCloseReadinessError(error instanceof Error ? error.message : "Không kiểm tra được điều kiện đóng lớp.");
-      }
-    } finally {
-      if (requestId === closeReadinessRequestRef.current) setCloseReadinessLoading(false);
-    }
-  };
-
-  // Mở hộp thoại xác nhận đóng lớp và kiểm tra điều kiện đóng lớp mới nhất.
-  const openCloseConfirmation = () => {
-    setCloseReadiness(adminManagement?.readiness ?? null);
-    setConfirmCloseOpen(true);
-    void refreshCloseReadiness();
-  };
-
-  // Đóng hộp thoại xác nhận đóng lớp và hủy yêu cầu kiểm tra đang chạy.
-  const dismissCloseConfirmation = () => {
-    if (closingClass) return;
-    closeReadinessRequestRef.current += 1;
-    setCloseReadinessLoading(false);
-    setConfirmCloseOpen(false);
-  };
+    item.instructorIds.includes(session.user.id);
 
   // Tab điều hướng dọc của giáo viên: mặc định là bảng tin ("feed"), lưu bền vững qua URL và sessionStorage
   const [activeTab, setActiveTab] = useState<InstructorSubTab>(() => {
@@ -2267,39 +2183,6 @@ export function InstructorClassWorkspace({
         classCode={item.code}
         avatarUrl={item.avatarUrl}
         metaText={course?.name ? `${course.name}${item.term ? ` · ${item.term}` : ""}` : item.term || undefined}
-        statusNode={
-          item.status === "CLOSED" ? (
-            <span className="rounded bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:text-rose-300">
-              Đã đóng lớp
-            </span>
-          ) : null
-        }
-        headerActions={
-          adminManagement ? (
-            <>
-              {item.status === "DRAFT" && (
-                <Button
-                  loading={adminManagement.saving}
-                  onClick={() => setConfirmActivateOpen(true)}
-                  className="min-h-8 h-8 px-3 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
-                >
-                  <CheckCircle2 size={14} />
-                  <span>Kích hoạt lớp</span>
-                </Button>
-              )}
-              {item.status !== "CLOSED" && (
-                <Button
-                  variant="secondary"
-                  onClick={openCloseConfirmation}
-                  className="min-h-8 h-8 px-3 text-xs text-rose-600 border-rose-200 hover:bg-rose-50 dark:border-rose-900/50 dark:hover:bg-rose-950/40"
-                >
-                  <Lock size={13} />
-                  <span>Đóng lớp</span>
-                </Button>
-              )}
-            </>
-          ) : undefined
-        }
         backLabel="Quay lại danh sách lớp"
         onBack={onBack || (() => router.push("/courses"))}
         onCopyLink={async () => {
@@ -2350,23 +2233,10 @@ export function InstructorClassWorkspace({
         {activeTab === "members" && (
           <InstructorMembersTab
             currentUserId={session.user.id}
-            isClassAdmin={isClassAdmin}
             instructorName={session.user.name}
             instructorEmail={session.user.email}
             instructors={instructors}
             learners={learners}
-            adminActions={
-              adminManagement
-                ? {
-                    canManage: item.status !== "CLOSED",
-                    onOpenAssignInstructor: () => setAssignModalOpen(true),
-                    onOpenEnrollLearner: () => setEnrollModalOpen(true),
-                    onOpenBulkImport: () => setBulkModalOpen(true),
-                    onTransferPrimary: (target) => adminManagement.setTransferTarget(target),
-                    onRemoveMember: (target) => adminManagement.setRemoveTarget(target),
-                  }
-                : undefined
-            }
           />
         )}
 
@@ -2887,77 +2757,6 @@ export function InstructorClassWorkspace({
         onCreateAiCriteria={() => void handleCreateExamAiCriteria()}
         onCreateRandom={() => void handleCreateExamRandom()}
       />
-
-      {adminManagement && (
-        <ClassAdminModals
-          item={item}
-          saving={adminManagement.saving}
-          confirmActivateOpen={confirmActivateOpen}
-          onCloseConfirmActivate={() => setConfirmActivateOpen(false)}
-          onConfirmActivate={async () => {
-            try {
-              await adminManagement.activate();
-              onClassUpdated?.({ ...item, status: "ACTIVE" });
-              notify("Đã kích hoạt lớp học thành công.", "success");
-            } catch (err) {
-              notify(err instanceof Error ? err.message : "Kích hoạt lớp thất bại.", "error");
-            } finally {
-              setConfirmActivateOpen(false);
-            }
-          }}
-          confirmCloseOpen={confirmCloseOpen}
-          onDismissCloseConfirmation={dismissCloseConfirmation}
-          closeReadiness={closeReadiness}
-          closeReadinessLoading={closeReadinessLoading}
-          closeReadinessError={closeReadinessError}
-          closingClass={closingClass}
-          onConfirmCloseClass={async () => {
-            setClosingClass(true);
-            try {
-              await apiRequest(`/manager/classes/${item.id}/close`, {
-                method: "POST",
-                roleCode: session.roleCode,
-                body: JSON.stringify({
-                  closeReason: "Kết thúc khóa học",
-                  archivePolicy: "STANDARD_RETENTION",
-                }),
-              });
-              onClassUpdated?.({ ...item, status: "CLOSED" });
-              notify("Đã đóng lớp học thành công.", "success");
-              closeReadinessRequestRef.current += 1;
-              setCloseReadinessLoading(false);
-              setConfirmCloseOpen(false);
-            } catch (err) {
-              notify(err instanceof Error ? err.message : "Đóng lớp thất bại.", "error");
-              void refreshCloseReadiness();
-            } finally {
-              setClosingClass(false);
-            }
-          }}
-          assignModalOpen={assignModalOpen}
-          onCloseAssignModal={() => setAssignModalOpen(false)}
-          instructorForm={adminManagement.instructorForm}
-          setInstructorForm={adminManagement.setInstructorForm}
-          onAssignInstructor={adminManagement.assignInstructor}
-          enrollModalOpen={enrollModalOpen}
-          onCloseEnrollModal={() => setEnrollModalOpen(false)}
-          learnerId={adminManagement.learnerId}
-          setLearnerId={adminManagement.setLearnerId}
-          onEnrollLearner={adminManagement.enrollLearner}
-          bulkModalOpen={bulkModalOpen}
-          onCloseBulkModal={() => setBulkModalOpen(false)}
-          bulkLearners={adminManagement.bulkLearners}
-          setBulkLearners={adminManagement.setBulkLearners}
-          importResults={adminManagement.importResults}
-          onImportEnrollments={adminManagement.importEnrollments}
-          transferTarget={adminManagement.transferTarget}
-          onCloseTransferTarget={() => adminManagement.setTransferTarget(null)}
-          onTransferPrimary={adminManagement.transferPrimary}
-          removeTarget={adminManagement.removeTarget}
-          onCloseRemoveTarget={() => adminManagement.setRemoveTarget(null)}
-          onRemoveMember={adminManagement.removeMember}
-        />
-      )}
     </div>
   );
 }
