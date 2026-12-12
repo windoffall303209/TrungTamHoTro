@@ -12,10 +12,9 @@ import { AuthService, type AuthenticatedSession } from "../../../auth/auth.servi
 import { CurrentSession } from "../../../auth/current-session.decorator.js";
 import { RequireAuthentication, RequirePermissions } from "../../../auth/require-permissions.decorator.js";
 import { fileContentDisposition, normalizeMultipartFileName } from "../../../infrastructure/file-transfer.js";
-import { AttachRecordingDto, CancelSessionDto, CompleteRecordingDto, CreatePostDto, CreateSessionDto, CreateTicketCommentDto, CreateTicketDto, CreateTopicDto, ModerateTopicDto, TransitionSessionDto, UpdatePostDto, UpdateSessionDto, UpdateTicketDto } from "../core/learning.dto.js";
-import type { ForumPostPageResult } from "../operations/forum/learning-forum.js";
+import { CancelSessionDto, CreateSessionDto, CreateTicketCommentDto, CreateTicketDto, TransitionSessionDto, UpdateSessionDto, UpdateTicketDto } from "../core/learning.dto.js";
 import { EngagementSupportService } from "./engagement-support.service.js";
-import type { ForumPost, ForumTopic, LearningNotification, LiveSession, SupportAttachment, SupportTicket, TicketComment } from "../core/learning.types.js";
+import type { LearningNotification, LiveSession, SupportAttachment, SupportTicket, TicketComment } from "../core/learning.types.js";
 import { isInlineSafeMime, USER_FILE_CSP } from "../../../infrastructure/file-signature.js";
 
 @ApiTags("Forum, Live Class & Support")
@@ -28,68 +27,6 @@ export class EngagementController {
     @Optional() private readonly metrics?: MetricsService,
     @Optional() private readonly auth?: AuthService,
   ) {}
-
-  @Get("forum/topics") @RequirePermissions("forum:view")
-  /** Liệt kê chủ đề diễn đàn trong các lớp phiên hiện tại truy cập được. */
-  listTopics(@CurrentSession() session: AuthenticatedSession): Promise<ForumTopic[]> { return this.learning.listTopics(session.roleCode, session.user.id); }
-
-  @Get("forum/topics/page") @RequirePermissions("forum:view")
-  /** Trả danh sách chủ đề diễn đàn phân trang từ DB kèm lọc lớp, ghim, bài của tôi và tìm kiếm. */
-  listTopicsPage(
-    @Query() raw: Record<string, unknown>,
-    @CurrentSession() session: AuthenticatedSession,
-  ): Promise<PaginatedResult<ForumTopic>> {
-    const { page, pageSize } = parsePageQuery(raw, { pageSize: 10, maxPageSize: 100 });
-    return this.learning.listTopicsPage(session.roleCode, session.user.id, {
-      classId: parseOptionalQueryString(raw.classId, "classId", 191),
-      query: parseOptionalQueryString(raw.query, "query", 255),
-      pinnedOnly: raw.pinnedOnly === "true",
-      mineOnly: raw.mineOnly === "true",
-      page,
-      pageSize,
-    });
-  }
-
-  @Post("instructor/classes/:classId/forum/topics") @RequirePermissions("forum:moderate")
-  /** Tạo chủ đề với quyền ghim/khóa dành cho người điều phối. */
-  createTopic(@Param("classId") classId: string, @Body() input: CreateTopicDto, @CurrentSession() session: AuthenticatedSession): Promise<ForumTopic> { return this.learning.createTopic(classId, input, session.user.id, session.roleCode); }
-
-  @Post("learner/classes/:classId/forum/topics") @RequirePermissions("forum:post")
-  /** Tạo chủ đề học viên và bắt buộc bỏ cờ ghim ở boundary API. */
-  createLearnerTopic(@Param("classId") classId: string, @Body() input: CreateTopicDto, @CurrentSession() session: AuthenticatedSession): Promise<ForumTopic> { return this.learning.createTopic(classId, { ...input, isPinned: false }, session.user.id, session.roleCode); }
-
-  @Patch("instructor/forum/topics/:topicId") @RequirePermissions("forum:moderate")
-  /** Cập nhật trạng thái ghim/khóa của chủ đề và lưu người điều phối. */
-  moderateTopic(@Param("topicId") topicId: string, @Body() input: ModerateTopicDto, @CurrentSession() session: AuthenticatedSession): Promise<ForumTopic> { return this.learning.moderateTopic(topicId, input, session.user.id); }
-
-  @Get("forum/topics/:topicId/posts") @RequirePermissions("forum:view")
-  /** Liệt kê bài viết trong chủ đề sau khi kiểm tra quyền lớp. */
-  listPosts(@Param("topicId") topicId: string, @CurrentSession() session: AuthenticatedSession): Promise<ForumPost[]> { return this.learning.listPosts(topicId, session.roleCode, session.user.id); }
-
-  @Get("forum/topics/:topicId/posts/page") @RequirePermissions("forum:view")
-  /** Phân trang bình luận gốc của chủ đề kèm đầy đủ phản hồi thuộc các gốc đó. */
-  listPostsPage(
-    @Param("topicId") topicId: string,
-    @Query() raw: Record<string, unknown>,
-    @CurrentSession() session: AuthenticatedSession,
-  ): Promise<ForumPostPageResult> {
-    const { page, pageSize } = parsePageQuery(raw, { pageSize: 15, maxPageSize: 100 });
-    return this.learning.listPostsPage(topicId, session.roleCode, session.user.id, { page, pageSize });
-  }
-
-  @Post("learner/forum/topics/:topicId/posts") @RequirePermissions("forum:post")
-  /** Tạo bài viết/trả lời và chuyển danh sách tệp, người được nhắc tới cho service. */
-  createPost(@Param("topicId") topicId: string, @Body() input: CreatePostDto, @CurrentSession() session: AuthenticatedSession): Promise<ForumPost> {
-    return this.learning.createPost(topicId, input.body, session.user.id, input.parentId, input.attachmentIds, input.mentionedUserIds);
-  }
-
-  @Patch("learner/forum/posts/:postId") @RequirePermissions("forum:post")
-  /** Sửa nội dung bài viết thuộc người dùng. */
-  updatePost(@Param("postId") postId: string, @Body() input: UpdatePostDto, @CurrentSession() session: AuthenticatedSession): Promise<ForumPost> { return this.learning.updatePost(postId, input.body, session.user.id); }
-
-  @Post("learner/forum/posts/:postId/delete") @RequirePermissions("forum:post")
-  /** Xóa mềm bài viết do chính tác giả yêu cầu. */
-  deletePost(@Param("postId") postId: string, @CurrentSession() session: AuthenticatedSession): Promise<ForumPost> { return this.learning.deletePost(postId, session.user.id); }
 
   @Get("notifications") @RequireAuthentication()
   /** Dùng cùng kho thông báo cho mọi vai trò đã xác thực. */
@@ -183,32 +120,6 @@ export class EngagementController {
   @Post("learner/sessions/:sessionId/join") @RequirePermissions("session:view")
   /** Kiểm tra quyền thành viên lớp và trạng thái buổi học để cấp liên kết vào phòng học trực tuyến cho học viên. */
   joinSession(@Param("sessionId") sessionId: string, @CurrentSession() session: AuthenticatedSession): Promise<object> { return this.learning.joinSession(sessionId, session.user.id, session.roleCode); }
-
-  @Post("instructor/sessions/:sessionId/recordings") @RequirePermissions("session:manage")
-  /** Gắn URL bản ghi vào buổi học và bắt đầu trạng thái xử lý. */
-  attachRecording(@Param("sessionId") sessionId: string, @Body() input: AttachRecordingDto, @CurrentSession() session: AuthenticatedSession): Promise<LiveSession> { return this.learning.attachRecording(sessionId, input.recordingUrl, session.user.id); }
-
-  @Patch("instructor/sessions/:sessionId/recordings/status") @RequirePermissions("session:manage")
-  /** Hoàn tất hoặc đánh dấu lỗi xử lý bản ghi cùng chính sách lưu giữ. */
-  completeRecording(@Param("sessionId") sessionId: string, @Body() input: CompleteRecordingDto, @CurrentSession() session: AuthenticatedSession): Promise<LiveSession> {
-    return this.learning.completeRecording(sessionId, input.status, input.retentionDays, input.errorMessage, session.user.id);
-  }
-
-  @Get("learner/sessions/:sessionId/summary") @RequirePermissions("session:view")
-  /** Trả tóm tắt buổi học và trạng thái bản ghi của học viên. */
-  getSessionSummary(@Param("sessionId") sessionId: string, @CurrentSession() session: AuthenticatedSession): Promise<object> { return this.learning.getSessionSummary(sessionId, session.user.id); }
-
-  @Get("learner/sessions/:sessionId/recording-access") @RequirePermissions("session:view")
-  /** Phát liên kết bản ghi có chữ ký và thời hạn ngắn. */
-  createRecordingAccess(@Param("sessionId") sessionId: string, @CurrentSession() session: AuthenticatedSession): Promise<object> { return this.learning.createRecordingAccess(sessionId, session.user.id); }
-
-  @Get("learner/sessions/:sessionId/recording") @RequirePermissions("session:view")
-  @Header("Cache-Control", "no-store")
-  @Header("Referrer-Policy", "no-referrer")
-  /** Xác minh chữ ký/hạn của liên kết trước khi trả URL bản ghi thực; không cho cache hay rò qua Referer. */
-  resolveRecordingAccess(@Param("sessionId") sessionId: string, @Query("expires") expires: string, @Query("signature") signature: string, @CurrentSession() session: AuthenticatedSession): Promise<object> {
-    return this.learning.resolveRecordingAccess(sessionId, Number(expires), signature ?? "", session.user.id);
-  }
 
   @Get("support/tickets") @RequireAuthentication()
   /** Liệt kê phiếu hỗ trợ theo vai trò: người gửi xem của mình, quản trị xem hàng đợi. */

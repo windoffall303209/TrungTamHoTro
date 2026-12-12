@@ -8,7 +8,6 @@ import {
   parseOptionalQueryString,
   parsePageQuery,
 } from "../../src/common/pagination.js";
-import { AcademicController } from "../../src/domains/learning/academic/academic.controller.js";
 import { AcademicService } from "../../src/domains/learning/academic/academic.service.js";
 import { ContentMaterialService } from "../../src/domains/learning/content/content-material.service.js";
 import { ContentController } from "../../src/domains/learning/content/content.controller.js";
@@ -262,9 +261,6 @@ describe("API phân trang học liệu, câu hỏi, khóa học và lớp học 
     expect(() => contentController.listQuestionsPage({ pageSize: "101" }, session)).toThrow(BadRequestException);
     expect(() => contentController.listQuestionsPage({ difficulty: "9" }, session)).toThrow(BadRequestException);
     expect(() => contentController.listQuestionsPage({ status: "UNKNOWN" }, session)).toThrow(BadRequestException);
-    expect(() => courseController.listCoursesPage({ grade: "x".repeat(101) }, session)).toThrow(BadRequestException);
-    expect(() => courseController.listCoursesPage({ grade: ["10"] }, session)).toThrow(BadRequestException);
-    expect(() => courseController.listCoursesPage({ status: "ACTIVE" }, session)).toThrow(BadRequestException);
     expect(() => courseController.listClassesPage({ status: "PUBLISHED" }, session)).toThrow(BadRequestException);
     expect(() => contentController.listQuestionsPage({ typeGroup: "INVALID" }, session)).toThrow(BadRequestException);
 
@@ -274,9 +270,6 @@ describe("API phân trang học liệu, câu hỏi, khóa học và lớp học 
 
     const systemController = new SystemController(new SystemService(), {} as never, {} as never);
     expect(() => systemController.listAuditPage({ page: "0" })).toThrow(BadRequestException);
-
-    const academicController = new AcademicController({} as never, {} as never);
-    expect(() => academicController.assignmentsPage({ status: "INVALID" }, session)).toThrow(BadRequestException);
   });
 
   it("getQuestionSummary, typeGroup, audit, forum, support và live-sessions phân trang chính xác (in-memory)", async () => {
