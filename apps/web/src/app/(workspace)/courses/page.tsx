@@ -15,7 +15,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AccessDenied } from "@/shared/auth/access-denied";
 import { ClassAvatar } from "@/shared/ui/class-avatar";
-import { PageHeader } from "@/shared/ui/page-header";
 import { SectionState } from "@/shared/ui/section-state";
 import { useServerPagination, type PaginatedResponse } from "@/shared/hooks/use-server-pagination";
 import { Button, Field, inputClass, Modal, Pagination, StatusBadge, withInputError } from "@/shared/ui/ui";
@@ -316,26 +315,8 @@ export default function CoursesPage() {
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-5">
-      <PageHeader
-        title={
-          session.roleCode === "LEARNER"
-            ? "Lớp của tôi"
-            : session.roleCode === "INSTRUCTOR"
-              ? "Lớp giảng dạy"
-              : "Lớp học"
-        }
-        actions={
-          manager ? (
-            <Button onClick={openCreateClassModal}>
-              <Plus size={15} />
-              Mở lớp học
-            </Button>
-          ) : undefined
-        }
-      />
-
       <div className="min-w-0 w-full space-y-4">
-        {/* Thanh tìm kiếm & lọc phẳng */}
+        {/* Thanh tìm kiếm, lọc và nút Mở lớp học phẳng */}
         <div className="flex flex-wrap lg:flex-nowrap items-center gap-2.5 pb-3 border-b border-slate-200 dark:border-slate-800">
           <div className="relative flex-1 min-w-[200px]">
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
@@ -419,6 +400,13 @@ export default function CoursesPage() {
               Xóa lọc
             </button>
           )}
+
+          {manager ? (
+            <Button onClick={openCreateClassModal} className="shrink-0">
+              <Plus size={15} />
+              Mở lớp học
+            </Button>
+          ) : null}
         </div>
 
         <SectionState loading={loading} empty={classes.length === 0}>

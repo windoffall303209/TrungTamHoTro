@@ -12,7 +12,6 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PageHeader } from "@/shared/ui/page-header";
 import { AccessDenied } from "@/shared/auth/access-denied";
 import {
   Button,
@@ -516,43 +515,17 @@ export default function UsersPage() {
 
   return (
     <div className="w-full space-y-4">
-      <PageHeader
-        actions={
-          canCreate ? (
-            <Button onClick={openCreate}>
-              <Plus size={17} />
-              Tạo tài khoản
-            </Button>
-          ) : undefined
-        }
-        description="Tạo, cập nhật, khóa và khôi phục tài khoản. Mọi thay đổi đều được ghi lại để truy vết."
-        title="Quản lý người dùng"
-      />
-      <section className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 text-center">
-          <p className="tabular text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100">{totals.total}</p>
-          <p className="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Tổng tài khoản</p>
-        </div>
-        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 text-center">
-          <p className="tabular text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400">{totals.active}</p>
-          <p className="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Đang hoạt động</p>
-        </div>
-        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 text-center col-span-2 sm:col-span-1">
-          <p className="tabular text-2xl sm:text-3xl font-extrabold text-rose-600 dark:text-rose-400">{totals.locked}</p>
-          <p className="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Đã khóa</p>
-        </div>
-      </section>
-
-      <div className="mt-6 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="relative min-w-[240px] flex-1">
+      {/* Thanh công cụ tìm kiếm, lọc và Tạo tài khoản phẳng */}
+      <div className="space-y-2.5 pb-3 border-b border-slate-200 dark:border-slate-800">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative min-w-[220px] flex-1">
             <Search
               className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-              size={17}
+              size={16}
             />
             <input
               aria-label="Tìm kiếm người dùng"
-              className={`${inputClass} pl-10 pr-9`}
+              className={`${inputClass} pl-9 pr-8`}
               onChange={(event) => {
                 setQuery(event.target.value);
                 setPage(1);
@@ -567,225 +540,209 @@ export default function UsersPage() {
                   setQuery("");
                   setPage(1);
                 }}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
                 aria-label="Xóa từ khóa tìm kiếm"
               >
-                <X size={15} />
+                <X size={14} />
               </button>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[170px]">
-              <select
-                aria-label="Lọc theo vai trò"
-                className={`${inputClass} font-medium text-xs sm:text-sm cursor-pointer`}
-                value={roleFilter}
-                onChange={(e) => {
-                  setRoleFilter(e.target.value as RoleCode | "");
-                  setPage(1);
-                }}
-              >
-                <option value="">Tất cả vai trò</option>
-                {roles.map((r) => (
-                  <option key={r.code} value={r.code}>
-                    {r.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+          <select
+            aria-label="Lọc theo vai trò"
+            className={`${inputClass} w-40 shrink-0 font-medium text-xs sm:text-sm cursor-pointer`}
+            value={roleFilter}
+            onChange={(e) => {
+              setRoleFilter(e.target.value as RoleCode | "");
+              setPage(1);
+            }}
+          >
+            <option value="">Tất cả vai trò</option>
+            {roles.map((r) => (
+              <option key={r.code} value={r.code}>
+                {r.label}
+              </option>
+            ))}
+          </select>
 
-            <div className="relative min-w-[170px]">
-              <select
-                aria-label="Lọc theo trạng thái"
-                className={`${inputClass} font-medium text-xs sm:text-sm cursor-pointer`}
-                value={statusFilter}
-                onChange={(e) => {
-                  setStatusFilter(e.target.value as IdentityUser["status"] | "");
-                  setPage(1);
-                }}
-              >
-                <option value="">Tất cả trạng thái</option>
-                <option value="ACTIVE">Đang hoạt động</option>
-                <option value="LOCKED">Đã khóa</option>
-                <option value="PENDING">Chưa xác thực</option>
-              </select>
-            </div>
+          <select
+            aria-label="Lọc theo trạng thái"
+            className={`${inputClass} w-40 shrink-0 font-medium text-xs sm:text-sm cursor-pointer`}
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value as IdentityUser["status"] | "");
+              setPage(1);
+            }}
+          >
+            <option value="">Tất cả trạng thái</option>
+            <option value="ACTIVE">Đang hoạt động</option>
+            <option value="LOCKED">Đã khóa</option>
+            <option value="PENDING">Chưa xác thực</option>
+          </select>
 
-            {(Boolean(query) || Boolean(roleFilter) || Boolean(statusFilter)) && (
-              <button
-                type="button"
-                onClick={() => {
-                  setQuery("");
-                  setRoleFilter("");
-                  setStatusFilter("");
-                  setPage(1);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 transition-colors"
-              >
-                <RotateCcw size={13} />
-                Đặt lại
-              </button>
-            )}
-          </div>
+          {(Boolean(query) || Boolean(roleFilter) || Boolean(statusFilter)) && (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery("");
+                setRoleFilter("");
+                setStatusFilter("");
+                setPage(1);
+              }}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+            >
+              <RotateCcw size={13} />
+              Đặt lại
+            </button>
+          )}
+
+          {canCreate ? (
+            <Button onClick={openCreate} className="shrink-0">
+              <Plus size={16} />
+              Tạo tài khoản
+            </Button>
+          ) : null}
         </div>
 
-        {(Boolean(query) || Boolean(roleFilter) || Boolean(statusFilter)) && (
-          <div className="mt-3 flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
-            <span className="font-semibold text-slate-700 dark:text-slate-300">Đang lọc:</span>
-            {query && (
-              <span className="inline-flex items-center gap-1 rounded-lg bg-sky-50 dark:bg-sky-950/50 px-2 py-1 text-sky-700 dark:text-sky-300 font-medium">
-                Từ khóa: &quot;{query}&quot;
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuery("");
-                    setPage(1);
-                  }}
-                  className="hover:text-sky-900"
-                >
-                  <X size={12} />
-                </button>
-              </span>
-            )}
-            {roleFilter && (
-              <span className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 px-2 py-1 text-indigo-700 dark:text-indigo-300 font-medium">
-                Vai trò: {roleLabel[roleFilter as RoleCode] || roleFilter}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRoleFilter("");
-                    setPage(1);
-                  }}
-                  className="hover:text-indigo-900"
-                >
-                  <X size={12} />
-                </button>
-              </span>
-            )}
-            {statusFilter && (
-              <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 px-2 py-1 text-emerald-700 dark:text-emerald-300 font-medium">
-                Trạng thái: {statusFilter === "ACTIVE" ? "Đang hoạt động" : statusFilter === "LOCKED" ? "Đã khóa" : "Chưa xác thực"}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStatusFilter("");
-                    setPage(1);
-                  }}
-                  className="hover:text-emerald-900"
-                >
-                  <X size={12} />
-                </button>
-              </span>
-            )}
-            <span className="ml-auto text-xs text-slate-500 font-medium">
-              Tìm thấy <strong className="text-slate-800 dark:text-slate-200">{totals.total}</strong> tài khoản
-            </span>
-          </div>
-        )}
-      </div>
-      <div className="mt-5 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-left">
-            <thead className="border-b border-slate-200 bg-slate-50 text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-400">
-              <tr>
-                <th className="px-5 py-3.5">Người dùng</th>
-                <th className="px-5 py-3.5">Vai trò</th>
-                <th className="px-5 py-3.5">Trạng thái</th>
-                <th className="px-5 py-3.5 text-right">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {loading ? (
-                <tr>
-                  <td
-                    className="px-5 py-10 text-center text-sm text-slate-600 dark:text-slate-400"
-                    colSpan={4}
-                  >
-                    Đang tải danh sách…
-                  </td>
-                </tr>
-              ) : users.length === 0 ? (
-                <tr>
-                  <td
-                    className="px-5 py-10 text-center text-sm text-slate-600 dark:text-slate-400"
-                    colSpan={4}
-                  >
-                    Không tìm thấy tài khoản phù hợp.
-                  </td>
-                </tr>
-              ) : (
-                users.map((user) => (
-                  <tr className="hover:bg-slate-50/70" key={user.id}>
-                    <td className="px-5 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className="grid size-9 place-items-center rounded-full bg-sky-50 text-xs font-extrabold text-sky-700">
-                          {user.displayName
-                            .split(" ")
-                            .slice(-2)
-                            .map((part) => part[0])
-                            .join("")}
-                        </div>
-                        <div>
-                          <p className="text-sm font-bold">
-                            {user.displayName}
-                          </p>
-                          <p className="mt-0.5 text-xs font-semibold text-slate-600 dark:text-slate-400">
-                            @{user.username}
-                          </p>
-                          {user.email ? (
-                            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                              {user.email}
-                            </p>
-                          ) : null}
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-5 py-4 text-sm font-medium text-slate-600 dark:text-slate-400">
-                      {(user.roleCodes ?? [user.roleCode]).map((code) => roleLabel[code]).join(", ")}
-                    </td>
-                    <td className="px-5 py-4">
-                      <StatusBadge status={user.status} />
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="flex justify-end gap-1">
-                        {canUpdate && canEditUser(user) ? (
-                          <Button
-                            aria-label={`Sửa ${user.displayName}`}
-                            onClick={() => openEdit(user)}
-                            variant="ghost"
-                          >
-                            <UserRoundCog size={16} />
-                            Sửa
-                          </Button>
-                        ) : null}
-                        {canSuspend && canEditUser(user) ? (
-                          <Button
-                            aria-label={`${user.status === "LOCKED" ? "Mở khóa" : "Khóa"} ${user.displayName}`}
-                            onClick={() => void toggleLock(user)}
-                            variant="ghost"
-                          >
-                            {user.status === "LOCKED" ? (
-                              <UnlockKeyhole size={16} />
-                            ) : (
-                              <LockKeyhole size={16} />
-                            )}
-                            {user.status === "LOCKED" ? "Mở khóa" : "Khóa"}
-                          </Button>
-                        ) : null}
-                        {!canUpdate && !canSuspend ? (
-                          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                            Chỉ xem
-                          </span>
-                        ) : null}
-                      </div>
-                    </td>
-                  </tr>
-                ))
+        {/* Thống kê gọn dạng 1 dòng text thay cho 3 card rời */}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+          <span>
+            Tổng: <strong className="text-slate-900 dark:text-slate-100 tabular-nums">{totals.total}</strong>
+          </span>
+          <span>
+            Hoạt động: <strong className="text-emerald-600 dark:text-emerald-400 tabular-nums">{totals.active}</strong>
+          </span>
+          <span>
+            Đã khóa: <strong className="text-rose-600 dark:text-rose-400 tabular-nums">{totals.locked}</strong>
+          </span>
+
+          {(Boolean(query) || Boolean(roleFilter) || Boolean(statusFilter)) && (
+            <div className="flex flex-wrap items-center gap-1.5 ml-auto">
+              {query && (
+                <span className="inline-flex items-center gap-1 rounded bg-sky-50 dark:bg-sky-950/50 px-2 py-0.5 text-sky-700 dark:text-sky-300 font-medium">
+                  &quot;{query}&quot;
+                  <button type="button" onClick={() => { setQuery(""); setPage(1); }} className="hover:text-sky-900 cursor-pointer">
+                    <X size={11} />
+                  </button>
+                </span>
               )}
-            </tbody>
-          </table>
+              {roleFilter && (
+                <span className="inline-flex items-center gap-1 rounded bg-sky-50 dark:bg-sky-950/50 px-2 py-0.5 text-sky-700 dark:text-sky-300 font-medium">
+                  {roleLabel[roleFilter as RoleCode] || roleFilter}
+                  <button type="button" onClick={() => { setRoleFilter(""); setPage(1); }} className="hover:text-sky-900 cursor-pointer">
+                    <X size={11} />
+                  </button>
+                </span>
+              )}
+              {statusFilter && (
+                <span className="inline-flex items-center gap-1 rounded bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 text-emerald-700 dark:text-emerald-300 font-medium">
+                  {statusFilter === "ACTIVE" ? "Đang hoạt động" : statusFilter === "LOCKED" ? "Đã khóa" : "Chưa xác thực"}
+                  <button type="button" onClick={() => { setStatusFilter(""); setPage(1); }} className="hover:text-emerald-900 cursor-pointer">
+                    <X size={11} />
+                  </button>
+                </span>
+              )}
+            </div>
+          )}
         </div>
+      </div>
+
+      <div className="overflow-x-auto border-b border-slate-200 dark:border-slate-800">
+        <table className="w-full min-w-[720px] text-left">
+          <thead className="border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <tr>
+              <th className="py-2.5 pr-4">Người dùng</th>
+              <th className="py-2.5 px-4">Vai trò</th>
+              <th className="py-2.5 px-4">Trạng thái</th>
+              <th className="py-2.5 pl-4 text-right">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+            {loading ? (
+              <tr>
+                <td
+                  className="py-10 text-center text-sm text-slate-500 dark:text-slate-400"
+                  colSpan={4}
+                >
+                  Đang tải danh sách…
+                </td>
+              </tr>
+            ) : users.length === 0 ? (
+              <tr>
+                <td
+                  className="py-10 text-center text-sm text-slate-500 dark:text-slate-400"
+                  colSpan={4}
+                >
+                  Không tìm thấy tài khoản phù hợp.
+                </td>
+              </tr>
+            ) : (
+              users.map((user) => (
+                <tr className="hover:bg-slate-50/70 dark:hover:bg-slate-900/40 transition-colors" key={user.id}>
+                  <td className="py-3 pr-4">
+                    <div className="flex items-center gap-3">
+                      <div className="grid size-8 shrink-0 place-items-center rounded-full bg-sky-50 dark:bg-sky-950/60 text-xs font-extrabold text-sky-700 dark:text-sky-300">
+                        {user.displayName
+                          .split(" ")
+                          .slice(-2)
+                          .map((part) => part[0])
+                          .join("")}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                          {user.displayName}
+                        </p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                          @{user.username}
+                          {user.email ? ` · ${user.email}` : ""}
+                        </p>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="py-3 px-4 text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300">
+                    {(user.roleCodes ?? [user.roleCode]).map((code) => roleLabel[code]).join(", ")}
+                  </td>
+                  <td className="py-3 px-4">
+                    <StatusBadge status={user.status} />
+                  </td>
+                  <td className="py-3 pl-4">
+                    <div className="flex justify-end gap-1">
+                      {canUpdate && canEditUser(user) ? (
+                        <Button
+                          aria-label={`Sửa ${user.displayName}`}
+                          onClick={() => openEdit(user)}
+                          variant="ghost"
+                        >
+                          <UserRoundCog size={15} />
+                          Sửa
+                        </Button>
+                      ) : null}
+                      {canSuspend && canEditUser(user) ? (
+                        <Button
+                          aria-label={`${user.status === "LOCKED" ? "Mở khóa" : "Khóa"} ${user.displayName}`}
+                          onClick={() => void toggleLock(user)}
+                          variant="ghost"
+                        >
+                          {user.status === "LOCKED" ? (
+                            <UnlockKeyhole size={15} />
+                          ) : (
+                            <LockKeyhole size={15} />
+                          )}
+                          {user.status === "LOCKED" ? "Mở khóa" : "Khóa"}
+                        </Button>
+                      ) : null}
+                      {!canUpdate && !canSuspend ? (
+                        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                          Chỉ xem
+                        </span>
+                      ) : null}
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
       </div>
       <Pagination
         itemLabel="tài khoản"
