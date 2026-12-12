@@ -123,8 +123,8 @@ export const InstructorLecturesTab = memo(function InstructorLecturesTab({
                     title="Bấm đúp để xem bài giảng"
                     className={`flex items-center justify-between p-3 rounded-lg border transition-all cursor-pointer ${
                       isSelected
-                        ? "bg-purple-50/70 dark:bg-purple-950/30 border-purple-400 dark:border-purple-500"
-                        : "bg-white dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 hover:border-purple-300 dark:hover:border-purple-800"
+                        ? "bg-sky-50/80 dark:bg-sky-950/35 border-sky-400 dark:border-sky-500"
+                        : "bg-white dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 hover:border-sky-300 dark:hover:border-sky-800"
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0 flex-1 pr-3">
@@ -149,22 +149,10 @@ export const InstructorLecturesTab = memo(function InstructorLecturesTab({
                             </span>
                           )}
                         </div>
-                        <div className="w-full max-w-[200px] h-1 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-purple-500 rounded-full"
-                            style={{ width: `${lec.progressPercent || 0}%` }}
-                          />
-                        </div>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                          {lec.duration} · GV: {lec.teacher}
+                          Tạo ngày {lec.uploadedAt}
                         </p>
                       </div>
-                    </div>
-
-                    <div className="shrink-0 text-right">
-                      <span className="text-[11px] font-bold text-purple-600 dark:text-purple-400">
-                        {lec.progressPercent ?? 0}% đã xem
-                      </span>
                     </div>
                   </div>
                 );
@@ -173,18 +161,15 @@ export const InstructorLecturesTab = memo(function InstructorLecturesTab({
           </div>
         </div>
 
-        {/* CỘT 3: CHI TIẾT BÀI GIẢNG */}
-        <div className="w-full lg:w-80 shrink-0 p-5 space-y-4 bg-slate-50/20 dark:bg-slate-900/20 flex flex-col justify-between">
+        {/* CỘT 2: CHI TIẾT BÀI GIẢNG */}
+        <div className="w-full lg:w-80 shrink-0 p-4 space-y-4 bg-slate-50/20 dark:bg-slate-900/20 flex flex-col justify-between min-w-0">
           {activeLectureItem ? (
-            <div className="space-y-4">
-              <div className="space-y-1">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400 block">
-                  Bài giảng
-                </span>
+            <div className="space-y-4 min-w-0">
+              <div className="space-y-1.5 min-w-0">
                 <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug">
                   {activeLectureItem.title}
                 </h4>
-                <div className="inline-flex items-center gap-1.5 pt-0.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                   <ResourceSourceIcon
                     platform={activeLectureItem.platform}
                     sourceUrl={activeLectureItem.sourceUrl}
@@ -209,7 +194,7 @@ export const InstructorLecturesTab = memo(function InstructorLecturesTab({
                 </div>
               </div>
 
-              <div className="space-y-2 text-xs text-slate-600 dark:text-slate-400 py-2 border-t border-b border-slate-200/60 dark:border-slate-800/60">
+              <div className="space-y-2 text-xs text-slate-600 dark:text-slate-400 py-2.5 border-t border-b border-slate-200/70 dark:border-slate-800/70">
                 <div className="flex items-center justify-between">
                   <span>Trạng thái</span>
                   <span
@@ -235,7 +220,7 @@ export const InstructorLecturesTab = memo(function InstructorLecturesTab({
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-1.5">
                     <Calendar size={13} className="text-slate-400" />
-                    <span>Ngày đăng</span>
+                    <span>Ngày tạo</span>
                   </span>
                   <span className="font-semibold text-slate-900 dark:text-slate-100">
                     {activeLectureItem.uploadedAt}
@@ -243,11 +228,11 @@ export const InstructorLecturesTab = memo(function InstructorLecturesTab({
                 </div>
               </div>
 
-              <div className="pt-2 space-y-1.5">
+              <div className="pt-1 space-y-1.5">
                 <button
                   type="button"
                   onClick={() => onOpenLecturePage(activeLectureItem)}
-                  className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition-colors cursor-pointer"
+                  className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition-colors cursor-pointer"
                 >
                   <span>Xem bài giảng</span>
                   <Play size={15} className="shrink-0" />

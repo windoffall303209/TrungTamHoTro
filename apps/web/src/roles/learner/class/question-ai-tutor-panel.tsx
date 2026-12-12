@@ -305,13 +305,10 @@ export function QuestionAiTutorPanel({
           <div ref={scrollContainerRef} className="flex-1 overflow-y-auto py-4 pr-1 space-y-6">
             {turns.length === 0 && !asking ? (
               <div className="flex min-h-full flex-col justify-center px-1 py-3 space-y-4">
-                <div className="space-y-1.5 text-center">
+                <div className="text-center">
                   <h5 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                     Cần gợi ý cho Câu {questionNumber}?
                   </h5>
-                  <p className="mx-auto max-w-xs text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                    Gợi mở cách tư duy từng bước, không tiết lộ trực tiếp đáp án.
-                  </p>
                 </div>
 
                 {presets.length > 0 && (

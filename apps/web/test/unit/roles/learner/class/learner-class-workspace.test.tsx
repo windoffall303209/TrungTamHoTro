@@ -368,7 +368,7 @@ describe("LearnerClassWorkspace", () => {
 
     expect(screen.getByPlaceholderText("Tìm kiếm bài giảng...")).toBeInTheDocument();
     expect((await screen.findAllByText(/Xem bài giảng/i)).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText("Ngày đăng")).toBeInTheDocument();
+    expect(screen.getByText("Ngày tạo")).toBeInTheDocument();
     expect(screen.queryByText("Mô tả")).not.toBeInTheDocument();
     expect(screen.queryByText("Bài giảng đã ẩn.mp4")).not.toBeInTheDocument();
 

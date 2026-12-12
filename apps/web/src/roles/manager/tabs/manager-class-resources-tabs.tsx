@@ -534,7 +534,7 @@ export function ManagerLecturesTab({
                           {lec.title}
                         </strong>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                          GV: {lec.teacher} · Đăng ngày {lec.uploadedAt}
+                          Tạo ngày {lec.uploadedAt}
                         </p>
                       </div>
                     </div>
@@ -582,19 +582,13 @@ export function ManagerLecturesTab({
                   )}
                 </div>
                 <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                  <span>Giảng viên</span>
-                  <span className="font-semibold text-slate-900 dark:text-slate-100 truncate max-w-[140px]">
-                    {activeLec.teacher}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
                   <span>Loại nguồn</span>
                   <span className="font-semibold text-slate-900 dark:text-slate-100">
                     {activeLec.sourceType === "LINK" ? "Liên kết ngoài" : "Tệp bài giảng"}
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                  <span>Ngày đăng</span>
+                  <span>Ngày tạo</span>
                   <span className="font-semibold text-slate-900 dark:text-slate-100">
                     {activeLec.uploadedAt}
                   </span>

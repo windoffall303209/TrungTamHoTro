@@ -13,7 +13,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { ClassMaterialRow } from "@/features/class-detail/class-material-row";
-import { resolveShortMaterialFormat } from "@/shared/ui/resource-source-icon";
+import { ResourceSourceIcon, resolveShortMaterialFormat } from "@/shared/ui/resource-source-icon";
 import { filterClassResources, type MaterialDisplayItem } from "../instructor-class-workspace.helpers";
 
 export interface InstructorMaterialsTabProps {
@@ -154,24 +154,28 @@ export const InstructorMaterialsTab = memo(function InstructorMaterialsTab({
                     ).toUpperCase();
                 return (
                   <>
-                    <div className="rounded-lg bg-slate-800 text-white py-2.5 px-4 flex items-center justify-center gap-2 shadow-sm min-w-0">
-                      <FileText size={16} className="text-emerald-400 shrink-0" />
-                      <span className="text-sm font-bold truncate">
-                        {shortFormat} · {activeMaterialItem.size}
-                      </span>
-                    </div>
-
-                    <div className="min-w-0">
+                    <div className="space-y-1.5 min-w-0">
                       <h4
                         title={activeMaterialItem.title}
-                        className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate"
+                        className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug"
                       >
                         {activeMaterialItem.title}
                       </h4>
+                      <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        <ResourceSourceIcon
+                          fileName={activeMaterialItem.title}
+                          fileType={activeMaterialItem.fileType}
+                          mimeType={materialMimeTypes?.[activeMaterialItem.id]}
+                          sizeClass="size-5"
+                        />
+                        <span>
+                          {shortFormat} · {activeMaterialItem.size}
+                        </span>
+                      </div>
                     </div>
 
-                    <div className="space-y-2 text-xs">
-                      <div className="flex items-center justify-between gap-2 text-slate-600 dark:text-slate-300">
+                    <div className="space-y-2 text-xs text-slate-600 dark:text-slate-400 py-2.5 border-t border-b border-slate-200/70 dark:border-slate-800/70">
+                      <div className="flex items-center justify-between gap-2">
                         <span className="shrink-0">Trạng thái</span>
                         <span
                           className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${
@@ -193,19 +197,19 @@ export const InstructorMaterialsTab = memo(function InstructorMaterialsTab({
                           )}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between gap-2 text-slate-600 dark:text-slate-300">
+                      <div className="flex items-center justify-between gap-2">
                         <span className="shrink-0">Định dạng</span>
                         <span className="font-semibold text-slate-900 dark:text-slate-100 uppercase truncate">
                           {shortFormat}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between gap-2 text-slate-600 dark:text-slate-300">
+                      <div className="flex items-center justify-between gap-2">
                         <span className="shrink-0">Dung lượng</span>
                         <span className="font-semibold text-slate-900 dark:text-slate-100">
                           {activeMaterialItem.size}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between gap-2 text-slate-600 dark:text-slate-300">
+                      <div className="flex items-center justify-between gap-2">
                         <span className="shrink-0">Ngày tải lên</span>
                         <span className="font-semibold text-slate-900 dark:text-slate-100">
                           {activeMaterialItem.uploadedAt}
@@ -216,11 +220,11 @@ export const InstructorMaterialsTab = memo(function InstructorMaterialsTab({
                 );
               })()}
 
-              <div className="pt-2 space-y-1.5">
+              <div className="pt-1 space-y-1.5">
                 <button
                   type="button"
                   onClick={() => onOpenMaterialPage(activeMaterialItem)}
-                  className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors cursor-pointer"
+                  className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition-colors cursor-pointer"
                 >
                   <span>Xem tài liệu</span>
                   <Eye size={15} className="shrink-0" />
@@ -229,7 +233,7 @@ export const InstructorMaterialsTab = memo(function InstructorMaterialsTab({
                 <button
                   type="button"
                   onClick={() => onDownloadMaterial(activeMaterialItem.id)}
-                  className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors cursor-pointer"
+                  className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-bold transition-colors cursor-pointer"
                 >
                   <span>Tải xuống tài liệu</span>
                   <Download size={15} className="shrink-0" />
