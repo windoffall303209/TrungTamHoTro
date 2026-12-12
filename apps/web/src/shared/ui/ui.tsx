@@ -20,20 +20,20 @@ export function Button({
 }) {
   const styles = {
     primary:
-      "bg-sky-700 hover:bg-sky-600 active:bg-sky-800 text-white shadow-xs focus-visible:ring-2 focus-visible:ring-sky-500/40",
+      "bg-sky-700 hover:bg-sky-600 active:bg-sky-800 text-white focus-visible:ring-2 focus-visible:ring-sky-500/40",
     secondary:
-      "border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 text-slate-800 dark:text-slate-200 hover:bg-sky-50/60 dark:hover:bg-slate-800 hover:border-sky-300 dark:hover:border-slate-700 hover:text-sky-700 dark:hover:text-sky-300 shadow-2xs focus-visible:ring-2 focus-visible:ring-sky-400/20",
+      "border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600 focus-visible:ring-2 focus-visible:ring-sky-400/25",
     danger:
-      "bg-rose-600 hover:bg-rose-500 active:bg-rose-700 text-white shadow-xs focus-visible:ring-2 focus-visible:ring-rose-500/40",
+      "bg-rose-600 hover:bg-rose-500 active:bg-rose-700 text-white focus-visible:ring-2 focus-visible:ring-rose-500/40",
     ghost:
-      "text-slate-600 dark:text-slate-400 hover:text-sky-700 dark:hover:text-sky-300 hover:bg-sky-50/70 dark:hover:bg-slate-800/60",
+      "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/70",
   };
-  const radiusClass = shape === "pill" ? "rounded-full px-5" : "rounded-lg px-3.5";
+  const radiusClass = shape === "pill" ? "rounded-full px-4" : "rounded-lg px-3.5";
 
   return (
     <button
       aria-busy={loading || undefined}
-      className={`inline-flex min-h-10 shrink-0 whitespace-nowrap items-center justify-center gap-2 ${radiusClass} text-xs sm:text-sm font-semibold transition-all duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 disabled:pointer-events-none focus:outline-none ${styles[variant]} ${className}`}
+      className={`inline-flex min-h-9 shrink-0 whitespace-nowrap items-center justify-center gap-2 ${radiusClass} text-xs sm:text-sm font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-45 disabled:pointer-events-none focus:outline-none cursor-pointer ${styles[variant]} ${className}`}
       disabled={loading || props.disabled}
       {...props}
     >
@@ -89,7 +89,7 @@ export function FieldError({
 }
 
 export const inputClass =
-  "min-h-10 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 px-3.5 py-2 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none transition-all duration-150 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/15 disabled:cursor-not-allowed disabled:bg-slate-100 dark:disabled:bg-slate-800/50 disabled:text-slate-400 shadow-2xs";
+  "min-h-9 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none transition-colors duration-150 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/15 disabled:cursor-not-allowed disabled:bg-slate-100 dark:disabled:bg-slate-800/50 disabled:text-slate-400";
 
 export const inputErrorClass =
   "border-rose-500 dark:border-rose-500 focus:border-rose-500 focus:ring-rose-500/20";
@@ -306,7 +306,7 @@ export function Pagination({
           ) : (
             <span
               aria-hidden="true"
-              className="grid min-h-8.5 min-w-5 place-items-center text-xs text-slate-400 dark:text-slate-600"
+              className="grid min-h-8.5 min-w-5 place-items-center text-xs text-slate-400 dark:text-slate-400"
               key={item}
             >
               …
@@ -467,12 +467,12 @@ export function Modal({
         aria-describedby={description ? descriptionId : undefined}
         aria-labelledby={titleId}
         aria-modal="true"
-        className={`relative my-auto max-h-[90dvh] w-full overflow-y-auto border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-xl dark:shadow-2xl ${
+        className={`relative my-auto max-h-[90dvh] w-full overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-xl dark:shadow-2xl ${
           size === "xl"
-            ? "max-w-5xl rounded-xl"
+            ? "max-w-5xl"
             : size === "sm"
-              ? "max-w-[460px] rounded-2xl"
-              : "max-w-xl rounded-xl"
+              ? "max-w-[460px]"
+              : "max-w-xl"
         }`}
         ref={dialogRef}
         role="dialog"
@@ -569,7 +569,7 @@ export function FormattedTextarea({
           {controls.map((control) => (
             <button
               aria-label={control.label}
-              className="inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-sky-50 dark:hover:bg-slate-800 hover:text-sky-700 dark:hover:text-sky-300 disabled:cursor-not-allowed disabled:opacity-40 transition-colors"
+              className="inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-sky-700 dark:hover:text-sky-300 disabled:cursor-not-allowed disabled:opacity-40 transition-colors"
               disabled={disabled}
               key={control.action}
               onClick={() => applyFormat(control.action)}
@@ -678,7 +678,7 @@ export function StatusBadge({ status }: { status: string }) {
 
   return (
     <span
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold shadow-2xs ${style}`}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-semibold ${style}`}
       title={labels[status] ? `${t("Mã trạng thái")}: ${status}` : undefined}
     >
       <span className={`size-1.5 rounded-full ${dot}`} aria-hidden="true" />

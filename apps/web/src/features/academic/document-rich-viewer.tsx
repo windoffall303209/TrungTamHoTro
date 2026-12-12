@@ -273,7 +273,7 @@ function DocumentRichViewerContent({
       className={
         fullscreen
           ? "fixed inset-0 z-[95] flex flex-col bg-slate-950/90 p-4 sm:p-6 backdrop-blur-xs"
-          : "flex flex-col rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs"
+          : "flex flex-col rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs"
       }
     >
       {/* Thanh công cụ thao tác tài liệu */}
@@ -472,7 +472,7 @@ function DocumentRichViewerContent({
                 ))}
               </div>
             )}
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 shadow-xs">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 shadow-xs">
               {docPreview.kind === "html" && docPreview.html && !searchTerm.trim() ? (
                 <div
                   ref={docHtmlContainerRef}

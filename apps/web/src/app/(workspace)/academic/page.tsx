@@ -1,2 +1,6 @@
-/** Điểm vào route; phần triển khai được tổ chức trong tính năng academic. */
-export { default } from "@/features/academic/academic-screen";
+import { redirect } from "next/navigation";
+
+// Bài tập và lịch học được quản lý trực tiếp trong từng lớp học và trang Lịch học.
+export default function AcademicPage() {
+  redirect("/courses");
+}

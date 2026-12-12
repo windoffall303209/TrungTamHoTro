@@ -73,7 +73,7 @@ export const InstructorLecturesTab = memo(function InstructorLecturesTab({
   }, [filteredLectures, selectedLectureId]);
 
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs overflow-hidden">
+    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs overflow-hidden">
       {/* Header tiêu đề danh mục */}
       <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
         <div>
@@ -194,7 +194,7 @@ export const InstructorLecturesTab = memo(function InstructorLecturesTab({
           <div className="space-y-2">
             {filteredLectures.length === 0 ? (
               <div className="py-12 text-center space-y-2">
-                <Video size={32} className="mx-auto text-slate-300 dark:text-slate-600" />
+                <Video size={32} className="mx-auto text-slate-300 dark:text-slate-400" />
                 <p className="text-xs text-slate-400">Không có bài giảng nào trong thư mục này</p>
               </div>
             ) : (

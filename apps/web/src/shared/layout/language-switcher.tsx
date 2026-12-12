@@ -50,17 +50,17 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
         aria-expanded={open}
         aria-haspopup="listbox"
         aria-label={`${t("Ngôn ngữ")}: ${activeOption.label}`}
-        className={`inline-flex items-center justify-center rounded-xl border border-[var(--rule-strong)] bg-[var(--surface)] font-bold text-[var(--ink)] transition-colors hover:border-[var(--accent)] hover:bg-[var(--surface-muted)] ${compact ? "h-[42px] min-w-[4.6rem] gap-2 px-2.5" : "h-11 min-w-36 gap-2 px-3"}`}
+        className={`inline-flex items-center justify-center rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold text-slate-900 dark:text-slate-100 transition-colors hover:border-[var(--accent)] hover:bg-[var(--surface-muted)] ${compact ? "h-[42px] min-w-[4.6rem] gap-2 px-2.5" : "h-11 min-w-36 gap-2 px-3"}`}
         onClick={() => setOpen((current) => !current)}
         type="button"
       >
-        <Languages aria-hidden="true" className="shrink-0 text-[var(--ink-soft)]" size={17} strokeWidth={1.8} />
+        <Languages aria-hidden="true" className="shrink-0 text-slate-600 dark:text-slate-400" size={17} strokeWidth={1.8} />
         <span className={compact ? "text-[13px] tracking-[0.04em]" : "text-sm"}>
           {compact ? activeOption.code : activeOption.label}
         </span>
         <ChevronDown
           aria-hidden="true"
-          className={`shrink-0 text-[var(--ink-soft)] transition-transform ${open ? "rotate-180" : ""}`}
+          className={`shrink-0 text-slate-600 dark:text-slate-400 transition-transform ${open ? "rotate-180" : ""}`}
           size={15}
         />
       </button>
@@ -68,7 +68,7 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
       {open ? (
         <div
           aria-label={t("Ngôn ngữ")}
-          className="absolute right-0 top-[calc(100%+0.5rem)] z-50 w-48 overflow-hidden rounded-xl border border-[var(--rule)] bg-[var(--surface)] p-1.5 shadow-[var(--popover-shadow)]"
+          className="absolute right-0 top-[calc(100%+0.5rem)] z-50 w-48 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1.5 shadow-[var(--popover-shadow)]"
           id={menuId}
           role="listbox"
         >
@@ -77,7 +77,7 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
             return (
               <button
                 aria-selected={selected}
-                className={`flex min-h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-sm transition-colors ${selected ? "bg-[var(--surface-muted)] font-bold text-[var(--ink)]" : "text-[var(--ink-soft)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink)]"}`}
+                className={`flex min-h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-sm transition-colors ${selected ? "bg-[var(--surface-muted)] font-bold text-slate-900 dark:text-slate-100" : "text-slate-600 dark:text-slate-400 hover:bg-[var(--surface-muted)] hover:text-slate-900 dark:text-slate-100"}`}
                 key={option.value}
                 onClick={() => {
                   setLocale(option.value);
@@ -88,7 +88,7 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
               >
                 <span className="w-6 text-xs font-extrabold tracking-[0.04em]">{option.code}</span>
                 <span className="flex-1 whitespace-nowrap">{option.label}</span>
-                {selected ? <Check aria-hidden="true" className="text-[var(--accent)]" size={16} /> : null}
+                {selected ? <Check aria-hidden="true" className="text-sky-600 dark:text-sky-400" size={16} /> : null}
               </button>
             );
           })}

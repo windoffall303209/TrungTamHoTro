@@ -65,7 +65,7 @@ export default function RolesPage() {
 
   return <div className="w-full space-y-4"><PageHeader actions={canUpdate ? <Button loading={saving} onClick={() => void save()}><Save size={17} />Lưu ma trận</Button> : undefined} description="Bật hoặc tắt quyền theo vai trò. Các thay đổi được tăng phiên bản và ghi audit để phiên đang hoạt động có thể làm mới." title="Vai trò và quyền" />
     <div className="mt-4 grid gap-4 lg:grid-cols-[280px_1fr]">
-      <aside aria-label="Danh sách vai trò" className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs">
+      <aside aria-label="Danh sách vai trò" className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs">
         <div className="divide-y divide-slate-100 dark:divide-slate-800">
           {roles.map((role) => {
             const active = selectedCode === role.code;
@@ -95,9 +95,9 @@ export default function RolesPage() {
           })}
         </div>
       </aside>
-      <section className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs">
+      <section className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs">
         <div className="flex items-center gap-3 border-b border-slate-100 dark:border-slate-800 px-5 py-5 md:px-7">
-          <div className="grid size-10 place-items-center rounded-2xl bg-sky-50 text-sky-600 dark:bg-sky-950/50 dark:text-sky-400 border border-sky-100 dark:border-sky-800">
+          <div className="grid size-10 place-items-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-950/50 dark:text-sky-400 border border-sky-100 dark:border-sky-800">
             <ShieldCheck size={20} />
           </div>
           <div>

@@ -171,13 +171,13 @@ export const InstructorSettingsTab = memo(function InstructorSettingsTab({
       </div>
 
       {isClosed && (
-        <div className="rounded-2xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 px-4 py-3 text-xs font-semibold text-amber-800 dark:text-amber-300">
+        <div className="rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 px-4 py-3 text-xs font-semibold text-amber-800 dark:text-amber-300">
           Lớp đã lưu trữ và chỉ cho phép đọc.
         </div>
       )}
 
       {/* Ảnh đại diện lớp học */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 shadow-xs space-y-4">
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 shadow-xs space-y-4">
         <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
           Ảnh đại diện lớp học
         </h3>
@@ -234,7 +234,7 @@ export const InstructorSettingsTab = memo(function InstructorSettingsTab({
       <form
         noValidate
         onSubmit={(event) => void handleSave(event)}
-        className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 shadow-xs space-y-5"
+        className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 shadow-xs space-y-5"
       >
         <div className="space-y-4">
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-400">

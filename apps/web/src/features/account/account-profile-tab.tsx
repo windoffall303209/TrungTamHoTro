@@ -61,7 +61,7 @@ export function AccountProfileTab({
 }: AccountProfileTabProps) {
   return (
     <form
-      className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 shadow-xs space-y-6"
+      className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 shadow-xs space-y-6"
       noValidate
       onSubmit={(event) => void onSaveProfile(event)}
     >

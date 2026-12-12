@@ -66,7 +66,7 @@ export function AssignmentGradingDialog({
       title={`Chấm bài · ${grading?.learnerName ?? ""}`}
     >
       <form noValidate className="space-y-4" onSubmit={(event) => void handleGradeSubmit(event)}>
-        <div className="max-h-40 overflow-auto border-y border-[var(--rule)] p-3 text-sm leading-6 whitespace-pre-wrap">
+        <div className="max-h-40 overflow-auto border-y border-slate-200 dark:border-slate-800 p-3 text-sm leading-6 whitespace-pre-wrap">
           {grading?.content || "Bài nộp chỉ có tệp đính kèm."}
         </div>
         {grading?.attachments.length ? (

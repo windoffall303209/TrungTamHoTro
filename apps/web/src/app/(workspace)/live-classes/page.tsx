@@ -655,7 +655,7 @@ export default function LiveClassesPage() {
       </div>
 
       {/* Thanh công cụ lịch học: Chuyển Tuần/Tháng và Điều hướng thời gian */}
-      <div className="flex flex-wrap items-center justify-between gap-3 p-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs mb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs mb-4">
         <div className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700">
           <button
             type="button"
@@ -731,7 +731,7 @@ export default function LiveClassesPage() {
               return (
                 <div
                   key={idx}
-                  className={`p-3 rounded-2xl border flex flex-col justify-between min-h-60 transition-all ${
+                  className={`p-3 rounded-xl border flex flex-col justify-between min-h-60 transition-all ${
                     isColToday
                       ? "bg-sky-50/50 dark:bg-sky-950/20 border-sky-300 dark:border-sky-800 shadow-xs"
                       : "bg-white dark:bg-slate-900/60 border-slate-200 dark:border-slate-800"
@@ -882,7 +882,7 @@ export default function LiveClassesPage() {
         ) : (
           <div className="space-y-4">
             {monthSessions.length === 0 ? (
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-12 text-center text-xs font-semibold text-slate-400 dark:text-slate-500">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-12 text-center text-xs font-semibold text-slate-400 dark:text-slate-500">
                 {t("Không có lịch học trong tháng này")}
               </div>
             ) : (
@@ -892,12 +892,12 @@ export default function LiveClassesPage() {
 
                 return (
                   <article
-                    className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 shadow-xs hover:border-sky-300 dark:hover:border-sky-700 transition-all grid gap-5 lg:grid-cols-[auto_1fr_auto] lg:items-center"
+                    className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 shadow-xs hover:border-sky-300 dark:hover:border-sky-700 transition-all grid gap-5 lg:grid-cols-[auto_1fr_auto] lg:items-center"
                     id={`session-${item.id}`}
                     key={item.id}
                   >
                     <div
-                      className={`grid size-12 place-items-center rounded-2xl ${
+                      className={`grid size-12 place-items-center rounded-xl ${
                         item.status === "LIVE"
                           ? "bg-rose-100 text-rose-600"
                           : "bg-sky-50 text-sky-700"

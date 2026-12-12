@@ -224,7 +224,7 @@ export const InstructorGradebookTab = memo(function InstructorGradebookTab({
                 ? `Chấm bài ${examModal.review.exam.title}`
                 : `Chi tiết bài làm ${examModal.review.exam.title}`
             }
-            className="w-full max-w-3xl max-h-[88dvh] flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+            className="w-full max-w-3xl max-h-[88dvh] flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
           >
             <div className="flex items-start justify-between gap-4 border-b border-slate-100 dark:border-slate-800 px-6 py-4 shrink-0">
               <div>

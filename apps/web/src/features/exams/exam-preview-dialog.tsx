@@ -123,7 +123,7 @@ export function ExamPreviewDialog({
             <ol className="mt-5 space-y-4">
               {previewQuestions.map((question, index) => (
                 <li
-                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-xs"
+                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-xs"
                   key={question.id}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -156,7 +156,7 @@ export function ExamPreviewDialog({
                           Sửa câu hỏi
                         </Button>
                       ) : null}
-                      <span className="text-xs font-bold text-[var(--ink-muted)]">
+                      <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
                         {question.type} · Mức {question.difficulty}
                       </span>
                     </div>
@@ -285,7 +285,7 @@ export function ExamPreviewDialog({
             </>
           )}
           {previewExam.aiContext ? (
-            <div className="mt-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-xs">
+            <div className="mt-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-xs">
               <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Nguồn tạo đề AI</p>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 {previewExam.aiContext.mode === "COURSE_MATERIALS"

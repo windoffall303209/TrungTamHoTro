@@ -191,7 +191,7 @@ export function MaterialViewerPage({
       <div className="flex flex-col lg:flex-row gap-5 items-start">
         {/* CỘT 1: ĐIỀU HƯỚNG LỚP HỌC HOẶC THƯ MỤC KHO HỌC LIỆU */}
         <aside className="w-full lg:w-56 shrink-0 space-y-4">
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-xs space-y-4">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-xs space-y-4">
             <div>
               <button
                 type="button"
@@ -290,7 +290,7 @@ export function MaterialViewerPage({
 
         {/* CỘT 2: Ở GIỮA - TRÌNH XEM TÀI LIỆU CỠ LỚN, THAO TÁC VÀ THÔNG TIN CHI TIẾT */}
         <main className="flex-1 min-w-0 space-y-4 w-full">
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-xs space-y-4">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-xs space-y-4">
             {/* Thanh tiêu đề tài liệu và các nút thao tác dạng icon gọn gàng */}
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 gap-3">
               <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -402,7 +402,7 @@ export function MaterialViewerPage({
 
             {/* Khung đọc tài liệu chuyên dụng toàn diện */}
             {isMediaFile ? (
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-950/5 dark:bg-slate-950 p-3">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-950/5 dark:bg-slate-950 p-3">
                 <InlineFilePreview
                   key={material.id}
                   materialId={material.id}
@@ -524,7 +524,7 @@ export function MaterialViewerPage({
             rightSidebarTab === "ai" ? "lg:w-96" : "lg:w-80"
           }`}
         >
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-xs space-y-3">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-xs space-y-3">
             <div
               role="tablist"
               aria-label="Chế độ cột bên phải trang xem tài liệu"

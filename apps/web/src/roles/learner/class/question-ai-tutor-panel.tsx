@@ -246,7 +246,7 @@ export function QuestionAiTutorPanel({
   return (
     <section
       aria-label={`Gia sư AI dẫn dắt câu ${questionNumber}`}
-      className="flex flex-1 min-h-[320px] flex-col overflow-hidden rounded-2xl border border-indigo-200/90 bg-white shadow-xs dark:border-indigo-900/60 dark:bg-[#131520]"
+      className="flex flex-1 min-h-[320px] flex-col overflow-hidden rounded-xl border border-indigo-200/90 bg-white shadow-xs dark:border-indigo-900/60 dark:bg-[#131520]"
     >
       {/* Thanh tiêu đề và bộ đếm quota 2 tầng */}
       <div className="border-b border-indigo-100 bg-gradient-to-r from-indigo-50/90 via-blue-50/60 to-white px-3.5 py-3 dark:border-indigo-950/80 dark:from-indigo-950/50 dark:via-slate-900 dark:to-[#131520]">
@@ -368,7 +368,7 @@ export function QuestionAiTutorPanel({
                   return (
                     <div key={turn.id} className="space-y-2">
                       <div className="flex justify-end">
-                        <div className="max-w-[88%] rounded-2xl rounded-tr-sm bg-indigo-600 px-3 py-2 text-xs text-white shadow-2xs">
+                        <div className="max-w-[88%] rounded-xl rounded-tr-sm bg-indigo-600 px-3 py-2 text-xs text-white shadow-2xs">
                           <p className="whitespace-pre-wrap leading-relaxed">{turn.userPrompt}</p>
                         </div>
                       </div>
@@ -378,7 +378,7 @@ export function QuestionAiTutorPanel({
                           <Bot size={13} />
                         </span>
                         <div className="min-w-0 flex-1 space-y-2">
-                          <div className="rounded-2xl rounded-tl-sm border border-slate-200 bg-slate-50/90 px-3 py-2.5 text-xs text-slate-800 dark:border-slate-800 dark:bg-slate-900/90 dark:text-slate-200">
+                          <div className="rounded-xl rounded-tl-sm border border-slate-200 bg-slate-50/90 px-3 py-2.5 text-xs text-slate-800 dark:border-slate-800 dark:bg-slate-900/90 dark:text-slate-200">
                             <div className="mb-1 flex items-center justify-between gap-2">
                               <span className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
                                 Gia sư dẫn dắt

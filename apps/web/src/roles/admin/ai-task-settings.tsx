@@ -199,7 +199,7 @@ export function AiTaskSettings({
       ) : !saved ? (
         <div
           role="status"
-          className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-6 text-sm text-slate-500 dark:text-slate-400"
+          className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-6 text-sm text-slate-500 dark:text-slate-400"
         >
           Đang tải cấu hình…
         </div>
@@ -260,7 +260,7 @@ function TaskGroupSection({
   notify: ReturnType<typeof useApp>["notify"];
 }) {
   return (
-    <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-2xs">
+    <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-2xs">
       <div className="border-b border-slate-100 dark:border-slate-800 px-5 py-4 md:px-6">
         <h4 className="font-heading text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">
           {title}

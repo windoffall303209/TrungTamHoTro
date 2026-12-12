@@ -397,7 +397,7 @@ export default function SupportPage() {
         <div className="space-y-3">
           {items.map((item) => (
             <article
-              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-xs hover:border-sky-300 dark:hover:border-sky-700 transition-all grid gap-4 md:grid-cols-[auto_1fr_auto] md:items-center"
+              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-xs hover:border-sky-300 dark:hover:border-sky-700 transition-all grid gap-4 md:grid-cols-[auto_1fr_auto] md:items-center"
               id={`ticket-${item.id}`}
               key={item.id}
             >
@@ -611,18 +611,18 @@ export default function SupportPage() {
           {comments.length ? (
             comments.map((comment) => (
               <div
-                className={`rounded-xl p-3 text-sm ${comment.authorId === "usr-learner" ? "bg-[var(--surface-muted)]" : "bg-[var(--accent-soft)]"}`}
+                className={`rounded-xl p-3 text-sm ${comment.authorId === "usr-learner" ? "bg-[var(--surface-muted)]" : "bg-sky-50 dark:bg-sky-950/50"}`}
                 key={comment.id}
               >
                 <p>{comment.body}</p>
-                <p className="mt-1 text-[10px] font-bold text-[var(--ink-muted)]">
+                <p className="mt-1 text-[10px] font-bold text-slate-500 dark:text-slate-400">
                   {comment.authorId} ·{" "}
                   {new Date(comment.createdAt).toLocaleString(activeLocale())}
                 </p>
               </div>
             ))
           ) : (
-            <p className="text-sm text-[var(--ink-muted)]">Chưa có trao đổi.</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">Chưa có trao đổi.</p>
           )}
         </div>
         {selected?.status !== "CLOSED" ? (

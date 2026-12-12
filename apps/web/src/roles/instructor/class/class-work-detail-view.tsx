@@ -428,7 +428,7 @@ export const ClassWorkDetailView = memo(function ClassWorkDetailView({
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs overflow-x-auto">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead className="bg-slate-50/80 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 font-bold border-b border-slate-200 dark:border-slate-800">
                 <tr>
@@ -546,25 +546,25 @@ export const ClassWorkDetailView = memo(function ClassWorkDetailView({
 
       {subTab === "overview" && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4">
             <p className="text-xs text-slate-500">Đã nộp / Tổng học sinh</p>
             <p className="mt-1 text-2xl font-black text-slate-900 dark:text-slate-100">
               {summary.submittedCount} / {learners.length}
             </p>
           </div>
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4">
             <p className="text-xs text-slate-500">Chưa làm</p>
             <p className="mt-1 text-2xl font-black text-amber-600 dark:text-amber-400">
               {summary.notStartedCount}
             </p>
           </div>
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4">
             <p className="text-xs text-slate-500">Điểm trung bình</p>
             <p className="mt-1 text-2xl font-black text-blue-600 dark:text-blue-400">
               {summary.avg !== null ? `${summary.avg} / ${maxScore}` : "Chưa có"}
             </p>
           </div>
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4">
             <p className="text-xs text-slate-500">Thấp nhất / Cao nhất</p>
             <p className="mt-1 text-2xl font-black text-emerald-600 dark:text-emerald-400">
               {summary.minVal !== null && summary.maxVal !== null ? `${summary.minVal} – ${summary.maxVal}` : "—"}
@@ -574,7 +574,7 @@ export const ClassWorkDetailView = memo(function ClassWorkDetailView({
       )}
 
       {subTab === "exam_content" && (
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 space-y-4">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 space-y-4">
           {isExam ? (
             loadingExamData ? (
               <p className="text-xs text-slate-500">Đang tải nội dung đề...</p>
@@ -650,7 +650,7 @@ export const ClassWorkDetailView = memo(function ClassWorkDetailView({
       )}
 
       {subTab === "stats" && (
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 overflow-x-auto">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 overflow-x-auto">
           {isExam ? (
             <table className="w-full text-left text-xs border-collapse">
               <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 font-bold border-b border-slate-200 dark:border-slate-800">
@@ -703,7 +703,7 @@ export const ClassWorkDetailView = memo(function ClassWorkDetailView({
       {/* Modal xem chi tiết lượt làm bài trắc nghiệm của học sinh */}
       {attemptReview && isExam && (
         <div className="fixed inset-0 z-[85] flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-xs" role="presentation">
-          <section role="dialog" aria-modal="true" className="w-full max-w-3xl max-h-[85dvh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-slate-900 space-y-4">
+          <section role="dialog" aria-modal="true" className="w-full max-w-3xl max-h-[85dvh] overflow-y-auto rounded-xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-slate-900 space-y-4">
             <div className="flex items-start justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-3">
               <div>
                 <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100">

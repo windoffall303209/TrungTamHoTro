@@ -175,7 +175,7 @@ describe("CoursesPage version history lifecycle", () => {
 
   it("giữ lịch sử được chọn gần nhất khi hai request trả về đảo thứ tự", async () => {
     render(<CoursesPage />);
-    fireEvent.click(screen.getByRole("button", { name: /Môn học/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /Môn học/ }));
     const buttons = await screen.findAllByRole("button", { name: "Lịch sử" });
     fireEvent.click(buttons[0]!);
     fireEvent.click(buttons[1]!);
@@ -189,7 +189,7 @@ describe("CoursesPage version history lifecycle", () => {
 
   it("không thông báo lỗi từ lịch sử phiên bản cũ", async () => {
     render(<CoursesPage />);
-    fireEvent.click(screen.getByRole("button", { name: /Môn học/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /Môn học/ }));
     const buttons = await screen.findAllByRole("button", { name: "Lịch sử" });
     fireEvent.click(buttons[0]!);
     fireEvent.click(buttons[1]!);
@@ -202,7 +202,7 @@ describe("CoursesPage version history lifecycle", () => {
 
   it("không thông báo lỗi lịch sử phiên bản sau khi unmount", async () => {
     const page = render(<CoursesPage />);
-    fireEvent.click(screen.getByRole("button", { name: /Môn học/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /Môn học/ }));
     fireEvent.click((await screen.findAllByRole("button", { name: "Lịch sử" }))[0]!);
     page.unmount();
     await act(async () => first.reject(new Error("Unmounted history failed")));
@@ -228,7 +228,7 @@ describe("CoursesPage version history lifecycle", () => {
     fireEvent.click(screen.getByRole("button", { name: /Trang sau/i }));
     expect(await screen.findByText("Class page 2")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /Môn học/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /Môn học/ }));
     expect(await screen.findByText("Course p1")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Trang sau/i }));
     expect(await screen.findByText("Course p2")).toBeInTheDocument();

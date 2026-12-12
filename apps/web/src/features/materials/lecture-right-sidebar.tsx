@@ -54,7 +54,7 @@ export function LectureRightSidebar<T extends LectureRightSidebarEntry>({
         activeTab === "ai" ? "lg:w-96" : "lg:w-80"
       }`}
     >
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-xs space-y-3">
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-xs space-y-3">
         <div
           role="tablist"
           aria-label="Chế độ cột bên phải trang xem bài giảng"

@@ -99,7 +99,7 @@ export const InstructorQuestionsTab = memo(function InstructorQuestionsTab({
       </div>
 
       {/* Thanh phân loại Trắc nghiệm / Tự luận và Tìm kiếm */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs">
         <div className="flex items-center gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 text-xs font-bold">
           <button
             type="button"
@@ -175,7 +175,7 @@ export const InstructorQuestionsTab = memo(function InstructorQuestionsTab({
       </div>
 
       {questionBankError ? (
-        <div className="rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 p-4 flex items-center justify-between gap-3">
+        <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 p-4 flex items-center justify-between gap-3">
           <p className="text-xs font-medium text-rose-700 dark:text-rose-300">{questionBankError}</p>
           <button
             type="button"
@@ -189,11 +189,11 @@ export const InstructorQuestionsTab = memo(function InstructorQuestionsTab({
 
       <div className="space-y-3">
         {questionBankLoading && pagedClassQuestions.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-800 p-8 text-center">
+          <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-800 p-8 text-center">
             <p className="text-xs text-slate-500 font-medium">Đang tải ngân hàng câu hỏi...</p>
           </div>
         ) : pagedClassQuestions.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-800 p-8 text-center space-y-3">
+          <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-800 p-8 text-center space-y-3">
             <FileQuestion size={32} className="mx-auto text-slate-400" />
             <p className="text-xs text-slate-500 font-medium">
               {questionSummary.total === 0
@@ -213,7 +213,7 @@ export const InstructorQuestionsTab = memo(function InstructorQuestionsTab({
           pagedClassQuestions.map((q) => (
             <div
               key={q.id}
-              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-xs space-y-3 hover:border-slate-300 dark:hover:border-slate-700 transition"
+              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-xs space-y-3 hover:border-slate-300 dark:hover:border-slate-700 transition"
             >
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2 flex-wrap">

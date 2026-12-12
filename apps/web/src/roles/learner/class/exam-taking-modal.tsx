@@ -845,9 +845,9 @@ export function ExamTakingModal({
             {/* Thân Kết Quả Thi: Bảng điểm trung tâm + Thống kê chi tiết + Xem lại từng câu */}
             <div className="flex-1 overflow-y-auto p-5 sm:p-7 space-y-6">
               {/* Thẻ Điểm Số Lớn (Hero Score Card) */}
-              <div className="relative overflow-hidden rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-gradient-to-br from-blue-50/80 via-indigo-50/40 to-white dark:from-blue-950/20 dark:via-indigo-950/10 dark:to-[#16171f] p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6 shadow-xs">
+              <div className="relative overflow-hidden rounded-xl border border-slate-200/80 dark:border-slate-800 bg-gradient-to-br from-blue-50/80 via-indigo-50/40 to-white dark:from-blue-950/20 dark:via-indigo-950/10 dark:to-[#16171f] p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6 shadow-xs">
                 <div className="flex items-center gap-5 text-center sm:text-left">
-                  <div className="size-24 rounded-3xl bg-gradient-to-tr from-amber-400 to-amber-500 text-white grid place-items-center shadow-lg shadow-amber-500/20 shrink-0">
+                  <div className="size-24 rounded-xl bg-gradient-to-tr from-amber-400 to-amber-500 text-white grid place-items-center shadow-lg shadow-amber-500/20 shrink-0">
                     <Trophy size={48} />
                   </div>
                   <div className="space-y-1.5">
@@ -893,7 +893,7 @@ export function ExamTakingModal({
 
                 {/* 4 Chỉ số thống kê nhanh */}
                 <div className="grid grid-cols-2 gap-3 w-full sm:w-auto shrink-0">
-                  <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-center min-w-28 shadow-2xs">
+                  <div className="p-3.5 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-center min-w-28 shadow-2xs">
                     <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 uppercase">
                       Số câu đúng
                     </span>
@@ -901,7 +901,7 @@ export function ExamTakingModal({
                       {scoreResult.reviewAvailable ? scoreResult.correctCount : "—"}
                     </p>
                   </div>
-                  <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-center min-w-28 shadow-2xs">
+                  <div className="p-3.5 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-center min-w-28 shadow-2xs">
                     <span className="text-[11px] font-bold text-rose-600 dark:text-rose-400 uppercase">
                       Số câu sai
                     </span>
@@ -909,7 +909,7 @@ export function ExamTakingModal({
                       {scoreResult.reviewAvailable ? scoreResult.wrongCount : "—"}
                     </p>
                   </div>
-                  <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-center min-w-28 shadow-2xs">
+                  <div className="p-3.5 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-center min-w-28 shadow-2xs">
                     <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 uppercase">
                       Bỏ trống
                     </span>
@@ -917,7 +917,7 @@ export function ExamTakingModal({
                       {scoreResult.unansweredCount}
                     </p>
                   </div>
-                  <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-center min-w-28 shadow-2xs">
+                  <div className="p-3.5 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-center min-w-28 shadow-2xs">
                     <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400 uppercase">
                       Tổng số câu
                     </span>
@@ -930,7 +930,7 @@ export function ExamTakingModal({
 
               {/* BẢNG ĐỐI SOÁT ĐÁP ÁN VÀ XEM LẠI BÀI LÀM */}
               {!scoreResult.reviewAvailable && !isInstructorPreview && (
-                <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/60 px-5 py-4 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/60 px-5 py-4 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
                   Giáo viên đang tắt chế độ xem đáp án chi tiết sau khi nộp bài để đảm bảo tính công bằng cho các học sinh chưa làm bài.
                 </div>
               )}
@@ -1012,7 +1012,7 @@ export function ExamTakingModal({
                       return (
                         <div
                           key={q.id}
-                          className={`p-5 rounded-2xl border transition-all ${
+                          className={`p-5 rounded-xl border transition-all ${
                             isCorrect
                               ? "bg-emerald-50/40 dark:bg-emerald-950/10 border-emerald-200/80 dark:border-emerald-900/60"
                               : isUnanswered || isManual
@@ -1436,7 +1436,7 @@ export function ExamTakingModal({
       {/* ================= TRẠNG THÁI CHỜ / XÁC NHẬN BẮT ĐẦU LÀM BÀI HOẶC HẾT LƯỢT ================= */}
       {(isInstructorPreview ? isLoadingQuestions || questions.length === 0 : !startConfirmed || isLoadingQuestions || questions.length === 0) && !isSubmitted && (
         <div className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/75 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#1a1b22] border border-slate-200 dark:border-slate-800 p-6 shadow-2xl text-center space-y-4">
+          <div className="w-full max-w-md rounded-xl bg-white dark:bg-[#1a1b22] border border-slate-200 dark:border-slate-800 p-6 shadow-2xl text-center space-y-4">
             {isLoadingQuestions ? (
               <div className="py-8 space-y-4">
                 <div className="size-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto" />
@@ -1553,7 +1553,7 @@ export function ExamTakingModal({
       {/* ================= MODAL CẢNH BÁO KHI ẤN DẤU X THOÁT BÀI LÀM ================= */}
       {exitConfirmOpen && (
         <div className="fixed inset-0 z-[100001] flex items-center justify-center bg-black/80 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#1a1b22] border border-slate-200 dark:border-slate-800 p-6 shadow-2xl text-center space-y-4">
+          <div className="w-full max-w-md rounded-xl bg-white dark:bg-[#1a1b22] border border-slate-200 dark:border-slate-800 p-6 shadow-2xl text-center space-y-4">
             <div className="size-14 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 grid place-items-center mx-auto">
               <AlertTriangle size={32} />
             </div>
@@ -1593,7 +1593,7 @@ export function ExamTakingModal({
       {/* ================= MODAL XÁC NHẬN NỘP BÀI THI ================= */}
       {confirmSubmitModalOpen && (
         <div className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/75 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#1a1b22] border border-slate-200 dark:border-slate-800 p-6 shadow-2xl text-center space-y-4">
+          <div className="w-full max-w-md rounded-xl bg-white dark:bg-[#1a1b22] border border-slate-200 dark:border-slate-800 p-6 shadow-2xl text-center space-y-4">
             <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
               Xác nhận nộp bài thi
             </h3>

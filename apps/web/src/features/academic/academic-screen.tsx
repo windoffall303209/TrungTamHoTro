@@ -123,7 +123,7 @@ export default function AcademicScreen() {
       </div>
 
       <div className="grid gap-7 xl:grid-cols-[minmax(0,1.15fr)_minmax(20rem,.85fr)]">
-        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-6 shadow-xs">
+        <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-6 shadow-xs">
           <div className="flex items-center gap-2.5 mb-5">
             <div className="grid size-9 place-items-center rounded-xl bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 border border-sky-100 dark:border-sky-900/50">
               <ClipboardPenLine size={18} />
@@ -248,7 +248,7 @@ export default function AcademicScreen() {
           />
         </section>
         <div className="space-y-7">
-          <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-6 shadow-xs">
+          <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-6 shadow-xs">
             <div className="flex items-center gap-2.5 mb-4">
               <div className="grid size-9 place-items-center rounded-xl bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 border border-sky-100 dark:border-sky-900/50">
                 <CalendarDays size={18} />
@@ -294,7 +294,7 @@ export default function AcademicScreen() {
                 ))}
             </div>
           </section>
-          <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-6 shadow-xs">
+          <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-6 shadow-xs">
             <div className="flex items-center gap-2.5 mb-4">
               <div className="grid size-9 place-items-center rounded-xl bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 border border-sky-100 dark:border-sky-900/50">
                 <Megaphone size={18} />
@@ -340,7 +340,7 @@ export default function AcademicScreen() {
       </div>
 
       {canTeach ? (
-        <section className="mt-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-6 shadow-xs">
+        <section className="mt-7 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-6 shadow-xs">
           <div className="flex items-center gap-2.5 mb-5">
             <div className="grid size-9 place-items-center rounded-xl bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 border border-sky-100 dark:border-sky-900/50">
               <BookOpenCheck size={18} />
@@ -433,7 +433,7 @@ export default function AcademicScreen() {
         onClose={() => setReviewing(null)}
         title={`Bài nộp · ${reviewing?.title ?? ""}`}
       >
-        <div className="divide-y divide-[var(--rule)] border-y border-[var(--rule)]">
+        <div className="divide-y divide-[var(--rule)] border-y border-slate-200 dark:border-slate-800">
           {submissionPagination.pageItems.map((item) => (
             <article
               className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between"
@@ -441,11 +441,11 @@ export default function AcademicScreen() {
             >
               <div className="min-w-0">
                 <p className="font-bold">{item.learnerName}</p>
-                <p className="text-xs text-[var(--ink-muted)]">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   {item.learnerEmail} ·{" "}
                   {new Date(item.submittedAt).toLocaleString(activeLocale())}
                 </p>
-                <p className="mt-2 line-clamp-2 text-sm text-[var(--ink-soft)]">
+                <p className="mt-2 line-clamp-2 text-sm text-slate-600 dark:text-slate-400">
                   {item.content || "Bài nộp chỉ có tệp đính kèm."}
                 </p>
                 {item.attachments.length ? (
@@ -458,7 +458,7 @@ export default function AcademicScreen() {
               </div>
               <div className="flex shrink-0 flex-wrap gap-2">
                 <Link
-                  className="inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-bold text-[var(--accent-deep)] hover:bg-[var(--accent-soft)]"
+                  className="inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-bold text-[var(--accent-deep)] hover:bg-sky-50 dark:bg-sky-950/50"
                   href={`/messages?userId=${encodeURIComponent(item.learnerId)}&contextType=ASSIGNMENT&contextId=${encodeURIComponent(item.assignmentId)}&contextTitle=${encodeURIComponent(reviewing?.title ?? "Bài tập")}`}
                 >
                   <MessageCircle size={15} className="mr-1.5" />

@@ -124,7 +124,7 @@ export function InstructorLectureDetailPage({
       <div className="flex flex-col lg:flex-row gap-5 items-start">
         {/* CỘT 1: HEADER DỌC LỚP HỌC (CHUẨN ẢNH 2) */}
         <aside className="w-full lg:w-56 shrink-0 space-y-4">
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-xs space-y-4">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-xs space-y-4">
             <div>
               <button
                 type="button"
@@ -187,7 +187,7 @@ export function InstructorLectureDetailPage({
 
         {/* CỘT 2: Ở GIỮA - NỘI DUNG BÀI GIẢNG / PHIẾU BÀI TẬP & BÀI TẬP ĐÍNH KÈM */}
         <main className="flex-1 min-w-0 space-y-4">
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-xs space-y-4">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-xs space-y-4">
             {/* Header: Nút quay lại + Tên bài giảng (truncate ...) + Hàng nút thao tác dạng icon-only */}
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 gap-3">
               <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -265,7 +265,7 @@ export function InstructorLectureDetailPage({
             {/* Khung phát bài giảng (Player 16:9 YouTube/Video hoặc Phiếu bài tập trắc nghiệm toán học chuẩn Ảnh 2) */}
             {selectedLectureForPage.sourceUrl && getLectureEmbedUrl(selectedLectureForPage.sourceUrl) ? (
               <div>
-                <div className="w-full aspect-video rounded-2xl overflow-hidden bg-black shadow-lg border border-slate-200 dark:border-slate-800">
+                <div className="w-full aspect-video rounded-xl overflow-hidden bg-black shadow-lg border border-slate-200 dark:border-slate-800">
                   <iframe
                     src={getLectureEmbedUrl(selectedLectureForPage.sourceUrl) ?? undefined}
                     className="h-full w-full border-0"
@@ -289,7 +289,7 @@ export function InstructorLectureDetailPage({
                 </p>
               </div>
             ) : selectedLectureForPage.sourceType === "LINK" && selectedLectureForPage.sourceUrl ? (
-              <div className="flex min-h-64 flex-col items-center justify-center gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-6 text-center dark:border-slate-800 dark:bg-slate-950">
+              <div className="flex min-h-64 flex-col items-center justify-center gap-4 rounded-xl border border-slate-200 bg-slate-50 p-6 text-center dark:border-slate-800 dark:bg-slate-950">
                 <LinkIcon size={36} className="text-sky-600" />
                 <p className="text-sm text-slate-700 dark:text-slate-200">
                   Nếu không xem được trong trang, hãy mở bài giảng từ liên kết bên dưới.

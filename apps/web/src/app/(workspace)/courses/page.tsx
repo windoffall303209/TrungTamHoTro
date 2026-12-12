@@ -2,7 +2,7 @@
 
 import { activeLocale } from "@/i18n/runtime";
 
-import { Archive, ArrowRight, BookOpen, GraduationCap, History, ImagePlus, Pencil, Plus, Rocket, Search, Trash2, UserCheck, Users, X } from "lucide-react";
+import { Archive, ArrowRight, GraduationCap, History, ImagePlus, Pencil, Plus, Rocket, Search, Trash2, UserCheck, Users, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AccessDenied } from "@/shared/auth/access-denied";
@@ -10,7 +10,7 @@ import { ClassAvatar } from "@/shared/ui/class-avatar";
 import { PageHeader } from "@/shared/ui/page-header";
 import { SectionState } from "@/shared/ui/section-state";
 import { useServerPagination, type PaginatedResponse } from "@/shared/hooks/use-server-pagination";
-import { Button, Field, inputClass, Modal, Pagination, StatusBadge, withInputError } from "@/shared/ui/ui";
+import { Button, Field, inputClass, Modal, Pagination, StatusBadge, Tabs, withInputError } from "@/shared/ui/ui";
 import {
   sanitizeIntegerInput,
   sanitizeSingleLineInput,
@@ -60,15 +60,8 @@ const blankClass = {
 };
 const MAX_CLASS_AVATAR_BYTES = 3 * 1024 * 1024;
 
-/** Màu sắc banner card lớp học ngẫu nhiên theo chỉ số */
-const GRADIENTS = [
-  "from-blue-600 to-indigo-600",
-  "from-emerald-600 to-teal-600",
-  "from-violet-600 to-purple-600",
-  "from-sky-500 to-blue-600",
-  "from-amber-600 to-orange-600",
-  "from-rose-600 to-pink-600",
-];
+/** Màu sắc nền avatar mặc định thống nhất theo bảng màu Sky Blue. */
+const DEFAULT_CLASS_GRADIENT = "from-sky-600 to-sky-700";
 
 /** Kiểm tra một giá trị khối có nằm trong 12 khối chuẩn K-12 hay không. */
 function isStandardGrade(value?: string | null): boolean {
@@ -531,94 +524,51 @@ export default function CoursesPage() {
   };
   if (!allowed) return <AccessDenied />;
   return (
-    <div className="w-full px-5 sm:px-6 lg:px-8 py-5">
+    <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-5">
       <PageHeader
         title={session.roleCode === "LEARNER" ? "Lớp của tôi" : session.roleCode === "INSTRUCTOR" ? "Lớp giảng dạy" : "Môn học & lớp"}
         description={manager ? "Quản lý danh mục đào tạo, phân cấp Khối - Môn và danh sách lớp học." : session.roleCode === "INSTRUCTOR" ? "Danh sách các lớp học bạn được phân công giảng dạy." : "Danh sách các lớp học bạn đã ghi danh tham gia."}
+        actions={
+          manager ? (
+            activeTab === "courses" ? (
+              <Button onClick={openCreateCourseModal}>
+                <Plus size={15} />
+                Thêm môn học
+              </Button>
+            ) : (
+              <Button onClick={openCreateClassModal}>
+                <Plus size={15} />
+                Mở lớp học
+              </Button>
+            )
+          ) : undefined
+        }
       />
 
-      {/* BỐ CỤC 2 CỘT: HEADER DỌC CHỨC NĂNG CON (TRÁI) + TÁC NGHIỆP CHÍNH (PHẢI) */}
-      <div className="mt-4 flex flex-col lg:flex-row items-start gap-5">
-        {/* HEADER DỌC: MÔN HỌC / LỚP HỌC */}
-        <aside className="w-full lg:w-64 shrink-0 space-y-3.5">
-          <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-3 shadow-xs space-y-1">
-            <div className="px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
-              Chức năng đào tạo
-            </div>
+      {manager && (
+        <Tabs
+          className="mb-4"
+          label="Chức năng đào tạo"
+          value={activeTab}
+          onChange={(next) => {
+            setActiveTab(next);
+            if (next === "classes") classPagination.resetPage();
+            else coursePagination.resetPage();
+          }}
+          items={[
+            { value: "classes", label: "Lớp học", count: classPagination.totalItems },
+            { value: "courses", label: "Môn học", count: activeTab === "courses" ? coursePagination.totalItems : courses.length },
+          ]}
+        />
+      )}
 
-            <button
-              type="button"
-              onClick={() => { setActiveTab("classes"); classPagination.resetPage(); }}
-              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all cursor-pointer ${
-                activeTab === "classes"
-                  ? "bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/60 shadow-2xs"
-                  : "text-slate-600 dark:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800/60 border border-transparent"
-              }`}
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <GraduationCap size={18} className={activeTab === "classes" ? "text-sky-600 dark:text-sky-400" : "text-slate-600"} />
-                <span className="truncate">Lớp học</span>
-              </div>
-              <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full tabular-nums ${
-                activeTab === "classes"
-                  ? "bg-sky-200/60 dark:bg-sky-900/60 text-sky-800 dark:text-sky-200"
-                  : "bg-slate-100 dark:bg-slate-800 text-slate-500"
-              }`}>
-                {classPagination.totalItems}
-              </span>
-            </button>
-
-            {manager && (
-              <button
-                type="button"
-                onClick={() => { setActiveTab("courses"); coursePagination.resetPage(); }}
-                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all cursor-pointer ${
-                  activeTab === "courses"
-                    ? "bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/60 shadow-2xs"
-                    : "text-slate-600 dark:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800/60 border border-transparent"
-                }`}
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <BookOpen size={18} className={activeTab === "courses" ? "text-sky-600 dark:text-sky-400" : "text-slate-600"} />
-                  <span className="truncate">Môn học</span>
-                </div>
-                <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full tabular-nums ${
-                  activeTab === "courses"
-                    ? "bg-sky-200/60 dark:bg-sky-900/60 text-sky-800 dark:text-sky-200"
-                    : "bg-slate-100 dark:bg-slate-800 text-slate-500"
-                }`}>
-                  {activeTab === "courses" ? coursePagination.totalItems : courses.length}
-                </span>
-              </button>
-            )}
-          </div>
-
-          {/* Widget tóm tắt nhỏ phía dưới */}
-          <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 p-4 shadow-xs text-xs space-y-2.5 hidden lg:block">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Chỉ số danh mục</div>
-            <div className="flex items-center justify-between text-slate-600 dark:text-slate-600">
-              <span>Tổng lớp học:</span>
-              <span className="font-bold text-slate-900 dark:text-slate-100 tabular-nums">{classPagination.totalItems}</span>
-            </div>
-            {manager && (
-              <div className="flex items-center justify-between text-slate-600 dark:text-slate-600">
-                <span>Tổng môn học:</span>
-                <span className="font-bold text-slate-900 dark:text-slate-100 tabular-nums">{courses.length}</span>
-              </div>
-            )}
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-600">
-              Hệ thống hỗ trợ phân cấp chuẩn Khối 1 - 12 & theo Môn học.
-            </div>
-          </div>
-        </aside>
-
-        {/* CỘT PHẢI: VÙNG TÁC NGHIỆP CHÍNH */}
-        <main className="flex-1 min-w-0 w-full space-y-3.5">
-          {/* THANH BỘ LỌC VÀ TÌM KIẾM CÙNG HÀNG (SINGLE ROW TOOLBAR) */}
-          <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-wrap lg:flex-nowrap items-center gap-2.5">
+      {/* VÙNG NỘI DUNG PHẲNG */}
+      <div className="min-w-0 w-full space-y-4">
+          {/* THANH BỘ LỌC VÀ TÌM KIẾM PHẲNG (KHÔNG BỌC CARD) */}
+          <div className="flex flex-wrap lg:flex-nowrap items-center gap-2.5 pb-3 border-b border-slate-200 dark:border-slate-800">
             {/* Ô tìm kiếm */}
             <div className="relative flex-1 min-w-[200px]">
-              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-600 pointer-events-none" />
+              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
@@ -628,7 +578,7 @@ export default function CoursesPage() {
                   coursePagination.resetPage();
                 }}
                 placeholder={activeTab === "courses" ? "Tìm kiếm môn học theo tên, mã, mô tả..." : "Tìm kiếm lớp học theo tên, mã lớp, học kỳ..."}
-                className="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-600 focus:outline-hidden focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition-all"
+                className={`${inputClass} pl-9 pr-8`}
               />
               {searchQuery && (
                 <button
@@ -638,7 +588,7 @@ export default function CoursesPage() {
                     classPagination.resetPage();
                     coursePagination.resetPage();
                   }}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-600 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
                   title="Xóa tìm kiếm"
                 >
                   <X size={14} />
@@ -725,28 +675,11 @@ export default function CoursesPage() {
                   classPagination.resetPage();
                   coursePagination.resetPage();
                 }}
-                className="px-2.5 py-1.5 rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors shrink-0 cursor-pointer"
+                className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors shrink-0 cursor-pointer"
                 title="Xóa bộ lọc"
               >
                 Xóa lọc
               </button>
-            )}
-
-            {/* TÁCH BIỆT NÚT THÊM Ở TỪNG CÁI: Môn học -> Thêm môn học, Lớp học -> Mở lớp học */}
-            {manager && (
-              <div className="shrink-0">
-                {activeTab === "courses" ? (
-                  <Button onClick={openCreateCourseModal} className="h-9 px-3.5 text-xs font-bold whitespace-nowrap">
-                    <Plus size={15} />
-                    Thêm môn học
-                  </Button>
-                ) : (
-                  <Button onClick={openCreateClassModal} className="h-9 px-3.5 text-xs font-bold whitespace-nowrap">
-                    <Plus size={15} />
-                    Mở lớp học
-                  </Button>
-                )}
-              </div>
             )}
           </div>
 
@@ -754,83 +687,74 @@ export default function CoursesPage() {
             <div>
               {manager && activeTab === "courses" ? (
                 <section className="min-w-0">
-                  <div className="flex items-center justify-between gap-5 border-b border-slate-200 dark:border-slate-800 pb-3 mb-4">
-                    <div>
-                      <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">Danh mục môn học</h2>
-                      <p className="text-xs text-slate-500 dark:text-slate-600">Nội dung đào tạo và phiên bản đang được sử dụng.</p>
-                    </div>
-                    <span className="shrink-0 text-xs font-semibold text-sky-600 dark:text-sky-400 bg-sky-50 dark:bg-sky-950/40 px-3 py-1 rounded-full border border-sky-200/80 dark:border-sky-800/60 tabular-nums">
-                      {coursePagination.totalItems} môn học
-                    </span>
-                  </div>
-                  <div className="space-y-3">
-                    {pagedCourses.map((course) => (
-                      <article className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4.5 shadow-xs hover:border-sky-300 dark:hover:border-sky-700 transition-all space-y-3" key={course.id}>
-                        <div className="flex items-start justify-between gap-4">
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="inline-flex items-center rounded-md bg-sky-50 dark:bg-sky-950/40 border border-sky-200/80 dark:border-sky-800/60 px-2 py-0.5 text-xs font-bold text-sky-700 dark:text-sky-300 uppercase tracking-wide">
-                                {course.code} · v{course.version}
-                              </span>
-                              {course.grade && (
-                                <span className="inline-flex items-center rounded-md bg-purple-50 dark:bg-purple-950/50 border border-purple-200/80 dark:border-purple-800/60 px-2 py-0.5 text-xs font-bold text-purple-700 dark:text-purple-300">
-                                  {formatGradeLabel(course.grade)}
-                                </span>
-                              )}
-                              {course.subject && (
-                                <span className="inline-flex items-center rounded-md bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800/60 px-2 py-0.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
-                                  {`Môn ${course.subject}`}
-                                </span>
-                              )}
+                  <div className="divide-y divide-slate-200 dark:divide-slate-800 border-b border-slate-200 dark:border-slate-800">
+                    {pagedCourses.map((course) => {
+                      const courseMeta = [
+                        `${course.code} · v${course.version}`,
+                        course.grade ? formatGradeLabel(course.grade) : null,
+                        course.subject ? `Môn ${course.subject}` : null,
+                      ].filter(Boolean);
+                      return (
+                        <article
+                          className="py-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between hover:bg-slate-50/70 dark:hover:bg-slate-900/40 px-2 -mx-2 rounded-lg transition-colors"
+                          key={course.id}
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2.5 flex-wrap">
+                              <h3 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-100">
+                                {course.name}
+                              </h3>
+                              <StatusBadge status={course.status} />
                             </div>
-                            <h3 className="mt-1.5 text-base font-bold text-slate-900 dark:text-slate-100">{course.name}</h3>
-                            <p className="mt-1 text-xs sm:text-sm leading-relaxed text-slate-500 dark:text-slate-600 max-w-3xl">{course.description}</p>
+                            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                              {courseMeta.join(" · ")}
+                            </p>
+                            {course.description ? (
+                              <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400 max-w-3xl line-clamp-2">
+                                {course.description}
+                              </p>
+                            ) : null}
                           </div>
-                          <StatusBadge status={course.status} />
-                        </div>
-                        <div className="rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 p-3 flex flex-wrap items-center justify-between gap-2">
-                          <p className="text-xs font-bold text-slate-600 dark:text-slate-600">
-                            Lớp trực thuộc môn học này
-                          </p>
-                          <button
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-1.5 text-xs font-semibold text-sky-700 dark:text-sky-300 hover:border-sky-400 transition-colors shadow-2xs cursor-pointer"
-                            onClick={() => {
-                              setCourseFilter(course.id);
-                              classPagination.resetPage();
-                              setActiveTab("classes");
-                            }}
-                            type="button"
-                          >
-                            <span>Mở danh sách lớp học</span>
-                            <ArrowRight size={13} />
-                          </button>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/60">
-                          {course.status === "DRAFT" ? (
-                            <Button onClick={() => void publish(course)} variant="secondary" className="h-8 text-xs">
-                              <Rocket size={14} />
-                              Xuất bản
+
+                          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                            <Button
+                              variant="secondary"
+                              className="min-h-8 h-8 px-2.5 text-xs"
+                              onClick={() => {
+                                setCourseFilter(course.id);
+                                classPagination.resetPage();
+                                setActiveTab("classes");
+                              }}
+                            >
+                              <span>Xem lớp</span>
+                              <ArrowRight size={13} />
                             </Button>
-                          ) : null}
-                          {course.status !== "ARCHIVED" ? (
-                            <Button onClick={() => editCourse(course)} variant="ghost" className="h-8 text-xs">
-                              <Pencil size={14} />
-                              Sửa bản nháp
+                            {course.status === "DRAFT" ? (
+                              <Button onClick={() => void publish(course)} variant="secondary" className="min-h-8 h-8 px-2.5 text-xs">
+                                <Rocket size={14} />
+                                Xuất bản
+                              </Button>
+                            ) : null}
+                            {course.status !== "ARCHIVED" ? (
+                              <Button onClick={() => editCourse(course)} variant="ghost" className="min-h-8 h-8 px-2.5 text-xs">
+                                <Pencil size={14} />
+                                Sửa bản nháp
+                              </Button>
+                            ) : null}
+                            <Button onClick={() => void openVersions(course)} variant="ghost" className="min-h-8 h-8 px-2.5 text-xs">
+                              <History size={14} />
+                              Lịch sử
                             </Button>
-                          ) : null}
-                          <Button onClick={() => void openVersions(course)} variant="ghost" className="h-8 text-xs">
-                            <History size={14} />
-                            Lịch sử
-                          </Button>
-                          {course.status !== "ARCHIVED" ? (
-                            <Button onClick={() => setArchiveTarget(course)} variant="ghost" className="h-8 text-xs text-rose-600 dark:text-rose-400">
-                              <Archive size={14} />
-                              Ngừng dùng
-                            </Button>
-                          ) : null}
-                        </div>
-                      </article>
-                    ))}
+                            {course.status !== "ARCHIVED" ? (
+                              <Button onClick={() => setArchiveTarget(course)} variant="ghost" className="min-h-8 h-8 px-2.5 text-xs text-rose-600 dark:text-rose-400">
+                                <Archive size={14} />
+                                Ngừng dùng
+                              </Button>
+                            ) : null}
+                          </div>
+                        </article>
+                      );
+                    })}
                   </div>
                   <Pagination itemLabel="môn học" onPageChange={coursePagination.setPage} onPageSizeChange={coursePagination.setPageSize} page={coursePagination.displayPage} pageSize={coursePagination.pageSize} totalItems={coursePagination.totalItems} />
                 </section>
@@ -838,118 +762,91 @@ export default function CoursesPage() {
 
               {!manager || activeTab === "classes" ? (
                 <section className="min-w-0">
-                  <div className="flex items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-3 mb-4">
-                    <div className="flex items-center gap-2">
-                      <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                        {manager ? "Danh sách lớp học" : session.roleCode === "INSTRUCTOR" ? "Lớp đang dạy" : "Lớp đã ghi danh"}
-                      </h2>
-                      <span className="shrink-0 text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 px-2.5 py-0.5 rounded-full border border-blue-200/80 dark:border-blue-800/60 tabular-nums">
-                        {classPagination.totalItems} lớp
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* GIAO DIỆN DẠNG DANH SÁCH THẺ HÀNG NGANG (CARD LIST ROWS) */}
                   {classes.length === 0 ? (
-                    <div className="py-16 text-center space-y-3 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-8">
-                      <GraduationCap className="mx-auto text-slate-300 dark:text-slate-600" size={48} />
-                      <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                    <div className="py-16 text-center space-y-2 rounded-lg border border-dashed border-slate-200 dark:border-slate-800 p-8">
+                      <GraduationCap className="mx-auto text-slate-300 dark:text-slate-400" size={36} />
+                      <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200">
                         Không tìm thấy lớp học nào
                       </h3>
-                      <p className="text-xs text-slate-600 max-w-sm mx-auto">
+                      <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
                         {searchQuery ? "Thử tìm kiếm với từ khóa khác hoặc xóa ô tìm kiếm." : manager ? "Chưa có lớp học nào được mở trong hệ thống." : "Bạn hiện chưa tham gia lớp học nào."}
                       </p>
                     </div>
                   ) : (
-                    <div className="space-y-3">
-                      {classes.map((item, idx) => {
+                    <div className="divide-y divide-slate-200 dark:divide-slate-800 border-b border-slate-200 dark:border-slate-800">
+                      {classes.map((item) => {
                         const course = courses.find((c) => c.id === item.courseId);
-                        const gradient = GRADIENTS[idx % GRADIENTS.length];
                         const classGrade = item.grade ?? course?.grade;
                         const classSubject = item.subject ?? course?.subject;
+                        const metaParts = [
+                          classGrade ? formatGradeLabel(classGrade) : null,
+                          classSubject || null,
+                          item.term || null,
+                          course?.name ? `${course.name} (v${item.courseVersion})` : null,
+                        ].filter(Boolean);
                         return (
                           <div
                             key={item.id}
                             onClick={() => router.push(`/courses/classes/${item.id}`)}
-                            className="group relative cursor-pointer rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 sm:p-5 shadow-xs hover:shadow-md hover:border-blue-400 dark:hover:border-blue-500 transition-all duration-200 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                            className="group cursor-pointer py-3.5 px-2 -mx-2 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-900/60 transition-colors flex flex-col md:flex-row md:items-center justify-between gap-3"
                           >
-                            {/* Cột thông tin chính: Avatar lớp hoặc icon gradient + Tên lớp + Mã lớp + Môn học + Khối */}
-                            <div className="flex items-center gap-3.5 min-w-0">
+                            <div className="flex items-center gap-3 min-w-0">
                               <ClassAvatar
                                 avatarUrl={item.avatarUrl}
                                 name={item.name || item.code}
-                                gradient={gradient}
-                                sizeClass="size-12"
-                                iconSize={22}
-                                className="group-hover:scale-105 transition-transform"
+                                gradient={DEFAULT_CLASS_GRADIENT}
+                                sizeClass="size-10"
+                                iconSize={18}
                               />
                               <div className="min-w-0">
                                 <div className="flex items-center gap-2 flex-wrap">
-                                  <span className="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/60 border border-blue-200/80 dark:border-blue-800/60 text-blue-700 dark:text-blue-300 text-[11px] font-extrabold uppercase tracking-wide">
+                                  <h3 className="text-sm sm:text-[15px] font-semibold text-slate-900 dark:text-slate-100 group-hover:text-sky-700 dark:group-hover:text-sky-400 transition-colors truncate">
+                                    {item.name || item.code}
+                                  </h3>
+                                  <span className="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[11px] font-mono font-semibold text-slate-600 dark:text-slate-300 uppercase">
                                     {item.code}
                                   </span>
-                                  {classGrade && (
-                                    <span className="px-2 py-0.5 rounded-md bg-purple-50 dark:bg-purple-950/60 border border-purple-200/80 dark:border-purple-800/60 text-purple-700 dark:text-purple-300 text-[10px] font-bold">
-                                      {formatGradeLabel(classGrade)}
-                                    </span>
-                                  )}
-                                  {classSubject && (
-                                    <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
-                                      {classSubject}
-                                    </span>
-                                  )}
-                                  <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-600 text-[10px] font-semibold">
-                                    {item.term}
-                                  </span>
                                 </div>
-                                <h3 className="mt-1 text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors truncate">
-                                  {item.name || item.code}
-                                </h3>
-                                {course?.name && (
-                                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-600 truncate">
-                                    Môn học: <span className="font-medium text-slate-700 dark:text-slate-300">{course.name}</span> · v{item.courseVersion}
+                                {metaParts.length > 0 && (
+                                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 truncate">
+                                    {metaParts.join(" · ")}
                                   </p>
                                 )}
                               </div>
                             </div>
 
-                            {/* Cột thông tin phụ: Giảng viên + Sĩ số + Trạng thái + Nút vào lớp / Vào điều hành */}
-                            <div className="flex items-center gap-4 sm:gap-5 flex-wrap md:flex-nowrap justify-between md:justify-end pt-3 md:pt-0 border-t md:border-t-0 border-slate-100 dark:border-slate-800 shrink-0">
+                            <div className="flex items-center gap-4 flex-wrap md:flex-nowrap justify-between md:justify-end shrink-0">
                               {manager && (
-                                <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-600">
-                                  <UserCheck size={15} className="text-slate-600 shrink-0" />
-                                  <span>
-                                    GV: <strong className="text-slate-700 dark:text-slate-200">{item.instructorIds?.length ?? 0}</strong>
-                                  </span>
+                                <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                                  <UserCheck size={14} className="shrink-0" />
+                                  <span>GV: <strong className="text-slate-800 dark:text-slate-200">{item.instructorIds?.length ?? 0}</strong></span>
                                 </div>
                               )}
 
-                              <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-600">
-                                <Users size={15} className="text-slate-600 shrink-0" />
-                                <span>
-                                  Sĩ số: <strong className="text-slate-700 dark:text-slate-200">{item.learnerIds?.length ?? 0}/{item.capacity ?? 40}</strong>
-                                </span>
+                              <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                                <Users size={14} className="shrink-0" />
+                                <span>Sĩ số: <strong className="text-slate-800 dark:text-slate-200">{item.learnerIds?.length ?? 0}/{item.capacity ?? 40}</strong></span>
                               </div>
 
                               <StatusBadge status={item.status} />
 
                               {manager && item.status === "DRAFT" ? (
-                                <button
-                                  type="button"
+                                <Button
+                                  variant="secondary"
+                                  className="min-h-8 h-8 px-2.5 text-xs"
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     void activate(item);
                                   }}
-                                  className="px-2.5 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-xs font-bold border border-emerald-200/80 dark:border-emerald-800/60 hover:bg-emerald-600 hover:text-white transition-all shadow-2xs cursor-pointer"
                                 >
                                   Kích hoạt
-                                </button>
+                                </Button>
                               ) : null}
 
-                              <div className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 text-xs font-bold border border-blue-200/80 dark:border-blue-800/60 group-hover:bg-blue-600 group-hover:text-white transition-all shadow-2xs">
-                                <span>{manager ? "Vào điều hành" : "Vào lớp"}</span>
+                              <span className="inline-flex items-center gap-1 text-xs font-semibold text-sky-700 dark:text-sky-400">
+                                <span>{manager ? "Điều hành" : "Vào lớp"}</span>
                                 <ArrowRight size={13} className="group-hover:translate-x-0.5 transition-transform" />
-                              </div>
+                              </span>
                             </div>
                           </div>
                         );
@@ -961,7 +858,6 @@ export default function CoursesPage() {
               ) : null}
             </div>
           </SectionState>
-        </main>
       </div>
 
       {/* MODAL TẠO / SỬA MÔN HỌC */}

@@ -1,52 +1,62 @@
 "use client";
 
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { BookOpenCheck, Database } from "lucide-react";
 import { useApp } from "@/providers/app-provider";
-import { WorkspaceSubNavigation, type WorkspaceSubNavItem } from "./workspace-sub-navigation";
+import { useI18n } from "@/providers/i18n-provider";
 
-const learningSubNavItems: WorkspaceSubNavItem[] = [
+const learningTabs = [
   {
     href: "/exams",
     label: "Đề thi & Kết quả",
-    description: "Tạo đề, giao bài & bảng điểm",
     icon: BookOpenCheck,
     exact: true,
   },
   {
     href: "/materials",
     label: "Kho học liệu",
-    description: "Tài liệu & bài giảng số",
     icon: Database,
+    exact: false,
   },
-];
+] as const;
 
-/** Khung bố cục chuẩn Khảo thí: Tích hợp Header dọc bên trái cho các chức năng con và khu vực tác nghiệp chính. */
+/** Khung Khảo thí phẳng toàn chiều rộng với thanh chuyển mục ngang gọn nhẹ thay cho sidebar card 256px. */
 export function ExaminationLayout({ children }: { children: React.ReactNode }) {
   const { session } = useApp();
+  const pathname = usePathname();
+  const { t } = useI18n();
 
-  // Học viên làm bài toàn màn hình, không hiển thị Header dọc quản trị khảo thí
   if (session.roleCode === "LEARNER") {
     return <>{children}</>;
   }
 
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8 py-5">
-      {/* BỐ CỤC 2 CỘT: HEADER DỌC CHỨC NĂNG CON (TRÁI) + TÁC NGHIỆP CHÍNH (PHẢI) */}
-      <div className="flex flex-col lg:flex-row items-start gap-5">
-        {/* HEADER DỌC KHẢO THÍ */}
-        <WorkspaceSubNavigation
-          title="Chức năng khảo thí"
-          ariaLabel="Menu chức năng khảo thí"
-          items={learningSubNavItems}
-          asideClassName="w-full lg:w-64 shrink-0 space-y-3.5 lg:sticky lg:top-[85px]"
-          showBadges
-        />
-
-        {/* VÙNG NỘI DUNG TÁC NGHIỆP CHÍNH */}
-        <main className="flex-1 min-w-0 w-full">
-          {children}
-        </main>
-      </div>
+      <nav
+        aria-label={t("Menu chức năng khảo thí")}
+        className="mb-5 flex items-center gap-1 border-b border-slate-200 dark:border-slate-800"
+      >
+        {learningTabs.map(({ href, label, icon: Icon, exact }) => {
+          const active = exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+          return (
+            <Link
+              key={href}
+              href={href}
+              aria-current={active ? "page" : undefined}
+              className={`relative inline-flex items-center gap-2 px-3.5 py-2.5 text-xs sm:text-sm font-semibold transition-colors ${
+                active
+                  ? "text-sky-700 dark:text-sky-300 after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-sky-600 dark:after:bg-sky-400"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
+              }`}
+            >
+              <Icon size={15} className={active ? "text-sky-600 dark:text-sky-400" : "text-slate-500 dark:text-slate-400"} />
+              <span>{t(label)}</span>
+            </Link>
+          );
+        })}
+      </nav>
+      <div className="min-w-0 w-full">{children}</div>
     </div>
   );
 }

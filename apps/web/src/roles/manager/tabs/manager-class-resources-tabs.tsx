@@ -121,7 +121,7 @@ export function ManagerAssignmentsTab({
   const folders = Array.from(counts.keys());
 
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs overflow-hidden">
+    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs overflow-hidden">
       <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
         <div>
           <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
@@ -151,7 +151,7 @@ export function ManagerAssignmentsTab({
           <div className="space-y-2">
             {filtered.length === 0 ? (
               <div className="py-12 text-center space-y-2">
-                <Folder size={32} className="mx-auto text-slate-300 dark:text-slate-600" />
+                <Folder size={32} className="mx-auto text-slate-300 dark:text-slate-400" />
                 <p className="text-xs text-slate-400">
                   {assignmentsLoading || examPage.loading
                     ? "Đang tải bài tập…"
@@ -310,7 +310,7 @@ export function ManagerMaterialsTab({
   );
 
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs overflow-hidden">
+    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs overflow-hidden">
       <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
         <div>
           <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
@@ -340,7 +340,7 @@ export function ManagerMaterialsTab({
           <div className="space-y-2">
             {filtered.length === 0 ? (
               <div className="py-12 text-center space-y-2">
-                <Folder size={32} className="mx-auto text-slate-300 dark:text-slate-600" />
+                <Folder size={32} className="mx-auto text-slate-300 dark:text-slate-400" />
                 <p className="text-xs text-slate-400">
                   {materialsLoading
                     ? "Đang tải danh sách tài liệu..."
@@ -550,7 +550,7 @@ export function ManagerLecturesTab({
   );
 
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs overflow-hidden">
+    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs overflow-hidden">
       <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
         <div>
           <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
@@ -580,7 +580,7 @@ export function ManagerLecturesTab({
           <div className="space-y-2">
             {filtered.length === 0 ? (
               <div className="py-12 text-center space-y-2">
-                <Video size={32} className="mx-auto text-slate-300 dark:text-slate-600" />
+                <Video size={32} className="mx-auto text-slate-300 dark:text-slate-400" />
                 <p className="text-xs text-slate-400">
                   {materialsLoading
                     ? "Đang tải danh sách bài giảng..."

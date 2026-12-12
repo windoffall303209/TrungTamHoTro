@@ -132,7 +132,7 @@ export function ExamEditorDialog({
         onSubmit={handleFormSubmit}
       >
         <fieldset disabled={saving} className="space-y-5">
-          <p className="text-sm leading-6 text-[var(--ink-soft)]">
+          <p className="text-sm leading-6 text-slate-600 dark:text-slate-400">
             Bản nháp được giữ trong tab này tối đa 24 giờ, kể cả khi chuyển
             trang hoặc tải lại. Đăng xuất sẽ xóa bản nháp trên thiết bị; lưu đề
             để giữ trên hệ thống.
@@ -197,18 +197,18 @@ export function ExamEditorDialog({
           {createMode === "MANUAL" ? (
             <fieldset aria-describedby="exam-question-hint">
               <div className="flex items-baseline justify-between gap-3">
-                <legend className="text-sm font-bold text-[var(--ink)]">
+                <legend className="text-sm font-bold text-slate-900 dark:text-slate-100">
                   Câu hỏi
                 </legend>
                 {form.classId ? (
-                  <span className="text-xs font-semibold tabular-nums text-[var(--ink-muted)]">
+                  <span className="text-xs font-semibold tabular-nums text-slate-500 dark:text-slate-400">
                     {form.questionIds.length}/{selectableQuestions.length} đã
                     chọn
                   </span>
                 ) : null}
               </div>
               <p
-                className="mt-1 text-xs leading-5 text-[var(--ink-muted)]"
+                className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400"
                 id="exam-question-hint"
               >
                 Chỉ hiển thị phiên bản đã xuất bản thuộc khóa học của lớp đã
@@ -217,7 +217,7 @@ export function ExamEditorDialog({
               {form.classId && selectableQuestions.length ? (
                 <div className="relative mt-3">
                   <Search
-                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ink-muted)]"
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400"
                     size={17}
                   />
                   <input
@@ -229,18 +229,18 @@ export function ExamEditorDialog({
                   />
                 </div>
               ) : null}
-              <div className="mt-2 max-h-52 space-y-1 overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 p-2.5">
+              <div className="mt-2 max-h-52 space-y-1 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 p-2.5">
                 {!form.classId ? (
-                  <p className="px-2 py-5 text-center text-sm text-[var(--ink-muted)]">
+                  <p className="px-2 py-5 text-center text-sm text-slate-500 dark:text-slate-400">
                     Chọn lớp học trước để xem câu hỏi phù hợp.
                   </p>
                 ) : selectableQuestions.length === 0 ? (
-                  <p className="px-2 py-5 text-center text-sm text-[var(--ink-muted)]">
+                  <p className="px-2 py-5 text-center text-sm text-slate-500 dark:text-slate-400">
                     Khóa học của lớp này chưa có câu hỏi đã xuất bản. Hãy xuất
                     bản câu hỏi trong Ngân hàng câu hỏi trước.
                   </p>
                 ) : filteredSelectableQuestions.length === 0 ? (
-                  <p className="px-2 py-5 text-center text-sm text-[var(--ink-muted)]">
+                  <p className="px-2 py-5 text-center text-sm text-slate-500 dark:text-slate-400">
                     Không có câu hỏi khớp từ khóa. Các câu đã chọn vẫn được giữ
                     nguyên.
                   </p>
@@ -321,7 +321,7 @@ export function ExamEditorDialog({
                         ),
                       }))
                     }
-                    className="text-xs font-bold text-[var(--accent)] hover:underline"
+                    className="text-xs font-bold text-sky-600 dark:text-sky-400 hover:underline"
                   >
                     ⚡ Cân bằng điểm tự động
                   </button>
@@ -344,7 +344,7 @@ export function ExamEditorDialog({
                     rows={6}
                     value={aiConfig.focus}
                   />
-                  <span className="mt-1.5 block text-xs leading-5 text-[var(--ink-muted)]">
+                  <span className="mt-1.5 block text-xs leading-5 text-slate-500 dark:text-slate-400">
                     Nêu chủ đề, chương hoặc yêu cầu cụ thể. AI không tự suy đoán
                     mục tiêu đánh giá ngoài phần này.
                   </span>
@@ -460,10 +460,10 @@ export function ExamEditorDialog({
                               type="checkbox"
                             />
                             <span className="min-w-0">
-                              <span className="block truncate text-sm font-extrabold text-[var(--ink)]">
+                              <span className="block truncate text-sm font-extrabold text-slate-900 dark:text-slate-100">
                                 {material.name}
                               </span>
-                              <span className="mt-0.5 block text-xs text-[var(--ink-muted)]">
+                              <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">
                                 {classes.find(
                                   (item) => item.id === material.classId,
                                 )?.code ?? material.classId}{" "}
@@ -473,7 +473,7 @@ export function ExamEditorDialog({
                           </label>
                         ))
                       ) : (
-                        <p className="px-3 py-5 text-center text-sm text-[var(--ink-muted)]">
+                        <p className="px-3 py-5 text-center text-sm text-slate-500 dark:text-slate-400">
                           Môn học chưa có PDF, Word hoặc ảnh đã phát hành. Chế
                           độ tự động sẽ dùng Web Search.
                         </p>
@@ -515,7 +515,7 @@ export function ExamEditorDialog({
                       <option value="BILINGUAL">Song ngữ Việt–Anh</option>
                     </select>
                   </Field>
-                  <p className="text-sm text-[var(--ink-soft)]">
+                  <p className="text-sm text-slate-600 dark:text-slate-400">
                     AI sinh đề do quản trị viên cấu hình. Bạn chỉ cần chọn nội
                     dung, tài liệu và ma trận câu hỏi.
                   </p>
@@ -529,10 +529,10 @@ export function ExamEditorDialog({
               <fieldset>
                 <div className="flex items-end justify-between gap-4">
                   <div>
-                    <legend className="text-sm font-bold text-[var(--ink)]">
+                    <legend className="text-sm font-bold text-slate-900 dark:text-slate-100">
                       Ma trận loại câu
                     </legend>
-                    <p className="mt-1 text-xs leading-5 text-[var(--ink-muted)]">
+                    <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
                       Nhập 0 để bỏ một loại. Tổng tối đa 50 câu.
                     </p>
                   </div>

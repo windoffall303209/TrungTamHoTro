@@ -92,7 +92,7 @@ export function AiGradingOperations() {
   }
 
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-2xs">
+    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-2xs">
       <div className="border-b border-slate-100 dark:border-slate-800 px-5 py-5 md:px-6">
         <div className="max-w-md">
           <Field label="Loại tác vụ đối soát">

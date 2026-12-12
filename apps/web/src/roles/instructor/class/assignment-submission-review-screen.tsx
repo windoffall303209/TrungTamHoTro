@@ -85,7 +85,7 @@ const SubmissionContentColumn = memo(function SubmissionContentColumn({
   return (
     <div className="space-y-4 min-w-0">
       {/* Thẻ thông tin học sinh nộp bài */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 p-4 shadow-xs">
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 p-4 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <UserAvatar name={submission.learnerName} className="size-10 text-sm shrink-0" />
@@ -115,7 +115,7 @@ const SubmissionContentColumn = memo(function SubmissionContentColumn({
       </div>
 
       {/* Nội dung văn bản học sinh nhập trực tiếp */}
-      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 p-4 sm:p-5 shadow-xs space-y-3">
+      <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 p-4 sm:p-5 shadow-xs space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-xs font-extrabold uppercase tracking-wide text-slate-500 flex items-center gap-1.5">
             <FileText size={14} className="text-sky-600" />
@@ -153,7 +153,7 @@ const SubmissionContentColumn = memo(function SubmissionContentColumn({
         </div>
 
         {submission.attachments.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-8 text-center text-xs text-slate-500">
+          <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-8 text-center text-xs text-slate-500">
             Bài nộp này không có tệp đính kèm.
           </div>
         ) : (
@@ -374,7 +374,7 @@ const SubmissionGradingForm = memo(function SubmissionGradingForm({
   };
 
   return (
-    <aside className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 p-4 sm:p-5 shadow-xs space-y-4 xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:overflow-y-auto">
+    <aside className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 p-4 sm:p-5 shadow-xs space-y-4 xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:overflow-y-auto">
       <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
         <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-100 flex items-center gap-2">
           <BookOpenCheck size={16} className="text-sky-600" />
@@ -744,7 +744,7 @@ export function AssignmentSubmissionReviewScreen({
   return (
     <div className="mx-auto max-w-[1620px] px-4 py-4 sm:px-6 space-y-5">
       {/* Thanh điều hướng trên cùng */}
-      <header className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 p-4 shadow-xs space-y-3">
+      <header className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 p-4 shadow-xs space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3 min-w-0">
             <button
@@ -904,11 +904,11 @@ export function AssignmentSubmissionReviewScreen({
       </header>
 
       {loading ? (
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-12 text-center text-sm text-slate-500">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-12 text-center text-sm text-slate-500">
           Đang tải đề bài và bài làm tự luận...
         </div>
       ) : error || !assignment ? (
-        <div className="rounded-2xl border border-rose-200 dark:border-rose-900 bg-rose-50/70 dark:bg-rose-950/30 p-8 text-center space-y-3">
+        <div className="rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50/70 dark:bg-rose-950/30 p-8 text-center space-y-3">
           <p className="text-sm font-semibold text-rose-700 dark:text-rose-300">
             {error || "Không tìm thấy bài tập."}
           </p>
@@ -931,7 +931,7 @@ export function AssignmentSubmissionReviewScreen({
           {/* Cột Trái (hoặc hàng trên khi tập trung tài liệu): Đề bài & tệp đề */}
           <section
             aria-label="Đề bài"
-            className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 p-3.5 sm:p-4 shadow-xs space-y-4 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto"
+            className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 p-3.5 sm:p-4 shadow-xs space-y-4 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto"
           >
             <div className="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
               <h2 className="text-sm font-extrabold text-slate-900 dark:text-slate-100 flex items-center gap-2">
@@ -1023,7 +1023,7 @@ export function AssignmentSubmissionReviewScreen({
           {/* Khung xem bài nộp & chấm điểm */}
           <div className="min-w-0">
             {!activeSubmission ? (
-              <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-800 bg-white dark:bg-slate-900 p-12 text-center space-y-2">
+              <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-800 bg-white dark:bg-slate-900 p-12 text-center space-y-2">
                 <FileText size={32} className="mx-auto text-slate-400" />
                 <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
                   Chưa có học viên nào nộp bài cho bài tập này.

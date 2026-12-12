@@ -119,11 +119,11 @@ export function AssignmentSubmissionDialog({
           />
         </Field>
         <div>
-          <p className="text-sm font-bold text-[var(--ink)]">Tệp bài làm</p>
-          <p className="mt-1 text-xs leading-5 text-[var(--ink-muted)]">
+          <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Tệp bài làm</p>
+          <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
             Tối đa 5 tệp, 20 MB/tệp · JPG, PNG, WebP, PDF, DOC, DOCX hoặc TXT.
           </p>
-          <label className="mt-3 flex min-h-24 cursor-pointer items-center justify-center gap-2 border border-dashed border-[var(--rule-strong)] bg-[var(--surface)] px-4 py-5 text-sm font-bold text-[var(--ink)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent-ink)] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--accent)]">
+          <label className="mt-3 flex min-h-24 cursor-pointer items-center justify-center gap-2 border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-5 text-sm font-bold text-slate-900 dark:text-slate-100 transition-colors hover:border-[var(--accent)] hover:text-sky-700 dark:text-sky-300 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--accent)]">
             <Paperclip size={18} />
             Chọn tệp từ máy
             <input
@@ -146,13 +146,13 @@ export function AssignmentSubmissionDialog({
         {keptStoredAttachments.length ||
         removedStoredAttachments.length ||
         submissionFiles.length ? (
-          <div className="divide-y divide-[var(--rule)] border-y border-[var(--rule)]">
+          <div className="divide-y divide-[var(--rule)] border-y border-slate-200 dark:border-slate-800">
             {keptStoredAttachments.map((file) => (
                   <SubmissionFile key={file.id} submissionId={submitting!.submission!.id} file={file}>
 {canEditSubmission ? (
                   <button
                     aria-label={`Xóa ${file.originalName}`}
-                    className="rounded-lg p-2 text-[var(--accent-ink)] hover:bg-[var(--accent-soft)]"
+                    className="rounded-lg p-2 text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:bg-sky-950/50"
                     disabled={submissionBusy}
                     onClick={() => removeStoredAttachment(file.id)}
                     type="button"
@@ -168,14 +168,14 @@ export function AssignmentSubmissionDialog({
                 key={file.id}
               >
                 <FileText
-                  className="shrink-0 text-[var(--ink-muted)]"
+                  className="shrink-0 text-slate-500 dark:text-slate-400"
                   size={18}
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold line-through text-[var(--ink-muted)]">
+                  <p className="truncate text-sm font-semibold line-through text-slate-500 dark:text-slate-400">
                     {file.originalName}
                   </p>
-                  <p className="text-xs text-[var(--accent-ink)]">
+                  <p className="text-xs text-sky-700 dark:text-sky-300">
                     Sẽ xóa khi lưu bài nộp mới
                   </p>
                 </div>
@@ -198,16 +198,16 @@ export function AssignmentSubmissionDialog({
                 className="flex min-w-0 items-center gap-3 py-3"
                 key={`${file.name}-${file.lastModified}-${index}`}
               >
-                <FileText className="shrink-0 text-[var(--accent)]" size={18} />
+                <FileText className="shrink-0 text-sky-600 dark:text-sky-400" size={18} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-bold">{file.name}</p>
-                  <p className="text-xs text-[var(--ink-muted)]">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     {formatFileSize(file.size)} · Chờ tải lên
                   </p>
                 </div>
                 <button
                   aria-label={`Bỏ ${file.name}`}
-                  className="rounded-lg p-2 text-[var(--ink-soft)] hover:bg-[var(--surface-muted)]"
+                  className="rounded-lg p-2 text-slate-600 dark:text-slate-400 hover:bg-[var(--surface-muted)]"
                   disabled={submissionBusy}
                   onClick={() =>
                     setSubmissionFiles((current) =>
@@ -225,7 +225,7 @@ export function AssignmentSubmissionDialog({
         {submissionError ? (
           <p
             aria-live="polite"
-            className="text-sm font-semibold text-[var(--accent-ink)]"
+            className="text-sm font-semibold text-sky-700 dark:text-sky-300"
           >
             {submissionError}
           </p>
@@ -258,12 +258,12 @@ export function AssignmentSubmissionDialog({
       description={submitting?.title}
     >
       <div className="space-y-4">
-        <p className="text-sm text-[var(--ink-soft)]">
+        <p className="text-sm text-slate-600 dark:text-slate-400">
           {submitting?.submission
             ? "Bạn có chắc chắn muốn lưu và nộp lại bài làm này không?"
             : "Bạn có chắc chắn muốn nộp bài tập này không?"}
         </p>
-        <p className="text-xs text-[var(--ink-muted)]">
+        <p className="text-xs text-slate-500 dark:text-slate-400">
           Nội dung: {submissionContent.trim() ? `${submissionContent.trim().length} ký tự` : "Không nhập chữ"} · Tệp đính kèm: {totalAttachmentCount} tệp.
         </p>
         <div className="flex flex-wrap justify-end gap-2 pt-2">

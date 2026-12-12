@@ -41,7 +41,7 @@ export const InstructorRolesTab = memo(function InstructorRolesTab({
 
       <div className="space-y-3">
         {/* Giảng viên chính */}
-        <div className="rounded-2xl border border-blue-200 dark:border-blue-800/60 bg-blue-50/40 dark:bg-blue-950/20 p-4 flex items-center justify-between shadow-xs">
+        <div className="rounded-xl border border-blue-200 dark:border-blue-800/60 bg-blue-50/40 dark:bg-blue-950/20 p-4 flex items-center justify-between shadow-xs">
           <div className="flex items-center gap-3">
             <UserAvatar name={currentUserName} className="size-10" />
             <div>
@@ -63,7 +63,7 @@ export const InstructorRolesTab = memo(function InstructorRolesTab({
           .map((ins) => (
             <div
               key={ins.instructorId}
-              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 flex items-center justify-between shadow-xs"
+              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 flex items-center justify-between shadow-xs"
             >
               <div className="flex items-center gap-3">
                 <UserAvatar name={ins.displayName || "Đồng giáo viên"} className="size-10" />

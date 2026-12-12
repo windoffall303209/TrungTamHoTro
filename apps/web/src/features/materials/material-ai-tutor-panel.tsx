@@ -317,7 +317,7 @@ export function MaterialAiTutorPanel({
         aria-label={isLecture ? "Trợ lý AI bài giảng" : "Trợ lý AI học liệu"}
         className="flex flex-col items-center justify-center gap-3 rounded-xl border border-amber-200/80 bg-amber-50/50 p-5 text-center dark:border-amber-900/60 dark:bg-amber-950/20"
       >
-        <span className="grid size-10 place-items-center rounded-2xl bg-amber-100 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300">
+        <span className="grid size-10 place-items-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300">
           <AlertTriangle size={20} />
         </span>
         <div className="space-y-1">
@@ -449,7 +449,7 @@ export function MaterialAiTutorPanel({
                   return (
                     <div key={turn.id} className="space-y-2">
                       <div className="flex justify-end">
-                        <div className="max-w-[88%] rounded-2xl rounded-tr-sm bg-indigo-600 px-3 py-2 text-xs text-white shadow-2xs">
+                        <div className="max-w-[88%] rounded-xl rounded-tr-sm bg-indigo-600 px-3 py-2 text-xs text-white shadow-2xs">
                           <p className="whitespace-pre-wrap leading-relaxed">{turn.userPrompt}</p>
                         </div>
                       </div>
@@ -459,7 +459,7 @@ export function MaterialAiTutorPanel({
                           <Bot size={13} />
                         </span>
                         <div className="min-w-0 flex-1 space-y-2">
-                          <div className="rounded-2xl rounded-tl-sm border border-slate-200 bg-slate-50/90 px-3 py-2.5 text-xs text-slate-800 dark:border-slate-800 dark:bg-slate-900/90 dark:text-slate-200">
+                          <div className="rounded-xl rounded-tl-sm border border-slate-200 bg-slate-50/90 px-3 py-2.5 text-xs text-slate-800 dark:border-slate-800 dark:bg-slate-900/90 dark:text-slate-200">
                             <div className="mb-1 flex items-center justify-between gap-2">
                               <span className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
                                 {isLecture ? "Trợ lý bài giảng" : "Trợ lý tài liệu"}

@@ -851,7 +851,7 @@ export function SmartExamScanModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="smart-exam-scan-title"
-        className="relative flex h-[92dvh] max-h-[92dvh] w-[96vw] max-w-[1160px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+        className="relative flex h-[92dvh] max-h-[92dvh] w-[96vw] max-w-[1160px] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900"
       >
         {/* Thanh tiêu đề */}
         <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 px-6 py-4 dark:border-slate-800">
@@ -941,7 +941,7 @@ export function SmartExamScanModal({
               }}
               onDragLeave={() => setDragActive(false)}
               onDrop={handleDropFiles}
-              className={`rounded-2xl border-2 border-dashed transition ${
+              className={`rounded-xl border-2 border-dashed transition ${
                 dragActive
                   ? "border-indigo-500 bg-indigo-50/60 dark:bg-indigo-950/40"
                   : "border-indigo-200 bg-indigo-50/20 dark:border-indigo-900/60 dark:bg-indigo-950/15"
@@ -952,9 +952,9 @@ export function SmartExamScanModal({
                   type="button"
                   onClick={openFilePicker}
                   disabled={scanning || saving}
-                  className="flex min-h-[220px] w-full flex-col items-center justify-center gap-2.5 p-6 text-center hover:bg-indigo-50/40 dark:hover:bg-indigo-950/30 rounded-2xl transition cursor-pointer"
+                  className="flex min-h-[220px] w-full flex-col items-center justify-center gap-2.5 p-6 text-center hover:bg-indigo-50/40 dark:hover:bg-indigo-950/30 rounded-xl transition cursor-pointer"
                 >
-                  <span className="inline-flex size-14 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-600 dark:bg-indigo-900/60 dark:text-indigo-300">
+                  <span className="inline-flex size-14 items-center justify-center rounded-xl bg-indigo-100 text-indigo-600 dark:bg-indigo-900/60 dark:text-indigo-300">
                     <ImagePlus size={28} />
                   </span>
                   <span className="text-sm font-bold text-slate-800 dark:text-slate-100">
@@ -1103,7 +1103,7 @@ export function SmartExamScanModal({
 
             {/* Khung cấu hình bài tập khi mở từ luồng Tạo bài tập */}
             {isAssignmentMode && (
-              <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
+              <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
                 <div className="flex items-center gap-2">
                   <FileCheck2 size={16} className="text-indigo-600 dark:text-indigo-400" />
                   <span className="text-xs font-extrabold uppercase tracking-wider text-slate-800 dark:text-slate-200">
@@ -1399,8 +1399,8 @@ export function SmartExamScanModal({
 
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
               {questions.length === 0 ? (
-                <div className="flex h-full min-h-[300px] flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-white/70 p-8 text-center dark:border-slate-800 dark:bg-slate-900/50">
-                  <Scan size={32} className="mb-3 text-slate-300 dark:text-slate-600" />
+                <div className="flex h-full min-h-[300px] flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-white/70 p-8 text-center dark:border-slate-800 dark:bg-slate-900/50">
+                  <Scan size={32} className="mb-3 text-slate-300 dark:text-slate-400" />
                   <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
                     Chưa có câu hỏi nào trong danh sách
                   </p>
@@ -1412,7 +1412,7 @@ export function SmartExamScanModal({
                 questions.map((question, index) => (
                   <div
                     key={question.id}
-                    className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-2xs space-y-3.5 dark:border-slate-800 dark:bg-slate-900"
+                    className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 shadow-2xs space-y-3.5 dark:border-slate-800 dark:bg-slate-900"
                   >
                     {/* Hàng đầu thẻ câu hỏi: Số thứ tự, Loại câu, Độ khó, Điểm, Nút xóa */}
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1755,7 +1755,7 @@ export function SmartExamScanModal({
             aria-labelledby="scan-discard-confirm-title"
             className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
           >
-            <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl space-y-4 dark:border-slate-700 dark:bg-slate-900">
+            <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-2xl space-y-4 dark:border-slate-700 dark:bg-slate-900">
               <div className="flex items-start gap-3">
                 <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400">
                   <AlertTriangle size={20} />

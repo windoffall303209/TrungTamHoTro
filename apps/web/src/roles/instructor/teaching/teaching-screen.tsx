@@ -61,7 +61,7 @@ export default function TeachingScreen() {
         title="Chấm bài & buổi học"
         description="Một hàng đợi theo lớp cho cả bài tập và bài thi; mở bài làm cùng rubric hoặc đáp án trước khi cho điểm."
       />
-      <section className="mb-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 shadow-xs">
+      <section className="mb-7 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 shadow-xs">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 className="font-heading text-lg font-bold text-slate-900 dark:text-slate-100">
@@ -190,7 +190,7 @@ export default function TeachingScreen() {
                   {groups.map((group) =>
                     group.type === "ASSIGNMENT" ? (
                       <Link
-                        className="flex min-h-16 items-center justify-between gap-4 py-3 hover:text-[var(--accent-ink)]"
+                        className="flex min-h-16 items-center justify-between gap-4 py-3 hover:text-sky-700 dark:text-sky-300"
                         href={`/academic?classId=${encodeURIComponent(group.classId)}&assignmentId=${encodeURIComponent(group.id)}`}
                         key={`${group.type}-${group.id}`}
                       >
@@ -198,7 +198,7 @@ export default function TeachingScreen() {
                           <strong className="block text-sm">
                             {group.title}
                           </strong>
-                          <small className="mt-1 block text-[var(--ink-muted)]">
+                          <small className="mt-1 block text-slate-500 dark:text-slate-400">
                             Bài tập · {group.submittedCount} bài nộp
                           </small>
                         </span>
@@ -209,7 +209,7 @@ export default function TeachingScreen() {
                       </Link>
                     ) : (
                       <button
-                        className="flex min-h-16 w-full items-center justify-between gap-4 py-3 text-left hover:text-[var(--accent-ink)]"
+                        className="flex min-h-16 w-full items-center justify-between gap-4 py-3 text-left hover:text-sky-700 dark:text-sky-300"
                         key={`${group.type}-${group.id}`}
                         onClick={() => {
                           setSelectedExamId(group.id);
@@ -226,7 +226,7 @@ export default function TeachingScreen() {
                           <strong className="block text-sm">
                             {group.title}
                           </strong>
-                          <small className="mt-1 block text-[var(--ink-muted)]">
+                          <small className="mt-1 block text-slate-500 dark:text-slate-400">
                             Bài thi · {group.submittedCount} bài nộp
                           </small>
                         </span>
@@ -243,23 +243,23 @@ export default function TeachingScreen() {
           })}
           </div>
         ) : (
-          <p className="py-8 text-center text-sm text-[var(--ink-muted)]">
+          <p className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">
             Chưa có bài nộp trong phạm vi giảng dạy.
           </p>
         )}
       </section>
       <div className="grid gap-7 xl:grid-cols-[1.1fr_.9fr]">
         <section
-          className="scroll-mt-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 shadow-xs"
+          className="scroll-mt-24 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 shadow-xs"
           id="exam-grading-detail"
         >
           <div className="flex items-start gap-3">
-            <ClipboardCheck className="mt-0.5 text-[var(--accent)]" />
+            <ClipboardCheck className="mt-0.5 text-sky-600 dark:text-sky-400" />
             <div>
               <h2 className="font-heading text-xl font-extrabold">
                 Bài thi đã nộp
               </h2>
-              <p className="mt-1 text-sm text-[var(--ink-soft)]">
+              <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
                 Bài làm được nhóm theo đề thi, không trộn học viên của nhiều đề.
               </p>
             </div>
@@ -372,7 +372,7 @@ export default function TeachingScreen() {
               </div>
             </div>
           ) : (
-            <p className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-800 py-12 text-center text-sm text-slate-500">
+            <p className="rounded-xl border border-dashed border-slate-300 dark:border-slate-800 py-12 text-center text-sm text-slate-500">
               Chưa có bài thi nào được học viên nộp.
             </p>
           )}
@@ -453,7 +453,7 @@ export default function TeachingScreen() {
         </section>
         <div className="space-y-6">
 
-          <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 shadow-xs">
+          <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 shadow-xs">
             <div className="flex items-center gap-3">
               <Link2 className="text-sky-700" />
               <h2 className="font-heading text-xl font-extrabold">

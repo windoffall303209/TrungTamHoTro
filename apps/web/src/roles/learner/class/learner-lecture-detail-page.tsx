@@ -114,7 +114,7 @@ export function LearnerLectureDetailPage({
     <div className="w-full px-5 sm:px-6 lg:px-8 py-5">
       <div className="flex flex-col lg:flex-row gap-5 items-start">
         <aside className="w-full lg:w-56 shrink-0 space-y-4">
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-xs space-y-4">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-xs space-y-4">
             <div>
               <button
                 type="button"
@@ -172,7 +172,7 @@ export function LearnerLectureDetailPage({
         </aside>
 
         <main className="flex-1 min-w-0 space-y-4">
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-xs space-y-4">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-xs space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 gap-3">
               <div className="flex items-center gap-2.5 min-w-0 flex-1">
                 <button
@@ -226,7 +226,7 @@ export function LearnerLectureDetailPage({
 
             {selectedLectureForPage.sourceUrl && getLectureEmbedUrl(selectedLectureForPage.sourceUrl) ? (
               <div>
-                <div className="w-full aspect-video rounded-2xl overflow-hidden bg-black shadow-lg border border-slate-200 dark:border-slate-800">
+                <div className="w-full aspect-video rounded-xl overflow-hidden bg-black shadow-lg border border-slate-200 dark:border-slate-800">
                   <iframe
                     src={getLectureEmbedUrl(selectedLectureForPage.sourceUrl) ?? undefined}
                     className="h-full w-full border-0"
@@ -250,7 +250,7 @@ export function LearnerLectureDetailPage({
                 </p>
               </div>
             ) : selectedLectureForPage.sourceUrl ? (
-              <div className="flex min-h-64 flex-col items-center justify-center gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-6 text-center dark:border-slate-800 dark:bg-slate-950">
+              <div className="flex min-h-64 flex-col items-center justify-center gap-4 rounded-xl border border-slate-200 bg-slate-50 p-6 text-center dark:border-slate-800 dark:bg-slate-950">
                 <FileText size={38} className="text-blue-500" />
                 <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">{selectedLectureForPage.title}</p>
                 <p className="text-xs text-slate-500">Nếu không xem được trong trang, hãy mở bài giảng từ liên kết bên dưới.</p>

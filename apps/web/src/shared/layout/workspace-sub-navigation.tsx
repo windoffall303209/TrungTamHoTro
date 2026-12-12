@@ -22,7 +22,7 @@ interface WorkspaceSubNavigationProps {
   showBadges?: boolean;
 }
 
-// Hiển thị menu dùng chung và giữ nguyên quy tắc chọn trang cùng cấu trúc của từng khu vực.
+// Hiển thị rail điều hướng phẳng bên trái (không bọc card, không đổ bóng) với tương phản chuẩn light/dark.
 export function WorkspaceSubNavigation({
   title,
   ariaLabel,
@@ -35,12 +35,12 @@ export function WorkspaceSubNavigation({
 
   return (
     <aside className={asideClassName}>
-      <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-3 shadow-xs space-y-1">
-        <div className="px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+      <div className="border-b border-slate-200 dark:border-slate-800 pb-3 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-4 space-y-1">
+        <div className="px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
           {t(title)}
         </div>
 
-        <nav aria-label={t(ariaLabel)} className="space-y-1">
+        <nav aria-label={t(ariaLabel)} className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
           {items.map(({ href, label, description, icon: Icon, badge, exact }) => {
             const active = exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
             return (
@@ -48,33 +48,39 @@ export function WorkspaceSubNavigation({
                 key={href}
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`w-full min-h-14 flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all cursor-pointer ${
+                className={`flex shrink-0 lg:w-full items-center justify-between px-2.5 py-2 rounded-lg font-semibold text-xs sm:text-sm transition-colors cursor-pointer ${
                   active
-                    ? "bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/60 shadow-2xs"
-                    : "text-slate-600 dark:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800/60 border border-transparent"
+                    ? "bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300"
+                    : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-slate-100"
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <Icon
-                    size={18}
-                    className={active ? "text-sky-600 dark:text-sky-400 shrink-0" : "text-slate-600 shrink-0"}
+                    size={16}
+                    className={
+                      active
+                        ? "text-sky-600 dark:text-sky-400 shrink-0"
+                        : "text-slate-500 dark:text-slate-400 shrink-0"
+                    }
                   />
                   <div className="min-w-0 text-left">
                     {showBadges ? (
                       <div className="flex items-center gap-1.5">
-                        <span className="block truncate font-bold text-xs sm:text-[13px]">{t(label)}</span>
+                        <span className="block truncate font-semibold text-xs sm:text-[13px]">{t(label)}</span>
                         {badge && (
-                          <span className="inline-flex items-center rounded-md bg-amber-50 dark:bg-amber-950/50 px-1.5 py-0.5 text-[9px] font-extrabold text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                          <span className="inline-flex items-center rounded bg-amber-50 dark:bg-amber-950/50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
                             {typeof badge === "string" ? t(badge) : badge}
                           </span>
                         )}
                       </div>
                     ) : (
-                      <span className="block truncate font-bold text-xs sm:text-[13px]">{t(label)}</span>
+                      <span className="block truncate font-semibold text-xs sm:text-[13px]">{t(label)}</span>
                     )}
-                    <span className="block truncate text-[10px] font-normal text-slate-600 dark:text-slate-500">
-                      {description ? t(description) : description}
-                    </span>
+                    {description ? (
+                      <span className="hidden lg:block truncate text-[11px] font-normal text-slate-500 dark:text-slate-400">
+                        {t(description)}
+                      </span>
+                    ) : null}
                   </div>
                 </div>
               </Link>

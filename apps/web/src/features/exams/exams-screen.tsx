@@ -152,7 +152,7 @@ export default function ExamsScreen() {
       />
       <RequestError message={model.loadError} retry={() => void model.reload()} />
       {attempt ? (
-        <section className="mb-6 rounded-2xl border border-sky-200 bg-sky-50 p-5">
+        <section className="mb-6 rounded-xl border border-sky-200 bg-sky-50 p-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <p className="text-xs font-extrabold uppercase tracking-wider text-sky-700">
@@ -205,7 +205,7 @@ export default function ExamsScreen() {
             <div className="mt-5 space-y-4 border-t border-sky-200 pt-5">
               {attemptQuestions.map((question, index) => (
                 <fieldset
-                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-xs"
+                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-xs"
                   key={question.id}
                 >
                   <legend className="px-1 text-sm font-extrabold">
@@ -378,7 +378,7 @@ export default function ExamsScreen() {
                   : "Đề thi của các lớp sẽ xuất hiện tại đây để theo dõi."
             }
           >
-            <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs">
+            <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[900px] text-left text-sm">
                   <thead className="bg-slate-50/80 dark:bg-slate-800/50 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800">
@@ -493,7 +493,7 @@ export default function ExamsScreen() {
             </h2>
           </div>
           {results.length ? (
-            <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs">
+            <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[720px] text-left text-sm">
                   <thead className="bg-slate-50/80 dark:bg-slate-800/50 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800">
@@ -570,7 +570,7 @@ export default function ExamsScreen() {
               </div>
             </div>
           ) : (
-            <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-slate-900/50 py-14 text-center">
+            <div className="rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-slate-900/50 py-14 text-center">
               <p className="font-bold text-slate-800 dark:text-slate-200">
                 Chưa có kết quả được công bố
               </p>
@@ -624,10 +624,10 @@ export default function ExamsScreen() {
         description="Kiểm tra kỹ câu trả lời trước khi xác nhận nộp bài."
       >
         <div className="space-y-4">
-          <p className="text-sm text-[var(--ink-soft)]">
+          <p className="text-sm text-slate-600 dark:text-slate-400">
             Bạn đã hoàn thành <strong>{answeredQuestionCount}/{attemptQuestions.length}</strong> câu hỏi. Bạn có chắc chắn muốn nộp bài không?
           </p>
-          <p className="text-xs text-[var(--ink-muted)]">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             Sau khi nộp bài bạn không thể chỉnh sửa lại câu trả lời.
           </p>
           <div className="flex flex-wrap justify-end gap-2 pt-2">

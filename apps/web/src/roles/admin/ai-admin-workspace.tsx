@@ -324,7 +324,7 @@ export function AiAdminWorkspace({
                     type="button"
                     aria-label={title}
                     onClick={() => handleSelectProviderTile(type)}
-                    className="group relative flex flex-col items-center justify-center gap-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 px-6 py-8 shadow-2xs transition-all duration-150 hover:border-sky-400 dark:hover:border-sky-600 hover:-translate-y-0.5 cursor-pointer"
+                    className="group relative flex flex-col items-center justify-center gap-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 px-6 py-8 shadow-2xs transition-all duration-150 hover:border-sky-400 dark:hover:border-sky-600 hover:-translate-y-0.5 cursor-pointer"
                   >
                     <span
                       className={`absolute right-3.5 top-3.5 size-2.5 rounded-full ${
@@ -363,7 +363,7 @@ export function AiAdminWorkspace({
                     type="button"
                     aria-label="Custom"
                     onClick={() => handleSelectProviderTile("CUSTOM")}
-                    className="group relative w-full sm:w-[calc((100%-2.5rem)/3)] flex flex-col items-center justify-center gap-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 px-6 py-8 shadow-2xs transition-all duration-150 hover:border-sky-400 dark:hover:border-sky-600 hover:-translate-y-0.5 cursor-pointer"
+                    className="group relative w-full sm:w-[calc((100%-2.5rem)/3)] flex flex-col items-center justify-center gap-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 px-6 py-8 shadow-2xs transition-all duration-150 hover:border-sky-400 dark:hover:border-sky-600 hover:-translate-y-0.5 cursor-pointer"
                   >
                     <span
                       className={`absolute right-3.5 top-3.5 size-2.5 rounded-full ${
@@ -432,7 +432,7 @@ export function AiAdminWorkspace({
       ) : null}
 
       {activeTab === "quota" ? (
-        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 md:p-6 shadow-2xs space-y-6">
+        <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 md:p-6 shadow-2xs space-y-6">
           {settings ? (
             <div className="space-y-8">
               {/* 1. Hạn mức hỏi đáp AI khi làm bài */}
@@ -1014,7 +1014,7 @@ function ProviderDetailStudio({
   };
 
   return (
-    <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-2xs">
+    <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-2xs">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 px-5 py-4 md:px-6">
         <div className="flex items-center gap-3 min-w-0">
           <button

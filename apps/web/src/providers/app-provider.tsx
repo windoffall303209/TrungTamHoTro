@@ -173,7 +173,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       {toast ? (
         <aside
           aria-live={toast.tone === "error" ? "assertive" : "polite"}
-          className="fixed top-5 right-5 z-[100000] w-[min(24rem,calc(100vw-2rem))] animate-slide-in-down rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-[#181922]/95 backdrop-blur-md p-4 shadow-2xl transition-all"
+          className="fixed top-5 right-5 z-[100000] w-[min(24rem,calc(100vw-2rem))] animate-slide-in-down rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-[#181922]/95 backdrop-blur-md p-4 shadow-2xl transition-all"
           role={toast.tone === "error" ? "alert" : "status"}
         >
           <div className="flex items-start gap-3">

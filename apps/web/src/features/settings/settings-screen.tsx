@@ -160,7 +160,7 @@ export default function SettingsScreen() {
       {!activeSection ? (
         <div
           aria-label="Danh sách chức năng cấu hình"
-          className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 divide-y divide-slate-100 dark:divide-slate-800/70 overflow-hidden shadow-xs"
+          className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 divide-y divide-slate-100 dark:divide-slate-800/70 overflow-hidden shadow-xs"
         >
           {settingsSections.map((item) => {
             const Icon = item.icon;
@@ -219,7 +219,7 @@ export default function SettingsScreen() {
         </div>
       ) : null}
       {activeSection === "notifications" && settings ? (
-        <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 md:p-7 shadow-xs">
+        <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 md:p-7 shadow-xs">
           <div className="mx-auto max-w-3xl">
             <p className="text-sm leading-6 text-slate-600 dark:text-slate-300">
               Cấu hình việc chuyển tiếp thông báo hệ thống (nhắc lịch học, bài tập mới, kết quả chấm thi, thông báo lớp...) tới hòm thư cá nhân của học viên thông qua dịch vụ Resend.
@@ -246,7 +246,7 @@ export default function SettingsScreen() {
                 return (
                   <button
                     aria-pressed={selected}
-                    className={`min-h-40 rounded-2xl border p-5 text-left transition-all ${selected ? "border-sky-500 bg-sky-50/80 dark:bg-sky-950/40 shadow-xs ring-2 ring-sky-500/20" : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 hover:border-sky-300 dark:hover:border-sky-700"}`}
+                    className={`min-h-40 rounded-xl border p-5 text-left transition-all ${selected ? "border-sky-500 bg-sky-50/80 dark:bg-sky-950/40 shadow-xs ring-2 ring-sky-500/20" : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 hover:border-sky-300 dark:hover:border-sky-700"}`}
                     disabled={saving}
                     key={String(option.enabled)}
                     onClick={() =>
@@ -306,7 +306,7 @@ export default function SettingsScreen() {
       {activeSection === "health" && health ? (
         <section className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-7">
           <div
-            className={`rounded-2xl border p-4 shadow-xs text-center ${
+            className={`rounded-xl border p-4 shadow-xs text-center ${
               health.status === "healthy" ? "border-emerald-200 bg-emerald-50/80 text-emerald-950 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300" : "border-amber-200 bg-amber-50/80 text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-300"
             }`}
           >
@@ -327,19 +327,19 @@ export default function SettingsScreen() {
               DB: {health.database === "connected" ? "kết nối" : health.database}
             </p>
           </div>
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-xs text-center">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-xs text-center">
             <p className="tabular text-2xl font-extrabold text-sky-700 dark:text-sky-300">
               {health.apiLatencyMs} ms
             </p>
             <p className="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Độ trễ API</p>
           </div>
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-xs text-center">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-xs text-center">
             <p className="tabular text-2xl font-extrabold text-slate-900 dark:text-slate-100">
               {health.storageUsagePercent}%
             </p>
             <p className="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Dung lượng lưu trữ</p>
           </div>
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-xs text-center">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-xs text-center">
             <p className="tabular text-2xl font-extrabold text-sky-700 dark:text-sky-300">
               {health.queueDepth}
             </p>
@@ -351,7 +351,7 @@ export default function SettingsScreen() {
         className={`${["general", "integrations", "backups"].includes(activeSection ?? "") ? "grid" : "hidden"} gap-7`}
       >
         <section
-          className={`${activeSection === "general" ? "block" : "hidden"} rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-6 shadow-xs`}
+          className={`${activeSection === "general" ? "block" : "hidden"} rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-6 shadow-xs`}
         >
           <div className="flex items-center gap-3">
             <ShieldCheck className="text-sky-700" />
@@ -568,7 +568,7 @@ export default function SettingsScreen() {
           className={`${["integrations", "backups"].includes(activeSection ?? "") ? "block" : "hidden"} order-2 space-y-7`}
         >
           <section
-            className={`${activeSection === "integrations" ? "block" : "hidden"} rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-6 shadow-xs`}
+            className={`${activeSection === "integrations" ? "block" : "hidden"} rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-6 shadow-xs`}
           >
             <div className="flex items-center gap-3">
               <CloudCog className="text-sky-600" />
@@ -642,7 +642,7 @@ export default function SettingsScreen() {
             </div>
           </section>
           <section
-            className={`${activeSection === "backups" ? "block" : "hidden"} rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-6 shadow-xs`}
+            className={`${activeSection === "backups" ? "block" : "hidden"} rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-6 shadow-xs`}
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
@@ -676,7 +676,7 @@ export default function SettingsScreen() {
         </div>
       </div>
       {activeSection === "storage" && storage ? (
-        <section className="mt-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-6 shadow-xs">
+        <section className="mt-7 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-6 shadow-xs">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <HardDrive className="text-sky-600" />

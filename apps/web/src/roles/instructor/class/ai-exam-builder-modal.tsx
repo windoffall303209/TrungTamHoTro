@@ -521,7 +521,7 @@ export function AiExamBuilderModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="ai-exam-builder-title"
-        className="flex h-[92dvh] max-h-[92dvh] w-[96vw] max-w-[1160px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+        className="flex h-[92dvh] max-h-[92dvh] w-[96vw] max-w-[1160px] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900"
       >
         {/* Thanh tiêu đề khóa đúng loại đề đã chọn ở bước trước */}
         <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4 dark:border-slate-800">
@@ -578,7 +578,7 @@ export function AiExamBuilderModal({
         <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[390px_minmax(0,1fr)] overflow-hidden">
           {/* Cột trái: Yêu cầu AI sinh nháp & Cấu hình phát hành */}
           <div className="flex min-h-0 flex-col gap-4 overflow-y-auto border-b border-slate-200 p-5 lg:border-b-0 lg:border-r dark:border-slate-800">
-            <div className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 dark:border-emerald-900/60 dark:bg-emerald-950/20">
+            <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 dark:border-emerald-900/60 dark:bg-emerald-950/20">
               <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 block">
                 1. Thông số sinh câu hỏi AI
               </span>
@@ -749,7 +749,7 @@ export function AiExamBuilderModal({
             </div>
 
             {/* Khung thiết lập bài tập phát hành */}
-            <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
+            <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
               <div className="flex items-center gap-2">
                 <FileCheck2 size={16} className="text-emerald-600 dark:text-emerald-400" />
                 <span className="text-xs font-extrabold uppercase tracking-wider text-slate-800 dark:text-slate-200">
@@ -1051,7 +1051,7 @@ export function AiExamBuilderModal({
 
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
               {questions.length === 0 ? (
-                <div className="flex h-full min-h-[300px] flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-white/70 p-8 text-center dark:border-slate-800 dark:bg-slate-900/50">
+                <div className="flex h-full min-h-[300px] flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-white/70 p-8 text-center dark:border-slate-800 dark:bg-slate-900/50">
                   <Wand2 size={32} className="mb-3 text-emerald-400 dark:text-emerald-600" />
                   <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
                     Chưa có câu hỏi nháp nào
@@ -1068,7 +1068,7 @@ export function AiExamBuilderModal({
                 questions.map((question, index) => (
                   <div
                     key={question.id}
-                    className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-2xs space-y-3.5 dark:border-slate-800 dark:bg-slate-900"
+                    className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 shadow-2xs space-y-3.5 dark:border-slate-800 dark:bg-slate-900"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">

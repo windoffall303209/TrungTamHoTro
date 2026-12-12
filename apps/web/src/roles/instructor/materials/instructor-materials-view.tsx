@@ -1122,7 +1122,7 @@ export function InstructorMaterialsView() {
         )}
 
         {/* Nội dung chính */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs">
           {viewMode === "list" && currentLevel !== "FOLDER" && (
             <div className="grid grid-cols-12 px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-xs font-semibold text-slate-500">
               <div className="col-span-6">{firstColLabel}</div>
@@ -1468,7 +1468,7 @@ export function InstructorMaterialsView() {
       {/* MODAL TẠO THƯ MỤC Ở CẤP LỚP */}
       {createFolderModalOpen && currentClass && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/80 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4">
+          <div className="w-full max-w-md rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <h3 className="text-base font-extrabold flex items-center gap-2">
                 <FolderPlus size={18} className="text-blue-600" />
@@ -1541,7 +1541,7 @@ export function InstructorMaterialsView() {
       {/* MODAL TẢI TỆP KHÓA ĐÍCH LƯU THEO ĐÚNG LỚP & THƯ MỤC ĐANG MỞ */}
       {uploadModalOpen && currentClass && selectedFolder && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/80 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4">
+          <div className="w-full max-w-lg rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <h3 className="text-base font-extrabold flex items-center gap-2">
                 {selectedFolder.kind === "lectures" ? (
@@ -1663,7 +1663,7 @@ export function InstructorMaterialsView() {
       {/* MODAL CHỈNH SỬA / THAY TỆP ĐƠN LẺ */}
       {editModalOpen && editingFile && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/80 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4">
+          <div className="w-full max-w-md rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <h3 className="text-base font-extrabold flex items-center gap-2">
                 <RefreshCw size={18} className="text-blue-600" />
@@ -1747,7 +1747,7 @@ export function InstructorMaterialsView() {
       {/* MODAL DI CHUYỂN TỆP SANG LỚP & THƯ MỤC ĐÍCH */}
       {moveModalOpen && movingFile && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/80 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4">
+          <div className="w-full max-w-md rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4">
             <h3 className="text-base font-extrabold flex items-center gap-2">
               <Move size={18} className="text-amber-600" />
               <span>Di chuyển tệp sang thư mục khác</span>

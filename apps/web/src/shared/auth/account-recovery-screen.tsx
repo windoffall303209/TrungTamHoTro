@@ -276,50 +276,50 @@ export function AccountRecoveryScreen({ mode }: { mode: "forgot" | "reset" | "ve
       ? !newEmail.trim()
       : !/^\d{6}$/.test(verificationCode)));
 
-  return <main className="relative grid min-h-screen place-items-center bg-[var(--canvas)] px-5 py-10 text-[var(--ink)]">
+  return <main className="relative grid min-h-screen place-items-center bg-[var(--canvas)] px-5 py-10 text-slate-900 dark:text-slate-100">
     <div className="absolute right-5 top-5 z-20 sm:right-10 sm:top-8"><LanguageSwitcher /></div>
-    <section className="w-full max-w-[31rem] border-y border-[var(--rule-strong)] bg-[var(--surface)]/75 px-5 py-8 sm:px-8">
+    <section className="w-full max-w-[31rem] border-y border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900/75 px-5 py-8 sm:px-8">
       <Link className="mb-9 inline-flex items-center gap-2 font-bold" href="/login"><BrandLogo className="rounded-lg" size={30} />Wind EDU</Link>
       {done ? <div aria-live="polite">
         <CheckCircle2 className="text-[var(--success)]" size={34} />
         <h1 className="mt-5 text-3xl font-bold tracking-[-0.03em]">{mode === "forgot" ? "Hãy kiểm tra hộp thư" : mode === "reset" ? "Đã đổi mật khẩu" : "Email đã được xác minh"}</h1>
-        <p className="mt-3 text-sm leading-6 text-[var(--ink-soft)]">{mode === "forgot"
+        <p className="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-400">{mode === "forgot"
           ? "Nếu tài khoản tồn tại, email hướng dẫn đã được gửi. Thông báo này không tiết lộ email có trong hệ thống hay không."
           : mode === "verify" && linkVerified
             ? "Trang xác minh ban đầu sẽ tự cập nhật. Bạn có thể đóng trang này và quay lại để đăng nhập."
             : "Bạn có thể quay lại đăng nhập và tiếp tục sử dụng Wind EDU."}</p>
-        <Link className="mt-7 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--action)] px-5 text-sm font-bold text-[var(--action-ink)]" href="/login"><ArrowLeft size={16} />Về trang đăng nhập</Link>
+        <Link className="mt-7 inline-flex min-h-11 items-center gap-2 rounded-xl bg-sky-700 px-5 text-sm font-bold text-white" href="/login"><ArrowLeft size={16} />Về trang đăng nhập</Link>
       </div> : <>
-        <MailCheck className="text-[var(--accent)]" size={32} />
+        <MailCheck className="text-sky-600 dark:text-sky-400" size={32} />
         <h1 className="mt-5 text-3xl font-bold tracking-[-0.03em]">{title}</h1>
-        <p className="mt-3 text-sm leading-6 text-[var(--ink-soft)]">{description}</p>
+        <p className="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-400">{description}</p>
         {notice ? <p className="mt-5 border-y border-[var(--success)]/30 bg-[var(--success-soft)]/55 px-4 py-3 text-sm font-semibold text-[var(--success-deep)]" role="status">{notice}</p> : null}
         {mode !== "verify" || verificationId ? <form className="mt-7 space-y-5" noValidate onSubmit={(event) => void submit(event)}>
           {mode === "forgot" ? <label className="block text-sm font-bold">Email tài khoản<input aria-invalid={Boolean(fieldErrors.email) || undefined} autoComplete="email" className={withInputError(fieldClass, fieldErrors.email)} maxLength={191} onBlur={() => setFieldErrors((prev) => ({ ...prev, email: email ? validateEmail(email) || undefined : prev.email }))} onChange={(event) => { const cleaned = sanitizeEmailInput(event.target.value); setEmail(cleaned); if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: validateEmail(cleaned) || undefined })); }} required type="email" value={email} /><FieldError message={fieldErrors.email} /></label> : null}
           {mode === "reset" ? <>
             <label className="block text-sm font-bold">Mật khẩu mới<input aria-invalid={Boolean(fieldErrors.password) || undefined} autoComplete="new-password" className={withInputError(fieldClass, fieldErrors.password)} maxLength={128} minLength={8} onBlur={() => setFieldErrors((prev) => ({ ...prev, password: password ? validateStrongPassword(password) || undefined : prev.password }))} onChange={(event) => { const nextVal = event.target.value; setPassword(nextVal); setFieldErrors((prev) => ({ ...prev, password: prev.password || nextVal.length > 0 ? validateStrongPassword(nextVal) || undefined : undefined, confirmPassword: confirmPassword ? validateConfirmPassword(nextVal, confirmPassword) || undefined : prev.confirmPassword })); }} required type="password" value={password} /><FieldError message={fieldErrors.password} /></label>
             <label className="block text-sm font-bold">Nhập lại mật khẩu<input aria-invalid={Boolean(fieldErrors.confirmPassword) || undefined} autoComplete="new-password" className={withInputError(fieldClass, fieldErrors.confirmPassword)} maxLength={128} minLength={8} onChange={(event) => { const nextVal = event.target.value; setConfirmPassword(nextVal); setFieldErrors((prev) => ({ ...prev, confirmPassword: prev.confirmPassword || nextVal.length > 0 ? validateConfirmPassword(password, nextVal) || undefined : undefined })); }} required type="password" value={confirmPassword} /><FieldError message={fieldErrors.confirmPassword} /></label>
-            <p className="text-xs leading-5 text-[var(--ink-muted)]">Dùng từ 8–128 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.</p>
+            <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">Dùng từ 8–128 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.</p>
           </> : null}
           {mode === "verify" ? editingEmailStep === "password" ? <>
-            <div className="border-y border-[var(--rule-strong)] bg-[var(--canvas)]/70 px-4 py-4">
+            <div className="border-y border-slate-300 dark:border-slate-700 bg-[var(--canvas)]/70 px-4 py-4">
               <p className="text-sm font-bold">Xác nhận mật khẩu hiện tại</p>
-              <p className="mt-1 text-xs leading-5 text-[var(--ink-muted)]">Nhập mật khẩu hiện tại để bảo vệ tài khoản trước khi đổi sang địa chỉ email mới.</p>
+              <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">Nhập mật khẩu hiện tại để bảo vệ tài khoản trước khi đổi sang địa chỉ email mới.</p>
             </div>
             <label className="block text-sm font-bold">Mật khẩu hiện tại<input aria-invalid={Boolean(fieldErrors.currentPassword) || undefined} autoComplete="current-password" autoFocus className={withInputError(fieldClass, fieldErrors.currentPassword)} maxLength={128} onChange={(event) => { setCurrentPassword(event.target.value); if (error) setError(""); if (fieldErrors.currentPassword) setFieldErrors((prev) => ({ ...prev, currentPassword: undefined })); }} required type="password" value={currentPassword} /><FieldError message={fieldErrors.currentPassword} /></label>
           </> : editingEmailStep === "email" ? <>
-            <div className="border-y border-[var(--rule-strong)] bg-[var(--canvas)]/70 px-4 py-4">
+            <div className="border-y border-slate-300 dark:border-slate-700 bg-[var(--canvas)]/70 px-4 py-4">
               <p className="text-sm font-bold">Nhập email mới</p>
-              <p className="mt-1 text-xs leading-5 text-[var(--ink-muted)]">Mã và liên kết xác minh mới sẽ được gửi tới email này. Mã cũ sẽ ngừng hoạt động.</p>
+              <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">Mã và liên kết xác minh mới sẽ được gửi tới email này. Mã cũ sẽ ngừng hoạt động.</p>
             </div>
             <label className="block text-sm font-bold">Email mới<input aria-invalid={Boolean(fieldErrors.newEmail) || undefined} autoComplete="email" autoFocus className={withInputError(fieldClass, fieldErrors.newEmail)} maxLength={191} onBlur={() => setFieldErrors((prev) => ({ ...prev, newEmail: newEmail ? validateEmail(newEmail) || undefined : prev.newEmail }))} onChange={(event) => { const cleaned = sanitizeEmailInput(event.target.value); setNewEmail(cleaned); if (error) setError(""); if (fieldErrors.newEmail) setFieldErrors((prev) => ({ ...prev, newEmail: validateEmail(cleaned) || undefined })); }} placeholder="email-moi@example.com" required type="email" value={newEmail} /><FieldError message={fieldErrors.newEmail} /></label>
           </> : <>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-y border-[var(--rule-strong)] py-3">
-              <span className="text-xs leading-5 text-[var(--ink-muted)]">Mã được gửi tới<br /><strong className="text-sm text-[var(--ink)]">{maskedEmail(email)}</strong></span>
-              <button className="inline-flex min-h-10 items-center gap-2 text-xs font-bold text-[var(--ink)] underline decoration-[var(--accent)] underline-offset-4 cursor-pointer" onClick={() => { setEditingEmailStep("password"); setNewEmail(""); setCurrentPassword(""); setVerificationCode(""); setError(""); setFieldErrors({}); setNotice(""); }} type="button"><PencilLine size={14} />Đổi email xác thực</button>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-y border-slate-300 dark:border-slate-700 py-3">
+              <span className="text-xs leading-5 text-slate-500 dark:text-slate-400">Mã được gửi tới<br /><strong className="text-sm text-slate-900 dark:text-slate-100">{maskedEmail(email)}</strong></span>
+              <button className="inline-flex min-h-10 items-center gap-2 text-xs font-bold text-slate-900 dark:text-slate-100 underline decoration-[var(--accent)] underline-offset-4 cursor-pointer" onClick={() => { setEditingEmailStep("password"); setNewEmail(""); setCurrentPassword(""); setVerificationCode(""); setError(""); setFieldErrors({}); setNotice(""); }} type="button"><PencilLine size={14} />Đổi email xác thực</button>
             </div>
             <label className="block text-sm font-bold">Mã xác minh 6 số<input aria-invalid={Boolean(fieldErrors.verificationCode) || undefined} autoComplete="one-time-code" autoFocus className={withInputError(`${fieldClass} text-center font-mono text-xl font-bold tracking-[0.32em]`, fieldErrors.verificationCode)} inputMode="numeric" maxLength={6} onChange={(event) => { const cleaned = sanitizeOtpInput(event.target.value); setVerificationCode(cleaned); if (fieldErrors.verificationCode) setFieldErrors((prev) => ({ ...prev, verificationCode: validateOtpCode(cleaned) || undefined })); }} placeholder="000000" required value={verificationCode} /><FieldError message={fieldErrors.verificationCode} /></label>
-            <div className="flex flex-wrap items-center justify-between gap-3 text-xs leading-5 text-[var(--ink-muted)]"><span>Không nhận được mã?</span><button className="inline-flex min-h-10 items-center gap-2 font-bold text-[var(--ink)] underline decoration-[var(--accent)] underline-offset-4 disabled:opacity-50" disabled={loading || !email} onClick={() => void resendCode()} type="button"><RefreshCw size={14} />Gửi mã mới</button></div>
+            <div className="flex flex-wrap items-center justify-between gap-3 text-xs leading-5 text-slate-500 dark:text-slate-400"><span>Không nhận được mã?</span><button className="inline-flex min-h-10 items-center gap-2 font-bold text-slate-900 dark:text-slate-100 underline decoration-[var(--accent)] underline-offset-4 disabled:opacity-50" disabled={loading || !email} onClick={() => void resendCode()} type="button"><RefreshCw size={14} />Gửi mã mới</button></div>
           </> : null}
           {error ? <p className="rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-rose-700 dark:text-rose-300" role="alert">{error}</p> : null}
           <button className="flex min-h-10 w-full shrink-0 whitespace-nowrap items-center justify-center gap-2 rounded-lg bg-sky-600 hover:bg-sky-500 active:bg-sky-700 px-4 text-xs sm:text-sm font-semibold text-white shadow-xs focus-visible:ring-2 focus-visible:ring-sky-500/40 disabled:opacity-45 disabled:cursor-not-allowed transition-all duration-150" disabled={submitDisabled} type="submit">{loading ? <><LoaderCircle className="animate-spin" size={17} />Đang xử lý…</> : mode === "forgot" ? "Gửi liên kết khôi phục" : mode === "reset" ? "Lưu mật khẩu mới" : editingEmailStep === "password" ? "Tiếp tục" : editingEmailStep === "email" ? "Lưu và gửi mã mới" : "Xác minh email"}</button>

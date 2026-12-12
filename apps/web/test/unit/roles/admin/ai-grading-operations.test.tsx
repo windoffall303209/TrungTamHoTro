@@ -72,7 +72,7 @@ describe("admin AI grading queue", () => {
   it("mounts AiGradingOperations inside OperationsScreen under the Đối soát AI tab", () => {
     api.mockResolvedValue({ items: [], total: 0, page: 1, totalPages: 1 });
     render(<OperationsScreen />);
-    const aiTab = screen.getByRole("button", { name: /Đối soát AI/ });
+    const aiTab = screen.getByRole("tab", { name: /Đối soát AI/ });
     expect(aiTab).toBeInTheDocument();
     fireEvent.click(aiTab);
     expect(screen.getByRole("region", { name: "Đối soát chấm AI" })).toBeVisible();

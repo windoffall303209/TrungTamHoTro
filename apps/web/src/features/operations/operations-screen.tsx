@@ -66,7 +66,7 @@ export default function OperationsScreen() {
       <div className="grid gap-7">
         <section
           hidden={view !== "monitoring"}
-          className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 shadow-xs"
+          className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 shadow-xs"
         >
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
@@ -77,7 +77,7 @@ export default function OperationsScreen() {
             </div>
             <div className="relative w-48">
               <Search
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ink-soft)]"
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-600 dark:text-slate-400"
                 size={15}
               />
               <input
@@ -184,7 +184,7 @@ export default function OperationsScreen() {
             retry={() => void model.reloadAudit()}
           />
           {!model.auditError && !auditPagination.totalItems ? (
-            <p className="mt-5 text-sm text-[var(--ink-soft)]">
+            <p className="mt-5 text-sm text-slate-600 dark:text-slate-400">
               Không có hoạt động phù hợp với bộ lọc hiện tại.
             </p>
           ) : null}
@@ -195,12 +195,12 @@ export default function OperationsScreen() {
                   <p className="text-xs font-extrabold text-sky-700">
                     {item.action}
                   </p>
-                  <time className="text-xs text-[var(--ink-soft)]">
+                  <time className="text-xs text-slate-600 dark:text-slate-400">
                     {new Date(item.createdAt).toLocaleString(activeLocale())}
                   </time>
                 </div>
                 <p className="mt-1 text-sm font-semibold">{item.target}</p>
-                <p className="mt-1 text-xs text-[var(--ink-soft)]">
+                <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
                   {item.actor} · {item.detail}
                 </p>
               </div>
@@ -217,7 +217,7 @@ export default function OperationsScreen() {
         </section>
         <section
           hidden={view !== "data"}
-          className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 shadow-xs"
+          className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 shadow-xs"
         >
           <div className="flex items-center gap-3">
             <DatabaseZap className="text-sky-700" />
@@ -244,7 +244,7 @@ export default function OperationsScreen() {
                   <p className="text-sm font-bold">
                     {item.type} · {item.checksum || operationalStatusText(item)}
                   </p>
-                  <p className="mt-1 text-xs text-[var(--ink-soft)]">
+                  <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
                     {operationalStatusText(item)} ·{" "}
                     {new Date(item.createdAt).toLocaleString(activeLocale())}
                   </p>
@@ -298,7 +298,7 @@ export default function OperationsScreen() {
                       : "Khôi phục vận hành"}{" "}
                     · {item.status}
                   </p>
-                  <p className="mt-1 text-xs text-[var(--ink-soft)]">
+                  <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
                     Yêu cầu bởi {item.requestedBy}
                     {item.approvedBy
                       ? ` · duyệt bởi ${item.approvedBy}`
@@ -419,7 +419,7 @@ export default function OperationsScreen() {
               />
             </Field>
           ) : null}
-          <p className="text-xs leading-5 text-[var(--ink-soft)]">
+          <p className="text-xs leading-5 text-slate-600 dark:text-slate-400">
             Người tạo yêu cầu không thể tự phê duyệt. Chế độ vận hành chỉ chạy
             khi hệ thống đang bảo trì và không ghi đè database hiện tại.
           </p>

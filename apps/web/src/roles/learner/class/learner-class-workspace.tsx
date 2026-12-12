@@ -3,14 +3,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ClassFeedView } from "@/features/class-feed/class-feed-view";
-import { ClassAvatar } from "@/shared/ui/class-avatar";
+import { ClassWorkspaceShell } from "@/shared/layout/class-workspace-shell";
 import {
   MaterialViewerPage,
   type MaterialViewerItem,
 } from "@/features/materials/material-viewer-page";
 import { resolveShortMaterialFormat } from "@/shared/ui/resource-source-icon";
 import {
-  ArrowLeft,
   CalendarDays,
   FileText,
   Video,
@@ -883,7 +882,7 @@ export function LearnerClassWorkspace({
       aria-live="polite"
       className="fixed bottom-6 right-6 z-50 animate-in fade-in slide-in-from-bottom-5 duration-200"
     >
-      <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-slate-900/95 dark:bg-slate-800/95 text-white shadow-2xl border border-slate-700/80 backdrop-blur-md max-w-md">
+      <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-slate-900/95 dark:bg-slate-800/95 text-white shadow-2xl border border-slate-700/80 backdrop-blur-md max-w-md">
         <div
           className={`size-8 rounded-xl flex items-center justify-center shrink-0 ${
             toast.type === "warning"
@@ -1015,103 +1014,50 @@ export function LearnerClassWorkspace({
   }
 
   return (
-    <div className="w-full px-5 sm:px-6 lg:px-8 py-5">
-      {/* KHUNG BỐ CỤC LỚP HỌC 2 CỘT PHONG CÁCH SHUB (GIẢM 35% CHIỀU NGANG THANH DỌC) */}
-      <div className="flex flex-col lg:flex-row gap-5 items-start">
-        {/* CỘT DỌC BÊN TRÁI: SIDEBAR LỚP HỌC (ĐÃ GIẢM CHIỀU NGANG 35% XUỐNG W-52) */}
-        <aside className="w-full lg:w-52 shrink-0 space-y-4">
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-3.5 shadow-xs">
-            {/* Nút quay lại danh sách lớp */}
-            <button
-              type="button"
-              onClick={onBack || (() => router.push("/courses"))}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-blue-600 transition-colors mb-3"
-            >
-              <ArrowLeft size={14} />
-              <span>Quay lại danh sách lớp</span>
-            </button>
-
-            {/* Thông tin lớp học */}
-            <div className="border-b border-slate-100 dark:border-slate-800 pb-3 mb-3">
-              <div className="flex items-center gap-2.5">
-                <ClassAvatar
-                  avatarUrl={item.avatarUrl}
-                  name={item.name || item.code}
-                  sizeClass="size-10"
-                  iconSize={18}
+    <>
+      <ClassWorkspaceShell
+        classNameTitle={item.name || item.code}
+        classCode={item.code}
+        avatarUrl={item.avatarUrl}
+        metaText={course?.name ? `${course.name}${item.term ? ` · ${item.term}` : ""}` : item.term || undefined}
+        backLabel="Quay lại danh sách lớp"
+        onBack={onBack || (() => router.push("/courses"))}
+        activeTab={activeTab}
+        onSelectTab={handleSelectTab}
+        navItems={[
+          { id: "feed" as const, label: "Bảng tin", icon: MessageSquare },
+          { id: "schedule" as const, label: "Lịch học", icon: CalendarDays },
+          { id: "members" as const, label: "Thành viên", icon: Users },
+          { id: "assignments" as const, label: "Bài tập", icon: FileText },
+          { id: "lectures" as const, label: "Bài giảng", icon: Video },
+          { id: "materials" as const, label: "Tài liệu", icon: Folder },
+          ...(item.allowPeerGradeViewing ? [{ id: "gradebook" as const, label: "Bảng điểm", icon: ClipboardList }] : []),
+        ]}
+        sidebarExtra={
+          <div className="border-t border-slate-200 dark:border-slate-800 pt-3 space-y-2">
+            <span className="px-2 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+              {displayInstructors.length > 1 ? "Giảng viên phụ trách (2)" : "Giáo viên phụ trách"}
+            </span>
+            {displayInstructors.map((teacher) => (
+              <div key={teacher.id} className="flex items-center gap-2 px-2">
+                <UserAvatar
+                  avatarUrl={teacher.avatarUrl}
+                  name={teacher.name}
+                  className="size-7 rounded-full text-[10px] shrink-0"
                 />
                 <div className="min-w-0 flex-1">
-                  <h1 className="text-sm font-bold text-slate-900 dark:text-slate-100 line-clamp-1" title={item.name || item.code}>
-                    {item.name || item.code}
-                  </h1>
-                  <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                    Mã lớp: <strong className="text-blue-600 dark:text-blue-400">{item.code}</strong>
+                  <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate" title={teacher.name}>
+                    {teacher.name}
                   </p>
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400 block leading-tight">
+                    {teacher.role}
+                  </span>
                 </div>
               </div>
-
-              {/* Danh sách giáo viên phụ trách (hỗ trợ hiển thị 2 giáo viên kèm avatar thật) */}
-              <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/60 space-y-2">
-                <span className="text-[9px] uppercase font-bold text-slate-400 block leading-tight">
-                  {displayInstructors.length > 1 ? "Giảng viên phụ trách (2)" : "Giáo viên phụ trách"}
-                </span>
-                {displayInstructors.map((teacher) => (
-                  <div key={teacher.id} className="flex items-center gap-2">
-                    <UserAvatar
-                      avatarUrl={teacher.avatarUrl}
-                      name={teacher.name}
-                      className="size-7 rounded-full text-[10px]"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate" title={teacher.name}>
-                        {teacher.name}
-                      </p>
-                      <span className="text-[10px] text-slate-400 font-medium block leading-tight">
-                        {teacher.role}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Danh mục 6 chức năng con */}
-            <nav className="space-y-1">
-              <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 px-2 py-1">
-                Danh mục
-              </p>
-              {[
-                { id: "feed" as const, label: "Bảng tin", icon: MessageSquare },
-                { id: "schedule" as const, label: "Lịch học", icon: CalendarDays },
-                { id: "members" as const, label: "Thành viên", icon: Users },
-                { id: "assignments" as const, label: "Bài tập", icon: FileText },
-                { id: "lectures" as const, label: "Bài giảng", icon: Video },
-                { id: "materials" as const, label: "Tài liệu", icon: Folder },
-                ...(item.allowPeerGradeViewing ? [{ id: "gradebook" as const, label: "Bảng điểm", icon: ClipboardList }] : []),
-              ].map(({ id, label, icon: Icon }) => {
-                const active = activeTab === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => handleSelectTab(id)}
-                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-bold transition-all text-left ${
-                      active
-                        ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60 shadow-2xs"
-                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/50"
-                    }`}
-                  >
-                    <Icon size={15} className={active ? "text-blue-600 dark:text-blue-400" : "text-slate-400"} />
-                    <span className="truncate">{label}</span>
-                  </button>
-                );
-              })}
-            </nav>
+            ))}
           </div>
-        </aside>
-
-        {/* CỘT NỘI DUNG CHÍNH BÊN PHẢI (THEO TỪNG TAB CON) */}
-        <main className="flex-1 min-w-0 space-y-5">
+        }
+      >
           {dataLoadError && (
             <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
               <span>{dataLoadError}</span>
@@ -1249,8 +1195,7 @@ export function LearnerClassWorkspace({
               onDownloadMaterial={(materialId) => void downloadClassMaterial(materialId)}
             />
           )}
-        </main>
-      </div>
+      </ClassWorkspaceShell>
 
       {/* ================= MODAL LÀM BÀI KIỂM TRA (MODULE 5) ================= */}
       {examTakingModal}
@@ -1269,6 +1214,6 @@ export function LearnerClassWorkspace({
 
       {/* THÔNG BÁO TOAST NỘI BỘ THAY THẾ TOÀN BỘ POPUP NATIVE */}
       {toastNotification}
-    </div>
+    </>
   );
 }

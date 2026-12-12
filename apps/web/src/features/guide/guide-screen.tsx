@@ -84,7 +84,7 @@ export function GuideScreen() {
       />
 
       {/* Bộ chọn vai trò & thanh tìm kiếm từ khóa */}
-      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 sm:p-5 shadow-xs space-y-4">
+      <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 sm:p-5 shadow-xs space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           <div
             aria-label={t("Chọn hướng dẫn theo vai trò")}
@@ -172,7 +172,7 @@ export function GuideScreen() {
 
       {/* Kết quả hướng dẫn theo từng bước */}
       {totalMatches === 0 ? (
-        <section className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900/70 p-8 text-center space-y-3">
+        <section className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900/70 p-8 text-center space-y-3">
           <HelpCircle className="mx-auto text-slate-400" size={32} />
           <p className="text-sm font-bold text-slate-800 dark:text-slate-200">
             {t("Không tìm thấy hướng dẫn phù hợp với từ khóa hiện tại.")}
@@ -196,7 +196,7 @@ export function GuideScreen() {
                 <article
                   key={section.id}
                   id={`guide-${section.id}`}
-                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-xs flex flex-col justify-between gap-4"
+                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-xs flex flex-col justify-between gap-4"
                 >
                   <div className="space-y-4">
                     <div className="space-y-1">
@@ -250,7 +250,7 @@ export function GuideScreen() {
 
           {/* Câu hỏi thường gặp (FAQ) */}
           {filtered.faqs.length > 0 && (
-            <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-xs space-y-3">
+            <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-xs space-y-3">
               <div className="flex items-center gap-2">
                 <Settings className="text-sky-600 dark:text-sky-400" size={18} />
                 <h2 className="text-base font-extrabold text-slate-900 dark:text-slate-100">
@@ -292,7 +292,7 @@ export function GuideScreen() {
       )}
 
       {/* Khối liên hệ hỗ trợ trực tiếp */}
-      <section className="rounded-2xl border border-sky-200/80 dark:border-sky-900/60 bg-sky-50/60 dark:bg-sky-950/20 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <section className="rounded-xl border border-sky-200/80 dark:border-sky-900/60 bg-sky-50/60 dark:bg-sky-950/20 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="space-y-0.5">
           <h2 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
             {t("Cần hỗ trợ thêm từ đội ngũ vận hành?")}

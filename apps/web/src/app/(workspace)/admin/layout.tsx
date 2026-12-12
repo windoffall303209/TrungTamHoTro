@@ -41,33 +41,35 @@ const adminSubNavItems: AdminSubNavItem[] = [
   },
 ];
 
-// Khung bố cục chuẩn Quản trị hệ thống: Tích hợp Header dọc bên trái và khu vực tác nghiệp chính.
+// Khung bố cục Quản trị hệ thống phẳng: tự ẩn rail khi vai trò chỉ có 1 mục và không lồng thẻ main.
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const { session } = useApp();
 
-  // Lọc các chức năng con theo quyền của phiên người dùng
   const filteredNavItems = adminSubNavItems.filter((item) => {
     if (!item.permissions) return true;
     if (session.roleCode === "SYSTEM_ADMIN") return true;
     return hasAnyPermission(session, item.permissions);
   });
 
+  if (filteredNavItems.length <= 1) {
+    return (
+      <div className="w-full px-4 sm:px-6 lg:px-8 py-5">
+        <div className="min-w-0 w-full space-y-4">{children}</div>
+      </div>
+    );
+  }
+
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8 py-5">
-      {/* BỐ CỤC 2 CỘT: HEADER DỌC CHỨC NĂNG CON (TRÁI) + TÁC NGHIỆP CHÍNH (PHẢI) */}
-      <div className="flex flex-col lg:flex-row items-start gap-5">
-        {/* HEADER DỌC QUẢN TRỊ HỆ THỐNG */}
+      <div className="flex flex-col lg:flex-row items-start gap-6">
         <WorkspaceSubNavigation
-          title="Chức năng quản trị"
+          title="Quản trị hệ thống"
           ariaLabel="Menu chức năng quản trị"
           items={filteredNavItems}
-          asideClassName="w-full lg:w-64 shrink-0 space-y-3.5 sticky top-[85px]"
+          asideClassName="w-full lg:w-56 shrink-0 lg:sticky lg:top-[72px]"
         />
 
-        {/* KHU VỰC TÁC NGHIỆP CHÍNH */}
-        <main className="flex-1 min-w-0 w-full space-y-4">
-          {children}
-        </main>
+        <div className="flex-1 min-w-0 w-full space-y-4">{children}</div>
       </div>
     </div>
   );

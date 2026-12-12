@@ -84,7 +84,7 @@ export function InlineChatImage({
           />
         </button>
       ) : failed ? (
-        <div className="flex min-h-28 w-72 max-w-full flex-col items-center justify-center gap-2 bg-[var(--canvas)] px-4 text-center text-xs text-[var(--ink-soft)]">
+        <div className="flex min-h-28 w-72 max-w-full flex-col items-center justify-center gap-2 bg-[var(--canvas)] px-4 text-center text-xs text-slate-600 dark:text-slate-400">
           <ImageOff aria-hidden="true" size={22} />
           <span>Không thể mở bản xem trước.</span>
           <button
@@ -102,7 +102,7 @@ export function InlineChatImage({
       ) : (
         <div
           aria-label="Đang tải bản xem trước…"
-          className="grid min-h-28 w-72 max-w-full place-items-center bg-[var(--canvas)] text-[var(--ink-soft)]"
+          className="grid min-h-28 w-72 max-w-full place-items-center bg-[var(--canvas)] text-slate-600 dark:text-slate-400"
           role="status"
         >
           <LoaderCircle aria-hidden="true" className="animate-spin" size={20} />

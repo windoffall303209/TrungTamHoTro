@@ -2,7 +2,6 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import {
-  ArrowLeft,
   CalendarDays,
   CheckCircle2,
   FileText,
@@ -11,14 +10,13 @@ import {
   Lock,
   MessageSquare,
   Settings,
-  Share2,
   UserCheck,
   Users,
   Video,
 } from "lucide-react";
 import { Button } from "@/shared/ui/ui";
 import type { usePagination } from "@/shared/ui/ui";
-import { ClassAvatar } from "@/shared/ui/class-avatar";
+import { ClassWorkspaceShell } from "@/shared/layout/class-workspace-shell";
 import { ClassFeedView } from "@/features/class-feed/class-feed-view";
 import { ClassSchedulePanel } from "@/features/class-detail/class-schedule-panel";
 import { MaterialViewerPage, type MaterialViewerItem } from "@/features/materials/material-viewer-page";
@@ -560,86 +558,16 @@ export function ManagerClassWorkspace({
     new Set(managerVisibleMaterials.map((entry) => entry.folder || "Tài liệu chung")),
   ).sort((a, b) => a.localeCompare(b, "vi"));
 
+  const managerMetaParts = [
+    classGradeLabel || null,
+    classSubject ? `Môn ${classSubject}` : null,
+    course?.name || null,
+  ].filter(Boolean);
+
   return (
-    <div className="w-full px-4 sm:px-6 lg:px-8 py-5">
-      {/* ========================================================= */}
-      {/* THANH TOP BAR TỐI GIẢN (Thay thế toàn bộ hero banner cũ)   */}
-      {/* ========================================================= */}
-      <div className="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <button
-            onClick={onBack}
-            type="button"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold transition shadow-2xs cursor-pointer"
-          >
-            <ArrowLeft size={14} />
-            <span>Danh sách lớp</span>
-          </button>
-          <span className="text-slate-300 dark:text-slate-700">/</span>
-          <ClassAvatar
-            avatarUrl={currentClass.avatarUrl}
-            name={currentClass.name}
-            sizeClass="size-8"
-            iconSize={15}
-          />
-          <span className="px-2.5 py-0.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-200/80 dark:border-blue-800/60 text-blue-700 dark:text-blue-300 text-xs font-mono font-bold tracking-wider uppercase">
-            {item.code}
-          </span>
-          <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 truncate max-w-sm">
-            {currentClass.name}
-          </h1>
-          {currentClass.status === "CLOSED" && (
-            <span className="px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 border border-rose-200/80 dark:border-rose-800/60 text-rose-700 dark:text-rose-300 text-xs font-semibold">
-              Đã đóng lớp
-            </span>
-          )}
-          {classGradeLabel && (
-            <span className="px-2 py-0.5 rounded-md bg-purple-50 dark:bg-purple-950/60 border border-purple-200/80 dark:border-purple-800/60 text-purple-700 dark:text-purple-300 text-xs font-semibold">
-              {classGradeLabel}
-            </span>
-          )}
-          {classSubject && (
-            <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">
-              Môn {classSubject}
-            </span>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={handleCopyLink}
-            className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
-          >
-            <Share2 size={13} />
-            <span>{copiedLink ? "Đã sao chép!" : "Sao chép link"}</span>
-          </button>
-
-          {currentClass.status === "DRAFT" && (
-            <Button
-              loading={saving}
-              onClick={() => setConfirmActivateOpen(true)}
-              className="h-8 px-3 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white"
-            >
-              <CheckCircle2 size={14} />
-              <span>Kích hoạt lớp</span>
-            </Button>
-          )}
-
-          {currentClass.status !== "DRAFT" && currentClass.status !== "CLOSED" && (
-            <Button
-              loading={closingClass}
-              onClick={openCloseConfirmation}
-              className="h-8 px-3 text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white"
-            >
-              <Lock size={14} />
-              <span>Đóng lớp</span>
-            </Button>
-          )}
-        </div>
-      </div>
-
+    <div>
       {activeManagerViewerMaterial ? (
+        <div className="w-full px-4 sm:px-6 lg:px-8 py-5">
         <MaterialViewerPage
           material={activeManagerViewerMaterial}
           materials={managerVisibleMaterials}
@@ -690,74 +618,64 @@ export function ManagerClassWorkspace({
             ),
           }}
         />
+        </div>
       ) : (
-      <div className="flex flex-col lg:flex-row gap-5 items-start">
-        {/* ========================================================= */}
-        {/* CỘT 1: THANH DỌC ĐIỀU HƯỚNG VÀ CÀI ĐẶT LỚP Ở FOOTER (280px) */}
-        {/* ========================================================= */}
-        <aside className="w-full lg:w-72 shrink-0 space-y-3 lg:sticky lg:top-20">
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-3 shadow-xs space-y-2">
-            <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500 px-2 py-1">
-              Phân hệ quản trị
-            </p>
-            <nav className="space-y-1">
-              {navMenuItems.map(({ id, label, icon: Icon, count }) => {
-                const isActive = activeTab === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setActiveTab(id)}
-                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
-                      isActive
-                        ? "bg-blue-50 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60 shadow-2xs font-extrabold"
-                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/50 border border-transparent"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <Icon
-                        size={16}
-                        className={isActive ? "text-blue-600 dark:text-blue-400" : "text-slate-400"}
-                      />
-                      <span className="truncate">{label}</span>
-                    </div>
-                    {typeof count === "number" && (
-                      <span
-                        className={`px-1.5 py-0.5 rounded-full text-[10px] tabular-nums font-semibold ${
-                          isActive
-                            ? "bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300"
-                            : "bg-slate-100 dark:bg-slate-800 text-slate-500"
-                        }`}
-                      >
-                        {count}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </nav>
-
-            {/* FOOTER Ở GÓC TRÁI MÀN HÌNH: CÀI ĐẶT LỚP HỌC */}
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => setSettingsModalOpen(true)}
-                className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 text-slate-700 dark:text-slate-300 hover:border-blue-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50/40 shadow-2xs"
+      <ClassWorkspaceShell
+        classNameTitle={currentClass.name}
+        classCode={item.code}
+        avatarUrl={currentClass.avatarUrl}
+        metaText={managerMetaParts.join(" · ") || undefined}
+        statusNode={
+          currentClass.status === "CLOSED" ? (
+            <span className="rounded bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:text-rose-300">
+              Đã đóng lớp
+            </span>
+          ) : null
+        }
+        onBack={onBack}
+        onCopyLink={handleCopyLink}
+        copyLinkLabel={copiedLink ? "Đã sao chép!" : "Sao chép link"}
+        headerActions={
+          <>
+            {currentClass.status === "DRAFT" && (
+              <Button
+                loading={saving}
+                onClick={() => setConfirmActivateOpen(true)}
+                className="min-h-8 h-8 px-3 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
               >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <Settings size={16} className="text-slate-500" />
-                  <span className="truncate">Cài đặt lớp</span>
-                </div>
-                <span className="text-[10px] text-slate-400 font-semibold">Tùy chỉnh</span>
-              </button>
-            </div>
+                <CheckCircle2 size={14} />
+                <span>Kích hoạt lớp</span>
+              </Button>
+            )}
+            {currentClass.status !== "DRAFT" && currentClass.status !== "CLOSED" && (
+              <Button
+                loading={closingClass}
+                onClick={openCloseConfirmation}
+                variant="danger"
+                className="min-h-8 h-8 px-3 text-xs"
+              >
+                <Lock size={14} />
+                <span>Đóng lớp</span>
+              </Button>
+            )}
+          </>
+        }
+        navItems={navMenuItems}
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        sidebarExtra={
+          <div className="border-t border-slate-200 dark:border-slate-800 pt-2">
+            <button
+              type="button"
+              onClick={() => setSettingsModalOpen(true)}
+              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs sm:text-[13px] font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-slate-100 transition-colors cursor-pointer"
+            >
+              <Settings size={15} className="text-slate-500 dark:text-slate-400 shrink-0" />
+              <span className="truncate">Cài đặt lớp</span>
+            </button>
           </div>
-        </aside>
-
-        {/* ========================================================= */}
-        {/* CỘT 2: KHU VỰC TÁC NGHIỆP CHÍNH (MAIN CONTENT AREA)        */}
-        {/* ========================================================= */}
-        <main className="flex-1 min-w-0 space-y-5">
+        }
+      >
           {/* TAB 1: TỔNG QUAN */}
           {activeTab === "overview" && (
             <ManagerOverviewTab
@@ -771,7 +689,7 @@ export function ManagerClassWorkspace({
 
           {/* TAB 2: BẢNG TIN LỚP HỌC (CLASS FEED) */}
           {activeTab === "feed" && (
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-xs">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-xs">
               <div className="pb-3 mb-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
@@ -891,8 +809,7 @@ export function ManagerClassWorkspace({
               }
             />
           )}
-        </main>
-      </div>
+      </ClassWorkspaceShell>
       )}
 
       <ManagerClassModals

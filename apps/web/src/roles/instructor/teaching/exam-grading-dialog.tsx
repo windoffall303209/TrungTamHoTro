@@ -106,7 +106,7 @@ export function ExamGradingDialog({
       size="xl"
     >
       {reviewLoading || !review ? (
-        <p className="py-12 text-center text-sm font-semibold text-[var(--ink-soft)]">
+        <p className="py-12 text-center text-sm font-semibold text-slate-600 dark:text-slate-400">
           Đang tải bài làm…
         </p>
       ) : (
@@ -117,7 +117,7 @@ export function ExamGradingDialog({
         >
           <div className="space-y-4">
             {review.questions.map((question, index) => (
-              <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-xs" key={question.questionId}>
+              <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-xs" key={question.questionId}>
                 <div className="flex items-start justify-between gap-4">
                   <div>
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-sky-50 dark:bg-sky-950/40 border border-sky-200/80 dark:border-sky-800/60 text-xs font-semibold text-sky-700 dark:text-sky-300">
@@ -201,7 +201,7 @@ export function ExamGradingDialog({
             ))}
           </div>
           <aside className="space-y-4 lg:sticky lg:top-0 lg:self-start">
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-xs">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-xs">
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 Tổng điểm hiện tại
               </p>

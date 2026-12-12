@@ -252,7 +252,7 @@ export function AssignmentEditorDialog({
           <div className="mt-2 space-y-3">
             {assignmentForm.rubric.map((criterion, index) => (
               <div
-                className="grid gap-2 border-y border-[var(--rule)] py-3 sm:grid-cols-[1fr_100px]"
+                className="grid gap-2 border-y border-slate-200 dark:border-slate-800 py-3 sm:grid-cols-[1fr_100px]"
                 key={index}
               >
                 <input

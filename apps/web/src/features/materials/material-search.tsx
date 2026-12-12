@@ -48,7 +48,7 @@ export function MaterialSearchControls({ search }: { search: ReturnType<typeof u
   return <div className="my-3 space-y-2" aria-busy={search.loading}>
     <input aria-label="Tìm học liệu" className={inputClass} maxLength={255} onChange={(event) => search.setQuery(event.target.value)} placeholder="Tìm học liệu" value={search.query} />
     {search.error ? <p role="alert" className="text-sm text-[var(--danger)]">{search.error}</p> : null}
-    {search.loading ? <p role="status" className="text-sm text-[var(--ink-muted)]">Đang tải dữ liệu…</p> : null}
+    {search.loading ? <p role="status" className="text-sm text-slate-500 dark:text-slate-400">Đang tải dữ liệu…</p> : null}
     <Pagination itemLabel="học liệu" onPageChange={search.setPage} onPageSizeChange={search.setPageSize} page={search.page} pageSize={search.pageSize} totalItems={search.total} />
   </div>;
 }
