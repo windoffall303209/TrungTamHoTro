@@ -15,13 +15,8 @@ const LazyInstructorClassWorkspace = lazy(() =>
     default: mod.InstructorClassWorkspace,
   })),
 );
-const LazyManagerClassWorkspace = lazy(() =>
-  import("@/features/class-workspace/manager/manager-class-workspace").then((mod) => ({
-    default: mod.ManagerClassWorkspace,
-  })),
-);
 
-/** Lắp ghép màn hình chi tiết lớp theo đúng vai trò bằng chunk nạp lười riêng từng vai trò. */
+/** Lắp ghép màn hình chi tiết lớp dùng chung: Học viên dùng LearnerClassWorkspace, Giáo viên / Quản lý / Admin dùng chung InstructorClassWorkspace. */
 export default function ClassDetailScreen() {
   const model = useClassDetailModel();
   const {
@@ -31,7 +26,6 @@ export default function ClassDetailScreen() {
     item,
     setItem,
     course,
-    roster,
     readiness,
     loading,
     saving,
@@ -46,10 +40,8 @@ export default function ClassDetailScreen() {
     setRemoveTarget,
     transferTarget,
     setTransferTarget,
-    activeEnrollments,
     instructors,
     primaryInstructor,
-    learnerPagination,
     assignInstructor,
     transferPrimary,
     enrollLearner,
@@ -59,6 +51,9 @@ export default function ClassDetailScreen() {
   } = model;
 
   if (!allowed) return <AccessDenied />;
+
+  const isClassAdmin =
+    session.roleCode === "SYSTEM_ADMIN" || session.roleCode === "CENTER_MANAGER";
 
   return (
     <SectionState loading={loading} empty={!item}>
@@ -72,44 +67,38 @@ export default function ClassDetailScreen() {
               instructors={instructors}
               onBack={() => router.push("/courses")}
             />
-          ) : session.roleCode === "INSTRUCTOR" ? (
+          ) : (
             <LazyInstructorClassWorkspace
               item={item}
               course={course}
               instructors={instructors}
               onBack={() => router.push("/courses")}
               onClassUpdated={setItem}
-            />
-          ) : (
-            <LazyManagerClassWorkspace
-              item={item}
-              course={course}
-              roster={roster}
-              readiness={readiness}
-              saving={saving}
-              onBack={() => router.push("/courses")}
-              onClassUpdated={setItem}
-              instructorForm={instructorForm}
-              setInstructorForm={setInstructorForm}
-              learnerId={learnerId}
-              setLearnerId={setLearnerId}
-              bulkLearners={bulkLearners}
-              setBulkLearners={setBulkLearners}
-              importResults={importResults}
-              removeTarget={removeTarget}
-              setRemoveTarget={setRemoveTarget}
-              transferTarget={transferTarget}
-              setTransferTarget={setTransferTarget}
-              activeEnrollments={activeEnrollments}
-              instructors={instructors}
-              primaryInstructor={primaryInstructor}
-              learnerPagination={learnerPagination}
-              assignInstructor={assignInstructor}
-              transferPrimary={transferPrimary}
-              enrollLearner={enrollLearner}
-              importEnrollments={importEnrollments}
-              removeMember={removeMember}
-              activate={activate}
+              adminManagement={
+                isClassAdmin
+                  ? {
+                      readiness,
+                      saving,
+                      instructorForm,
+                      setInstructorForm,
+                      learnerId,
+                      setLearnerId,
+                      bulkLearners,
+                      setBulkLearners,
+                      importResults,
+                      removeTarget,
+                      setRemoveTarget,
+                      transferTarget,
+                      setTransferTarget,
+                      assignInstructor,
+                      transferPrimary,
+                      enrollLearner,
+                      importEnrollments,
+                      removeMember,
+                      activate,
+                    }
+                  : undefined
+              }
             />
           )}
         </Suspense>
