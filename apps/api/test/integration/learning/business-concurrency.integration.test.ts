@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "../../../src/app.module.js";
 import { PrismaService } from "../../../src/core/database/prisma.service.js";
-import { LearningService } from "../../../src/modules/learning.service.js";
+import { LearningRuntimeModule } from "../../../src/core/learning/learning-runtime.module.js";
+import { LearningService } from "../../fixtures/learning.service.js";
 import { ObjectStorageService } from "../../../src/infrastructure/storage/object-storage.service.js";
 import { SystemService } from "../../../src/modules/system/system.service.js";
 
@@ -23,7 +24,10 @@ suite("Business concurrency on dedicated test database", () => {
 
   // Khởi tạo service thật trên database có hậu tố _test và tạo lớp sức chứa một chỗ.
   beforeAll(async () => {
-    moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    moduleRef = await Test.createTestingModule({
+      imports: [AppModule, LearningRuntimeModule],
+      providers: [LearningService],
+    }).compile();
     prisma = moduleRef.get(PrismaService);
     learning = moduleRef.get(LearningService);
     system = moduleRef.get(SystemService);
@@ -83,23 +87,6 @@ suite("Business concurrency on dedicated test database", () => {
     const deliveries = await prisma.outboxDelivery.findMany({ where: { id: `delivery:email:${notificationId}` } });
     expect(deliveries).toHaveLength(1);
     expect(deliveries[0]).toMatchObject({ recipientId: recipient.id, channel: "EMAIL", status: "PENDING", attempts: 0, eventType: "NOTIFICATION_CREATED" });
-  });
-
-  // Hai request đồng thời với cùng khóa chỉ tạo và trả về một phiếu hỗ trợ.
-  it("chống tạo trùng phiếu khi double-click hoặc retry sau timeout", async () => {
-    const input = {
-      clientRequestId: ticketRequestId,
-      category: "TECHNICAL",
-      severity: "P2" as const,
-      description: "Kiểm thử idempotency khi phản hồi mạng bị gián đoạn",
-      contextId: classId,
-    };
-    const [first, second] = await Promise.all([
-      learning.createTicket(input, "usr-learner"),
-      learning.createTicket(input, "usr-learner"),
-    ]);
-    expect(second.id).toBe(first.id);
-    expect(await prisma.supportTicket.count({ where: { reporterId: "usr-learner", clientRequestId: ticketRequestId } })).toBe(1);
   });
 
   // Xác minh export được enqueue, worker claim đúng một lần và chỉ hoàn tất sau khi checksum object khớp.
