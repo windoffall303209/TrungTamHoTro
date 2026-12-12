@@ -105,7 +105,7 @@ export default function MessagesScreen() {
 
   return (
     <div className="mx-auto h-[calc(100dvh-4.5rem)] max-w-7xl p-0 md:p-3">
-      <div className="grid h-full min-h-0 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#18191a] shadow-xs md:grid-cols-[21rem_1fr]">
+      <div className="grid h-full min-h-0 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#18191a] md:grid-cols-[21rem_1fr]">
         {/* ===================== CỘT 1: DANH SÁCH ĐOẠN CHAT 1-1 ===================== */}
         <aside
           className={`${
@@ -452,8 +452,8 @@ export default function MessagesScreen() {
                           <div
                             className={`relative px-3.5 py-2 text-xs sm:text-[13.5px] leading-relaxed whitespace-pre-wrap break-words ${
                               mine
-                                ? "bg-[#0084ff] text-white rounded-xl rounded-br-xs"
-                                : "bg-[#e4e6eb] dark:bg-[#303030] text-slate-900 dark:text-slate-100 rounded-xl rounded-bl-xs"
+                                ? "bg-[#0084ff] text-white rounded-lg rounded-br-xs"
+                                : "bg-[#e4e6eb] dark:bg-[#303030] text-slate-900 dark:text-slate-100 rounded-lg rounded-bl-xs"
                             }`}
                           >
                             <span>{message.content}</span>
@@ -664,7 +664,7 @@ export default function MessagesScreen() {
                         role="dialog"
                         aria-label="Chọn biểu tượng cảm xúc"
                         onKeyDown={(event) => { if (event.key === "Escape") setEmojiOpen(false); }}
-                        className="absolute bottom-full left-0 z-30 mb-3 max-h-72 w-[min(21rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-700 dark:bg-[#242526]"
+                        className="absolute bottom-full left-0 z-30 mb-3 max-h-72 w-[min(21rem,calc(100vw-2rem))] overflow-y-auto rounded-lg border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-700 dark:bg-[#242526]"
                       >
                         {CHAT_EMOJI_GROUPS.map((group) => (
                           <section key={group.label} className="mb-3 last:mb-0">

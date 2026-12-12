@@ -78,7 +78,7 @@ export function ClassAssignmentTrialModal({
             type="button"
             aria-label="Đóng làm thử tự luận"
             onClick={onClose}
-            className="rounded-xl border border-slate-200 dark:border-slate-700 p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+            className="rounded-lg border border-slate-200 dark:border-slate-700 p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
           >
             <X size={19} />
           </button>
@@ -88,7 +88,7 @@ export function ClassAssignmentTrialModal({
           <div className="mx-auto w-full max-w-6xl">
             {submittedPreview ? (
               <div className="mx-auto max-w-3xl space-y-5">
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-5 dark:border-emerald-800 dark:bg-emerald-950/30 space-y-2">
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-5 dark:border-emerald-800 dark:bg-emerald-950/30 space-y-2">
                   <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300 font-extrabold text-sm">
                     <CheckCircle2 size={18} />
                     <span>Đã nộp bài thử thành công</span>
@@ -99,7 +99,7 @@ export function ClassAssignmentTrialModal({
                 </div>
 
                 {submittedPreview.content && (
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-5 space-y-2">
+                  <div className="rounded-lg border border-slate-200 dark:border-slate-800 p-5 space-y-2">
                     <h3 className="text-xs font-extrabold uppercase text-slate-500">Nội dung bài làm đã nhập</h3>
                     <p className="whitespace-pre-wrap text-sm text-slate-800 dark:text-slate-200">
                       {submittedPreview.content}
@@ -108,7 +108,7 @@ export function ClassAssignmentTrialModal({
                 )}
 
                 {submittedPreview.fileNames.length > 0 && (
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-5 space-y-2">
+                  <div className="rounded-lg border border-slate-200 dark:border-slate-800 p-5 space-y-2">
                     <h3 className="text-xs font-extrabold uppercase text-slate-500">Tệp đã chọn</h3>
                     <ul className="list-disc pl-5 text-xs text-slate-700 dark:text-slate-300 space-y-1">
                       {submittedPreview.fileNames.map((name, idx) => (
@@ -119,7 +119,7 @@ export function ClassAssignmentTrialModal({
                 )}
 
                 {assignment.rubric.length > 0 && (
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-5 space-y-2.5">
+                  <div className="rounded-lg border border-slate-200 dark:border-slate-800 p-5 space-y-2.5">
                     <h3 className="text-xs font-extrabold uppercase text-slate-500">
                       Thang điểm chấm đối chiếu ({assignment.maxScore} điểm)
                     </h3>
@@ -136,7 +136,7 @@ export function ClassAssignmentTrialModal({
               <form id="essay-trial-form" onSubmit={handleTrialSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                 <div className="lg:col-span-5 space-y-4">
                   {assignment.instructions && (
-                    <div className="rounded-xl bg-slate-50 p-5 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700">
+                    <div className="rounded-lg bg-slate-50 p-5 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700">
                       <h3 className="text-xs font-bold text-slate-500 uppercase mb-2">Đề bài</h3>
                       <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-800 dark:text-slate-200">
                         {assignment.instructions}
@@ -145,7 +145,7 @@ export function ClassAssignmentTrialModal({
                   )}
 
                   {assignment.sourceMaterial && (
-                    <div className="rounded-xl border border-sky-200 bg-sky-50 p-5 dark:border-sky-900 dark:bg-sky-950/30">
+                    <div className="rounded-lg border border-sky-200 bg-sky-50 p-5 dark:border-sky-900 dark:bg-sky-950/30">
                       <h3 className="text-xs font-bold text-slate-900 dark:text-white">Tệp đề bài</h3>
                       <p className="mt-1 break-all text-xs text-slate-700 dark:text-slate-300">
                         {assignment.sourceMaterial.name}
@@ -170,7 +170,7 @@ export function ClassAssignmentTrialModal({
                   )}
 
                   {assignment.rubric.length > 0 && (
-                    <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-5 space-y-2">
+                    <div className="rounded-lg border border-slate-200 dark:border-slate-800 p-5 space-y-2">
                       <h3 className="text-xs font-bold text-slate-500 uppercase">
                         Thang điểm chấm đối chiếu ({assignment.maxScore} điểm)
                       </h3>
@@ -195,11 +195,11 @@ export function ClassAssignmentTrialModal({
                       onChange={(event) => setContent(event.target.value)}
                       rows={14}
                       placeholder="Nhập nội dung bài làm thử của bạn..."
-                      className="w-full resize-y rounded-xl border border-slate-300 bg-white p-4 text-sm leading-relaxed text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                      className="w-full resize-y rounded-lg border border-slate-300 bg-white p-4 text-sm leading-relaxed text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                     />
                   </div>
 
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 p-4">
+                  <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 p-4">
                     <span className="mb-2 block text-xs font-bold text-slate-800 dark:text-slate-100">
                       Tệp đính kèm
                     </span>
@@ -259,14 +259,14 @@ export function ClassAssignmentTrialModal({
                 onClick={() => {
                   setSubmittedPreview(null);
                 }}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
+                className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
               >
                 Làm thử lại
               </button>
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-xl bg-blue-600 px-5 py-2 text-xs font-bold text-white hover:bg-blue-700 cursor-pointer"
+                className="rounded-lg bg-blue-600 px-5 py-2 text-xs font-bold text-white hover:bg-blue-700 cursor-pointer"
               >
                 Đóng
               </button>
@@ -276,14 +276,14 @@ export function ClassAssignmentTrialModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 cursor-pointer"
+                className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 cursor-pointer"
               >
                 Hủy
               </button>
               <button
                 type="submit"
                 form="essay-trial-form"
-                className="rounded-xl bg-emerald-600 px-5 py-2 text-xs font-bold text-white hover:bg-emerald-700 cursor-pointer"
+                className="rounded-lg bg-emerald-600 px-5 py-2 text-xs font-bold text-white hover:bg-emerald-700 cursor-pointer"
               >
                 Nộp bài thử
               </button>

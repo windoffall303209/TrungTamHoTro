@@ -143,7 +143,7 @@ export function InstructorAssignmentsTab({
   }
 
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs overflow-hidden">
+    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 overflow-hidden">
       <div className="flex flex-col lg:flex-row min-h-[620px]">
         {/* CỘT 1: CÂY THƯ MỤC BÀI TẬP */}
         <div className="w-full lg:w-60 shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-800 p-3.5 space-y-3 bg-slate-50/40 dark:bg-slate-900/40 flex flex-col justify-between">
@@ -167,9 +167,9 @@ export function InstructorAssignmentsTab({
               <button
                 type="button"
                 onClick={() => onSetSelectedFolder("__ALL__")}
-                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold transition text-left cursor-pointer ${
+                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-bold transition text-left cursor-pointer ${
                   selectedFolder === "__ALL__" || selectedFolder === "Tất cả bài tập"
-                    ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60 shadow-2xs"
+                    ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60"
                     : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
                 }`}
               >
@@ -189,9 +189,9 @@ export function InstructorAssignmentsTab({
                   key={f}
                   type="button"
                   onClick={() => onSetSelectedFolder(f)}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold transition text-left cursor-pointer ${
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-bold transition text-left cursor-pointer ${
                     selectedFolder === f
-                      ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60 shadow-2xs"
+                      ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60"
                       : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
                   }`}
                 >
@@ -210,13 +210,13 @@ export function InstructorAssignmentsTab({
         <div className="flex-1 border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-800 p-4 flex flex-col space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2.5 pb-2 border-b border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-2">
-              <div className="flex items-center rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 p-0.5">
+              <div className="flex items-center rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 p-0.5">
                 <button
                   type="button"
                   onClick={() => onSetAssignmentListDisplayMode("list")}
                   className={`p-1.5 rounded-lg text-xs transition cursor-pointer ${
                     assignmentListDisplayMode === "list"
-                      ? "bg-blue-600 text-white shadow-2xs"
+                      ? "bg-blue-600 text-white"
                       : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
                   }`}
                   title="Hiển thị dạng danh sách"
@@ -228,7 +228,7 @@ export function InstructorAssignmentsTab({
                   onClick={() => onSetAssignmentListDisplayMode("grid")}
                   className={`p-1.5 rounded-lg text-xs transition cursor-pointer ${
                     assignmentListDisplayMode === "grid"
-                      ? "bg-blue-600 text-white shadow-2xs"
+                      ? "bg-blue-600 text-white"
                       : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
                   }`}
                   title="Hiển thị dạng lưới"
@@ -243,7 +243,7 @@ export function InstructorAssignmentsTab({
                   placeholder="Tìm kiếm..."
                   value={searchQuery}
                   onChange={(e) => onSetSearchQuery(e.target.value)}
-                  className="w-full pl-3 pr-8 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-200 placeholder:text-slate-400 focus:outline-hidden focus:ring-1 focus:ring-blue-500"
+                  className="w-full pl-3 pr-8 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-200 placeholder:text-slate-400 focus:outline-hidden focus:ring-1 focus:ring-blue-500"
                 />
                 <Search size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
               </div>
@@ -255,7 +255,7 @@ export function InstructorAssignmentsTab({
                   aria-label="Sắp xếp bài tập"
                   value={assignmentSort}
                   onChange={(event) => onSetAssignmentSort(event.target.value as "newest" | "oldest")}
-                  className="py-1.5 pl-3 pr-7 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                  className="py-1.5 pl-3 pr-7 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
                 >
                   <option value="newest">Mới nhất</option>
                   <option value="oldest">Cũ nhất</option>
@@ -266,7 +266,7 @@ export function InstructorAssignmentsTab({
               <button
                 type="button"
                 onClick={onOpenCreationHub}
-                className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+                className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
               >
                 <Plus size={14} />
                 <span>Tạo bài tập</span>
@@ -309,13 +309,13 @@ export function InstructorAssignmentsTab({
                         if (exam) onSelectExam(work.id);
                         else onSelectAssignment(work);
                       }}
-                      className={`w-full rounded-xl border text-left cursor-pointer transition ${
+                      className={`w-full rounded-lg border text-left cursor-pointer transition ${
                         assignmentListDisplayMode === "grid"
                           ? "flex min-h-36 flex-col items-start justify-between gap-4 p-4"
                           : "flex items-center justify-between gap-3 p-3.5"
                       } ${
                         isSelected
-                          ? "border-blue-400 dark:border-blue-500 bg-blue-50/70 dark:bg-blue-950/40 shadow-2xs"
+                          ? "border-blue-400 dark:border-blue-500 bg-blue-50/70 dark:bg-blue-950/40"
                           : "border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/40 bg-white dark:bg-slate-900"
                       }`}
                     >
@@ -324,7 +324,7 @@ export function InstructorAssignmentsTab({
                           assignmentListDisplayMode === "grid" ? "w-full flex-col items-start" : "items-center"
                         }`}
                       >
-                        <div className="size-8 rounded-lg bg-blue-600 text-white font-black text-xs flex items-center justify-center shrink-0 shadow-xs">
+                        <div className="size-8 rounded-lg bg-blue-600 text-white font-black text-xs flex items-center justify-center shrink-0">
                           W
                         </div>
                         <div className="min-w-0">
@@ -384,7 +384,7 @@ export function InstructorAssignmentsTab({
                   onClick={onOpenWorkPreview}
                   aria-label="Xem bài tập"
                   title="Xem đề bài tập"
-                  className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/70 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-xs font-bold transition-colors cursor-pointer"
+                  className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg border border-blue-200 dark:border-blue-900/60 bg-blue-50/70 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-xs font-bold transition-colors cursor-pointer"
                 >
                   <span>Xem bài tập</span>
                   <Eye size={16} className="shrink-0" />
@@ -395,7 +395,7 @@ export function InstructorAssignmentsTab({
                   onClick={() => onSetAssignmentViewMode("detail")}
                   aria-label="Xem chi tiết"
                   title="Xem bảng điểm cả bài tập"
-                  className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-xl border border-indigo-200 dark:border-indigo-900/60 bg-indigo-50/60 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-xs font-bold transition-colors cursor-pointer"
+                  className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg border border-indigo-200 dark:border-indigo-900/60 bg-indigo-50/60 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-xs font-bold transition-colors cursor-pointer"
                 >
                   <span>Xem chi tiết</span>
                   <BarChart3 size={16} className="shrink-0" />
@@ -406,7 +406,7 @@ export function InstructorAssignmentsTab({
                   onClick={onOpenWorkTrial}
                   aria-label="Làm thử"
                   title="Làm thử bài tập"
-                  className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/60 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-xs font-bold transition-colors cursor-pointer"
+                  className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/60 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-xs font-bold transition-colors cursor-pointer"
                 >
                   <span>Làm thử</span>
                   <Play size={16} className="shrink-0" />
@@ -417,7 +417,7 @@ export function InstructorAssignmentsTab({
                   aria-label="Chỉnh sửa bài tập"
                   title="Chỉnh sửa bài tập"
                   onClick={onOpenWorkEdit}
-                  className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold transition-colors cursor-pointer shadow-2xs"
+                  className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold transition-colors cursor-pointer"
                 >
                   <span>Chỉnh sửa</span>
                   <Edit2 size={16} className="shrink-0" />
@@ -427,7 +427,7 @@ export function InstructorAssignmentsTab({
                   type="button"
                   disabled={changingWork}
                   onClick={onToggleVisibility}
-                  className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold transition-colors cursor-pointer shadow-2xs disabled:opacity-50"
+                  className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
                 >
                   <span>{selectedWork.hidden ? "Hiện bài tập" : "Ẩn bài tập"}</span>
                   {selectedWork.hidden ? (
@@ -441,7 +441,7 @@ export function InstructorAssignmentsTab({
                   type="button"
                   disabled={changingWork}
                   onClick={onDeleteWork}
-                  className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-xs font-bold transition-colors cursor-pointer shadow-2xs disabled:opacity-50"
+                  className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
                 >
                   <span>Xóa bài tập</span>
                   <Trash2 size={16} className="shrink-0" />

@@ -19,7 +19,6 @@ import {
   ListChecks,
   MessageSquare,
   Settings,
-  UserCheck,
   Users,
   Video,
 } from "lucide-react";
@@ -73,7 +72,6 @@ import { InstructorLecturesTab } from "./tabs/instructor-lectures-tab";
 import { InstructorMaterialsTab } from "./tabs/instructor-materials-tab";
 import { InstructorMembersTab } from "./tabs/instructor-members-tab";
 import { InstructorQuestionsTab } from "./tabs/instructor-questions-tab";
-import { InstructorRolesTab } from "./tabs/instructor-roles-tab";
 import { InstructorSettingsTab } from "./tabs/instructor-settings-tab";
 import {
   InstructorAssignmentsTab,
@@ -123,7 +121,6 @@ export type InstructorSubTab =
   | "feed"
   | "schedule"
   | "members"
-  | "roles"
   | "assignments"
   | "gradebook"
   | "lectures"
@@ -2490,7 +2487,6 @@ export function InstructorClassWorkspace({
           { id: "feed" as const, label: "Bảng tin", icon: MessageSquare },
           { id: "schedule" as const, label: "Lịch học", icon: CalendarDays },
           { id: "members" as const, label: "Thành viên", icon: Users },
-          { id: "roles" as const, label: "Vai trò", icon: UserCheck },
           { id: "assignments" as const, label: "Bài tập", icon: ListChecks },
           { id: "gradebook" as const, label: "Bảng điểm", icon: Award },
           { id: "lectures" as const, label: "Bài giảng", icon: Video },
@@ -2521,22 +2517,14 @@ export function InstructorClassWorkspace({
           />
         )}
 
-        {/* TAB 3: THÀNH VIÊN */}
+        {/* TAB 3: THÀNH VIÊN (HỢP NHẤT GIẢNG VIÊN, ĐỒNG GIẢNG VIÊN VÀ HỌC SINH) */}
         {activeTab === "members" && (
           <InstructorMembersTab
+            currentUserId={session.user.id}
             instructorName={session.user.name}
             instructorEmail={session.user.email}
-            learners={learners}
-          />
-        )}
-
-        {/* TAB 4: VAI TRÒ (THÊM ĐỒNG GIÁO VIÊN ĐỂ CHẤM ĐIỂM) */}
-        {activeTab === "roles" && (
-          <InstructorRolesTab
-            currentUserId={session.user.id}
-            currentUserName={session.user.name}
-            currentUserEmail={session.user.email}
             instructors={instructors}
+            learners={learners}
           />
         )}
 

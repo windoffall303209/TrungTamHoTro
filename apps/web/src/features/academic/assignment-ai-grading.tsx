@@ -553,13 +553,13 @@ function GradingPanel({
   return (
     <section
       aria-label="Gợi ý chấm AI"
-      className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-800/40"
+      className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-800/40"
     >
       <button
         type="button"
         aria-expanded={open}
         onClick={toggleOpen}
-        className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 rounded-xl transition cursor-pointer"
+        className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 rounded-lg transition cursor-pointer"
       >
         <span className="inline-flex items-center gap-2 min-w-0">
           <Sparkles

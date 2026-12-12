@@ -82,7 +82,7 @@ export const InstructorQuestionsTab = memo(function InstructorQuestionsTab({
           <button
             type="button"
             onClick={onOpenCreateExam}
-            className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+            className="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition inline-flex items-center gap-1.5 cursor-pointer"
           >
             <FileCheck2 size={15} />
             <span>Tạo đề</span>
@@ -90,7 +90,7 @@ export const InstructorQuestionsTab = memo(function InstructorQuestionsTab({
           <button
             type="button"
             onClick={onOpenCreateQuestion}
-            className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+            className="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition inline-flex items-center gap-1.5 cursor-pointer"
           >
             <Plus size={15} />
             <span>Soạn câu hỏi mới</span>
@@ -99,14 +99,14 @@ export const InstructorQuestionsTab = memo(function InstructorQuestionsTab({
       </div>
 
       {/* Thanh phân loại Trắc nghiệm / Tự luận và Tìm kiếm */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs">
-        <div className="flex items-center gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 text-xs font-bold">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+        <div className="flex items-center gap-1.5 p-1 rounded-lg bg-slate-100 dark:bg-slate-800/80 text-xs font-bold">
           <button
             type="button"
             onClick={() => onChangeTab("ALL")}
             className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
               questionBankTab === "ALL"
-                ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-2xs font-extrabold"
+                ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 font-extrabold"
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
             }`}
           >
@@ -121,7 +121,7 @@ export const InstructorQuestionsTab = memo(function InstructorQuestionsTab({
             onClick={() => onChangeTab("MULTIPLE_CHOICE")}
             className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
               questionBankTab === "MULTIPLE_CHOICE"
-                ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-2xs font-extrabold"
+                ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 font-extrabold"
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
             }`}
           >
@@ -136,7 +136,7 @@ export const InstructorQuestionsTab = memo(function InstructorQuestionsTab({
             onClick={() => onChangeTab("ESSAY")}
             className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
               questionBankTab === "ESSAY"
-                ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-2xs font-extrabold"
+                ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 font-extrabold"
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
             }`}
           >
@@ -156,14 +156,14 @@ export const InstructorQuestionsTab = memo(function InstructorQuestionsTab({
               placeholder="Tìm câu hỏi, nguồn..."
               value={searchDraft}
               onChange={(e) => setSearchDraft(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100"
+              className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100"
             />
           </div>
 
           <select
             value={questionBankDifficulty}
             onChange={(e) => onChangeDifficulty(e.target.value)}
-            className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-slate-100"
+            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-slate-100"
           >
             <option value="ALL">Tất cả độ khó</option>
             <option value="Cơ bản">Cơ bản</option>
@@ -175,7 +175,7 @@ export const InstructorQuestionsTab = memo(function InstructorQuestionsTab({
       </div>
 
       {questionBankError ? (
-        <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 p-4 flex items-center justify-between gap-3">
+        <div className="rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 p-4 flex items-center justify-between gap-3">
           <p className="text-xs font-medium text-rose-700 dark:text-rose-300">{questionBankError}</p>
           <button
             type="button"
@@ -189,11 +189,11 @@ export const InstructorQuestionsTab = memo(function InstructorQuestionsTab({
 
       <div className="space-y-3">
         {questionBankLoading && pagedClassQuestions.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-800 p-8 text-center">
+          <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-800 p-8 text-center">
             <p className="text-xs text-slate-500 font-medium">Đang tải ngân hàng câu hỏi...</p>
           </div>
         ) : pagedClassQuestions.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-800 p-8 text-center space-y-3">
+          <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-800 p-8 text-center space-y-3">
             <FileQuestion size={32} className="mx-auto text-slate-400" />
             <p className="text-xs text-slate-500 font-medium">
               {questionSummary.total === 0
@@ -203,7 +203,7 @@ export const InstructorQuestionsTab = memo(function InstructorQuestionsTab({
             <button
               type="button"
               onClick={onOpenCreateQuestion}
-              className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 cursor-pointer shadow-xs inline-flex items-center gap-1.5"
+              className="px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 cursor-pointer inline-flex items-center gap-1.5"
             >
               <Sparkles size={14} />
               <span>Khởi tạo câu hỏi bằng AI hoặc Thủ công</span>
@@ -213,7 +213,7 @@ export const InstructorQuestionsTab = memo(function InstructorQuestionsTab({
           pagedClassQuestions.map((q) => (
             <div
               key={q.id}
-              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-xs space-y-3 hover:border-slate-300 dark:hover:border-slate-700 transition"
+              className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 space-y-3 hover:border-slate-300 dark:hover:border-slate-700 transition"
             >
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2 flex-wrap">

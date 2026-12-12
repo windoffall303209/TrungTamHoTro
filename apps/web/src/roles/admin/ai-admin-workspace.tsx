@@ -324,7 +324,7 @@ export function AiAdminWorkspace({
                     type="button"
                     aria-label={title}
                     onClick={() => handleSelectProviderTile(type)}
-                    className="group relative flex flex-col items-center justify-center gap-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 px-6 py-8 shadow-2xs transition-all duration-150 hover:border-sky-400 dark:hover:border-sky-600 hover:-translate-y-0.5 cursor-pointer"
+                    className="group relative flex flex-col items-center justify-center gap-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 px-6 py-8 transition-all duration-150 hover:border-sky-400 dark:hover:border-sky-600 hover:-translate-y-0.5 cursor-pointer"
                   >
                     <span
                       className={`absolute right-3.5 top-3.5 size-2.5 rounded-full ${
@@ -363,7 +363,7 @@ export function AiAdminWorkspace({
                     type="button"
                     aria-label="Custom"
                     onClick={() => handleSelectProviderTile("CUSTOM")}
-                    className="group relative w-full sm:w-[calc((100%-2.5rem)/3)] flex flex-col items-center justify-center gap-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 px-6 py-8 shadow-2xs transition-all duration-150 hover:border-sky-400 dark:hover:border-sky-600 hover:-translate-y-0.5 cursor-pointer"
+                    className="group relative w-full sm:w-[calc((100%-2.5rem)/3)] flex flex-col items-center justify-center gap-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 px-6 py-8 transition-all duration-150 hover:border-sky-400 dark:hover:border-sky-600 hover:-translate-y-0.5 cursor-pointer"
                   >
                     <span
                       className={`absolute right-3.5 top-3.5 size-2.5 rounded-full ${
@@ -432,7 +432,7 @@ export function AiAdminWorkspace({
       ) : null}
 
       {activeTab === "quota" ? (
-        <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 md:p-6 shadow-2xs space-y-6">
+        <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 md:p-6 space-y-6">
           {settings ? (
             <div className="space-y-8">
               {/* 1. Hạn mức hỏi đáp AI khi làm bài */}
@@ -467,7 +467,7 @@ export function AiAdminWorkspace({
                               aiTutorMaxPerExam: preset.perExam,
                             })
                           }
-                          className={`rounded-xl border p-3.5 text-left transition-colors cursor-pointer ${
+                          className={`rounded-lg border p-3.5 text-left transition-colors cursor-pointer ${
                             selected
                               ? "border-sky-500 bg-sky-50/80 dark:bg-sky-950/40 ring-2 ring-sky-500/15"
                               : "border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 hover:border-sky-300 dark:hover:border-sky-700"
@@ -581,7 +581,7 @@ export function AiAdminWorkspace({
                             aiMaterialQaMaxPerDay: preset.perDay,
                           })
                         }
-                        className={`rounded-xl border p-3.5 text-left transition-colors cursor-pointer ${
+                        className={`rounded-lg border p-3.5 text-left transition-colors cursor-pointer ${
                           selected
                             ? "border-sky-500 bg-sky-50/80 dark:bg-sky-950/40 ring-2 ring-sky-500/15"
                             : "border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 hover:border-sky-300 dark:hover:border-sky-700"
@@ -679,7 +679,7 @@ export function AiAdminWorkspace({
                             aiLectureQaMaxPerDay: preset.perDay,
                           })
                         }
-                        className={`rounded-xl border p-3.5 text-left transition-colors cursor-pointer ${
+                        className={`rounded-lg border p-3.5 text-left transition-colors cursor-pointer ${
                           selected
                             ? "border-sky-500 bg-sky-50/80 dark:bg-sky-950/40 ring-2 ring-sky-500/15"
                             : "border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 hover:border-sky-300 dark:hover:border-sky-700"
@@ -765,7 +765,7 @@ export function AiAdminWorkspace({
               </div>
             </div>
           ) : (
-            <div className="h-36 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800/60" />
+            <div className="h-36 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800/60" />
           )}
         </section>
       ) : null}
@@ -1014,14 +1014,14 @@ function ProviderDetailStudio({
   };
 
   return (
-    <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-2xs">
+    <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 px-5 py-4 md:px-6">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             aria-label="Quay lại danh sách nhà cung cấp"
             onClick={onBack}
-            className="inline-grid size-9 shrink-0 place-items-center rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 transition-colors hover:border-sky-300 dark:hover:border-sky-700 hover:bg-slate-100/80 dark:hover:bg-slate-800 hover:text-sky-700 dark:hover:text-sky-300 cursor-pointer"
+            className="inline-grid size-9 shrink-0 place-items-center rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 transition-colors hover:border-sky-300 dark:hover:border-sky-700 hover:bg-slate-100/80 dark:hover:bg-slate-800 hover:text-sky-700 dark:hover:text-sky-300 cursor-pointer"
           >
             <ArrowLeft aria-hidden="true" size={18} />
           </button>
@@ -1316,7 +1316,7 @@ function ProviderDetailStudio({
             {keyDrafts.map((row, index) => (
               <div
                 key={row.rowKey}
-                className="grid gap-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30 p-3 sm:grid-cols-[160px_minmax(0,1fr)_auto] sm:items-center"
+                className="grid gap-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30 p-3 sm:grid-cols-[160px_minmax(0,1fr)_auto] sm:items-center"
               >
                 <input
                   type="text"
@@ -1385,7 +1385,7 @@ function ProviderDetailStudio({
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 border-t border-slate-100 dark:border-slate-800 pt-5">
-          <label className="flex min-h-11 items-center gap-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 px-3.5 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+          <label className="flex min-h-11 items-center gap-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 px-3.5 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
             <input
               type="checkbox"
               checked={enabled}
@@ -1394,7 +1394,7 @@ function ProviderDetailStudio({
             />
             <span>Bật cấu hình này</span>
           </label>
-          <label className="flex min-h-11 items-center gap-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 px-3.5 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+          <label className="flex min-h-11 items-center gap-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 px-3.5 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
             <input
               type="checkbox"
               checked={isDefault}

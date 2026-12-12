@@ -256,7 +256,7 @@ export function ClassAssignmentEditModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="class-assignment-edit-title"
-        className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+        className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
       >
         <header className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-800">
           <div>
@@ -270,7 +270,7 @@ export function ClassAssignmentEditModal({
             aria-label="Đóng chỉnh sửa bài tập tự luận"
             disabled={saving}
             onClick={onClose}
-            className="rounded-xl p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -278,7 +278,7 @@ export function ClassAssignmentEditModal({
 
         <div className="flex-1 overflow-y-auto p-6 space-y-4 text-xs">
           {isClosed && (
-            <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+            <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
               Bài tập đã đóng nên không thể chỉnh sửa nội dung.
             </div>
           )}
@@ -359,7 +359,7 @@ export function ClassAssignmentEditModal({
           </div>
 
           {usesStandardSections ? (
-            <fieldset className="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 space-y-2.5">
+            <fieldset className="rounded-lg border border-slate-200 dark:border-slate-800 p-3.5 space-y-2.5">
               <legend className="px-1 font-bold text-slate-700 dark:text-slate-300">
                 Thang điểm ban đầu
               </legend>
@@ -396,7 +396,7 @@ export function ClassAssignmentEditModal({
             </fieldset>
           ) : (
             rubric.length > 1 && (
-              <fieldset className="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 space-y-2">
+              <fieldset className="rounded-lg border border-slate-200 dark:border-slate-800 p-3.5 space-y-2">
                 <legend className="px-1 font-bold text-slate-700 dark:text-slate-300">
                   Điểm theo tiêu chí (tổng phải bằng {maxScore})
                 </legend>
@@ -462,7 +462,7 @@ export function ClassAssignmentEditModal({
             <FieldError message={fieldErrors.instructions} />
           </div>
 
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 space-y-2 bg-slate-50/50 dark:bg-slate-800/30">
+          <div className="rounded-lg border border-slate-200 dark:border-slate-800 p-3.5 space-y-2 bg-slate-50/50 dark:bg-slate-800/30">
             <div className="flex items-center justify-between gap-2">
               <span className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                 <FileText size={14} className="text-blue-600" />
@@ -514,7 +514,7 @@ export function ClassAssignmentEditModal({
             type="button"
             disabled={saving}
             onClick={onClose}
-            className="rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            className="rounded-lg border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
           >
             Hủy
           </button>
@@ -522,7 +522,7 @@ export function ClassAssignmentEditModal({
             type="button"
             disabled={saving || isClosed}
             onClick={() => void handleSave()}
-            className="rounded-xl bg-blue-600 px-5 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
+            className="rounded-lg bg-blue-600 px-5 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
           >
             {saving ? "Đang lưu..." : "Lưu bài tập"}
           </button>

@@ -79,7 +79,7 @@ export function SearchableSelect({
           aria-label={ariaLabel}
           className={`min-h-10 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 py-2 ${
             showSelectedIcon ? "pl-10" : "pl-9"
-          } pr-16 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none transition-all duration-150 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/15 disabled:cursor-not-allowed disabled:bg-slate-100 dark:disabled:bg-slate-800/50 shadow-2xs`}
+          } pr-16 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none transition-all duration-150 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/15 disabled:cursor-not-allowed disabled:bg-slate-100 dark:disabled:bg-slate-800/50`}
           disabled={disabled}
           onBlur={() => {
             if (blurTimer.current !== null) clearTimeout(blurTimer.current);
@@ -135,7 +135,7 @@ export function SearchableSelect({
         <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" size={15} />
       </div>
       {open ? (
-        <div className="absolute z-50 mt-1.5 max-h-72 w-full overflow-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1.5 shadow-lg dark:shadow-2xl" id={listboxId} role="listbox">
+        <div className="absolute z-50 mt-1.5 max-h-72 w-full overflow-auto rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1.5 shadow-lg dark:shadow-2xl" id={listboxId} role="listbox">
           {filtered.length ? filtered.map((option, index) => (
             <button
               aria-selected={option.value === value}

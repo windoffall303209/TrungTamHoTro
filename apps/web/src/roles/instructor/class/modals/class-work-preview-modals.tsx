@@ -73,7 +73,7 @@ export function ClassExamPreviewModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="class-exam-preview-title"
-        className="flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+        className="flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
       >
         <header className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-4 dark:border-slate-800">
           <div className="min-w-0">
@@ -121,7 +121,7 @@ export function ClassExamPreviewModal({
             type="button"
             aria-label="Đóng xem đề"
             onClick={onClose}
-            className="rounded-xl p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
           >
             <X size={19} />
           </button>
@@ -129,25 +129,25 @@ export function ClassExamPreviewModal({
 
         <div className="flex-1 overflow-y-auto p-6 space-y-5">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 p-3 text-center">
+            <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 p-3 text-center">
               <p className="text-[11px] font-medium text-slate-500">Số câu hỏi</p>
               <p className="mt-0.5 text-sm font-extrabold text-slate-900 dark:text-slate-100">
                 {questions.length || exam.questionIds.length} câu
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 p-3 text-center">
+            <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 p-3 text-center">
               <p className="text-[11px] font-medium text-slate-500">Thời lượng</p>
               <p className="mt-0.5 text-sm font-extrabold text-blue-600 dark:text-blue-400">
                 {exam.durationMinutes} phút
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 p-3 text-center">
+            <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 p-3 text-center">
               <p className="text-[11px] font-medium text-slate-500">Tổng điểm</p>
               <p className="mt-0.5 text-sm font-extrabold text-slate-900 dark:text-slate-100">
                 {exam.totalScore} điểm
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 p-3 text-center">
+            <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 p-3 text-center">
               <p className="text-[11px] font-medium text-slate-500">Thứ tự học viên</p>
               <p className="mt-0.5 text-sm font-extrabold text-slate-900 dark:text-slate-100">
                 {exam.shuffleQuestions ? "Có xáo trộn" : "Theo thứ tự gốc"}
@@ -161,7 +161,7 @@ export function ClassExamPreviewModal({
               <span>Đang tải danh sách câu hỏi...</span>
             </div>
           ) : error ? (
-            <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300">
+            <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300">
               {error}
             </div>
           ) : questions.length === 0 ? (
@@ -171,7 +171,7 @@ export function ClassExamPreviewModal({
               {questions.map((question, index) => (
                 <li
                   key={question.id}
-                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-2xs space-y-3"
+                  className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 space-y-3"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
@@ -183,7 +183,7 @@ export function ClassExamPreviewModal({
                   </div>
 
                   {question.issues?.length ? (
-                    <div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-3 py-2 text-xs font-semibold text-amber-800 dark:text-amber-200 space-y-1">
+                    <div className="rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-3 py-2 text-xs font-semibold text-amber-800 dark:text-amber-200 space-y-1">
                       {question.issues.map((issue) => (
                         <p key={issue} className="flex items-center gap-1.5">
                           <AlertTriangle size={13} />
@@ -206,7 +206,7 @@ export function ClassExamPreviewModal({
                         return (
                           <div
                             key={`${question.id}-${optIdx}`}
-                            className={`flex items-start gap-2.5 rounded-xl border p-3 text-xs sm:text-sm ${
+                            className={`flex items-start gap-2.5 rounded-lg border p-3 text-xs sm:text-sm ${
                               correct
                                 ? "border-emerald-400 bg-emerald-50/70 text-emerald-900 font-semibold dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200"
                                 : "border-slate-200 bg-slate-50/60 text-slate-700 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-300"
@@ -228,7 +228,7 @@ export function ClassExamPreviewModal({
                       })}
                     </div>
                   ) : question.correctAnswers.length > 0 ? (
-                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 dark:border-emerald-800/60 dark:bg-emerald-950/30">
+                    <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 dark:border-emerald-800/60 dark:bg-emerald-950/30">
                       <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
                         Đáp án / Ý tham khảo:
                       </p>
@@ -252,7 +252,7 @@ export function ClassExamPreviewModal({
               onClose();
               onTryExam(exam);
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 cursor-pointer"
           >
             <Play size={14} />
             <span>Làm thử</span>
@@ -263,7 +263,7 @@ export function ClassExamPreviewModal({
               onClose();
               onEditExam(exam);
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 cursor-pointer"
           >
             <Edit2 size={14} />
             <span>Chỉnh sửa</span>
@@ -271,7 +271,7 @@ export function ClassExamPreviewModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-700 dark:bg-white dark:text-slate-900 cursor-pointer"
+            className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-700 dark:bg-white dark:text-slate-900 cursor-pointer"
           >
             Đóng
           </button>
@@ -310,7 +310,7 @@ export function ClassAssignmentPreviewModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="assignment-preview-title"
-        className="flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+        className="flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
       >
         <header className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-4 dark:border-slate-800">
           <div className="min-w-0">
@@ -340,7 +340,7 @@ export function ClassAssignmentPreviewModal({
             type="button"
             aria-label="Đóng xem đề bài tự luận"
             onClick={onClose}
-            className="rounded-xl p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
           >
             <X size={19} />
           </button>
@@ -353,7 +353,7 @@ export function ClassAssignmentPreviewModal({
             </p>
           )}
 
-          <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800">
+          <div className="rounded-lg bg-slate-50 p-4 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800">
             <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Đề bài & Hướng dẫn
             </h3>
@@ -363,7 +363,7 @@ export function ClassAssignmentPreviewModal({
           </div>
 
           {assignment.sourceMaterial && (
-            <div className="rounded-xl border border-sky-200 bg-sky-50 p-4 dark:border-sky-900 dark:bg-sky-950/30">
+            <div className="rounded-lg border border-sky-200 bg-sky-50 p-4 dark:border-sky-900 dark:bg-sky-950/30">
               <h3 className="text-xs font-extrabold uppercase tracking-wider text-sky-700 dark:text-sky-300">
                 Tệp đề đính kèm
               </h3>
@@ -392,7 +392,7 @@ export function ClassAssignmentPreviewModal({
           )}
 
           {assignment.rubric.length > 0 && (
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-2">
+            <div className="rounded-lg border border-slate-200 dark:border-slate-800 p-4 space-y-2">
               <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
                 Tiêu chí đánh giá ({assignment.rubric.length})
               </h3>
@@ -426,7 +426,7 @@ export function ClassAssignmentPreviewModal({
               onClose();
               onTryAssignment(assignment);
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 cursor-pointer"
           >
             <Play size={14} />
             <span>Làm thử</span>
@@ -437,7 +437,7 @@ export function ClassAssignmentPreviewModal({
               onClose();
               onEditAssignment(assignment);
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 cursor-pointer"
           >
             <Edit2 size={14} />
             <span>Chỉnh sửa</span>
@@ -445,7 +445,7 @@ export function ClassAssignmentPreviewModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-700 dark:bg-white dark:text-slate-900 cursor-pointer"
+            className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-700 dark:bg-white dark:text-slate-900 cursor-pointer"
           >
             Đóng
           </button>

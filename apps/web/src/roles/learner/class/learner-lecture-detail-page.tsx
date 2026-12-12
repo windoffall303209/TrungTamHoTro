@@ -114,7 +114,7 @@ export function LearnerLectureDetailPage({
     <div className="w-full px-5 sm:px-6 lg:px-8 py-5">
       <div className="flex flex-col lg:flex-row gap-5 items-start">
         <aside className="w-full lg:w-56 shrink-0 space-y-4">
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-xs space-y-4">
+          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 space-y-4">
             <div>
               <button
                 type="button"
@@ -136,7 +136,7 @@ export function LearnerLectureDetailPage({
               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
                 Chia sẻ lớp học
               </span>
-              <div className="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
+              <div className="flex items-center gap-1.5 p-2 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
                 <span className="text-[11px] text-slate-600 dark:text-slate-300 truncate flex-1 font-mono">
                   {typeof window !== "undefined" ? `${window.location.origin}/classes/${item.id}` : `/classes/${item.id}`}
                 </span>
@@ -172,7 +172,7 @@ export function LearnerLectureDetailPage({
         </aside>
 
         <main className="flex-1 min-w-0 space-y-4">
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-xs space-y-4">
+          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 gap-3">
               <div className="flex items-center gap-2.5 min-w-0 flex-1">
                 <button
@@ -201,7 +201,7 @@ export function LearnerLectureDetailPage({
                     onClick={() =>
                       onChangeRightSidebarTab((prev) => (prev === "ai" ? "playlist" : "ai"))
                     }
-                    className={`inline-flex size-9 items-center justify-center rounded-xl shadow-xs transition-colors cursor-pointer ${
+                    className={`inline-flex size-9 items-center justify-center rounded-lg transition-colors cursor-pointer ${
                       lectureRightSidebarTab === "ai"
                         ? "bg-indigo-600 text-white hover:bg-indigo-700"
                         : "border border-indigo-200 dark:border-indigo-800/80 bg-indigo-50/70 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/70"
@@ -226,7 +226,7 @@ export function LearnerLectureDetailPage({
 
             {selectedLectureForPage.sourceUrl && getLectureEmbedUrl(selectedLectureForPage.sourceUrl) ? (
               <div>
-                <div className="w-full aspect-video rounded-xl overflow-hidden bg-black shadow-lg border border-slate-200 dark:border-slate-800">
+                <div className="w-full aspect-video rounded-lg overflow-hidden bg-black shadow-lg border border-slate-200 dark:border-slate-800">
                   <iframe
                     src={getLectureEmbedUrl(selectedLectureForPage.sourceUrl) ?? undefined}
                     className="h-full w-full border-0"
@@ -250,7 +250,7 @@ export function LearnerLectureDetailPage({
                 </p>
               </div>
             ) : selectedLectureForPage.sourceUrl ? (
-              <div className="flex min-h-64 flex-col items-center justify-center gap-4 rounded-xl border border-slate-200 bg-slate-50 p-6 text-center dark:border-slate-800 dark:bg-slate-950">
+              <div className="flex min-h-64 flex-col items-center justify-center gap-4 rounded-lg border border-slate-200 bg-slate-50 p-6 text-center dark:border-slate-800 dark:bg-slate-950">
                 <FileText size={38} className="text-blue-500" />
                 <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">{selectedLectureForPage.title}</p>
                 <p className="text-xs text-slate-500">Nếu không xem được trong trang, hãy mở bài giảng từ liên kết bên dưới.</p>
@@ -301,7 +301,7 @@ export function LearnerLectureDetailPage({
                   key={assignment.id}
                   type="button"
                   onClick={() => onOpenAssignment(assignment)}
-                  className="w-full flex items-center justify-between p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-blue-400 transition-colors text-left"
+                  className="w-full flex items-center justify-between p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-blue-400 transition-colors text-left"
                 >
                   <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">{assignment.title}</span>
                   <ArrowRight size={16} className="text-blue-600" />

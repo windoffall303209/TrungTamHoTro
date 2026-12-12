@@ -62,7 +62,7 @@ export function CreationHubModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/80 backdrop-blur-xs">
-      <div className="w-full max-w-2xl rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-5 animate-in fade-in zoom-in-95 duration-200">
+      <div className="w-full max-w-2xl rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-5 animate-in fade-in zoom-in-95 duration-200">
         <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
           <div>
             <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100 flex items-center gap-2">
@@ -97,9 +97,9 @@ export function CreationHubModal({
             <button
               type="button"
               onClick={onChooseManualQuestion}
-              className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-600 bg-white dark:bg-slate-800/60 hover:bg-blue-50/50 dark:hover:bg-blue-950/30 text-left transition space-y-2 cursor-pointer group shadow-2xs"
+              className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-600 bg-white dark:bg-slate-800/60 hover:bg-blue-50/50 dark:hover:bg-blue-950/30 text-left transition space-y-2 cursor-pointer group"
             >
-              <div className="w-9 h-9 rounded-xl bg-blue-100 dark:bg-blue-900/60 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold group-hover:scale-105 transition-transform">
+              <div className="w-9 h-9 rounded-lg bg-blue-100 dark:bg-blue-900/60 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold group-hover:scale-105 transition-transform">
                 <Edit3 size={18} />
               </div>
               <strong className="block text-xs font-bold text-slate-900 dark:text-slate-100">
@@ -113,9 +113,9 @@ export function CreationHubModal({
             <button
               type="button"
               onClick={onChooseScanQuestion}
-              className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-600 bg-white dark:bg-slate-800/60 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/30 text-left transition space-y-2 cursor-pointer group shadow-2xs"
+              className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-600 bg-white dark:bg-slate-800/60 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/30 text-left transition space-y-2 cursor-pointer group"
             >
-              <div className="w-9 h-9 rounded-xl bg-indigo-100 dark:bg-indigo-900/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold group-hover:scale-105 transition-transform">
+              <div className="w-9 h-9 rounded-lg bg-indigo-100 dark:bg-indigo-900/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold group-hover:scale-105 transition-transform">
                 <Scan size={18} />
               </div>
               <strong className="block text-xs font-bold text-slate-900 dark:text-slate-100">
@@ -131,7 +131,7 @@ export function CreationHubModal({
             <button
               type="button"
               onClick={() => onSetAssignmentHubType("MULTIPLE_CHOICE")}
-              className="rounded-xl border-2 border-slate-200 p-5 text-left transition hover:border-blue-500 hover:bg-blue-50/50 dark:border-slate-800 dark:hover:bg-blue-950/30 cursor-pointer"
+              className="rounded-lg border-2 border-slate-200 p-5 text-left transition hover:border-blue-500 hover:bg-blue-50/50 dark:border-slate-800 dark:hover:bg-blue-950/30 cursor-pointer"
             >
               <strong className="block text-sm font-bold text-slate-900 dark:text-slate-100">
                 Đề Trắc nghiệm
@@ -143,7 +143,7 @@ export function CreationHubModal({
             <button
               type="button"
               onClick={() => onSetAssignmentHubType("ESSAY")}
-              className="rounded-xl border-2 border-slate-200 p-5 text-left transition hover:border-blue-500 hover:bg-blue-50/50 dark:border-slate-800 dark:hover:bg-blue-950/30 cursor-pointer"
+              className="rounded-lg border-2 border-slate-200 p-5 text-left transition hover:border-blue-500 hover:bg-blue-50/50 dark:border-slate-800 dark:hover:bg-blue-950/30 cursor-pointer"
             >
               <strong className="block text-sm font-bold text-slate-900 dark:text-slate-100">
                 Đề Tự luận
@@ -155,7 +155,7 @@ export function CreationHubModal({
           </div>
         ) : (
           <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50/70 px-3.5 py-2 text-xs dark:border-blue-900/60 dark:bg-blue-950/30">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50/70 px-3.5 py-2 text-xs dark:border-blue-900/60 dark:bg-blue-950/30">
               <span className="font-bold text-blue-800 dark:text-blue-200">
                 Loại bài đang chọn:{" "}
                 {assignmentHubType === "ESSAY" ? "Đề Tự luận" : "Đề Trắc nghiệm"}
@@ -174,9 +174,9 @@ export function CreationHubModal({
               <button
                 type="button"
                 onClick={onChooseManualAssignment}
-                className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-600 bg-white dark:bg-slate-800/60 hover:bg-blue-50/50 dark:hover:bg-blue-950/30 text-left transition space-y-2 cursor-pointer group shadow-2xs"
+                className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-600 bg-white dark:bg-slate-800/60 hover:bg-blue-50/50 dark:hover:bg-blue-950/30 text-left transition space-y-2 cursor-pointer group"
               >
-                <div className="w-9 h-9 rounded-xl bg-blue-100 dark:bg-blue-900/60 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold group-hover:scale-105 transition-transform">
+                <div className="w-9 h-9 rounded-lg bg-blue-100 dark:bg-blue-900/60 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold group-hover:scale-105 transition-transform">
                   <Edit3 size={18} />
                 </div>
                 <strong className="block text-xs font-bold text-slate-900 dark:text-slate-100">
@@ -194,9 +194,9 @@ export function CreationHubModal({
               <button
                 type="button"
                 onClick={onChooseScanAssignment}
-                className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-600 bg-white dark:bg-slate-800/60 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/30 text-left transition space-y-2 cursor-pointer group shadow-2xs"
+                className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-600 bg-white dark:bg-slate-800/60 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/30 text-left transition space-y-2 cursor-pointer group"
               >
-                <div className="w-9 h-9 rounded-xl bg-indigo-100 dark:bg-indigo-900/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold group-hover:scale-105 transition-transform">
+                <div className="w-9 h-9 rounded-lg bg-indigo-100 dark:bg-indigo-900/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold group-hover:scale-105 transition-transform">
                   <Scan size={18} />
                 </div>
                 <strong className="block text-xs font-bold text-slate-900 dark:text-slate-100">
@@ -214,9 +214,9 @@ export function CreationHubModal({
               <button
                 type="button"
                 onClick={onChooseAiAssignment}
-                className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-emerald-400 dark:hover:border-emerald-600 bg-white dark:bg-slate-800/60 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/30 text-left transition space-y-2 cursor-pointer group shadow-2xs"
+                className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 hover:border-emerald-400 dark:hover:border-emerald-600 bg-white dark:bg-slate-800/60 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/30 text-left transition space-y-2 cursor-pointer group"
               >
-                <div className="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-900/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold group-hover:scale-105 transition-transform">
+                <div className="w-9 h-9 rounded-lg bg-emerald-100 dark:bg-emerald-900/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold group-hover:scale-105 transition-transform">
                   <Wand2 size={18} />
                 </div>
                 <strong className="block text-xs font-bold text-slate-900 dark:text-slate-100">
@@ -234,9 +234,9 @@ export function CreationHubModal({
               <button
                 type="button"
                 onClick={onChooseBankAssignment}
-                className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-amber-400 dark:hover:border-amber-600 bg-white dark:bg-slate-800/60 hover:bg-amber-50/50 dark:hover:bg-amber-950/30 text-left transition space-y-2 cursor-pointer group shadow-2xs"
+                className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 hover:border-amber-400 dark:hover:border-amber-600 bg-white dark:bg-slate-800/60 hover:bg-amber-50/50 dark:hover:bg-amber-950/30 text-left transition space-y-2 cursor-pointer group"
               >
-                <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold group-hover:scale-105 transition-transform">
+                <div className="w-9 h-9 rounded-lg bg-amber-100 dark:bg-amber-900/60 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold group-hover:scale-105 transition-transform">
                   <Layers size={18} />
                 </div>
                 <strong className="block text-xs font-bold text-slate-900 dark:text-slate-100">
@@ -254,10 +254,10 @@ export function CreationHubModal({
               <button
                 type="button"
                 onClick={onChooseDocumentParseAssignment}
-                className="p-4 rounded-xl border border-blue-300 dark:border-blue-700 hover:border-blue-500 bg-linear-to-r from-blue-50/80 to-indigo-50/80 dark:from-blue-950/40 dark:to-indigo-950/40 text-left transition space-y-2 cursor-pointer group shadow-sm sm:col-span-2"
+                className="p-4 rounded-lg border border-blue-300 dark:border-blue-700 hover:border-blue-500 bg-linear-to-r from-blue-50/80 to-indigo-50/80 dark:from-blue-950/40 dark:to-indigo-950/40 text-left transition space-y-2 cursor-pointer group shadow-sm sm:col-span-2"
               >
                 <div className="flex items-center gap-2">
-                  <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold group-hover:scale-105 transition-transform">
+                  <div className="w-9 h-9 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold group-hover:scale-105 transition-transform">
                     <FileCheck2 size={18} />
                   </div>
                   <div>
@@ -338,7 +338,7 @@ export function ManualQuestionAuthoringModal({
       aria-label="Soạn câu hỏi thủ công"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/80 backdrop-blur-xs"
     >
-      <div className="w-full max-w-2xl max-h-[90vh] overflow-hidden rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col animate-in fade-in zoom-in-95 duration-200">
+      <div className="w-full max-w-2xl max-h-[90vh] overflow-hidden rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col animate-in fade-in zoom-in-95 duration-200">
         <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-slate-200 dark:border-slate-800">
           <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100 flex items-center gap-2">
             <Edit3 size={18} className="text-blue-600" />
@@ -349,7 +349,7 @@ export function ManualQuestionAuthoringModal({
               type="button"
               aria-pressed={authoringPreview}
               onClick={onTogglePreview}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition inline-flex items-center gap-1.5 cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition inline-flex items-center gap-1.5 cursor-pointer ${
                 authoringPreview
                   ? "border-blue-500 bg-blue-50 text-blue-700 dark:border-blue-500/70 dark:bg-blue-950/60 dark:text-blue-300"
                   : "border-slate-200 dark:border-slate-700 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200"
@@ -374,7 +374,7 @@ export function ManualQuestionAuthoringModal({
               <p className="text-[11px] font-bold text-blue-600 dark:text-blue-400">
                 Bản xem trước giao diện sau khi render LaTeX
               </p>
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-xs space-y-3">
+              <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 space-y-3">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900/60">
                     {authoringType === "SINGLE_CHOICE"
@@ -408,7 +408,7 @@ export function ManualQuestionAuthoringModal({
                   <select
                     value={authoringType}
                     onChange={(e) => onSetType(e.target.value as typeof authoringType)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100"
                   >
                     <option value="SINGLE_CHOICE">Trắc nghiệm một đáp án</option>
                     <option value="MULTIPLE_CHOICE">Trắc nghiệm nhiều đáp án</option>
@@ -423,7 +423,7 @@ export function ManualQuestionAuthoringModal({
                   <select
                     value={authoringDifficulty}
                     onChange={(e) => onSetDifficulty(e.target.value as typeof authoringDifficulty)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100"
                   >
                     <option value="EASY">Cơ bản (Nhận biết)</option>
                     <option value="MEDIUM">Thông hiểu</option>
@@ -441,7 +441,7 @@ export function ManualQuestionAuthoringModal({
                   placeholder="Nhập nội dung đề bài câu hỏi..."
                   value={authoringContent}
                   onChange={(e) => onSetContent(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 resize-none font-medium"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 resize-none font-medium"
                 />
               </div>
 
@@ -468,7 +468,7 @@ export function ManualQuestionAuthoringModal({
                           }}
                           className={`w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 cursor-pointer transition ${
                             isChecked
-                              ? "bg-emerald-600 text-white shadow-xs"
+                              ? "bg-emerald-600 text-white"
                               : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-300"
                           }`}
                         >
@@ -482,7 +482,7 @@ export function ManualQuestionAuthoringModal({
                             next[idx] = e.target.value;
                             onSetOptions(next);
                           }}
-                          className="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100"
+                          className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100"
                         />
                         {isChecked && (
                           <span className="text-[11px] font-bold text-emerald-600 shrink-0">
@@ -509,7 +509,7 @@ export function ManualQuestionAuthoringModal({
                 type="button"
                 disabled={authoringSaving}
                 onClick={onReturnToHub}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
               >
                 <ArrowLeft size={14} />
                 <span>Chọn cách thêm khác</span>
@@ -520,7 +520,7 @@ export function ManualQuestionAuthoringModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
             >
               Hủy
             </button>
@@ -528,7 +528,7 @@ export function ManualQuestionAuthoringModal({
               type="button"
               onClick={onSave}
               disabled={authoringSaving}
-              className="px-5 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 shadow-xs cursor-pointer disabled:opacity-50"
+              className="px-5 py-2 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 cursor-pointer disabled:opacity-50"
             >
               {authoringSaving ? "Đang lưu..." : "Lưu câu hỏi"}
             </button>
@@ -570,7 +570,7 @@ export function EditBankQuestionModal({
       aria-label="Chỉnh sửa câu hỏi ngân hàng lớp"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/80 backdrop-blur-xs"
     >
-      <div className="w-full max-w-2xl max-h-[90vh] overflow-hidden rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col animate-in fade-in zoom-in-95 duration-200">
+      <div className="w-full max-w-2xl max-h-[90vh] overflow-hidden rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col animate-in fade-in zoom-in-95 duration-200">
         <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-slate-200 dark:border-slate-800">
           <div className="flex items-center gap-2">
             <Edit3 size={18} className="text-blue-600" />
@@ -583,7 +583,7 @@ export function EditBankQuestionModal({
               type="button"
               aria-pressed={editingQuestionPreview}
               onClick={onTogglePreview}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition inline-flex items-center gap-1.5 cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition inline-flex items-center gap-1.5 cursor-pointer ${
                 editingQuestionPreview
                   ? "border-blue-500 bg-blue-50 text-blue-700 dark:border-blue-500/70 dark:bg-blue-950/60 dark:text-blue-300"
                   : "border-slate-200 dark:border-slate-700 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200"
@@ -608,7 +608,7 @@ export function EditBankQuestionModal({
               <p className="text-[11px] font-bold text-blue-600 dark:text-blue-400">
                 Bản xem trước giao diện sau khi render LaTeX
               </p>
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-xs space-y-3">
+              <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 space-y-3">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900/60">
                     {editingQuestionData.type}
@@ -641,7 +641,7 @@ export function EditBankQuestionModal({
                   <select
                     value={editingQuestionData.type}
                     onChange={(e) => onSetData({ ...editingQuestionData, type: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 font-medium"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 font-medium"
                   >
                     <option value="Trắc nghiệm một đáp án">Trắc nghiệm một đáp án</option>
                     <option value="Nhiều đáp án">Nhiều đáp án</option>
@@ -658,7 +658,7 @@ export function EditBankQuestionModal({
                   <select
                     value={editingQuestionData.difficulty}
                     onChange={(e) => onSetData({ ...editingQuestionData, difficulty: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 font-medium"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 font-medium"
                   >
                     <option value="Cơ bản">Cơ bản (Nhận biết)</option>
                     <option value="Thông hiểu">Thông hiểu</option>
@@ -678,7 +678,7 @@ export function EditBankQuestionModal({
                   value={editingQuestionData.content}
                   onChange={(e) => onSetData({ ...editingQuestionData, content: e.target.value })}
                   placeholder="Nhập nội dung câu hỏi..."
-                  className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 font-medium"
+                  className="w-full p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 font-medium"
                 />
               </div>
 
@@ -729,7 +729,7 @@ export function EditBankQuestionModal({
                             }}
                             className={`size-7 rounded-lg font-bold text-xs shrink-0 flex items-center justify-center transition cursor-pointer ${
                               isCorrect
-                                ? "bg-emerald-600 text-white shadow-2xs"
+                                ? "bg-emerald-600 text-white"
                                 : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200"
                             }`}
                             title={isCorrect ? "Đáp án đúng (Bấm để đổi)" : "Bấm để chọn làm đáp án đúng"}
@@ -745,7 +745,7 @@ export function EditBankQuestionModal({
                               newOpts[idx] = e.target.value;
                               onSetData({ ...editingQuestionData, options: newOpts });
                             }}
-                            className="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100"
+                            className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100"
                           />
                           {editingQuestionData.options.length > 2 && (
                             <button
@@ -784,7 +784,7 @@ export function EditBankQuestionModal({
                   value={editingQuestionData.source}
                   onChange={(e) => onSetData({ ...editingQuestionData, source: e.target.value })}
                   placeholder="Ví dụ: Đề kiểm tra giữa kỳ 1, Tách từ Word..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100"
                 />
               </div>
             </>
@@ -795,7 +795,7 @@ export function EditBankQuestionModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
           >
             Hủy
           </button>
@@ -803,7 +803,7 @@ export function EditBankQuestionModal({
             type="button"
             onClick={onSave}
             disabled={editingQuestionSaving}
-            className="px-5 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 shadow-xs cursor-pointer disabled:opacity-50"
+            className="px-5 py-2 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 cursor-pointer disabled:opacity-50"
           >
             Lưu cập nhật
           </button>

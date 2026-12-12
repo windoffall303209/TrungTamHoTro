@@ -23,7 +23,7 @@ export function LearnerScheduleTab({
   onJoinSession,
 }: LearnerScheduleTabProps) {
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-xs space-y-4">
+    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
         <div>
           <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
@@ -34,13 +34,13 @@ export function LearnerScheduleTab({
           </p>
         </div>
 
-        <div className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+        <div className="inline-flex p-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
           <button
             type="button"
             onClick={() => onSetScheduleView("week")}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
               scheduleView === "week"
-                ? "bg-white dark:bg-slate-900 text-blue-600 shadow-xs"
+                ? "bg-white dark:bg-slate-900 text-blue-600"
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
             }`}
           >
@@ -52,7 +52,7 @@ export function LearnerScheduleTab({
             onClick={() => onSetScheduleView("month")}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
               scheduleView === "month"
-                ? "bg-white dark:bg-slate-900 text-blue-600 shadow-xs"
+                ? "bg-white dark:bg-slate-900 text-blue-600"
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
             }`}
           >
@@ -76,7 +76,7 @@ export function LearnerScheduleTab({
             return (
               <div
                 key={day.toISOString()}
-                className="p-3 rounded-xl border bg-slate-50/60 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 min-h-36"
+                className="p-3 rounded-lg border bg-slate-50/60 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 min-h-36"
               >
                 <div className="flex justify-between border-b border-slate-200 dark:border-slate-700 pb-2 mb-2">
                   <span className="text-xs font-bold">{day.toLocaleDateString(locale, { weekday: "long" })}</span>
@@ -102,7 +102,7 @@ export function LearnerScheduleTab({
                       return (
                         <div
                           key={entry.id}
-                          className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 space-y-1.5 shadow-2xs"
+                          className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 space-y-1.5"
                         >
                           <span
                             className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${
@@ -166,7 +166,7 @@ export function LearnerScheduleTab({
               return (
                 <div
                   key={entry.id}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 gap-3"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 gap-3"
                 >
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -195,7 +195,7 @@ export function LearnerScheduleTab({
                     <button
                       type="button"
                       onClick={() => onJoinSession(entry)}
-                      className="rounded-xl bg-blue-600 hover:bg-blue-700 px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+                      className="rounded-lg bg-blue-600 hover:bg-blue-700 px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
                     >
                       Vào phòng
                     </button>
@@ -203,7 +203,7 @@ export function LearnerScheduleTab({
                     <button
                       type="button"
                       disabled
-                      className="rounded-xl bg-slate-200 dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 cursor-not-allowed"
+                      className="rounded-lg bg-slate-200 dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 cursor-not-allowed"
                     >
                       Chưa tới giờ
                     </button>
@@ -236,7 +236,7 @@ export function LearnerMembersTab({
   onOpenChat,
 }: LearnerMembersTabProps) {
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-xs space-y-4">
+    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 space-y-4">
       <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
         <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
           Thành viên lớp ({membersList.length})
@@ -284,7 +284,7 @@ export function LearnerMembersTab({
             <button
               type="button"
               onClick={() => onOpenChat(member)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-600 dark:text-blue-400 text-xs font-bold transition-colors cursor-pointer shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-600 dark:text-blue-400 text-xs font-bold transition-colors cursor-pointer shrink-0"
               title={`Nhắn tin với ${member.name}`}
             >
               <MessageCircle size={14} />

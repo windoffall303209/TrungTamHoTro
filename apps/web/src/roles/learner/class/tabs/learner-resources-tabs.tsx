@@ -78,7 +78,7 @@ export function LearnerAssignmentsTab({
   onNotifyNoAttempt,
 }: LearnerAssignmentsTabProps) {
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs overflow-hidden">
+    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 overflow-hidden">
       <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
         <div>
           <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
@@ -144,7 +144,7 @@ export function LearnerAssignmentsTab({
                 value={assignmentSearch}
                 onChange={(e) => onSetAssignmentSearch(e.target.value)}
                 placeholder="Tìm kiếm bài tập..."
-                className="w-full pl-3 pr-8 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:border-blue-500"
+                className="w-full pl-3 pr-8 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:border-blue-500"
               />
               <Search
                 size={14}
@@ -156,7 +156,7 @@ export function LearnerAssignmentsTab({
               <select
                 value={assignmentSort}
                 onChange={(e) => onSetAssignmentSort(e.target.value as "alpha" | "newest" | "due")}
-                className="appearance-none py-1.5 pl-3 pr-7 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
+                className="appearance-none py-1.5 pl-3 pr-7 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
               >
                 <option value="newest">Mới nhất</option>
                 <option value="alpha">Tên A-Z</option>
@@ -186,14 +186,14 @@ export function LearnerAssignmentsTab({
                   <div
                     key={assign.id}
                     onClick={() => onSelectAssignmentId(assign.id)}
-                    className={`flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer ${
+                    className={`flex items-center justify-between p-3 rounded-lg border transition-all cursor-pointer ${
                       isSelected
-                        ? "bg-sky-50/85 dark:bg-blue-950/40 border-blue-400 dark:border-blue-500 shadow-2xs"
+                        ? "bg-sky-50/85 dark:bg-blue-950/40 border-blue-400 dark:border-blue-500"
                         : "bg-white dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-800"
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0 flex-1 pr-3">
-                      <div className="size-8 rounded-lg bg-blue-600 text-white font-black text-sm flex items-center justify-center shrink-0 shadow-xs">
+                      <div className="size-8 rounded-lg bg-blue-600 text-white font-black text-sm flex items-center justify-center shrink-0">
                         W
                       </div>
                       <div className="min-w-0 flex-1 space-y-1">
@@ -240,7 +240,7 @@ export function LearnerAssignmentsTab({
           {activeAssignment ? (
             <div className="space-y-4">
               <div
-                className={`rounded-xl py-2.5 px-4 flex items-center justify-center transition-all ${
+                className={`rounded-lg py-2.5 px-4 flex items-center justify-center transition-all ${
                   getScoreTheme(activeAssignment.score).badgeBg
                 }`}
               >
@@ -338,7 +338,7 @@ export function LearnerAssignmentsTab({
                   <button
                     type="button"
                     disabled
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-400 text-xs font-bold cursor-not-allowed opacity-80"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-400 text-xs font-bold cursor-not-allowed opacity-80"
                   >
                     <Lock size={13} />
                     <span>{activeAssignment.type === "ESSAY" ? "Đã đóng nộp bài" : "Hết lượt làm"}</span>
@@ -347,7 +347,7 @@ export function LearnerAssignmentsTab({
                   <button
                     type="button"
                     onClick={() => onOpenAssignment(activeAssignment)}
-                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors cursor-pointer"
                   >
                     <Play size={13} />
                     <span>
@@ -407,7 +407,7 @@ export function LearnerLecturesTab({
   onOpenLecturePage,
 }: LearnerLecturesTabProps) {
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs overflow-hidden">
+    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 overflow-hidden">
       <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
         <div>
           <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
@@ -473,7 +473,7 @@ export function LearnerLecturesTab({
                 value={lectureSearch}
                 onChange={(e) => onSetLectureSearch(e.target.value)}
                 placeholder="Tìm kiếm bài giảng..."
-                className="w-full pl-3 pr-8 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:border-blue-500"
+                className="w-full pl-3 pr-8 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:border-blue-500"
               />
               <Search
                 size={14}
@@ -485,7 +485,7 @@ export function LearnerLecturesTab({
               <select
                 value={lectureSort}
                 onChange={(e) => onSetLectureSort(e.target.value as "alpha" | "newest" | "type")}
-                className="appearance-none py-1.5 pl-3 pr-7 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
+                className="appearance-none py-1.5 pl-3 pr-7 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
               >
                 <option value="newest">Mới nhất</option>
                 <option value="alpha">Tên A-Z</option>
@@ -513,9 +513,9 @@ export function LearnerLecturesTab({
                     onClick={() => onSelectLectureId(lec.id)}
                     onDoubleClick={() => onOpenLecturePage(lec)}
                     title="Bấm đúp để xem bài giảng"
-                    className={`flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer ${
+                    className={`flex items-center justify-between p-3 rounded-lg border transition-all cursor-pointer ${
                       isSelected
-                        ? "bg-purple-50/70 dark:bg-purple-950/30 border-purple-400 dark:border-purple-500 shadow-2xs"
+                        ? "bg-purple-50/70 dark:bg-purple-950/30 border-purple-400 dark:border-purple-500"
                         : "bg-white dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 hover:border-purple-300 dark:hover:border-purple-800"
                     }`}
                   >
@@ -607,7 +607,7 @@ export function LearnerLecturesTab({
                 <button
                   type="button"
                   onClick={() => onOpenLecturePage(activeLectureItem)}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition-colors cursor-pointer"
                 >
                   <Play size={14} />
                   <span>Xem bài giảng</span>
@@ -666,7 +666,7 @@ export function LearnerMaterialsTab({
   onDownloadMaterial,
 }: LearnerMaterialsTabProps) {
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs overflow-hidden">
+    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 overflow-hidden">
       <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
         <div>
           <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
@@ -732,7 +732,7 @@ export function LearnerMaterialsTab({
                 value={materialSearch}
                 onChange={(e) => onSetMaterialSearch(e.target.value)}
                 placeholder="Tìm kiếm tài liệu..."
-                className="w-full pl-3 pr-8 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:border-blue-500"
+                className="w-full pl-3 pr-8 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:border-blue-500"
               />
               <Search
                 size={14}
@@ -744,7 +744,7 @@ export function LearnerMaterialsTab({
               <select
                 value={materialSort}
                 onChange={(e) => onSetMaterialSort(e.target.value as "alpha" | "newest" | "type")}
-                className="appearance-none py-1.5 pl-3 pr-7 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
+                className="appearance-none py-1.5 pl-3 pr-7 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
               >
                 <option value="alpha">Tên A-Z</option>
                 <option value="type">Theo loại tệp</option>
@@ -794,7 +794,7 @@ export function LearnerMaterialsTab({
         <div className="w-full lg:w-80 shrink-0 p-4 space-y-4 bg-slate-50/20 dark:bg-slate-900/20 flex flex-col justify-between">
           {activeMaterialItem ? (
             <div className="space-y-4">
-              <div className="rounded-xl bg-slate-800 text-white py-2.5 px-4 flex items-center justify-center gap-2 shadow-sm min-w-0">
+              <div className="rounded-lg bg-slate-800 text-white py-2.5 px-4 flex items-center justify-center gap-2 shadow-sm min-w-0">
                 <FileText size={16} className="text-emerald-400 shrink-0" />
                 <span className="text-sm font-bold truncate">
                   {activeMaterialItem.fileType.toUpperCase()} · {activeMaterialItem.size}
@@ -866,7 +866,7 @@ export function LearnerMaterialsTab({
                 <button
                   type="button"
                   onClick={() => onOpenMaterialPage(activeMaterialItem)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900 text-blue-600 dark:text-blue-400 text-xs font-bold transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900 text-blue-600 dark:text-blue-400 text-xs font-bold transition-colors cursor-pointer"
                 >
                   <Eye size={13} />
                   <span>Xem trước</span>
@@ -875,7 +875,7 @@ export function LearnerMaterialsTab({
                 <button
                   type="button"
                   onClick={() => onDownloadMaterial(activeMaterialItem.id)}
-                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors cursor-pointer"
                 >
                   <Download size={13} />
                   <span>Tải xuống</span>

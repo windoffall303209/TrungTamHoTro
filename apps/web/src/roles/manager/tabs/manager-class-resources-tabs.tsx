@@ -31,7 +31,7 @@ export function ManagerFolderSearch({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
-        className="w-full pl-3 pr-8 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:border-blue-500"
+        className="w-full pl-3 pr-8 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:border-blue-500"
       />
       <Search size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
     </div>
@@ -121,7 +121,7 @@ export function ManagerAssignmentsTab({
   const folders = Array.from(counts.keys());
 
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs overflow-hidden">
+    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 overflow-hidden">
       <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
         <div>
           <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
@@ -165,14 +165,14 @@ export function ManagerAssignmentsTab({
                   <div
                     key={assign.id}
                     onClick={() => onSelectAssignmentId(assign.id)}
-                    className={`flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer ${
+                    className={`flex items-center justify-between p-3 rounded-lg border transition-all cursor-pointer ${
                       isSelected
-                        ? "bg-sky-50/85 dark:bg-blue-950/40 border-blue-400 dark:border-blue-500 shadow-2xs"
+                        ? "bg-sky-50/85 dark:bg-blue-950/40 border-blue-400 dark:border-blue-500"
                         : "bg-white dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-800"
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0 flex-1 pr-3">
-                      <div className="size-8 rounded-lg bg-blue-600 text-white font-black text-sm flex items-center justify-center shrink-0 shadow-xs">
+                      <div className="size-8 rounded-lg bg-blue-600 text-white font-black text-sm flex items-center justify-center shrink-0">
                         W
                       </div>
                       <div className="min-w-0 flex-1 space-y-1">
@@ -217,7 +217,7 @@ export function ManagerAssignmentsTab({
         <div className="w-full lg:w-80 shrink-0 p-4 space-y-4 bg-slate-50/20 dark:bg-slate-900/20 flex flex-col justify-between">
           {activeAsg ? (
             <div className="space-y-4">
-              <div className="rounded-xl py-2 px-3 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900/50 flex items-center justify-between">
+              <div className="rounded-lg py-2 px-3 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900/50 flex items-center justify-between">
                 <span className="text-xs font-bold text-blue-700 dark:text-blue-300">Trạng thái:</span>
                 <span
                   className={`px-2 py-0.5 rounded text-[10px] font-bold ${
@@ -310,7 +310,7 @@ export function ManagerMaterialsTab({
   );
 
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs overflow-hidden">
+    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 overflow-hidden">
       <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
         <div>
           <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
@@ -389,7 +389,7 @@ export function ManagerMaterialsTab({
         <div className="w-full lg:w-80 shrink-0 p-4 space-y-4 bg-slate-50/20 dark:bg-slate-900/20 flex flex-col justify-between">
           {activeMat ? (
             <div className="space-y-4">
-              <div className="rounded-xl bg-slate-800 text-white py-2.5 px-4 flex items-center justify-center gap-2 shadow-sm">
+              <div className="rounded-lg bg-slate-800 text-white py-2.5 px-4 flex items-center justify-center gap-2 shadow-sm">
                 <FileText size={16} className="text-emerald-400" />
                 <span className="text-sm font-bold">
                   {activeMat.fileType.toUpperCase()} · {activeMat.size}
@@ -446,7 +446,7 @@ export function ManagerMaterialsTab({
               </div>
 
               {activeMat.visibility === "HIDDEN" && (
-                <div className="rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs font-medium text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+                <div className="rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs font-medium text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
                   Tài liệu đang ở trạng thái đã ẩn nên quản trị viên không thể xem hoặc tải xuống.
                 </div>
               )}
@@ -456,7 +456,7 @@ export function ManagerMaterialsTab({
                   type="button"
                   disabled={activeMat.visibility === "HIDDEN"}
                   onClick={() => onOpenMaterialViewer(activeMat.id)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900 text-blue-600 dark:text-blue-400 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900 text-blue-600 dark:text-blue-400 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Eye size={13} />
                   <span>Xem trước</span>
@@ -466,7 +466,7 @@ export function ManagerMaterialsTab({
                   type="button"
                   disabled={activeMat.visibility === "HIDDEN"}
                   onClick={() => onDownloadMaterial(activeMat.id, activeMat.visibility)}
-                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Download size={13} />
                   <span>Tải xuống</span>
@@ -550,7 +550,7 @@ export function ManagerLecturesTab({
   );
 
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs overflow-hidden">
+    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 overflow-hidden">
       <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
         <div>
           <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
@@ -594,9 +594,9 @@ export function ManagerLecturesTab({
                   <div
                     key={lec.id}
                     onClick={() => onSelectLectureId(lec.id)}
-                    className={`flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer ${
+                    className={`flex items-center justify-between p-3 rounded-lg border transition-all cursor-pointer ${
                       isSelected
-                        ? "bg-purple-50/70 dark:bg-purple-950/30 border-purple-400 dark:border-purple-500 shadow-2xs"
+                        ? "bg-purple-50/70 dark:bg-purple-950/30 border-purple-400 dark:border-purple-500"
                         : "bg-white dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 hover:border-purple-300 dark:hover:border-purple-800"
                     }`}
                   >
@@ -689,7 +689,7 @@ export function ManagerLecturesTab({
               </div>
 
               {activeLec.visibility === "HIDDEN" && (
-                <div className="rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs font-medium text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+                <div className="rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs font-medium text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
                   Bài giảng đang ở trạng thái đã ẩn nên quản trị viên không thể xem hoặc tải xuống.
                 </div>
               )}
@@ -706,7 +706,7 @@ export function ManagerLecturesTab({
                       activeLec.sourceUrl,
                     )
                   }
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Play size={14} />
                   <span>Xem bài giảng</span>

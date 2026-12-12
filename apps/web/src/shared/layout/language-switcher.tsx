@@ -50,7 +50,7 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
         aria-expanded={open}
         aria-haspopup="listbox"
         aria-label={`${t("Ngôn ngữ")}: ${activeOption.label}`}
-        className={`inline-flex items-center justify-center rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold text-slate-900 dark:text-slate-100 transition-colors hover:border-[var(--accent)] hover:bg-[var(--surface-muted)] ${compact ? "h-[42px] min-w-[4.6rem] gap-2 px-2.5" : "h-11 min-w-36 gap-2 px-3"}`}
+        className={`inline-flex items-center justify-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold text-slate-900 dark:text-slate-100 transition-colors hover:border-[var(--accent)] hover:bg-[var(--surface-muted)] ${compact ? "h-[42px] min-w-[4.6rem] gap-2 px-2.5" : "h-11 min-w-36 gap-2 px-3"}`}
         onClick={() => setOpen((current) => !current)}
         type="button"
       >
@@ -68,7 +68,7 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
       {open ? (
         <div
           aria-label={t("Ngôn ngữ")}
-          className="absolute right-0 top-[calc(100%+0.5rem)] z-50 w-48 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1.5 shadow-[var(--popover-shadow)]"
+          className="absolute right-0 top-[calc(100%+0.5rem)] z-50 w-48 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1.5 shadow-[var(--popover-shadow)]"
           id={menuId}
           role="listbox"
         >

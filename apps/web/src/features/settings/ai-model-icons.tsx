@@ -424,8 +424,8 @@ export function AiProviderGlyph({
       : size === "sm"
         ? "size-7 rounded-lg"
         : size === "lg"
-          ? "size-11 rounded-xl"
-          : "size-9 rounded-xl";
+          ? "size-11 rounded-lg"
+          : "size-9 rounded-lg";
   const svgSize = size === "xs" ? 15 : size === "sm" ? 20 : size === "lg" ? 32 : 24;
 
   return (
@@ -455,7 +455,7 @@ export function AiModelGlyph({
     size === "xs"
       ? "size-5 rounded-md"
       : size === "md"
-        ? "size-9 rounded-xl"
+        ? "size-9 rounded-lg"
         : "size-7 rounded-lg";
   const svgSize = size === "xs" ? 12 : size === "md" ? 18 : 15;
 

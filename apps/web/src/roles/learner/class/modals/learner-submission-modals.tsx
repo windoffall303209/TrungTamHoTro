@@ -83,7 +83,7 @@ export function LearnerEssaySubmissionModal({
             aria-label="Đóng bài tập"
             disabled={essaySubmitting}
             onClick={onClose}
-            className="rounded-xl border border-slate-200 dark:border-slate-700 p-2 text-slate-500 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-sky-500 disabled:opacity-50 dark:hover:bg-slate-800 shrink-0"
+            className="rounded-lg border border-slate-200 dark:border-slate-700 p-2 text-slate-500 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-sky-500 disabled:opacity-50 dark:hover:bg-slate-800 shrink-0"
           >
             <X size={20} />
           </button>
@@ -98,7 +98,7 @@ export function LearnerEssaySubmissionModal({
                   </p>
                 )}
               {assignment.instructions && (
-                <div className="rounded-xl bg-slate-50 p-5 border border-slate-200/80 dark:border-slate-700 dark:bg-slate-800/70">
+                <div className="rounded-lg bg-slate-50 p-5 border border-slate-200/80 dark:border-slate-700 dark:bg-slate-800/70">
                   <h3 className="mb-1.5 font-semibold text-slate-900 dark:text-white">Hướng dẫn</h3>
                   <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-700 dark:text-slate-300">
                     {assignment.instructions}
@@ -106,7 +106,7 @@ export function LearnerEssaySubmissionModal({
                 </div>
               )}
               {assignment.sourceMaterial && (
-                <div className="rounded-xl border border-sky-200 bg-sky-50 p-5 dark:border-sky-900 dark:bg-sky-950/30">
+                <div className="rounded-lg border border-sky-200 bg-sky-50 p-5 dark:border-sky-900 dark:bg-sky-950/30">
                   <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Tệp đề bài</h3>
                   <p className="mt-1 break-all text-sm text-slate-700 dark:text-slate-300">
                     {assignment.sourceMaterial.name}
@@ -141,12 +141,12 @@ export function LearnerEssaySubmissionModal({
                   onChange={(event) => onSetEssayContent(event.target.value)}
                   disabled={!editable || essaySubmitting}
                   rows={14}
-                  className="w-full resize-y rounded-xl border border-slate-300 bg-white p-4 text-base leading-relaxed text-slate-900 focus-visible:outline-2 focus-visible:outline-sky-500 disabled:opacity-70 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  className="w-full resize-y rounded-lg border border-slate-300 bg-white p-4 text-base leading-relaxed text-slate-900 focus-visible:outline-2 focus-visible:outline-sky-500 disabled:opacity-70 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                   placeholder="Nhập nội dung bài làm của bạn…"
                 />
               </div>
               {storedAttachments.length > 0 && (
-                <div className="space-y-2 rounded-xl border border-slate-200 dark:border-slate-800 p-4 text-sm text-slate-600 dark:text-slate-300">
+                <div className="space-y-2 rounded-lg border border-slate-200 dark:border-slate-800 p-4 text-sm text-slate-600 dark:text-slate-300">
                   <p className="font-semibold text-slate-800 dark:text-slate-100">Tệp đã nộp</p>
                   {keptAttachments.map((file) => (
                     <SubmissionFile key={file.id} submissionId={assignment.submission!.id} file={file}>
@@ -198,7 +198,7 @@ export function LearnerEssaySubmissionModal({
                 </div>
               )}
               {editable && (
-                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 p-4">
+                <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 p-4">
                   <span className="mb-2 block text-sm font-semibold text-slate-800 dark:text-slate-100">
                     Tệp đính kèm (tối đa 5 tệp, 20 MB/tệp)
                   </span>
@@ -286,7 +286,7 @@ export function LearnerEssaySubmissionModal({
               role="dialog"
               aria-modal="true"
               aria-labelledby="confirm-essay-submit-title"
-              className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 text-center shadow-2xl space-y-4 dark:border-slate-800 dark:bg-[#1a1b22]"
+              className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-6 text-center shadow-2xl space-y-4 dark:border-slate-800 dark:bg-[#1a1b22]"
             >
               <h3 id="confirm-essay-submit-title" className="text-lg font-bold text-slate-900 dark:text-slate-100">
                 Xác nhận nộp bài tự luận
@@ -305,7 +305,7 @@ export function LearnerEssaySubmissionModal({
                   type="button"
                   disabled={essaySubmitting}
                   onClick={onConfirmSubmit}
-                  className="flex-1 rounded-xl bg-emerald-600 py-2.5 text-xs sm:text-sm font-bold text-white shadow-xs transition-colors hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+                  className="flex-1 rounded-lg bg-emerald-600 py-2.5 text-xs sm:text-sm font-bold text-white transition-colors hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
                 >
                   {essaySubmitting ? "Đang lưu bài…" : "Xác nhận nộp bài"}
                 </button>
@@ -313,7 +313,7 @@ export function LearnerEssaySubmissionModal({
                   type="button"
                   disabled={essaySubmitting}
                   onClick={() => onSetConfirmEssaySubmitOpen(false)}
-                  className="flex-1 rounded-xl bg-slate-100 py-2.5 text-xs sm:text-sm font-bold text-slate-700 transition-colors hover:bg-slate-200 disabled:opacity-50 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 cursor-pointer"
+                  className="flex-1 rounded-lg bg-slate-100 py-2.5 text-xs sm:text-sm font-bold text-slate-700 transition-colors hover:bg-slate-200 disabled:opacity-50 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 cursor-pointer"
                 >
                   Kiểm tra lại
                 </button>
@@ -346,7 +346,7 @@ export function ReviewAttemptModal({ open, onClose, data }: ReviewAttemptModalPr
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
-      <div className="relative w-full max-w-lg rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div className="relative w-full max-w-lg rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
           <div>
             <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
@@ -363,7 +363,7 @@ export function ReviewAttemptModal({ open, onClose, data }: ReviewAttemptModalPr
           </button>
         </div>
 
-        <div className={`p-4 rounded-xl flex items-center justify-between ${theme.badgeBg}`}>
+        <div className={`p-4 rounded-lg flex items-center justify-between ${theme.badgeBg}`}>
           <div>
             <span className="text-xs uppercase font-bold tracking-wider opacity-90 block">
               Kết quả chấm điểm
@@ -378,7 +378,7 @@ export function ReviewAttemptModal({ open, onClose, data }: ReviewAttemptModalPr
           </div>
         </div>
 
-        <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 space-y-1">
+        <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 space-y-1">
           <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide block">
             Nhận xét của giáo viên
           </span>
@@ -388,7 +388,7 @@ export function ReviewAttemptModal({ open, onClose, data }: ReviewAttemptModalPr
         </div>
 
         {!canShowBreakdown && (
-          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+          <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
             Chi tiết đúng/sai và đáp án từng câu hiện được ẩn theo thiết lập của giáo viên để đảm bảo công bằng cho cả lớp.
           </div>
         )}
@@ -442,7 +442,7 @@ export function ReviewAttemptModal({ open, onClose, data }: ReviewAttemptModalPr
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-200 cursor-pointer"
+            className="px-4 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-200 cursor-pointer"
           >
             Đóng
           </button>

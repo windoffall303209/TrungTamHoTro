@@ -359,7 +359,7 @@ export const ClassWorkDetailView = memo(function ClassWorkDetailView({
               onClick={() => onChangeSubTab(tabKey)}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                 subTab === tabKey
-                  ? "bg-blue-600 text-white shadow-xs"
+                  ? "bg-blue-600 text-white"
                   : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
               }`}
             >
@@ -370,7 +370,7 @@ export const ClassWorkDetailView = memo(function ClassWorkDetailView({
       </div>
 
       {examError && isExam && (
-        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300">
+        <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300">
           {examError}
         </div>
       )}
@@ -393,7 +393,7 @@ export const ClassWorkDetailView = memo(function ClassWorkDetailView({
                   onClick={() => onChangeStatusFilter(filterKey)}
                   className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                     statusFilter === filterKey
-                      ? "bg-blue-600 text-white shadow-xs"
+                      ? "bg-blue-600 text-white"
                       : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
                   }`}
                 >
@@ -409,7 +409,7 @@ export const ClassWorkDetailView = memo(function ClassWorkDetailView({
                   placeholder="Nhập để tìm kiếm..."
                   value={studentSearch}
                   onChange={(event) => onChangeStudentSearch(event.target.value)}
-                  className="w-full pl-3 pr-8 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-200 placeholder:text-slate-400 focus:outline-hidden focus:ring-1 focus:ring-blue-500"
+                  className="w-full pl-3 pr-8 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-200 placeholder:text-slate-400 focus:outline-hidden focus:ring-1 focus:ring-blue-500"
                 />
                 <Search size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
               </div>
@@ -420,7 +420,7 @@ export const ClassWorkDetailView = memo(function ClassWorkDetailView({
                   notify("Đang chuẩn bị bảng in điểm học sinh...", "info");
                   if (typeof window !== "undefined") window.print();
                 }}
-                className="p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                className="p-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                 title="In bảng điểm"
               >
                 <Printer size={15} />
@@ -428,7 +428,7 @@ export const ClassWorkDetailView = memo(function ClassWorkDetailView({
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs overflow-x-auto">
+          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead className="bg-slate-50/80 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 font-bold border-b border-slate-200 dark:border-slate-800">
                 <tr>
@@ -546,25 +546,25 @@ export const ClassWorkDetailView = memo(function ClassWorkDetailView({
 
       {subTab === "overview" && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4">
+          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4">
             <p className="text-xs text-slate-500">Đã nộp / Tổng học sinh</p>
             <p className="mt-1 text-2xl font-black text-slate-900 dark:text-slate-100">
               {summary.submittedCount} / {learners.length}
             </p>
           </div>
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4">
+          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4">
             <p className="text-xs text-slate-500">Chưa làm</p>
             <p className="mt-1 text-2xl font-black text-amber-600 dark:text-amber-400">
               {summary.notStartedCount}
             </p>
           </div>
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4">
+          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4">
             <p className="text-xs text-slate-500">Điểm trung bình</p>
             <p className="mt-1 text-2xl font-black text-blue-600 dark:text-blue-400">
               {summary.avg !== null ? `${summary.avg} / ${maxScore}` : "Chưa có"}
             </p>
           </div>
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4">
+          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4">
             <p className="text-xs text-slate-500">Thấp nhất / Cao nhất</p>
             <p className="mt-1 text-2xl font-black text-emerald-600 dark:text-emerald-400">
               {summary.minVal !== null && summary.maxVal !== null ? `${summary.minVal} – ${summary.maxVal}` : "—"}
@@ -574,7 +574,7 @@ export const ClassWorkDetailView = memo(function ClassWorkDetailView({
       )}
 
       {subTab === "exam_content" && (
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 space-y-4">
+        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 space-y-4">
           {isExam ? (
             loadingExamData ? (
               <p className="text-xs text-slate-500">Đang tải nội dung đề...</p>
@@ -583,7 +583,7 @@ export const ClassWorkDetailView = memo(function ClassWorkDetailView({
             ) : (
               <ol className="space-y-3">
                 {examQuestions.map((question, idx) => (
-                  <li key={question.id} className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-2">
+                  <li key={question.id} className="rounded-lg border border-slate-200 dark:border-slate-800 p-4 space-y-2">
                     <p className="text-xs font-extrabold text-slate-900 dark:text-slate-100">
                       Câu {idx + 1}:
                     </p>
@@ -621,7 +621,7 @@ export const ClassWorkDetailView = memo(function ClassWorkDetailView({
                 </p>
               </div>
               {work.assignment.sourceMaterial && (
-                <div className="rounded-xl border border-sky-200 bg-sky-50 p-4 dark:border-sky-900 dark:bg-sky-950/30 space-y-2">
+                <div className="rounded-lg border border-sky-200 bg-sky-50 p-4 dark:border-sky-900 dark:bg-sky-950/30 space-y-2">
                   <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
                     Tệp đề đính kèm: {work.assignment.sourceMaterial.name}
                   </p>
@@ -650,7 +650,7 @@ export const ClassWorkDetailView = memo(function ClassWorkDetailView({
       )}
 
       {subTab === "stats" && (
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 overflow-x-auto">
+        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 overflow-x-auto">
           {isExam ? (
             <table className="w-full text-left text-xs border-collapse">
               <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 font-bold border-b border-slate-200 dark:border-slate-800">
@@ -703,7 +703,7 @@ export const ClassWorkDetailView = memo(function ClassWorkDetailView({
       {/* Modal xem chi tiết lượt làm bài trắc nghiệm của học sinh */}
       {attemptReview && isExam && (
         <div className="fixed inset-0 z-[85] flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-xs" role="presentation">
-          <section role="dialog" aria-modal="true" className="w-full max-w-3xl max-h-[85dvh] overflow-y-auto rounded-xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-slate-900 space-y-4">
+          <section role="dialog" aria-modal="true" className="w-full max-w-3xl max-h-[85dvh] overflow-y-auto rounded-lg border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-slate-900 space-y-4">
             <div className="flex items-start justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-3">
               <div>
                 <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100">
@@ -724,7 +724,7 @@ export const ClassWorkDetailView = memo(function ClassWorkDetailView({
             </div>
             <div className="space-y-3">
               {attemptReview.questions.map((item, idx) => (
-                <div key={item.questionId} className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-2 text-xs">
+                <div key={item.questionId} className="rounded-lg border border-slate-200 dark:border-slate-800 p-4 space-y-2 text-xs">
                   <div className="flex items-center justify-between font-bold">
                     <span>Câu {idx + 1}</span>
                     <span className="text-blue-600 dark:text-blue-400">

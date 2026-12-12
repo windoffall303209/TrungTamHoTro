@@ -266,7 +266,6 @@ describe("API phân trang học liệu, câu hỏi, khóa học và lớp học 
 
     const engagementController = new EngagementController(new EngagementSupportService());
     expect(() => engagementController.listSessionsPage({ status: "INVALID" }, session)).toThrow(BadRequestException);
-    expect(() => engagementController.listTicketsPage({ status: "INVALID" }, session)).toThrow(BadRequestException);
 
     const systemController = new SystemController(new SystemService(), {} as never, {} as never);
     expect(() => systemController.listAuditPage({ page: "0" })).toThrow(BadRequestException);

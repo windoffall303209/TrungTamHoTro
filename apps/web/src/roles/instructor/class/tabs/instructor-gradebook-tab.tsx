@@ -189,13 +189,13 @@ export const InstructorGradebookTab = memo(function InstructorGradebookTab({
               placeholder="Tìm theo tên hoặc email..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+              className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
             />
           </div>
           <button
             type="button"
             onClick={() => exportGradebookCsv(gradebook, className, assessments)}
-            className="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5 cursor-pointer shadow-xs"
+            className="px-3.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5 cursor-pointer"
           >
             <Download size={14} />
             <span>Xuất CSV</span>
@@ -224,7 +224,7 @@ export const InstructorGradebookTab = memo(function InstructorGradebookTab({
                 ? `Chấm bài ${examModal.review.exam.title}`
                 : `Chi tiết bài làm ${examModal.review.exam.title}`
             }
-            className="w-full max-w-3xl max-h-[88dvh] flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+            className="w-full max-w-3xl max-h-[88dvh] flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
           >
             <div className="flex items-start justify-between gap-4 border-b border-slate-100 dark:border-slate-800 px-6 py-4 shrink-0">
               <div>
@@ -271,7 +271,7 @@ export const InstructorGradebookTab = memo(function InstructorGradebookTab({
             >
               <div className="flex-1 overflow-y-auto px-6 py-4 space-y-3">
                 {examModal.mode === "VIEW" && examModal.review.attempt.feedback && (
-                  <div className="rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/70 dark:bg-blue-950/30 p-3 text-xs text-slate-700 dark:text-slate-200">
+                  <div className="rounded-lg border border-blue-200 dark:border-blue-900/60 bg-blue-50/70 dark:bg-blue-950/30 p-3 text-xs text-slate-700 dark:text-slate-200">
                     <span className="font-bold text-blue-700 dark:text-blue-300">Nhận xét giảng viên: </span>
                     <span>{examModal.review.attempt.feedback}</span>
                   </div>
@@ -280,7 +280,7 @@ export const InstructorGradebookTab = memo(function InstructorGradebookTab({
                 {examModal.review.questions.map((question, idx) => (
                   <div
                     key={question.questionId}
-                    className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-2 text-xs"
+                    className="rounded-lg border border-slate-200 dark:border-slate-800 p-4 space-y-2 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2 font-bold">
                       <span>
@@ -372,7 +372,7 @@ export const InstructorGradebookTab = memo(function InstructorGradebookTab({
                       value={feedback}
                       onChange={(event) => setFeedback(event.target.value)}
                       placeholder="Nhập nhận xét gửi tới học sinh..."
-                      className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 p-2.5 text-xs focus:outline-hidden focus:border-blue-500"
+                      className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 p-2.5 text-xs focus:outline-hidden focus:border-blue-500"
                     />
                   </div>
                 )}
@@ -382,7 +382,7 @@ export const InstructorGradebookTab = memo(function InstructorGradebookTab({
                 <button
                   type="button"
                   onClick={() => setExamModal(null)}
-                  className="rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  className="rounded-lg border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                 >
                   Đóng
                 </button>
@@ -390,7 +390,7 @@ export const InstructorGradebookTab = memo(function InstructorGradebookTab({
                   <button
                     type="submit"
                     disabled={savingGrade}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-50 cursor-pointer"
                   >
                     {savingGrade ? (
                       <Loader2 size={14} className="animate-spin" />

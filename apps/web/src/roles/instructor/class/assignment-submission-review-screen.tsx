@@ -85,7 +85,7 @@ const SubmissionContentColumn = memo(function SubmissionContentColumn({
   return (
     <div className="space-y-4 min-w-0">
       {/* Thẻ thông tin học sinh nộp bài */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 p-4 shadow-xs">
+      <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <UserAvatar name={submission.learnerName} className="size-10 text-sm shrink-0" />
@@ -115,7 +115,7 @@ const SubmissionContentColumn = memo(function SubmissionContentColumn({
       </div>
 
       {/* Nội dung văn bản học sinh nhập trực tiếp */}
-      <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 p-4 sm:p-5 shadow-xs space-y-3">
+      <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 p-4 sm:p-5 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-xs font-extrabold uppercase tracking-wide text-slate-500 flex items-center gap-1.5">
             <FileText size={14} className="text-sky-600" />
@@ -133,11 +133,11 @@ const SubmissionContentColumn = memo(function SubmissionContentColumn({
           )}
         </div>
         {submission.content.trim() ? (
-          <div className="max-h-72 overflow-y-auto rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 p-4 text-sm leading-7 text-slate-800 dark:text-slate-100">
+          <div className="max-h-72 overflow-y-auto rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 p-4 text-sm leading-7 text-slate-800 dark:text-slate-100">
             <RichText className="prose-sm max-w-none">{submission.content}</RichText>
           </div>
         ) : (
-          <p className="rounded-xl border border-dashed border-slate-200 dark:border-slate-800 px-4 py-3 text-xs text-slate-500">
+          <p className="rounded-lg border border-dashed border-slate-200 dark:border-slate-800 px-4 py-3 text-xs text-slate-500">
             Học sinh không nhập văn bản trực tiếp (chỉ nộp tệp đính kèm bên dưới).
           </p>
         )}
@@ -153,7 +153,7 @@ const SubmissionContentColumn = memo(function SubmissionContentColumn({
         </div>
 
         {submission.attachments.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-8 text-center text-xs text-slate-500">
+          <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-8 text-center text-xs text-slate-500">
             Bài nộp này không có tệp đính kèm.
           </div>
         ) : (
@@ -166,9 +166,9 @@ const SubmissionContentColumn = memo(function SubmissionContentColumn({
                     key={file.id}
                     type="button"
                     onClick={() => setSelectedAttachmentId(file.id)}
-                    className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition cursor-pointer ${
+                    className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-bold transition cursor-pointer ${
                       active
-                        ? "border-sky-500 bg-sky-50 text-sky-800 dark:border-sky-500 dark:bg-sky-950/60 dark:text-sky-200 shadow-2xs"
+                        ? "border-sky-500 bg-sky-50 text-sky-800 dark:border-sky-500 dark:bg-sky-950/60 dark:text-sky-200"
                         : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-sky-300"
                     }`}
                   >
@@ -374,7 +374,7 @@ const SubmissionGradingForm = memo(function SubmissionGradingForm({
   };
 
   return (
-    <aside className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 p-4 sm:p-5 shadow-xs space-y-4 xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:overflow-y-auto">
+    <aside className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 p-4 sm:p-5 space-y-4 xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:overflow-y-auto">
       <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
         <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-100 flex items-center gap-2">
           <BookOpenCheck size={16} className="text-sky-600" />
@@ -432,7 +432,7 @@ const SubmissionGradingForm = memo(function SubmissionGradingForm({
           void submitGrade(false);
         }}
       >
-        <div className="space-y-2.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 p-3.5">
+        <div className="space-y-2.5 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 p-3.5">
           {gradingRows.map((row) => {
             const isVirtualZero = !row.criterionId || row.maxPoints <= 0;
             const rawValue = row.criterionId ? (rubricScores[row.criterionId] ?? "") : "0";
@@ -744,13 +744,13 @@ export function AssignmentSubmissionReviewScreen({
   return (
     <div className="mx-auto max-w-[1620px] px-4 py-4 sm:px-6 space-y-5">
       {/* Thanh điều hướng trên cùng */}
-      <header className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 p-4 shadow-xs space-y-3">
+      <header className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => router.push(`/courses/classes/${encodeURIComponent(classId)}?tab=${backTab}`)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 cursor-pointer shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 cursor-pointer shrink-0"
             >
               <ArrowLeft size={14} />
               <span>Quay lại lớp học</span>
@@ -776,13 +776,13 @@ export function AssignmentSubmissionReviewScreen({
           </div>
 
           {/* Bộ chuyển chế độ bố cục */}
-          <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 p-1 text-xs font-bold">
+          <div className="flex flex-wrap items-center gap-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 p-1 text-xs font-bold">
             <button
               type="button"
               onClick={() => setLayoutMode("FULL")}
               className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 cursor-pointer ${
                 layoutMode === "FULL"
-                  ? "bg-white dark:bg-slate-900 text-sky-700 dark:text-sky-300 shadow-2xs"
+                  ? "bg-white dark:bg-slate-900 text-sky-700 dark:text-sky-300"
                   : "text-slate-600 dark:text-slate-300"
               }`}
             >
@@ -794,7 +794,7 @@ export function AssignmentSubmissionReviewScreen({
               onClick={() => setLayoutMode("DOCUMENT_FOCUS")}
               className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 cursor-pointer ${
                 layoutMode === "DOCUMENT_FOCUS"
-                  ? "bg-white dark:bg-slate-900 text-sky-700 dark:text-sky-300 shadow-2xs"
+                  ? "bg-white dark:bg-slate-900 text-sky-700 dark:text-sky-300"
                   : "text-slate-600 dark:text-slate-300"
               }`}
             >
@@ -806,7 +806,7 @@ export function AssignmentSubmissionReviewScreen({
               onClick={() => setLayoutMode("READ_ONLY")}
               className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 cursor-pointer ${
                 layoutMode === "READ_ONLY"
-                  ? "bg-white dark:bg-slate-900 text-sky-700 dark:text-sky-300 shadow-2xs"
+                  ? "bg-white dark:bg-slate-900 text-sky-700 dark:text-sky-300"
                   : "text-slate-600 dark:text-slate-300"
               }`}
             >
@@ -830,7 +830,7 @@ export function AssignmentSubmissionReviewScreen({
                   const idx = visibleSubmissions.findIndex((item) => item.id === event.target.value);
                   if (idx >= 0) selectByIndex(idx);
                 }}
-                className="min-w-[240px] max-w-md rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-900 dark:text-slate-100"
+                className="min-w-[240px] max-w-md rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-900 dark:text-slate-100"
               >
                 {visibleSubmissions.map((item, idx) => (
                   <option key={item.id} value={item.id}>
@@ -846,7 +846,7 @@ export function AssignmentSubmissionReviewScreen({
               <div
                 role="group"
                 aria-label="Lọc danh sách bài nộp"
-                className="inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800 p-0.5 text-[11px] font-bold"
+                className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800 p-0.5 text-[11px] font-bold"
               >
                 <button
                   type="button"
@@ -854,7 +854,7 @@ export function AssignmentSubmissionReviewScreen({
                   onClick={() => togglePendingFilter(false)}
                   className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${
                     !pendingOnly
-                      ? "bg-white dark:bg-slate-900 text-sky-700 dark:text-sky-300 shadow-2xs"
+                      ? "bg-white dark:bg-slate-900 text-sky-700 dark:text-sky-300"
                       : "text-slate-600 dark:text-slate-300"
                   }`}
                 >
@@ -867,7 +867,7 @@ export function AssignmentSubmissionReviewScreen({
                   onClick={() => togglePendingFilter(true)}
                   className={`rounded-lg px-2.5 py-1 transition cursor-pointer disabled:opacity-45 ${
                     pendingOnly
-                      ? "bg-white dark:bg-slate-900 text-amber-700 dark:text-amber-300 shadow-2xs"
+                      ? "bg-white dark:bg-slate-900 text-amber-700 dark:text-amber-300"
                       : "text-slate-600 dark:text-slate-300"
                   }`}
                 >
@@ -881,7 +881,7 @@ export function AssignmentSubmissionReviewScreen({
                 type="button"
                 disabled={selectedIndex <= 0}
                 onClick={() => selectByIndex(selectedIndex - 1)}
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
               >
                 <ArrowLeft size={13} />
                 <span>Học sinh trước</span>
@@ -893,7 +893,7 @@ export function AssignmentSubmissionReviewScreen({
                 type="button"
                 disabled={selectedIndex < 0 || selectedIndex >= visibleSubmissions.length - 1}
                 onClick={() => selectByIndex(selectedIndex + 1)}
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
               >
                 <span>Học sinh tiếp theo</span>
                 <ArrowRight size={13} />
@@ -904,11 +904,11 @@ export function AssignmentSubmissionReviewScreen({
       </header>
 
       {loading ? (
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-12 text-center text-sm text-slate-500">
+        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-12 text-center text-sm text-slate-500">
           Đang tải đề bài và bài làm tự luận...
         </div>
       ) : error || !assignment ? (
-        <div className="rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50/70 dark:bg-rose-950/30 p-8 text-center space-y-3">
+        <div className="rounded-lg border border-rose-200 dark:border-rose-900 bg-rose-50/70 dark:bg-rose-950/30 p-8 text-center space-y-3">
           <p className="text-sm font-semibold text-rose-700 dark:text-rose-300">
             {error || "Không tìm thấy bài tập."}
           </p>
@@ -931,7 +931,7 @@ export function AssignmentSubmissionReviewScreen({
           {/* Cột Trái (hoặc hàng trên khi tập trung tài liệu): Đề bài & tệp đề */}
           <section
             aria-label="Đề bài"
-            className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 p-3.5 sm:p-4 shadow-xs space-y-4 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto"
+            className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 p-3.5 sm:p-4 space-y-4 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto"
           >
             <div className="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
               <h2 className="text-sm font-extrabold text-slate-900 dark:text-slate-100 flex items-center gap-2">
@@ -942,7 +942,7 @@ export function AssignmentSubmissionReviewScreen({
 
             {assignment.description.trim() &&
               assignment.description.trim() !== `Bài tập tự luận: ${assignment.title.trim()}` && (
-                <div className="rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/40 p-3 space-y-1">
+                <div className="rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/40 p-3 space-y-1">
                   <p className="text-[11px] font-extrabold uppercase text-slate-500">Mô tả chung</p>
                   <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-200 whitespace-pre-wrap">
                     {assignment.description}
@@ -954,7 +954,7 @@ export function AssignmentSubmissionReviewScreen({
               {parsedQuestions.map((question, idx) => (
                 <li
                   key={`${question.label}-${idx}`}
-                  className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-950/30 p-3 space-y-2"
+                  className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-950/30 p-3 space-y-2"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center rounded-lg bg-sky-600 px-2 py-0.5 text-[11px] font-extrabold text-white">
@@ -969,7 +969,7 @@ export function AssignmentSubmissionReviewScreen({
             </ol>
 
             {assignment.sourceMaterial && (
-              <div className="rounded-xl border border-sky-200 dark:border-sky-900/60 bg-sky-50/60 dark:bg-sky-950/25 p-3 space-y-2.5">
+              <div className="rounded-lg border border-sky-200 dark:border-sky-900/60 bg-sky-50/60 dark:bg-sky-950/25 p-3 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-[11px] font-extrabold uppercase text-sky-700 dark:text-sky-300">
@@ -1023,7 +1023,7 @@ export function AssignmentSubmissionReviewScreen({
           {/* Khung xem bài nộp & chấm điểm */}
           <div className="min-w-0">
             {!activeSubmission ? (
-              <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-800 bg-white dark:bg-slate-900 p-12 text-center space-y-2">
+              <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-800 bg-white dark:bg-slate-900 p-12 text-center space-y-2">
                 <FileText size={32} className="mx-auto text-slate-400" />
                 <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
                   Chưa có học viên nào nộp bài cho bài tập này.

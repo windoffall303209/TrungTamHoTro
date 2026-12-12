@@ -1,6 +1,6 @@
-import { GuideScreen } from "@/features/guide/guide-screen";
+import { redirect } from "next/navigation";
 
-/** Trang Hướng dẫn sử dụng tổng hợp theo vai trò trong không gian làm việc. */
+// Trang hướng dẫn tĩnh đã được gỡ bỏ để tinh gọn hệ thống.
 export default function GuidePage() {
-  return <GuideScreen />;
+  redirect("/courses");
 }

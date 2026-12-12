@@ -192,14 +192,14 @@ export function AiTaskSettings({
       {error ? (
         <div
           role="alert"
-          className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 px-4 py-3 text-sm font-medium text-rose-800 dark:text-rose-300"
+          className="rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 px-4 py-3 text-sm font-medium text-rose-800 dark:text-rose-300"
         >
           {error}
         </div>
       ) : !saved ? (
         <div
           role="status"
-          className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-6 text-sm text-slate-500 dark:text-slate-400"
+          className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-6 text-sm text-slate-500 dark:text-slate-400"
         >
           Đang tải cấu hình…
         </div>
@@ -260,7 +260,7 @@ function TaskGroupSection({
   notify: ReturnType<typeof useApp>["notify"];
 }) {
   return (
-    <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-2xs">
+    <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90">
       <div className="border-b border-slate-100 dark:border-slate-800 px-5 py-4 md:px-6">
         <h4 className="font-heading text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">
           {title}
@@ -369,7 +369,7 @@ function TaskEditor({
         <div className="flex flex-wrap items-center gap-2.5">
           <span
             aria-hidden="true"
-            className="grid size-9 shrink-0 place-items-center rounded-xl border border-sky-200/80 dark:border-sky-800/70 bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300"
+            className="grid size-9 shrink-0 place-items-center rounded-lg border border-sky-200/80 dark:border-sky-800/70 bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300"
           >
             <TaskIcon size={18} />
           </span>
@@ -387,7 +387,7 @@ function TaskEditor({
 
         <div className="flex flex-wrap items-center gap-2 pt-0.5">
           {committed?.providerId && committed.model ? (
-            <div className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/40 px-2.5 py-1.5 text-xs">
+            <div className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/40 px-2.5 py-1.5 text-xs">
               <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
                 {committedProvider ? (
                   <AiProviderGlyph
@@ -504,7 +504,7 @@ function TaskEditor({
         </div>
 
         {task === "GENERATE_EXAM" && provider?.provider === "CUSTOM" ? (
-          <div className="rounded-xl border border-sky-200/80 dark:border-sky-800/60 bg-sky-50/50 dark:bg-sky-950/30 p-3.5 space-y-2">
+          <div className="rounded-lg border border-sky-200/80 dark:border-sky-800/60 bg-sky-50/50 dark:bg-sky-950/30 p-3.5 space-y-2">
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
               <span className="mb-1.5 block">Gemini hỗ trợ ngữ cảnh</span>
               <SearchableSelect

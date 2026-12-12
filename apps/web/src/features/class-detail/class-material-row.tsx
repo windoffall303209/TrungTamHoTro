@@ -33,9 +33,9 @@ export function ClassMaterialRow({
     <div
       onClick={onSelect}
       onDoubleClick={onDoubleClick}
-      className={`flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer ${
+      className={`flex items-center justify-between p-3 rounded-lg border transition-all cursor-pointer ${
         selected
-          ? "bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-400 dark:border-emerald-500 shadow-2xs"
+          ? "bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-400 dark:border-emerald-500"
           : "bg-white dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-emerald-800"
       }`}
     >

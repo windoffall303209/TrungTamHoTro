@@ -2,8 +2,6 @@ import {
   Activity,
   Bell,
   Bot,
-  CloudCog,
-  DatabaseBackup,
   HardDrive,
   ShieldCheck,
 } from "lucide-react";
@@ -110,8 +108,6 @@ export type SettingsSection =
   | "general"
   | "notifications"
   | "ai-providers"
-  | "integrations"
-  | "backups"
   | "storage"
   | "health";
 
@@ -141,19 +137,6 @@ export const settingsSections: Array<{
     description:
       "Quản lý API key, model và nhà cung cấp dùng để đọc ảnh đề thi.",
     icon: Bot,
-  },
-  {
-    id: "integrations",
-    title: "Tích hợp lớp học",
-    description:
-      "Cấu hình, kiểm tra và chọn nhà cung cấp phòng học trực tuyến.",
-    icon: CloudCog,
-  },
-  {
-    id: "backups",
-    title: "Sao lưu dữ liệu",
-    description: "Chạy sao lưu và theo dõi các bản sao gần nhất.",
-    icon: DatabaseBackup,
   },
   {
     id: "storage",

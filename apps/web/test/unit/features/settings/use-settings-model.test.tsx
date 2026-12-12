@@ -72,7 +72,7 @@ describe("useSettingsModel request lifecycle", () => {
   it("giữ cấu hình mới hơn khi GET đầu tiên trả về sau lần tải lại", async () => {
     const { result } = renderHook(() => useSettingsModel());
     await waitFor(() => expect(settingsReads).toBe(1));
-    await act(async () => result.current.backup());
+    await act(async () => result.current.reload());
     await waitFor(() => expect(result.current.settings?.centerName).toBe("New center"));
 
     await act(async () => initial.resolve(makeSettings("Old center")));
@@ -82,7 +82,7 @@ describe("useSettingsModel request lifecycle", () => {
   it("không thông báo lỗi của lượt tải cấu hình đã lỗi thời", async () => {
     const { result } = renderHook(() => useSettingsModel());
     await waitFor(() => expect(settingsReads).toBe(1));
-    await act(async () => result.current.backup());
+    await act(async () => result.current.reload());
     await act(async () => initial.reject(new Error("Obsolete settings error")));
     expect(mocks.notify).not.toHaveBeenCalledWith("Obsolete settings error", "error");
   });

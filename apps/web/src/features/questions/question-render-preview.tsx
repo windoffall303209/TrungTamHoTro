@@ -51,7 +51,7 @@ export function QuestionRenderPreview({
             return (
               <div
                 key={`${optIdx}-${opt}`}
-                className={`p-2 rounded-xl text-xs flex items-center gap-2 border ${
+                className={`p-2 rounded-lg text-xs flex items-center gap-2 border ${
                   isCorrect
                     ? "border-emerald-300 dark:border-emerald-800 bg-emerald-50/60 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 font-semibold"
                     : "border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-slate-600 dark:text-slate-400"
@@ -81,7 +81,7 @@ export function QuestionRenderPreview({
       )}
 
       {referenceAnswers.length > 0 && (
-        <div className="rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/30 p-2.5 text-xs text-emerald-800 dark:text-emerald-300 space-y-1">
+        <div className="rounded-lg border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/30 p-2.5 text-xs text-emerald-800 dark:text-emerald-300 space-y-1">
           <span className="font-bold block">{referenceLabel}</span>
           <div className="space-y-1">
             {referenceAnswers.map((answer, answerIdx) => (
@@ -97,7 +97,7 @@ export function QuestionRenderPreview({
       )}
 
       {solution && solution.trim().length > 0 && (
-        <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-300">
+        <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-300">
           <span className="font-bold text-slate-700 dark:text-slate-200 block mb-0.5">
             💡 Hướng dẫn giải:
           </span>

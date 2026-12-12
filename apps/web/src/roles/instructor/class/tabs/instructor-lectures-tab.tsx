@@ -73,7 +73,7 @@ export const InstructorLecturesTab = memo(function InstructorLecturesTab({
   }, [filteredLectures, selectedLectureId]);
 
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs overflow-hidden">
+    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 overflow-hidden">
       {/* Header tiêu đề danh mục */}
       <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
         <div>
@@ -88,7 +88,7 @@ export const InstructorLecturesTab = memo(function InstructorLecturesTab({
           <button
             type="button"
             onClick={onOpenAddLecture}
-            className="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+            className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
           >
             <Plus size={14} />
             <span>Thêm bài giảng</span>
@@ -166,7 +166,7 @@ export const InstructorLecturesTab = memo(function InstructorLecturesTab({
                 value={lectureSearch}
                 onChange={(e) => setLectureSearch(e.target.value)}
                 placeholder="Tìm kiếm bài giảng..."
-                className="w-full pl-3 pr-8 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:border-blue-500"
+                className="w-full pl-3 pr-8 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:border-blue-500"
               />
               <Search
                 size={14}
@@ -178,7 +178,7 @@ export const InstructorLecturesTab = memo(function InstructorLecturesTab({
               <select
                 value={lectureSort}
                 onChange={(e) => setLectureSort(e.target.value as "alpha" | "newest" | "type")}
-                className="appearance-none py-1.5 pl-3 pr-7 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
+                className="appearance-none py-1.5 pl-3 pr-7 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
               >
                 <option value="newest">Mới nhất</option>
                 <option value="alpha">Tên A-Z</option>
@@ -206,9 +206,9 @@ export const InstructorLecturesTab = memo(function InstructorLecturesTab({
                     onClick={() => onSelectLectureId(lec.id)}
                     onDoubleClick={() => onOpenLecturePage(lec)}
                     title="Bấm đúp để xem bài giảng"
-                    className={`flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer ${
+                    className={`flex items-center justify-between p-3 rounded-lg border transition-all cursor-pointer ${
                       isSelected
-                        ? "bg-purple-50/70 dark:bg-purple-950/30 border-purple-400 dark:border-purple-500 shadow-2xs"
+                        ? "bg-purple-50/70 dark:bg-purple-950/30 border-purple-400 dark:border-purple-500"
                         : "bg-white dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 hover:border-purple-300 dark:hover:border-purple-800"
                     }`}
                   >
@@ -332,7 +332,7 @@ export const InstructorLecturesTab = memo(function InstructorLecturesTab({
                 <button
                   type="button"
                   onClick={() => onOpenLecturePage(activeLectureItem)}
-                  className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                  className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition-colors cursor-pointer"
                 >
                   <span>Xem bài giảng</span>
                   <Play size={15} className="shrink-0" />
@@ -349,7 +349,7 @@ export const InstructorLecturesTab = memo(function InstructorLecturesTab({
                           activeLectureItem.title,
                         )
                       }
-                      className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-bold transition-colors cursor-pointer shadow-2xs"
+                      className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-bold transition-colors cursor-pointer"
                     >
                       <span>
                         {activeLectureItem.visibility === "HIDDEN"
@@ -366,7 +366,7 @@ export const InstructorLecturesTab = memo(function InstructorLecturesTab({
                     <button
                       type="button"
                       onClick={() => onEditLecture(activeLectureItem)}
-                      className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-bold transition-colors cursor-pointer shadow-2xs"
+                      className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-bold transition-colors cursor-pointer"
                     >
                       <span>Chỉnh sửa</span>
                       <Edit3 size={15} className="shrink-0" />
@@ -375,7 +375,7 @@ export const InstructorLecturesTab = memo(function InstructorLecturesTab({
                     <button
                       type="button"
                       onClick={() => onMoveLecture(activeLectureItem.id, activeLectureItem.title)}
-                      className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-xs font-bold transition-colors cursor-pointer shadow-2xs"
+                      className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50/50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-xs font-bold transition-colors cursor-pointer"
                     >
                       <span>Di chuyển</span>
                       <FolderInput size={15} className="shrink-0" />
@@ -384,7 +384,7 @@ export const InstructorLecturesTab = memo(function InstructorLecturesTab({
                     <button
                       type="button"
                       onClick={() => onDeleteLecture(activeLectureItem.id, activeLectureItem.title)}
-                      className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-xs font-bold transition-colors cursor-pointer shadow-2xs"
+                      className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-xs font-bold transition-colors cursor-pointer"
                     >
                       <span>Xóa</span>
                       <Trash2 size={15} className="shrink-0" />

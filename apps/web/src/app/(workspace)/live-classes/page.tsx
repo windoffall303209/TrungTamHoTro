@@ -655,14 +655,14 @@ export default function LiveClassesPage() {
       </div>
 
       {/* Thanh công cụ lịch học: Chuyển Tuần/Tháng và Điều hướng thời gian */}
-      <div className="flex flex-wrap items-center justify-between gap-3 p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs mb-4">
-        <div className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700">
+      <div className="flex flex-wrap items-center justify-between gap-3 p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 mb-4">
+        <div className="inline-flex p-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700">
           <button
             type="button"
             onClick={() => setScheduleView("week")}
             className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
               scheduleView === "week"
-                ? "bg-[#0b57d0] text-white shadow-xs"
+                ? "bg-[#0b57d0] text-white"
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
             }`}
           >
@@ -673,7 +673,7 @@ export default function LiveClassesPage() {
             onClick={() => setScheduleView("month")}
             className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
               scheduleView === "month"
-                ? "bg-[#0b57d0] text-white shadow-xs"
+                ? "bg-[#0b57d0] text-white"
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
             }`}
           >
@@ -731,9 +731,9 @@ export default function LiveClassesPage() {
               return (
                 <div
                   key={idx}
-                  className={`p-3 rounded-xl border flex flex-col justify-between min-h-60 transition-all ${
+                  className={`p-3 rounded-lg border flex flex-col justify-between min-h-60 transition-all ${
                     isColToday
-                      ? "bg-sky-50/50 dark:bg-sky-950/20 border-sky-300 dark:border-sky-800 shadow-xs"
+                      ? "bg-sky-50/50 dark:bg-sky-950/20 border-sky-300 dark:border-sky-800"
                       : "bg-white dark:bg-slate-900/60 border-slate-200 dark:border-slate-800"
                   }`}
                 >
@@ -761,7 +761,7 @@ export default function LiveClassesPage() {
                             <div
                               key={sessionItem.id}
                               id={`session-${sessionItem.id}`}
-                              className="p-3 rounded-xl bg-[#0070ba] dark:bg-[#0b57d0] text-white shadow-md space-y-2 hover:shadow-lg transition-shadow"
+                              className="p-3 rounded-lg bg-[#0070ba] dark:bg-[#0b57d0] text-white shadow-md space-y-2 hover:shadow-lg transition-shadow"
                             >
                               <div className="flex items-center justify-between gap-1">
                                 <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-white/20 text-white backdrop-blur-xs">
@@ -850,7 +850,7 @@ export default function LiveClassesPage() {
                                     <button
                                       type="button"
                                       onClick={() => void join(sessionItem)}
-                                      className="w-full py-1.5 px-2 rounded-lg bg-white text-[#0070ba] hover:bg-white/95 shadow-xs text-[11px] font-bold transition-colors cursor-pointer flex items-center justify-center gap-1"
+                                      className="w-full py-1.5 px-2 rounded-lg bg-white text-[#0070ba] hover:bg-white/95 text-[11px] font-bold transition-colors cursor-pointer flex items-center justify-center gap-1"
                                     >
                                       {t("Vào phòng")} <ExternalLink size={11} />
                                     </button>
@@ -882,7 +882,7 @@ export default function LiveClassesPage() {
         ) : (
           <div className="space-y-4">
             {monthSessions.length === 0 ? (
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-12 text-center text-xs font-semibold text-slate-400 dark:text-slate-500">
+              <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-12 text-center text-xs font-semibold text-slate-400 dark:text-slate-500">
                 {t("Không có lịch học trong tháng này")}
               </div>
             ) : (
@@ -892,12 +892,12 @@ export default function LiveClassesPage() {
 
                 return (
                   <article
-                    className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 shadow-xs hover:border-sky-300 dark:hover:border-sky-700 transition-all grid gap-5 lg:grid-cols-[auto_1fr_auto] lg:items-center"
+                    className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 hover:border-sky-300 dark:hover:border-sky-700 transition-all grid gap-5 lg:grid-cols-[auto_1fr_auto] lg:items-center"
                     id={`session-${item.id}`}
                     key={item.id}
                   >
                     <div
-                      className={`grid size-12 place-items-center rounded-xl ${
+                      className={`grid size-12 place-items-center rounded-lg ${
                         item.status === "LIVE"
                           ? "bg-rose-100 text-rose-600"
                           : "bg-sky-50 text-sky-700"

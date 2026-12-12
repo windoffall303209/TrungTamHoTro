@@ -92,7 +92,7 @@ export function AiGradingOperations() {
   }
 
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-2xs">
+    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90">
       <div className="border-b border-slate-100 dark:border-slate-800 px-5 py-5 md:px-6">
         <div className="max-w-md">
           <Field label="Loại tác vụ đối soát">
@@ -293,7 +293,7 @@ function OperationsPanel({ domain }: { domain: Domain }) {
           <h3 className="font-heading text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
             {title}
           </h3>
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/40 p-4 space-y-1.5 text-xs sm:text-sm leading-6 text-slate-600 dark:text-slate-300">
+          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/40 p-4 space-y-1.5 text-xs sm:text-sm leading-6 text-slate-600 dark:text-slate-300">
             <div className="flex items-start gap-2.5">
               <ShieldAlert
                 aria-hidden="true"
@@ -402,7 +402,7 @@ function OperationsPanel({ domain }: { domain: Domain }) {
         {error ? (
           <p
             role="alert"
-            className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 px-4 py-3 text-sm font-medium text-rose-800 dark:text-rose-300"
+            className="rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 px-4 py-3 text-sm font-medium text-rose-800 dark:text-rose-300"
           >
             {error}
           </p>
@@ -410,13 +410,13 @@ function OperationsPanel({ domain }: { domain: Domain }) {
         {notice ? (
           <p
             role="status"
-            className="rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/80 dark:bg-emerald-950/40 px-4 py-3 text-sm leading-6 text-emerald-900 dark:text-emerald-200"
+            className="rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/80 dark:bg-emerald-950/40 px-4 py-3 text-sm leading-6 text-emerald-900 dark:text-emerald-200"
           >
             {notice}
           </p>
         ) : null}
         {!data && !busy && !error ? (
-          <div className="rounded-xl border border-dashed border-slate-200 dark:border-slate-800 p-6 text-center text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+          <div className="rounded-lg border border-dashed border-slate-200 dark:border-slate-800 p-6 text-center text-xs sm:text-sm text-slate-500 dark:text-slate-400">
             Chọn trạng thái rồi tải danh sách để bắt đầu đối soát.
           </div>
         ) : null}
@@ -426,7 +426,7 @@ function OperationsPanel({ domain }: { domain: Domain }) {
             {!data.items.length ? (
               <p
                 role="status"
-                className="rounded-xl border border-dashed border-slate-200 dark:border-slate-800 p-6 text-center text-sm text-slate-500 dark:text-slate-400"
+                className="rounded-lg border border-dashed border-slate-200 dark:border-slate-800 p-6 text-center text-sm text-slate-500 dark:text-slate-400"
               >
                 Không có tác vụ AI trong trang và bộ lọc này.
               </p>
@@ -580,7 +580,7 @@ function OperationsPanel({ domain }: { domain: Domain }) {
           className="space-y-4"
           onSubmit={(event) => void submitReconciliation(event)}
         >
-          <div className="rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/40 px-3.5 py-3 text-xs sm:text-sm leading-6 text-amber-950 dark:text-amber-200">
+          <div className="rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/40 px-3.5 py-3 text-xs sm:text-sm leading-6 text-amber-950 dark:text-amber-200">
             <p className="font-semibold">
               Tác vụ:{" "}
               <span translate="no" className="break-all font-mono font-normal">
@@ -632,7 +632,7 @@ function OperationsPanel({ domain }: { domain: Domain }) {
               value={evidenceNote}
             />
           </Field>
-          <label className="flex items-start gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 p-3.5 text-xs sm:text-sm font-semibold leading-6 text-slate-800 dark:text-slate-200">
+          <label className="flex items-start gap-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 p-3.5 text-xs sm:text-sm font-semibold leading-6 text-slate-800 dark:text-slate-200">
             <input
               checked={confirmed}
               className="mt-1 size-4 shrink-0 accent-sky-600"

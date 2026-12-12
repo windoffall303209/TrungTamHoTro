@@ -132,7 +132,6 @@ describe("WorkspaceShell", () => {
     fireEvent.mouseEnter(trigger.parentElement!);
 
     expect(screen.getByRole("menuitem", { name: "Thông tin" })).toHaveAttribute("href", "/account");
-    expect(screen.getByRole("menuitem", { name: "Hướng dẫn sử dụng" })).toHaveAttribute("href", "/guide");
     expect(screen.getByRole("menuitem", { name: "Đăng xuất" })).toBeInTheDocument();
     fireEvent.mouseLeave(trigger.parentElement!);
     fireEvent.click(trigger);
@@ -188,8 +187,8 @@ describe("WorkspaceShell", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Mở menu tài khoản" }));
     const roleMenuTrigger = screen.getByRole("menuitem", { name: /Chuyển đổi vai trò/i });
-    const guideLink = screen.getByRole("menuitem", { name: "Hướng dẫn sử dụng" });
-    expect(roleMenuTrigger.compareDocumentPosition(guideLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const logoutBtn = screen.getByRole("menuitem", { name: "Đăng xuất" });
+    expect(roleMenuTrigger.compareDocumentPosition(logoutBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole("menu", { name: "Chọn vai trò sử dụng" })).not.toBeInTheDocument();
 
     fireEvent.click(roleMenuTrigger);

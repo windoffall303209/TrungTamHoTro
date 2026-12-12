@@ -50,7 +50,7 @@ export function ClassScheduleMonthList({
 }) {
   if (rows.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-slate-200 dark:border-slate-700 p-8 text-center text-xs text-slate-500 dark:text-slate-400">
+      <div className="rounded-lg border border-dashed border-slate-200 dark:border-slate-700 p-8 text-center text-xs text-slate-500 dark:text-slate-400">
         Không có lịch học trong tháng này.
       </div>
     );
@@ -67,7 +67,7 @@ export function ClassScheduleMonthList({
         return (
           <div
             key={row.id ?? `${row.date}-${row.title}-${index}`}
-            className="flex flex-col sm:flex-row sm:items-center justify-between p-3.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 hover:border-blue-300 transition-colors gap-3"
+            className="flex flex-col sm:flex-row sm:items-center justify-between p-3.5 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 hover:border-blue-300 transition-colors gap-3"
           >
             <div className="space-y-1 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
@@ -100,7 +100,7 @@ export function ClassScheduleMonthList({
                 <button
                   type="button"
                   onClick={() => onStart(row)}
-                  className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors cursor-pointer"
                 >
                   <Radio size={12} />
                   <span>Bắt đầu</span>
@@ -110,7 +110,7 @@ export function ClassScheduleMonthList({
                 <button
                   type="button"
                   onClick={() => onComplete(row)}
-                  className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-colors cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-colors cursor-pointer"
                 >
                   <Square size={12} />
                   <span>Kết thúc</span>
@@ -120,7 +120,7 @@ export function ClassScheduleMonthList({
                 <button
                   type="button"
                   onClick={() => onEdit(row)}
-                  className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-blue-400 text-xs font-semibold transition-colors cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-blue-400 text-xs font-semibold transition-colors cursor-pointer"
                 >
                   <Pencil size={12} />
                   <span>Sửa</span>
@@ -130,7 +130,7 @@ export function ClassScheduleMonthList({
                 <button
                   type="button"
                   onClick={() => onCancel(row)}
-                  className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-semibold transition-colors cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-semibold transition-colors cursor-pointer"
                 >
                   <Ban size={12} />
                   <span>Hủy</span>
@@ -140,7 +140,7 @@ export function ClassScheduleMonthList({
                 <button
                   type="button"
                   onClick={() => onJoin(row)}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors cursor-pointer"
                 >
                   <Play size={13} />
                   <span>Vào phòng</span>
@@ -149,7 +149,7 @@ export function ClassScheduleMonthList({
                 <button
                   type="button"
                   disabled
-                  className="inline-flex items-center justify-center px-3 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-semibold cursor-not-allowed"
+                  className="inline-flex items-center justify-center px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-semibold cursor-not-allowed"
                 >
                   <span>Chưa tới giờ</span>
                 </button>

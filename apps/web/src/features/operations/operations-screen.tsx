@@ -66,7 +66,7 @@ export default function OperationsScreen() {
       <div className="grid gap-7">
         <section
           hidden={view !== "monitoring"}
-          className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 shadow-xs"
+          className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6"
         >
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
@@ -89,7 +89,7 @@ export default function OperationsScreen() {
               />
             </div>
           </div>
-          <details className="mt-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 p-4">
+          <details className="mt-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 p-4">
             <summary className="cursor-pointer py-1 text-sm font-bold text-slate-800 dark:text-slate-200">
               Bộ lọc chi tiết
             </summary>
@@ -217,7 +217,7 @@ export default function OperationsScreen() {
         </section>
         <section
           hidden={view !== "data"}
-          className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 shadow-xs"
+          className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6"
         >
           <div className="flex items-center gap-3">
             <DatabaseZap className="text-sky-700" />
@@ -237,7 +237,7 @@ export default function OperationsScreen() {
           <div className="mt-5 space-y-3">
             {backups.slice(0, 2).map((item) => (
               <div
-                className="flex items-start justify-between gap-3 rounded-xl bg-slate-50 p-3"
+                className="flex items-start justify-between gap-3 rounded-lg bg-slate-50 p-3"
                 key={item.id}
               >
                 <div>
@@ -254,7 +254,7 @@ export default function OperationsScreen() {
             ))}
             {exports.slice(0, 2).map((item) => (
               <div
-                className="flex items-center justify-between rounded-xl bg-emerald-50 p-3"
+                className="flex items-center justify-between rounded-lg bg-emerald-50 p-3"
                 key={item.id}
               >
                 <div>
@@ -288,7 +288,7 @@ export default function OperationsScreen() {
             ))}
             {restores.slice(0, 3).map((item) => (
               <div
-                className="flex items-start justify-between gap-3 rounded-xl bg-sky-50 p-3"
+                className="flex items-start justify-between gap-3 rounded-lg bg-sky-50 p-3"
                 key={item.id}
               >
                 <div>
@@ -320,7 +320,7 @@ export default function OperationsScreen() {
                 )}
               </div>
             ))}
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-xs">
+            <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4">
               <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Hàng đợi email</p>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 Chờ {outboxStats.PENDING ?? 0} · lỗi chờ retry{" "}
@@ -329,7 +329,7 @@ export default function OperationsScreen() {
             </div>
             {cleanupFailures.map((failure) => (
               <div
-                className="flex items-start justify-between gap-3 rounded-xl bg-rose-50 p-3"
+                className="flex items-start justify-between gap-3 rounded-lg bg-rose-50 p-3"
                 key={failure.id}
               >
                 <div className="min-w-0">

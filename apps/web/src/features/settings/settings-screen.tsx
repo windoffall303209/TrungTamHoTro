@@ -3,14 +3,12 @@ import { useState } from "react";
 import { AccessDenied } from "@/shared/auth/access-denied";
 import { AiAdminWorkspace } from "@/roles/admin/ai-admin-workspace";
 import { PageHeader } from "@/shared/ui/page-header";
-import { Button, Field, inputClass, Modal, StatusBadge, withInputError } from "@/shared/ui/ui";
+import { Button, Field, inputClass, withInputError } from "@/shared/ui/ui";
 import {
   sanitizeIntegerInput,
   sanitizeSingleLineInput,
-  sanitizeUrlInput,
   validateIntegerRange,
   validateTextLength,
-  validateUrl,
 } from "@wind-of-fall/contracts";
 import { activeLocale } from "@/i18n/runtime";
 import { formatFileSize } from "@/lib/materials";
@@ -18,8 +16,6 @@ import {
   Activity,
   ArrowLeft,
   ChevronRight,
-  CloudCog,
-  DatabaseBackup,
   HardDrive,
   Save,
   ShieldCheck,
@@ -36,24 +32,12 @@ export default function SettingsScreen() {
     canConfigure,
     settings,
     setSettings,
-    integrations,
-    backups,
     health,
     storage,
     aiProviders,
     modelCatalog,
     saving,
-    configuring,
-    setConfiguring,
-    integrationForm,
-    setIntegrationForm,
     save,
-    toggle,
-    configure,
-    testIntegration,
-    setDefault,
-    testMeeting,
-    backup,
     saveLearnerEmailNotifications,
     saveAiTutorQuota,
     testAiProvider,
@@ -67,10 +51,6 @@ export default function SettingsScreen() {
     aiTutorMaxPerQuestion?: string;
     aiTutorMaxPerExam?: string;
     notificationSender?: string;
-  }>({});
-  const [integrationErrors, setIntegrationErrors] = useState<{
-    credentialReference?: string;
-    webhookUrl?: string;
   }>({});
 
   /** Kiểm tra toàn bộ trường cấu hình chung trước khi gửi lưu lên máy chủ. */
@@ -102,32 +82,6 @@ export default function SettingsScreen() {
     await save(event);
   };
 
-  /** Kiểm tra tham chiếu thông tin xác thực và Webhook URL trước khi lưu cấu hình tích hợp. */
-  const handleSaveIntegration = async (event: React.FormEvent) => {
-    event.preventDefault();
-    const nextErrors = {
-      credentialReference:
-        configuring?.provider !== "JITSI"
-          ? validateTextLength(
-              integrationForm.credentialReference,
-              2,
-              150,
-              "Credential reference",
-            ) || undefined
-          : undefined,
-      webhookUrl: integrationForm.webhookUrl.trim()
-        ? validateUrl(integrationForm.webhookUrl, {
-            required: false,
-            allowHttpLocal: false,
-            fieldLabel: "Webhook HTTPS",
-          }) || undefined
-        : undefined,
-    };
-    setIntegrationErrors(nextErrors);
-    if (nextErrors.credentialReference || nextErrors.webhookUrl) return;
-    await configure(event);
-  };
-
   if (!canConfigure) return <AccessDenied />;
   const requestedSection = searchParams.get("section");
   const activeSection = settingsSections.some(
@@ -144,7 +98,7 @@ export default function SettingsScreen() {
         <div className="flex items-center gap-2.5 border-b border-slate-200/90 dark:border-slate-800/80 pb-3">
           <button
             aria-label="Quay lại Cấu hình"
-            className="inline-grid size-9 shrink-0 place-items-center rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 text-slate-600 dark:text-slate-300 transition-colors hover:border-sky-300 dark:hover:border-sky-700 hover:bg-slate-100/80 dark:hover:bg-slate-800 hover:text-sky-700 dark:hover:text-sky-300 cursor-pointer"
+            className="inline-grid size-9 shrink-0 place-items-center rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 text-slate-600 dark:text-slate-300 transition-colors hover:border-sky-300 dark:hover:border-sky-700 hover:bg-slate-100/80 dark:hover:bg-slate-800 hover:text-sky-700 dark:hover:text-sky-300 cursor-pointer"
             onClick={() => router.push("/admin/settings")}
             type="button"
           >
@@ -160,7 +114,7 @@ export default function SettingsScreen() {
       {!activeSection ? (
         <div
           aria-label="Danh sách chức năng cấu hình"
-          className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 divide-y divide-slate-100 dark:divide-slate-800/70 overflow-hidden shadow-xs"
+          className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 divide-y divide-slate-100 dark:divide-slate-800/70 overflow-hidden"
         >
           {settingsSections.map((item) => {
             const Icon = item.icon;
@@ -177,13 +131,9 @@ export default function SettingsScreen() {
                       : "Cần kiểm tra"
                     : item.id === "storage"
                       ? `${storage?.usagePercent ?? 0}% đã dùng`
-                      : item.id === "integrations"
-                        ? `${integrations.filter((entry) => entry.enabled).length}/${integrations.length} đang bật`
-                        : item.id === "backups"
-                          ? `${backups.length} bản sao`
-                          : settings
-                            ? `Phiên bản ${settings.version}`
-                            : "Đang tải";
+                      : settings
+                        ? `Phiên bản ${settings.version}`
+                        : "Đang tải";
 
             return (
               <button
@@ -193,7 +143,7 @@ export default function SettingsScreen() {
                 className="group w-full flex items-center justify-between p-4 sm:p-5 text-left transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/50 cursor-pointer"
               >
                 <div className="flex items-center gap-3.5 sm:gap-4 min-w-0 flex-1 pr-4">
-                  <span className="grid size-11 place-items-center rounded-xl bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 border border-sky-100 dark:border-sky-800/60 shrink-0 group-hover:scale-105 transition-transform">
+                  <span className="grid size-11 place-items-center rounded-lg bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 border border-sky-100 dark:border-sky-800/60 shrink-0 group-hover:scale-105 transition-transform">
                     <Icon size={20} />
                   </span>
                   <div className="min-w-0 flex-1">
@@ -219,74 +169,32 @@ export default function SettingsScreen() {
         </div>
       ) : null}
       {activeSection === "notifications" && settings ? (
-        <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 md:p-7 shadow-xs">
-          <div className="mx-auto max-w-3xl">
-            <p className="text-sm leading-6 text-slate-600 dark:text-slate-300">
-              Cấu hình việc chuyển tiếp thông báo hệ thống (nhắc lịch học, bài tập mới, kết quả chấm thi, thông báo lớp...) tới hòm thư cá nhân của học viên thông qua dịch vụ Resend.
-            </p>
-            <div className="mt-6 grid gap-4 md:grid-cols-2">
-              {[
-                {
-                  enabled: false,
-                  title: "Tắt gửi email (Mặc định)",
-                  badge: "Không gửi email",
-                  description:
-                    "Thông báo chỉ hiển thị nội bộ trên nền tảng web. Không gửi email qua Resend để tiết kiệm hạn ngạch và tránh gây phiền tới hòm thư cá nhân.",
-                },
-                {
-                  enabled: true,
-                  title: "Bật gửi thông báo qua email",
-                  badge: "Gửi email tự động",
-                  description:
-                    "Tự động gửi email tới học viên cho các thông báo lớp học, lịch học trực tuyến và bài tập mới.",
-                },
-              ].map((option) => {
-                const selected =
-                  settings.learnerEmailNotificationsEnabled === option.enabled;
-                return (
-                  <button
-                    aria-pressed={selected}
-                    className={`min-h-40 rounded-xl border p-5 text-left transition-all ${selected ? "border-sky-500 bg-sky-50/80 dark:bg-sky-950/40 shadow-xs ring-2 ring-sky-500/20" : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 hover:border-sky-300 dark:hover:border-sky-700"}`}
-                    disabled={saving}
-                    key={String(option.enabled)}
-                    onClick={() =>
-                      void saveLearnerEmailNotifications(option.enabled)
-                    }
-                    type="button"
-                  >
-                    <span className="flex items-center justify-between gap-3">
-                      <span className="font-heading text-base font-extrabold text-slate-900 dark:text-slate-100">
-                        {option.title}
-                      </span>
-                      <span
-                        className={`grid size-6 place-items-center rounded-full border ${selected ? "border-sky-600 bg-sky-600 text-white" : "border-slate-300 dark:border-slate-700"}`}
-                      >
-                        {selected ? (
-                          <span className="size-2 rounded-full bg-white" />
-                        ) : null}
-                      </span>
-                    </span>
-                    <span className="mt-2 block">
-                      <span
-                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                          option.enabled
-                            ? "bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300"
-                            : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
-                        }`}
-                      >
-                        {option.badge}
-                      </span>
-                    </span>
-                    <span className="mt-3 block text-xs leading-5 text-slate-500 dark:text-slate-400">
-                      {option.description}
-                    </span>
-                    <span className="mt-4 block text-xs font-extrabold uppercase tracking-wider text-sky-600 dark:text-sky-400">
-                      {selected ? "Đang áp dụng" : "Chọn cấu hình này"}
-                    </span>
-                  </button>
-                );
-              })}
+        <section className="max-w-3xl divide-y divide-slate-200 dark:divide-slate-800 border-y border-slate-200 dark:border-slate-800">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-4">
+            <div className="space-y-1">
+              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                Gửi thông báo qua email tới học viên (Resend)
+              </h2>
+              <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                Khi bật, hệ thống tự động gửi email cho học viên khi có lịch học trực tuyến, bài tập mới hoặc điểm thi.
+              </p>
             </div>
+            <button
+              aria-pressed={settings.learnerEmailNotificationsEnabled}
+              aria-label="Bật tắt gửi thông báo qua email"
+              disabled={saving}
+              onClick={() => void saveLearnerEmailNotifications(!settings.learnerEmailNotificationsEnabled)}
+              type="button"
+              className={`relative h-7 w-12 shrink-0 rounded-full transition-colors cursor-pointer disabled:opacity-50 ${
+                settings.learnerEmailNotificationsEnabled ? "bg-sky-600" : "bg-slate-200 dark:bg-slate-700"
+              }`}
+            >
+              <span
+                className={`absolute top-1 size-5 rounded-full bg-white transition-transform ${
+                  settings.learnerEmailNotificationsEnabled ? "left-6" : "left-1"
+                }`}
+              />
+            </button>
           </div>
         </section>
       ) : null}
@@ -306,7 +214,7 @@ export default function SettingsScreen() {
       {activeSection === "health" && health ? (
         <section className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-7">
           <div
-            className={`rounded-xl border p-4 shadow-xs text-center ${
+            className={`rounded-lg border p-4 text-center ${
               health.status === "healthy" ? "border-emerald-200 bg-emerald-50/80 text-emerald-950 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300" : "border-amber-200 bg-amber-50/80 text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-300"
             }`}
           >
@@ -327,19 +235,19 @@ export default function SettingsScreen() {
               DB: {health.database === "connected" ? "kết nối" : health.database}
             </p>
           </div>
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-xs text-center">
+          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 text-center">
             <p className="tabular text-2xl font-extrabold text-sky-700 dark:text-sky-300">
               {health.apiLatencyMs} ms
             </p>
             <p className="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Độ trễ API</p>
           </div>
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-xs text-center">
+          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 text-center">
             <p className="tabular text-2xl font-extrabold text-slate-900 dark:text-slate-100">
               {health.storageUsagePercent}%
             </p>
             <p className="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Dung lượng lưu trữ</p>
           </div>
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-xs text-center">
+          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 text-center">
             <p className="tabular text-2xl font-extrabold text-sky-700 dark:text-sky-300">
               {health.queueDepth}
             </p>
@@ -351,7 +259,7 @@ export default function SettingsScreen() {
         className={`${["general", "integrations", "backups"].includes(activeSection ?? "") ? "grid" : "hidden"} gap-7`}
       >
         <section
-          className={`${activeSection === "general" ? "block" : "hidden"} rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-6 shadow-xs`}
+          className={`${activeSection === "general" ? "block" : "hidden"} rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-6`}
         >
           <div className="flex items-center gap-3">
             <ShieldCheck className="text-sky-700" />
@@ -529,7 +437,7 @@ export default function SettingsScreen() {
                   }}
                 />
               </Field>
-              <label className="flex min-h-11 items-center justify-between rounded-xl bg-amber-50 p-4 text-sm font-bold text-amber-900">
+              <label className="flex min-h-11 items-center justify-between rounded-lg bg-amber-50 p-4 text-sm font-bold text-amber-900">
                 <span>Chế độ bảo trì</span>
                 <input
                   checked={settings.maintenanceMode}
@@ -543,7 +451,7 @@ export default function SettingsScreen() {
                   type="checkbox"
                 />
               </label>
-              <div className="rounded-xl border border-sky-100 bg-sky-50 p-4 text-xs text-sky-900">
+              <div className="rounded-lg border border-sky-100 bg-sky-50 p-4 text-xs text-sky-900">
                 <p className="font-extrabold">
                   Phiên bản hiện tại: v{settings.version}
                 </p>
@@ -561,122 +469,12 @@ export default function SettingsScreen() {
               </Button>
             </form>
           ) : (
-            <div className="mt-6 h-80 animate-pulse rounded-xl bg-slate-100" />
+            <div className="mt-6 h-80 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
           )}
         </section>
-        <div
-          className={`${["integrations", "backups"].includes(activeSection ?? "") ? "block" : "hidden"} order-2 space-y-7`}
-        >
-          <section
-            className={`${activeSection === "integrations" ? "block" : "hidden"} rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-6 shadow-xs`}
-          >
-            <div className="flex items-center gap-3">
-              <CloudCog className="text-sky-600" />
-              <h2 className="font-heading text-lg font-bold text-slate-900 dark:text-slate-100">
-                Tích hợp lớp học
-              </h2>
-            </div>
-            <div className="mt-5 space-y-3">
-              {integrations.map((item) => (
-                <div className="rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 p-4" key={item.id}>
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
-                        {item.provider.replace("_", " ")}{" "}
-                        {item.isDefault ? "· Mặc định" : ""}
-                      </p>
-                      <p className="text-xs text-slate-400">
-                        {item.maskedCredential} ·{" "}
-                        {item.healthStatus === "UNKNOWN"
-                          ? "Chưa kiểm tra"
-                          : item.healthStatus}
-                      </p>
-                    </div>
-                    <button
-                      aria-pressed={item.enabled}
-                      aria-label={`Bật tắt ${item.provider}`}
-                      className={`relative h-9 w-14 rounded-full transition-colors ${item.enabled ? "bg-sky-600" : "bg-slate-200 dark:bg-slate-700"}`}
-                      onClick={() => void toggle(item)}
-                    >
-                      <span
-                        className={`absolute top-1.5 size-6 rounded-full bg-white shadow-xs transition-transform ${item.enabled ? "left-7" : "left-1"}`}
-                      />
-                    </button>
-                  </div>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Button
-                      onClick={() => setConfiguring(item)}
-                      variant="ghost"
-                      className="h-8 text-xs"
-                    >
-                      Cấu hình
-                    </Button>
-                    <Button
-                      onClick={() => void testIntegration(item)}
-                      variant="ghost"
-                      className="h-8 text-xs"
-                    >
-                      Kiểm tra kết nối
-                    </Button>
-                    {item.enabled && !item.isDefault ? (
-                      <Button
-                        onClick={() => void setDefault(item)}
-                        variant="ghost"
-                        className="h-8 text-xs"
-                      >
-                        Đặt mặc định
-                      </Button>
-                    ) : null}
-                    {item.isDefault ? (
-                      <Button
-                        onClick={() => void testMeeting(item)}
-                        variant="secondary"
-                        className="h-8 text-xs"
-                      >
-                        Tạo phòng thử
-                      </Button>
-                    ) : null}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-          <section
-            className={`${activeSection === "backups" ? "block" : "hidden"} rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-6 shadow-xs`}
-          >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <DatabaseBackup className="text-sky-600" />
-                <h2 className="font-heading text-lg font-bold text-slate-900 dark:text-slate-100">Sao lưu</h2>
-              </div>
-              <Button onClick={() => void backup()} variant="secondary" className="h-8 text-xs">
-                Chạy ngay
-              </Button>
-            </div>
-            <div className="mt-4 space-y-2">
-              {backups.slice(0, 4).map((item) => (
-                <div
-                  className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30"
-                  key={item.id}
-                >
-                  <div>
-                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                      {item.type} · {item.sizeMb} MB
-                    </p>
-                    <p className="text-[11px] text-slate-400">
-                      {new Date(item.createdAt).toLocaleString(activeLocale())}{" "}
-                      · {item.checksum}
-                    </p>
-                  </div>
-                  <StatusBadge status={item.status} />
-                </div>
-              ))}
-            </div>
-          </section>
-        </div>
       </div>
       {activeSection === "storage" && storage ? (
-        <section className="mt-7 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-6 shadow-xs">
+        <section className="mt-7 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-6">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <HardDrive className="text-sky-600" />
@@ -729,69 +527,6 @@ export default function SettingsScreen() {
           </div>
         </section>
       ) : null}
-      <Modal
-        open={Boolean(configuring)}
-        onClose={() => setConfiguring(null)}
-        title={`Cấu hình ${configuring?.provider ?? "provider"}`}
-        description="Chỉ lưu tham chiếu tới kho bí mật; credential gốc không được trả lại giao diện hoặc ghi audit."
-      >
-        <form className="space-y-4" noValidate onSubmit={(event) => void handleSaveIntegration(event)}>
-          {configuring?.provider !== "JITSI" ? (
-            <Field error={integrationErrors.credentialReference} label="Credential reference">
-              <input
-                aria-invalid={Boolean(integrationErrors.credentialReference) || undefined}
-                className={withInputError(inputClass, integrationErrors.credentialReference)}
-                maxLength={150}
-                required
-                value={integrationForm.credentialReference}
-                onChange={(event) => {
-                  const cleaned = sanitizeSingleLineInput(event.target.value, 150);
-                  setIntegrationForm({
-                    ...integrationForm,
-                    credentialReference: cleaned,
-                  });
-                  if (integrationErrors.credentialReference) {
-                    setIntegrationErrors((prev) => ({
-                      ...prev,
-                      credentialReference:
-                        validateTextLength(cleaned, 2, 150, "Credential reference") || undefined,
-                    }));
-                  }
-                }}
-              />
-            </Field>
-          ) : null}
-          <Field error={integrationErrors.webhookUrl} label="Webhook HTTPS">
-            <input
-              aria-invalid={Boolean(integrationErrors.webhookUrl) || undefined}
-              className={withInputError(inputClass, integrationErrors.webhookUrl)}
-              maxLength={1000}
-              placeholder="https://..."
-              value={integrationForm.webhookUrl}
-              onChange={(event) => {
-                const cleaned = sanitizeUrlInput(event.target.value, 1000);
-                setIntegrationForm({
-                  ...integrationForm,
-                  webhookUrl: cleaned,
-                });
-                if (integrationErrors.webhookUrl) {
-                  setIntegrationErrors((prev) => ({
-                    ...prev,
-                    webhookUrl: cleaned
-                      ? validateUrl(cleaned, {
-                          required: false,
-                          allowHttpLocal: false,
-                          fieldLabel: "Webhook HTTPS",
-                        }) || undefined
-                      : undefined,
-                  }));
-                }
-              }}
-            />
-          </Field>
-          <Button type="submit">Lưu cấu hình</Button>
-        </form>
-      </Modal>
     </div>
   );
 }

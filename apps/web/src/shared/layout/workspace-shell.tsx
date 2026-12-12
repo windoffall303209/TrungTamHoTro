@@ -4,7 +4,6 @@ import {
   Archive,
   ArrowLeftRight,
   Bell,
-  BookOpenCheck,
   CalendarDays,
   Check,
   CheckCheck,
@@ -12,7 +11,6 @@ import {
   ChevronLeft,
   ClipboardCheck,
   GraduationCap,
-  Headphones,
   History,
   LayoutDashboard,
   ListChecks,
@@ -170,17 +168,6 @@ const allNavItems: NavigationItem[] = [
     label: "Lịch sử học tập",
     icon: History,
     roles: ["LEARNER"],
-  },
-  {
-    href: "/support",
-    label: "Hỗ trợ",
-    icon: Headphones,
-    permissions: ["support:create", "support:manage"],
-  },
-  {
-    href: "/guide",
-    label: "Hướng dẫn sử dụng",
-    icon: BookOpenCheck,
   },
   {
     href: "/admin/users",
@@ -342,14 +329,6 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
         ),
       },
       {
-        id: "exams",
-        title: "Khảo thí & Học liệu",
-        icon: BookOpenCheck,
-        items: availableItems.filter((i) =>
-          ["/exams", "/materials"].includes(i.href),
-        ),
-      },
-      {
         id: "community",
         title: "Cộng đồng & Hỗ trợ",
         icon: MessageSquareText,
@@ -401,7 +380,6 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
     () => [
       { href: "/courses", label: "Lớp học", icon: GraduationCap },
       { href: "/admin/settings", label: "Cấu hình", icon: Settings },
-      { href: "/support", label: "Hỗ trợ", icon: Headphones },
       { href: "/messages", label: "Tin nhắn", icon: MessageSquareText },
     ],
     [],
@@ -412,7 +390,6 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
     () => [
       { href: "/courses", label: "Lớp học", icon: GraduationCap },
       { href: "/admin/users", label: "Người dùng", icon: Users },
-      { href: "/support", label: "Hỗ trợ", icon: Headphones },
       { href: "/messages", label: "Tin nhắn", icon: MessageSquareText },
     ],
     [],
@@ -645,7 +622,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
           <div className="max-sm:mt-1 sm:absolute sm:right-full sm:top-1/2 sm:-translate-y-1/2 sm:pr-2 z-50">
             <div
               aria-label={t("Chọn vai trò sử dụng")}
-              className="w-full sm:w-56 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1.5 shadow-2xl space-y-0.5"
+              className="w-full sm:w-56 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1.5 shadow-2xl space-y-0.5"
               role="menu"
             >
               <p className="px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500">
@@ -656,7 +633,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                 return (
                   <button
                     aria-checked={isCurrentRole}
-                    className={`flex min-h-8.5 w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`flex min-h-8.5 w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold transition-colors cursor-pointer ${
                       isCurrentRole
                         ? "bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 font-bold"
                         : "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -714,7 +691,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
         >
           <Bell size={18} />
           {unreadCount ? (
-            <span className="absolute -right-1 -top-1 grid min-w-4.5 place-items-center rounded-full bg-sky-700 px-1 text-[11px] font-bold leading-4.5 text-white ring-2 ring-white dark:ring-slate-900 shadow-xs">
+            <span className="absolute -right-1 -top-1 grid min-w-4.5 place-items-center rounded-full bg-sky-700 px-1 text-[11px] font-bold leading-4.5 text-white ring-2 ring-white dark:ring-slate-900">
               {unreadCount > 9 ? "9+" : unreadCount}
             </span>
           ) : null}
@@ -723,7 +700,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
         {notificationOpen ? (
           <section
             aria-label={t("Trung tâm thông báo")}
-            className="absolute right-0 top-12 z-50 w-[min(23rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl dark:shadow-2xl"
+            className="absolute right-0 top-12 z-50 w-[min(23rem,calc(100vw-2rem))] overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl dark:shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-4 py-3 bg-slate-50/50 dark:bg-slate-800/30">
               <div>
@@ -882,7 +859,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
         {profileOpen ? (
           <div className="absolute right-0 top-full z-50 pt-1.5">
             <section
-              className="w-72 overflow-visible rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1.5 shadow-xl"
+              className="w-72 overflow-visible rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1.5 shadow-xl"
               role="menu"
             >
               <div className="flex items-center gap-2.5 px-2.5 py-2 border-b border-slate-100 dark:border-slate-800 mb-1">
@@ -950,31 +927,12 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
 
               <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
 
-              <div className="space-y-0.5">
-                {renderRoleSubmenu()}
-
-                <Link
-                  className="flex min-h-8.5 w-full items-center gap-2.5 rounded-lg px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                  href="/guide"
-                  onClick={closeProfileMenus}
-                  role="menuitem"
-                >
-                  <BookOpenCheck size={15} className="text-slate-500 dark:text-slate-400" />
-                  <span>{t("Hướng dẫn sử dụng")}</span>
-                </Link>
-
-                <Link
-                  className="flex min-h-8.5 items-center gap-2.5 rounded-lg px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                  href="/support"
-                  onClick={closeProfileMenus}
-                  role="menuitem"
-                >
-                  <Headphones size={15} className="text-slate-500 dark:text-slate-400" />
-                  <span>{t("Hỗ trợ")}</span>
-                </Link>
-              </div>
-
-              <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+              {session.availableRoles.length > 1 ? (
+                <>
+                  <div className="space-y-0.5">{renderRoleSubmenu()}</div>
+                  <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                </>
+              ) : null}
 
               <button
                 className="flex min-h-8.5 w-full items-center gap-2.5 rounded-lg px-2.5 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
@@ -1137,7 +1095,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                     );
                     return (
                       <Link
-                        className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold transition-colors ${
+                        className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-bold transition-colors ${
                           active
                             ? "bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 font-extrabold border border-sky-200/80 dark:border-sky-800/60"
                             : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -1151,20 +1109,6 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                       </Link>
                     );
                   })}
-                  <div className="pt-3 mt-3 border-t border-slate-100 dark:border-slate-800 space-y-1">
-                    <Link
-                      className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold transition-colors ${
-                        pathname === "/guide"
-                          ? "bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 font-extrabold border border-sky-200/80 dark:border-sky-800/60"
-                          : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-                      }`}
-                      href="/guide"
-                      onClick={() => setMenuOpen(false)}
-                    >
-                      <BookOpenCheck size={16} />
-                      <span>{t("Hướng dẫn sử dụng")}</span>
-                    </Link>
-                  </div>
                 </div>
               ) : (
                 sections.map((section) => (

@@ -65,7 +65,7 @@ export default function RolesPage() {
 
   return <div className="w-full space-y-4"><PageHeader actions={canUpdate ? <Button loading={saving} onClick={() => void save()}><Save size={17} />Lưu ma trận</Button> : undefined} description="Bật hoặc tắt quyền theo vai trò. Các thay đổi được tăng phiên bản và ghi audit để phiên đang hoạt động có thể làm mới." title="Vai trò và quyền" />
     <div className="mt-4 grid gap-4 lg:grid-cols-[280px_1fr]">
-      <aside aria-label="Danh sách vai trò" className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs">
+      <aside aria-label="Danh sách vai trò" className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90">
         <div className="divide-y divide-slate-100 dark:divide-slate-800">
           {roles.map((role) => {
             const active = selectedCode === role.code;
@@ -95,9 +95,9 @@ export default function RolesPage() {
           })}
         </div>
       </aside>
-      <section className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs">
+      <section className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90">
         <div className="flex items-center gap-3 border-b border-slate-100 dark:border-slate-800 px-5 py-5 md:px-7">
-          <div className="grid size-10 place-items-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-950/50 dark:text-sky-400 border border-sky-100 dark:border-sky-800">
+          <div className="grid size-10 place-items-center rounded-lg bg-sky-50 text-sky-600 dark:bg-sky-950/50 dark:text-sky-400 border border-sky-100 dark:border-sky-800">
             <ShieldCheck size={20} />
           </div>
           <div>
@@ -111,7 +111,7 @@ export default function RolesPage() {
               <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">{group.name}</h3>
               <div className="grid gap-1 sm:grid-cols-2">
                 {group.permissions.map((permission) => (
-                  <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors" key={permission.code}>
+                  <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors" key={permission.code}>
                     <input checked={draft.includes(permission.code)} className="size-4 rounded-sm accent-sky-600" disabled={!canUpdate} onChange={() => toggle(permission.code)} type="checkbox" />
                     <span>{permission.label}</span>
                     <code className="ml-auto hidden text-[10px] text-slate-400 xl:block">{permission.code}</code>

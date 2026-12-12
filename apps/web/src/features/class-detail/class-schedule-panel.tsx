@@ -423,7 +423,7 @@ export function ClassSchedulePanel({
   const now = new Date();
 
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-xs space-y-4">
+    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
         <div>
           <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
@@ -435,13 +435,13 @@ export function ClassSchedulePanel({
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+          <div className="inline-flex p-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
             <button
               type="button"
               onClick={() => setScheduleView("week")}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 scheduleView === "week"
-                  ? "bg-white dark:bg-slate-900 text-blue-600 shadow-xs"
+                  ? "bg-white dark:bg-slate-900 text-blue-600"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
               }`}
             >
@@ -453,7 +453,7 @@ export function ClassSchedulePanel({
               onClick={() => setScheduleView("month")}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 scheduleView === "month"
-                  ? "bg-white dark:bg-slate-900 text-blue-600 shadow-xs"
+                  ? "bg-white dark:bg-slate-900 text-blue-600"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
               }`}
             >
@@ -466,7 +466,7 @@ export function ClassSchedulePanel({
             <button
               type="button"
               onClick={openCreateModal}
-              className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+              className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Plus size={14} />
               <span>{addButtonLabel}</span>
@@ -524,7 +524,7 @@ export function ClassSchedulePanel({
             return (
               <div
                 key={colDate.toISOString()}
-                className={`p-3 rounded-xl border flex flex-col justify-between min-h-44 ${
+                className={`p-3 rounded-lg border flex flex-col justify-between min-h-44 ${
                   daySessions.length > 0
                     ? "bg-blue-50/50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-900/60"
                     : isTodayColumn
@@ -569,7 +569,7 @@ export function ClassSchedulePanel({
                         return (
                           <div
                             key={entry.id}
-                            className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 space-y-1.5 shadow-2xs"
+                            className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 space-y-1.5"
                           >
                             <div className="flex items-center justify-between gap-1 flex-wrap">
                               <span
@@ -722,7 +722,7 @@ export function ClassSchedulePanel({
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/80 backdrop-blur-xs">
           <form
             onSubmit={(event) => void handleSubmitForm(event)}
-            className="w-full max-w-lg rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4"
+            className="w-full max-w-lg rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4"
           >
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100">
@@ -745,7 +745,7 @@ export function ClassSchedulePanel({
             </div>
 
             {submitError ? (
-              <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 px-3 py-2 text-xs text-rose-700 dark:text-rose-300 font-medium">
+              <div className="rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 px-3 py-2 text-xs text-rose-700 dark:text-rose-300 font-medium">
                 {submitError}
               </div>
             ) : null}
@@ -775,7 +775,7 @@ export function ClassSchedulePanel({
                   }}
                   placeholder="VD: Buổi 01: Hướng dẫn chuyên đề"
                   className={withInputError(
-                    "w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 font-medium",
+                    "w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 font-medium",
                     fieldErrors.title,
                   )}
                 />
@@ -806,7 +806,7 @@ export function ClassSchedulePanel({
                       }));
                       setFieldErrors((prev) => ({ ...prev, time: undefined }));
                     }}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100"
                   />
                 </div>
                 <div>
@@ -828,7 +828,7 @@ export function ClassSchedulePanel({
                       }));
                       setFieldErrors((prev) => ({ ...prev, time: undefined }));
                     }}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100"
                   />
                 </div>
                 <div>
@@ -850,7 +850,7 @@ export function ClassSchedulePanel({
                       }));
                       setFieldErrors((prev) => ({ ...prev, time: undefined }));
                     }}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100"
                   />
                 </div>
               </div>
@@ -891,7 +891,7 @@ export function ClassSchedulePanel({
                   }}
                   placeholder="https://meet.google.com/abc-defg-hij"
                   className={withInputError(
-                    "w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100",
+                    "w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100",
                     fieldErrors.meetingUrl,
                   )}
                 />
@@ -915,14 +915,14 @@ export function ClassSchedulePanel({
                   setFormOpen(false);
                   setEditingSession(null);
                 }}
-                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
               >
                 Hủy bỏ
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-bold cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-bold cursor-pointer"
               >
                 {saving
                   ? "Đang lưu..."
@@ -939,7 +939,7 @@ export function ClassSchedulePanel({
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/80 backdrop-blur-xs">
           <form
             onSubmit={(event) => void handleConfirmCancel(event)}
-            className="w-full max-w-md rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4"
+            className="w-full max-w-md rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4"
           >
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100">
@@ -971,14 +971,14 @@ export function ClassSchedulePanel({
                 type="button"
                 disabled={saving}
                 onClick={() => setCancellingSession(null)}
-                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
               >
                 Giữ lại buổi học
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-xs font-bold cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-xs font-bold cursor-pointer"
               >
                 {saving ? "Đang hủy..." : "Xác nhận hủy"}
               </button>

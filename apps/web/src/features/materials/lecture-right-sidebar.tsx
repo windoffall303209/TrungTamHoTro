@@ -54,11 +54,11 @@ export function LectureRightSidebar<T extends LectureRightSidebarEntry>({
         activeTab === "ai" ? "lg:w-96" : "lg:w-80"
       }`}
     >
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-xs space-y-3">
+      <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 space-y-3">
         <div
           role="tablist"
           aria-label="Chế độ cột bên phải trang xem bài giảng"
-          className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100/90 p-1 dark:bg-slate-800/80"
+          className="grid grid-cols-2 gap-1.5 rounded-lg bg-slate-100/90 p-1 dark:bg-slate-800/80"
         >
           <button
             type="button"
@@ -67,7 +67,7 @@ export function LectureRightSidebar<T extends LectureRightSidebarEntry>({
             onClick={() => onChangeTab("playlist")}
             className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-all cursor-pointer ${
               activeTab === "playlist"
-                ? "bg-white text-slate-900 shadow-2xs dark:bg-slate-900 dark:text-slate-100"
+                ? "bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100"
                 : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
             }`}
           >
@@ -81,7 +81,7 @@ export function LectureRightSidebar<T extends LectureRightSidebarEntry>({
             onClick={() => onChangeTab("ai")}
             className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-all cursor-pointer ${
               activeTab === "ai"
-                ? "bg-indigo-600 text-white shadow-2xs"
+                ? "bg-indigo-600 text-white"
                 : "text-indigo-700 hover:bg-indigo-50/70 dark:text-indigo-300 dark:hover:bg-indigo-950/40"
             }`}
           >
@@ -122,7 +122,7 @@ export function LectureRightSidebar<T extends LectureRightSidebarEntry>({
                 aria-label="Chọn thư mục bài giảng"
                 value={selectedFolder}
                 onChange={(e) => onSelectFolder(e.target.value)}
-                className="w-full py-2 px-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer"
+                className="w-full py-2 px-3 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer"
               >
                 <option value="__ALL__">Tất cả bài giảng</option>
                 {folders.map((folderName) => (
@@ -149,9 +149,9 @@ export function LectureRightSidebar<T extends LectureRightSidebarEntry>({
                     <div
                       key={lec.id}
                       onClick={() => onSelectLecture(lec)}
-                      className={`flex items-center gap-3 p-2.5 rounded-xl border transition-all cursor-pointer ${
+                      className={`flex items-center gap-3 p-2.5 rounded-lg border transition-all cursor-pointer ${
                         isPlaying
-                          ? "bg-blue-50/80 dark:bg-blue-950/40 border-blue-500 dark:border-blue-400 shadow-2xs"
+                          ? "bg-blue-50/80 dark:bg-blue-950/40 border-blue-500 dark:border-blue-400"
                           : "bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:border-blue-300 dark:hover:border-slate-700"
                       }`}
                     >

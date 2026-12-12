@@ -191,10 +191,10 @@ export function AccountSecurityTab({
 }: AccountSecurityTabProps) {
   return (
     <div className="space-y-6">
-      <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 shadow-xs">
+      <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
           <div className="flex items-start gap-3">
-            <div className="size-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 grid place-items-center shrink-0">
+            <div className="size-9 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 grid place-items-center shrink-0">
               <ShieldCheck size={20} />
             </div>
             <div>
@@ -273,7 +273,7 @@ export function AccountSecurityTab({
               ) : (
                 <div className="space-y-4">
                   <div className="flex justify-center pt-1">
-                    <div className="size-48 sm:size-52 rounded-xl border border-slate-200 dark:border-slate-700/60 bg-white p-2.5 shadow-xs grid place-items-center">
+                    <div className="size-48 sm:size-52 rounded-lg border border-slate-200 dark:border-slate-700/60 bg-white p-2.5 grid place-items-center">
                       {mfaQrCode ? (
                         <Image
                           alt="Mã QR TOTP"
@@ -443,7 +443,7 @@ export function AccountSecurityTab({
           {recoveryCodes ? (
             <div className="space-y-4">
               <ul
-                className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-3 font-mono text-sm font-semibold text-slate-900 dark:text-slate-100"
+                className="grid grid-cols-2 gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-3 font-mono text-sm font-semibold text-slate-900 dark:text-slate-100"
                 data-i18n-skip
               >
                 {recoveryCodes.map((code) => (
@@ -530,7 +530,7 @@ export function AccountSecurityTab({
                 {mfaDisableMethod === "email" ? (
                   mfaDisableSendingEmail && !mfaDisableEmailOtp ? (
                     <div
-                      className="flex items-center gap-2 rounded-xl border border-sky-200 dark:border-sky-800/70 bg-sky-50 dark:bg-sky-950/40 px-3.5 py-2.5 text-xs font-semibold text-sky-800 dark:text-sky-200"
+                      className="flex items-center gap-2 rounded-lg border border-sky-200 dark:border-sky-800/70 bg-sky-50 dark:bg-sky-950/40 px-3.5 py-2.5 text-xs font-semibold text-sky-800 dark:text-sky-200"
                       role="status"
                     >
                       <LoaderCircle className="animate-spin shrink-0" size={15} />
@@ -538,7 +538,7 @@ export function AccountSecurityTab({
                     </div>
                   ) : mfaDisableEmailOtp ? (
                     <div
-                      className="flex items-start gap-2 rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/90 dark:bg-emerald-950/35 px-3.5 py-2.5 text-xs text-emerald-800 dark:text-emerald-200"
+                      className="flex items-start gap-2 rounded-lg border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/90 dark:bg-emerald-950/35 px-3.5 py-2.5 text-xs text-emerald-800 dark:text-emerald-200"
                       role="status"
                     >
                       <MailCheck aria-hidden="true" className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" size={15} />
@@ -679,11 +679,11 @@ export function AccountSecurityTab({
 
       <Link
         aria-label={`${t("Thiết bị đăng nhập")} (${sessions.length})`}
-        className="group flex items-center justify-between gap-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 shadow-xs transition-colors hover:border-sky-300 dark:hover:border-sky-700 hover:bg-slate-50/70 dark:hover:bg-slate-800/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40"
+        className="group flex items-center justify-between gap-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 transition-colors hover:border-sky-300 dark:hover:border-sky-700 hover:bg-slate-50/70 dark:hover:bg-slate-800/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40"
         href="/account/sessions"
       >
         <div className="flex items-start gap-3 min-w-0">
-          <div className="size-9 rounded-xl bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 grid place-items-center shrink-0">
+          <div className="size-9 rounded-lg bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 grid place-items-center shrink-0">
             <Laptop size={20} />
           </div>
           <div className="min-w-0">
@@ -698,15 +698,15 @@ export function AccountSecurityTab({
 
         <span
           aria-hidden="true"
-          className="grid size-9 shrink-0 place-items-center rounded-xl text-slate-400 transition-all group-hover:translate-x-0.5 group-hover:bg-slate-100 dark:group-hover:bg-slate-800 group-hover:text-sky-600 dark:group-hover:text-sky-400"
+          className="grid size-9 shrink-0 place-items-center rounded-lg text-slate-400 transition-all group-hover:translate-x-0.5 group-hover:bg-slate-100 dark:group-hover:bg-slate-800 group-hover:text-sky-600 dark:group-hover:text-sky-400"
         >
           <ChevronRight size={20} />
         </span>
       </Link>
 
-      <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 shadow-xs">
+      <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6">
         <div className="flex items-start gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
-          <div className="size-9 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 grid place-items-center shrink-0">
+          <div className="size-9 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 grid place-items-center shrink-0">
             <KeyRound size={20} />
           </div>
           <div>

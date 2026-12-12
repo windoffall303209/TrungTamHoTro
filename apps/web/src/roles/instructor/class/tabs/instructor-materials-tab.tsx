@@ -72,7 +72,7 @@ export const InstructorMaterialsTab = memo(function InstructorMaterialsTab({
   }, [filteredMaterials, selectedMaterialId]);
 
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs overflow-hidden">
+    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 overflow-hidden">
       {/* Header tiêu đề danh mục */}
       <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
         <div>
@@ -87,7 +87,7 @@ export const InstructorMaterialsTab = memo(function InstructorMaterialsTab({
           <button
             type="button"
             onClick={onOpenAddMaterial}
-            className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+            className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
           >
             <UploadCloud size={14} />
             <span>Tải tài liệu</span>
@@ -160,7 +160,7 @@ export const InstructorMaterialsTab = memo(function InstructorMaterialsTab({
                 value={materialSearch}
                 onChange={(e) => setMaterialSearch(e.target.value)}
                 placeholder="Tìm kiếm tài liệu..."
-                className="w-full pl-3 pr-8 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:border-blue-500"
+                className="w-full pl-3 pr-8 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:border-blue-500"
               />
               <Search
                 size={14}
@@ -172,7 +172,7 @@ export const InstructorMaterialsTab = memo(function InstructorMaterialsTab({
               <select
                 value={materialSort}
                 onChange={(e) => setMaterialSort(e.target.value as "alpha" | "newest" | "type")}
-                className="appearance-none py-1.5 pl-3 pr-7 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
+                className="appearance-none py-1.5 pl-3 pr-7 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
               >
                 <option value="alpha">Tên A-Z</option>
                 <option value="type">Theo loại tệp</option>
@@ -233,7 +233,7 @@ export const InstructorMaterialsTab = memo(function InstructorMaterialsTab({
                     ).toUpperCase();
                 return (
                   <>
-                    <div className="rounded-xl bg-slate-800 text-white py-2.5 px-4 flex items-center justify-center gap-2 shadow-sm min-w-0">
+                    <div className="rounded-lg bg-slate-800 text-white py-2.5 px-4 flex items-center justify-center gap-2 shadow-sm min-w-0">
                       <FileText size={16} className="text-emerald-400 shrink-0" />
                       <span className="text-sm font-bold truncate">
                         {shortFormat} · {activeMaterialItem.size}
@@ -299,7 +299,7 @@ export const InstructorMaterialsTab = memo(function InstructorMaterialsTab({
                 <button
                   type="button"
                   onClick={() => onOpenMaterialPage(activeMaterialItem)}
-                  className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                  className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors cursor-pointer"
                 >
                   <span>Xem tài liệu</span>
                   <Eye size={15} className="shrink-0" />
@@ -308,7 +308,7 @@ export const InstructorMaterialsTab = memo(function InstructorMaterialsTab({
                 <button
                   type="button"
                   onClick={() => onDownloadMaterial(activeMaterialItem.id)}
-                  className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                  className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors cursor-pointer"
                 >
                   <span>Tải xuống tài liệu</span>
                   <Download size={15} className="shrink-0" />
@@ -325,7 +325,7 @@ export const InstructorMaterialsTab = memo(function InstructorMaterialsTab({
                           activeMaterialItem.title,
                         )
                       }
-                      className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-bold transition-colors cursor-pointer shadow-2xs"
+                      className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-bold transition-colors cursor-pointer"
                     >
                       <span>
                         {activeMaterialItem.visibility === "HIDDEN"
@@ -342,7 +342,7 @@ export const InstructorMaterialsTab = memo(function InstructorMaterialsTab({
                     <button
                       type="button"
                       onClick={() => onEditMaterial(activeMaterialItem)}
-                      className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-bold transition-colors cursor-pointer shadow-2xs"
+                      className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-bold transition-colors cursor-pointer"
                     >
                       <span>Chỉnh sửa</span>
                       <Edit3 size={15} className="shrink-0" />
@@ -351,7 +351,7 @@ export const InstructorMaterialsTab = memo(function InstructorMaterialsTab({
                     <button
                       type="button"
                       onClick={() => onMoveMaterial(activeMaterialItem.id, activeMaterialItem.title)}
-                      className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-xs font-bold transition-colors cursor-pointer shadow-2xs"
+                      className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50/50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-xs font-bold transition-colors cursor-pointer"
                     >
                       <span>Di chuyển</span>
                       <FolderInput size={15} className="shrink-0" />
@@ -360,7 +360,7 @@ export const InstructorMaterialsTab = memo(function InstructorMaterialsTab({
                     <button
                       type="button"
                       onClick={() => onDeleteMaterial(activeMaterialItem.id, activeMaterialItem.title)}
-                      className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-xs font-bold transition-colors cursor-pointer shadow-2xs"
+                      className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-xs font-bold transition-colors cursor-pointer"
                     >
                       <span>Xóa</span>
                       <Trash2 size={15} className="shrink-0" />
