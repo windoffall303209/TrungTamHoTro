@@ -1,4 +1,9 @@
-import { checkFolder, isLectureContent } from "./class-folders.js";
+const DEFAULT_SHARED_FOLDER = "Chung";
+
+/** Xác định học liệu thuộc nhóm bài giảng hay tài liệu từ tag và MIME. */
+function isLectureContent(tags: readonly string[], mimeType = ""): boolean {
+  return /^(audio|video)\//.test(mimeType) || tags.some((tag) => /lecture|video|bài giảng/i.test(tag));
+}
 import { visibleMaterialTags } from "./material-visible-tags.js";
 import {
   BadRequestException,
@@ -368,7 +373,6 @@ export async function createMaterial(
       );
     if (classItem.status === "CLOSED")
       throw new ConflictException("Lớp đã lưu trữ và chỉ cho phép đọc.");
-    await checkFolder(serviceContext, normalizedClassId, input.folder, input.tags, input.mimeType);
     const quarantineReason = upload
       ? await serviceContext.scanUpload(upload)
       : undefined;
@@ -406,7 +410,7 @@ export async function createMaterial(
             checksum: stored.checksum,
             mimeType: input.mimeType,
             sizeBytes: BigInt(sizeBytes),
-            folder: input.folder.trim(),
+            folder: DEFAULT_SHARED_FOLDER,
             tags: input.tags,
             visibility: quarantineReason ? "HIDDEN" : (input.visibility === "HIDDEN" ? "HIDDEN" : "PUBLISHED"),
             scope: "CLASS",
@@ -441,12 +445,12 @@ export async function createMaterial(
     );
   if (classItem.status === "CLOSED")
     throw new ConflictException("Lớp đã lưu trữ và chỉ cho phép đọc.");
-  await checkFolder(serviceContext, normalizedClassId, input.folder, input.tags, input.mimeType);
   const quarantineReason = upload
     ? await serviceContext.scanUpload(upload)
     : undefined;
   const item: LearningMaterial = {
     ...input,
+    folder: DEFAULT_SHARED_FOLDER,
     sizeBytes,
     id: id("material"),
     classId: normalizedClassId,
@@ -548,21 +552,12 @@ export async function updateMaterial(
       throw new NotFoundException("Giảng viên không được phân công vào lớp học này.");
     if (targetClass?.status === "CLOSED")
       throw new ConflictException("Lớp đã lưu trữ và chỉ cho phép đọc.");
-    const destinationClassId = targetClassIdInput ?? current.classId;
-    if (input.folder !== undefined || input.classId !== undefined || input.tags !== undefined)
-      await checkFolder(
-        serviceContext,
-        destinationClassId,
-        input.folder ?? current.folder,
-        input.tags ?? serviceContext.toStringArray(current.tags),
-        current.mimeType,
-      );
     return prisma.$transaction(async (transaction) => {
       const updated = await transaction.material.update({
         where: { id: materialId },
         data: {
           name: input.name ? input.name.trim() : undefined,
-          folder: input.folder !== undefined ? input.folder.trim() : undefined,
+          folder: DEFAULT_SHARED_FOLDER,
           classId: targetClassIdInput,
           courseId: targetClass?.courseId,
           tags: input.tags,
@@ -597,22 +592,13 @@ export async function updateMaterial(
     throw new NotFoundException("Giảng viên không được phân công vào lớp học này.");
   if (targetClass?.status === "CLOSED")
     throw new ConflictException("Lớp đã lưu trữ và chỉ cho phép đọc.");
-  const destinationClassId = targetClassIdInput ?? item.classId;
-  if (input.folder !== undefined || input.classId !== undefined || input.tags !== undefined)
-    await checkFolder(
-      serviceContext,
-      destinationClassId,
-      input.folder ?? item.folder,
-      input.tags ?? serviceContext.toStringArray(item.tags),
-      item.mimeType,
-    );
   if (targetClass) {
     item.classId = targetClass.id;
     item.courseId = targetClass.courseId;
   }
   item.scope = "CLASS";
   if (input.name) item.name = input.name.trim();
-  if (input.folder !== undefined) item.folder = input.folder.trim();
+  item.folder = DEFAULT_SHARED_FOLDER;
   if (input.tags) item.tags = input.tags;
   if (updatedLectureUrl) item.sizeBytes = Buffer.byteLength(updatedLectureUrl, "utf8");
   if (nextVisibility) item.visibility = nextVisibility;
@@ -665,7 +651,6 @@ export async function replaceMaterialFile(
       BigInt(policy.storageQuotaMb) * 1_000_000n
     )
       throw new BadRequestException("Kho lưu trữ đã vượt quota hệ thống.");
-    await checkFolder(serviceContext, current.classId, input.folder, input.tags, upload.mimeType);
     const nextVersion = current.version + 1;
     const previousObjectKey = current.objectKey;
     const stored = await serviceContext.storeUpload(
@@ -684,7 +669,7 @@ export async function replaceMaterialFile(
           checksum: stored.checksum,
           mimeType: upload.mimeType,
           sizeBytes: BigInt(upload.size),
-          folder: input.folder.trim(),
+          folder: DEFAULT_SHARED_FOLDER,
           tags: input.tags,
           version: nextVersion,
           visibility: quarantineReason
@@ -727,7 +712,6 @@ export async function replaceMaterialFile(
     throw new NotFoundException("Không tìm thấy học liệu.");
   if (currentClass.status === "CLOSED")
     throw new ConflictException("Lớp đã lưu trữ và chỉ cho phép đọc.");
-  await checkFolder(serviceContext, current.classId, input.folder, input.tags, upload.mimeType);
   const usedBytes = serviceContext.materials
     .filter((item) => serviceContext.materialFiles.has(item.id))
     .reduce((sum, item) => sum + item.sizeBytes, 0);

@@ -5,16 +5,10 @@ import { formatFileSize } from "@/lib/materials";
 import type {
   Assignment,
   AssignmentSubmission,
-  LearningClass,
 } from "@/lib/learning-types";
-import { FolderInput, UploadCloud, X } from "lucide-react";
-import { useState, type ChangeEvent } from "react";
-import {
-  sanitizeFolderNameInput,
-  sanitizeSingleLineInput,
-  validateFolderName,
-} from "@wind-of-fall/contracts";
-import { FieldError, withInputError } from "@/shared/ui/ui";
+import { UploadCloud, X } from "lucide-react";
+import type { ChangeEvent } from "react";
+import { sanitizeSingleLineInput } from "@wind-of-fall/contracts";
 import {
   getScoreColorClass,
   type MaterialDisplayItem,
@@ -168,108 +162,28 @@ export function AssignmentStatsModal({
   );
 }
 
-export interface NewFolderModalProps {
-  open: boolean;
-  value: string;
-  onChange: (value: string) => void;
-  onClose: () => void;
-  onCreate: () => void;
-}
-
-/** Hộp thoại tạo thư mục mới cho bài tập, bài giảng hoặc tài liệu của lớp. */
-export function NewFolderModal({
-  open,
-  value,
-  onChange,
-  onClose,
-  onCreate,
-}: NewFolderModalProps) {
-  const [error, setError] = useState("");
-  if (!open) return null;
-
-  /** Kiểm tra tên thư mục không trống và hợp lệ trước khi tạo. */
-  const handleCreate = () => {
-    const err = validateFolderName(value);
-    setError(err);
-    if (err) return;
-    onCreate();
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/80 backdrop-blur-xs">
-      <div className="w-full max-w-sm rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-4">
-        <h3 className="text-sm font-extrabold">Tạo thư mục mới</h3>
-        <div>
-          <input
-            aria-invalid={Boolean(error) || undefined}
-            type="text"
-            maxLength={120}
-            placeholder="Tên thư mục (Ví dụ: Tuần 3 - Nâng cao)..."
-            value={value}
-            onChange={(e) => {
-              const cleaned = sanitizeFolderNameInput(e.target.value, 120);
-              onChange(cleaned);
-              if (error) setError(validateFolderName(cleaned));
-            }}
-            className={withInputError(
-              "w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs",
-              error,
-            )}
-          />
-          <FieldError message={error} />
-        </div>
-        <div className="flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setError("");
-              onClose();
-            }}
-            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold"
-          >
-            Hủy
-          </button>
-          <button
-            type="button"
-            onClick={handleCreate}
-            className="px-4 py-1.5 rounded-lg bg-sky-600 text-white text-xs font-bold hover:bg-sky-700"
-          >
-            Tạo thư mục
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export interface AddMaterialModalProps {
   open: boolean;
   materialSaving: boolean;
   materialFormTitle: string;
-  materialFormFolder: string;
   materialUploadFile: File | null;
   materialFormVisibility: "PUBLISHED" | "HIDDEN";
-  customMaterialFolders: string[];
   onClose: () => void;
   onSetMaterialFormTitle: (title: string) => void;
-  onSetMaterialFormFolder: (folder: string) => void;
   onSetMaterialUploadFile: (file: File | null) => void;
   onSetMaterialFormVisibility: (visibility: "PUBLISHED" | "HIDDEN") => void;
   onSave: () => void;
 }
 
-/** Hộp thoại tải lên tài liệu mới vào thư mục học liệu của lớp. */
+/** Hộp thoại tải lên tài liệu mới cho lớp học. */
 export function AddMaterialModal({
   open,
   materialSaving,
   materialFormTitle,
-  materialFormFolder,
   materialUploadFile,
   materialFormVisibility,
-  customMaterialFolders,
   onClose,
   onSetMaterialFormTitle,
-  onSetMaterialFormFolder,
   onSetMaterialUploadFile,
   onSetMaterialFormVisibility,
   onSave,
@@ -306,33 +220,6 @@ export function AddMaterialModal({
               onChange={(e) => onSetMaterialFormTitle(sanitizeSingleLineInput(e.target.value, 255))}
               className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100"
             />
-          </div>
-
-          <div className="grid grid-cols-1 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Thư mục lưu trữ tài liệu:
-              </label>
-              <div className="flex gap-2">
-                <select
-                  value={materialFormFolder}
-                  onChange={(e) => onSetMaterialFormFolder(e.target.value)}
-                  className="flex-1 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100"
-                >
-                  {customMaterialFolders.length === 0 && (
-                    <option value="">Chưa có thư mục tài liệu</option>
-                  )}
-                  {Array.from(new Set(customMaterialFolders.filter(Boolean))).map((f) => (
-                    <option key={f} value={f}>
-                      📁 {f}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <span className="text-[10px] text-slate-400 mt-1 block">
-                Đang lưu vào thư mục: <strong className="text-blue-600 dark:text-blue-400">{materialFormFolder}</strong>
-              </span>
-            </div>
           </div>
 
           <div>
@@ -400,13 +287,10 @@ export interface EditMaterialModalProps {
   materialSaving: boolean;
   editMaterialFileObj: File | null;
   editMaterialFormTitle: string;
-  editMaterialFormFolder: string;
   editMaterialFormVisibility: "PUBLISHED" | "HIDDEN";
-  materialFolders: string[];
   onClose: () => void;
   onFileSelect: (event: ChangeEvent<HTMLInputElement>) => void;
   onSetTitle: (title: string) => void;
-  onSetFolder: (folder: string) => void;
   onSetVisibility: (visibility: "PUBLISHED" | "HIDDEN") => void;
   onSave: () => void;
 }
@@ -418,13 +302,10 @@ export function EditMaterialModal({
   materialSaving,
   editMaterialFileObj,
   editMaterialFormTitle,
-  editMaterialFormFolder,
   editMaterialFormVisibility,
-  materialFolders,
   onClose,
   onFileSelect,
   onSetTitle,
-  onSetFolder,
   onSetVisibility,
   onSave,
 }: EditMaterialModalProps) {
@@ -476,35 +357,16 @@ export function EditMaterialModal({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Thư mục:
-              </label>
-              <select
-                value={editMaterialFormFolder}
-                onChange={(e) => onSetFolder(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100"
-              >
-                {Array.from(new Set(materialFolders.filter(Boolean))).map((f) => (
-                  <option key={f} value={f}>
-                    📁 {f}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Định dạng & Dung lượng:
-              </label>
-              <p className="px-2 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                <span className="uppercase">
-                  {editMaterialFileObj ? editMaterialFileObj.name.split(".").pop() || "file" : editingMaterial.fileType}
-                </span>{" "}
-                · {editMaterialFileObj ? formatFileSize(editMaterialFileObj.size) : editingMaterial.size}
-              </p>
-            </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Định dạng & Dung lượng:
+            </label>
+            <p className="px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+              <span className="uppercase">
+                {editMaterialFileObj ? editMaterialFileObj.name.split(".").pop() || "file" : editingMaterial.fileType}
+              </span>{" "}
+              · {editMaterialFileObj ? formatFileSize(editMaterialFileObj.size) : editingMaterial.size}
+            </p>
           </div>
 
           <div>
@@ -538,114 +400,6 @@ export function EditMaterialModal({
             className="px-5 py-2 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 cursor-pointer"
           >
             {materialSaving ? "Đang lưu..." : "Lưu toàn bộ thay đổi"}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-export interface MoveClassItemModalProps {
-  open: boolean;
-  itemForMove: { id: string; title: string; kind: "LECTURE" | "MATERIAL" } | null;
-  targetDestinationClassId: string;
-  targetDestinationFolder: string;
-  loadingDestinationFolders: boolean;
-  targetDestinationFolders: string[];
-  movableDestinationClasses: LearningClass[];
-  onSetDestinationClassId: (classId: string) => void;
-  onSetDestinationFolder: (folder: string) => void;
-  onClose: () => void;
-  onConfirm: () => void;
-}
-
-/** Hộp thoại di chuyển bài giảng hoặc tài liệu sang lớp và thư mục đích hợp lệ. */
-export function MoveClassItemModal({
-  open,
-  itemForMove,
-  targetDestinationClassId,
-  targetDestinationFolder,
-  loadingDestinationFolders,
-  targetDestinationFolders,
-  movableDestinationClasses,
-  onSetDestinationClassId,
-  onSetDestinationFolder,
-  onClose,
-  onConfirm,
-}: MoveClassItemModalProps) {
-  if (!open || !itemForMove) return null;
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/80 backdrop-blur-xs">
-      <div className="w-full max-w-md rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4">
-        <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-          <FolderInput size={20} className="text-amber-600" />
-          <span>Di chuyển {itemForMove.kind === "LECTURE" ? "bài giảng" : "tài liệu"}</span>
-        </h3>
-        <p className="text-xs text-slate-600 dark:text-slate-400">
-          Chọn lớp và thư mục đích hợp lệ để chuyển{" "}
-          <strong className="text-slate-900 dark:text-slate-100">&quot;{itemForMove.title}&quot;</strong>:
-        </p>
-
-        <div className="space-y-3">
-          <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-              Lớp đích:
-            </label>
-            <select
-              value={targetDestinationClassId}
-              onChange={(e) => onSetDestinationClassId(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-1 focus:ring-blue-500 cursor-pointer"
-            >
-              {movableDestinationClasses.length === 0 && (
-                <option value="">Không có lớp khả dụng</option>
-              )}
-              {movableDestinationClasses.map((cls) => (
-                <option key={cls.id} value={cls.id}>
-                  📁 {cls.name} ({cls.code})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-              Thư mục đích:
-            </label>
-            <select
-              value={targetDestinationFolder}
-              disabled={loadingDestinationFolders || targetDestinationFolders.length === 0}
-              onChange={(e) => onSetDestinationFolder(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-1 focus:ring-blue-500 cursor-pointer"
-            >
-              {loadingDestinationFolders && <option value="">Đang tải thư mục...</option>}
-              {!loadingDestinationFolders && targetDestinationFolders.length === 0 && (
-                <option value="">Lớp đích chưa có thư mục phù hợp</option>
-              )}
-              {targetDestinationFolders.map((folderName) => (
-                <option key={folderName} value={folderName}>
-                  {folderName}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800"
-          >
-            Hủy
-          </button>
-          <button
-            type="button"
-            disabled={!targetDestinationClassId || !targetDestinationFolder}
-            onClick={onConfirm}
-            className="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold transition cursor-pointer"
-          >
-            Xác nhận di chuyển
           </button>
         </div>
       </div>

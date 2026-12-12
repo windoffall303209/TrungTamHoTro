@@ -34,8 +34,6 @@ export interface InstructorLectureDetailPageProps {
   canManageClassContent: boolean;
   selectedLectureForPage: LectureItem;
   lectures: LectureItem[];
-  lectureFolders: string[];
-  selectedLectureFolder: string;
   lectureRightSidebarTab: "playlist" | "ai";
   attachableWorks: AttachableClassWork[];
   loadingAttachedWorks: boolean;
@@ -43,7 +41,6 @@ export interface InstructorLectureDetailPageProps {
   onSelectTab: (tab: InstructorSubTab) => void;
   onNotify: (message: string, tone: "success" | "error") => void;
   onChangeRightSidebarTab: (tab: "playlist" | "ai" | ((prev: "playlist" | "ai") => "playlist" | "ai")) => void;
-  onSelectLectureFolder: (folder: string) => void;
   onSelectLecture: (lecture: LectureItem) => void;
   onOpenEditLecture: (lecture: LectureItem) => void;
   onDeleteLecture: (lectureId: string, lectureTitle: string) => void;
@@ -58,8 +55,6 @@ export function InstructorLectureDetailPage({
   canManageClassContent,
   selectedLectureForPage,
   lectures,
-  lectureFolders,
-  selectedLectureFolder,
   lectureRightSidebarTab,
   attachableWorks,
   loadingAttachedWorks,
@@ -67,16 +62,13 @@ export function InstructorLectureDetailPage({
   onSelectTab,
   onNotify,
   onChangeRightSidebarTab,
-  onSelectLectureFolder,
   onSelectLecture,
   onOpenEditLecture,
   onDeleteLecture,
   onDownloadMaterial,
   onOpenAttachedWork,
 }: InstructorLectureDetailPageProps) {
-  const lecturePlaylist = lectures.filter(
-    (l) => selectedLectureFolder === "__ALL__" || l.folder === selectedLectureFolder,
-  );
+  const lecturePlaylist = lectures;
   const attachedWorkIdSet = new Set(selectedLectureForPage.attachedWorkIds ?? []);
   if (selectedLectureForPage.attachedExamId) {
     attachedWorkIdSet.add(selectedLectureForPage.attachedExamId);
@@ -393,9 +385,6 @@ export function InstructorLectureDetailPage({
           onChangeTab={onChangeRightSidebarTab}
           activeLecture={selectedLectureForPage}
           playlist={lecturePlaylist}
-          folders={lectureFolders}
-          selectedFolder={selectedLectureFolder}
-          onSelectFolder={onSelectLectureFolder}
           onSelectLecture={onSelectLecture}
         />
       </div>

@@ -83,8 +83,6 @@ import {
   AddMaterialModal,
   AssignmentStatsModal,
   EditMaterialModal,
-  MoveClassItemModal,
-  NewFolderModal,
 } from "./modals/instructor-resource-modals";
 import {
   CreationHubModal,
@@ -202,15 +200,7 @@ export function InstructorClassWorkspace({
   // Bộ lọc và tìm kiếm chung
   const [searchQuery, setSearchQuery] = useState("");
 
-  // Quản lý thư mục cho Bài tập, Bài giảng, Tài liệu
-  const [selectedFolder, setSelectedFolder] = useState<string>("__ALL__");
-  const [customFolders, setCustomFolders] = useState<string[]>([]);
-  const [customLectureFolders, setCustomLectureFolders] = useState<string[]>([]);
-  const [customMaterialFolders, setCustomMaterialFolders] = useState<string[]>([]);
-  const [newFolderInput, setNewFolderInput] = useState("");
-  const [showNewFolderModal, setShowNewFolderModal] = useState(false);
-
-  // Chế độ xem bài tập: "list" (danh sách 3 cột) hoặc "detail" (chi tiết & bảng điểm; state tìm kiếm/lọc cô lập trong ClassWorkDetailView)
+  // Chế độ xem bài tập: "list" (danh sách 2 cột) hoặc "detail" (chi tiết & bảng điểm; state tìm kiếm/lọc cô lập trong ClassWorkDetailView)
   const [assignmentViewMode, setAssignmentViewMode] = useState<"list" | "detail">("list");
   const [assignmentListDisplayMode, setAssignmentListDisplayMode] = useState<"list" | "grid">("list");
   const [assignmentSort, setAssignmentSort] = useState<"newest" | "oldest">("newest");
@@ -296,7 +286,6 @@ export function InstructorClassWorkspace({
 
   const [lectureRightSidebarTab, setLectureRightSidebarTab] = useState<"playlist" | "ai">("playlist");
   const [selectedLectureId, setSelectedLectureId] = useState<string>("");
-  const [selectedLectureFolder, setSelectedLectureFolder] = useState<string>("__ALL__");
 
   // Modal tạo & chỉnh sửa Bài giảng 2 vùng (Two-Pane Creator)
   const [editingLecture, setEditingLecture] = useState<LectureItem | null>(null);
@@ -312,7 +301,6 @@ export function InstructorClassWorkspace({
   const [lectureFormVisibility, setLectureFormVisibility] = useState<"PUBLISHED" | "HIDDEN">(
     "PUBLISHED",
   );
-  const [lectureFormFolder, setLectureFormFolder] = useState("");
   const [lectureAttachedAssignments, setLectureAttachedAssignments] = useState<string[]>([]);
 
   // State chỉnh sửa bài giảng 2 vùng (y hệt tạo mới)
@@ -327,7 +315,6 @@ export function InstructorClassWorkspace({
   const [editLectureFormVisibility, setEditLectureFormVisibility] = useState<
     "PUBLISHED" | "HIDDEN"
   >("PUBLISHED");
-  const [editLectureFormFolder, setEditLectureFormFolder] = useState("Bài giảng chung");
   const [editLectureAttachedAssignments, setEditLectureAttachedAssignments] = useState<string[]>([]);
 
   // Modal tạo Bài tập mới
@@ -508,14 +495,11 @@ export function InstructorClassWorkspace({
 
   const [selectedMaterialId, setSelectedMaterialId] = useState<string>("");
   const [selectedMaterialForPage, setSelectedMaterialForPage] = useState<MaterialDisplayItem | null>(null);
-  const [materialPageFolder, setMaterialPageFolder] = useState<string>("__ALL__");
-  // Thư mục tài liệu & biểu mẫu tải/chỉnh sửa tài liệu
-  const [selectedMaterialFolder, setSelectedMaterialFolder] = useState<string>("__ALL__");
+  // Biểu mẫu tải/chỉnh sửa tài liệu
   const [addMaterialModalOpen, setAddMaterialModalOpen] = useState(false);
   const [editMaterialModalOpen, setEditMaterialModalOpen] = useState(false);
   const [editingMaterial, setEditingMaterial] = useState<MaterialDisplayItem | null>(null);
   const [materialFormTitle, setMaterialFormTitle] = useState("");
-  const [materialFormFolder, setMaterialFormFolder] = useState("");
   const [materialUploadFile, setMaterialUploadFile] = useState<File | null>(null);
   const [materialSaving, setMaterialSaving] = useState(false);
   const [materialFormVisibility, setMaterialFormVisibility] = useState<"PUBLISHED" | "HIDDEN">(
@@ -523,200 +507,9 @@ export function InstructorClassWorkspace({
   );
   const [editMaterialFileObj, setEditMaterialFileObj] = useState<File | null>(null);
   const [editMaterialFormTitle, setEditMaterialFormTitle] = useState("");
-  const [editMaterialFormFolder, setEditMaterialFormFolder] = useState("");
   const [editMaterialFormVisibility, setEditMaterialFormVisibility] = useState<
     "PUBLISHED" | "HIDDEN"
   >("PUBLISHED");
-
-  const foldersLoadedClassRef = useRef<string | null>(null);
-  const allInstructorClassesLoadedRoleRef = useRef<string | null>(null);
-  const needsFoldersTab = activeTab === "assignments" || activeTab === "lectures" || activeTab === "materials";
-
-  // Đặt lại bộ nhớ đệm thư mục khi chuyển sang lớp khác để tránh giữ nhãn thư mục của lớp cũ.
-  useEffect(() => {
-    foldersLoadedClassRef.current = null;
-    setCustomFolders([]);
-    setCustomLectureFolders([]);
-    setCustomMaterialFolders([]);
-    setSelectedLectureFolder("__ALL__");
-    setSelectedMaterialFolder("__ALL__");
-    setSelectedFolder("__ALL__");
-  }, [item.id]);
-
-  // Chỉ tải thư mục lớp từ API khi người dùng thực sự mở tab Bài tập, Bài giảng hoặc Tài liệu.
-  useEffect(() => {
-    if (!needsFoldersTab) return;
-    if (foldersLoadedClassRef.current === item.id) return;
-    const controller = new AbortController();
-    const path = `/instructor/classes/${encodeURIComponent(item.id)}/folders`;
-    const options = { roleCode: session.roleCode, signal: controller.signal };
-    type Folders = { materials: string[]; lectures: string[]; assignments: string[] };
-    // Tải danh sách thư mục của lớp từ API và đồng bộ thư mục cũ từ localStorage nếu có.
-    async function loadFolders() {
-      let folders = await apiRequest<Folders>(path, options);
-      const key = `wind_class_folders_${item.id}`;
-      let legacy: unknown;
-      try { legacy = JSON.parse(window.localStorage.getItem(key) ?? "null"); } catch { legacy = null; }
-      if (legacy && typeof legacy === "object" && item.status !== "CLOSED") {
-        const saved = legacy as Record<string, unknown>;
-        // Lấy mảng tên thư mục theo từng loại nội dung từ dữ liệu lưu cục bộ.
-        const entries = (kind: string): unknown[] => Array.isArray(saved[kind]) ? saved[kind] : [];
-        for (const kind of ["assignments", "lectures", "materials"] as const) {
-          for (const name of entries(kind)) {
-            if (typeof name === "string" && name.trim() && !folders[kind].includes(name))
-              folders = await apiRequest<Folders>(path, { ...options, method: "POST", body: JSON.stringify({ name, kind }) });
-          }
-        }
-        try { window.localStorage.removeItem(key); } catch { /* Import is idempotent. */ }
-      }
-      if (!controller.signal.aborted) {
-        foldersLoadedClassRef.current = item.id;
-        setCustomFolders(folders.assignments);
-        setCustomLectureFolders(folders.lectures);
-        setCustomMaterialFolders(folders.materials);
-        setLectureFormFolder((prev) =>
-          folders.lectures.includes(prev) ? prev : (folders.lectures[0] ?? ""),
-        );
-        setMaterialFormFolder((prev) =>
-          folders.materials.includes(prev) ? prev : (folders.materials[0] ?? ""),
-        );
-      }
-    }
-    void loadFolders().catch(() => {
-      if (!controller.signal.aborted) notify("Không tải được thư mục của lớp.", "error");
-    });
-    return () => controller.abort();
-  }, [needsFoldersTab, item.id, item.status, session.roleCode, notify]);
-
-  // Modal di chuyển bài giảng / tài liệu sang lớp được phân công và thư mục hợp lệ
-  const [moveItemModalOpen, setMoveItemModalOpen] = useState(false);
-  const [itemForMove, setItemForMove] = useState<{ id: string; title: string; kind: "LECTURE" | "MATERIAL" } | null>(null);
-  const [targetDestinationClassId, setTargetDestinationClassId] = useState<string>("");
-  const [targetDestinationFolders, setTargetDestinationFolders] = useState<string[]>([]);
-  const [targetDestinationFolder, setTargetDestinationFolder] = useState<string>("");
-  const [loadingDestinationFolders, setLoadingDestinationFolders] = useState(false);
-  const [allInstructorClasses, setAllInstructorClasses] = useState<LearningClass[]>([]);
-
-  // Chỉ tải danh sách lớp giảng dạy khi người dùng mở hộp thoại di chuyển học liệu.
-  useEffect(() => {
-    if (!moveItemModalOpen) return;
-    if (allInstructorClassesLoadedRoleRef.current === session.roleCode) return;
-    const controller = new AbortController();
-    apiRequest<LearningClass[]>("/instructor/classes", {
-      roleCode: session.roleCode,
-      signal: controller.signal,
-    })
-      .then((data) => {
-        if (!controller.signal.aborted && Array.isArray(data)) {
-          allInstructorClassesLoadedRoleRef.current = session.roleCode;
-          setAllInstructorClasses(data);
-        }
-      })
-      .catch((err) => {
-        if (!controller.signal.aborted) console.warn("Lỗi nạp danh sách lớp:", err);
-      });
-    return () => controller.abort();
-  }, [moveItemModalOpen, session.roleCode]);
-
-  const movableDestinationClasses = useMemo(
-    () =>
-      allInstructorClasses.filter(
-        (cls) => cls.status !== "CLOSED" && cls.instructorIds.includes(session.user.id),
-      ),
-    [allInstructorClasses, session.user.id],
-  );
-
-  // Tự chọn lớp đích hợp lệ ngay khi danh sách lớp giảng dạy vừa tải xong lúc mở modal di chuyển.
-  useEffect(() => {
-    if (!moveItemModalOpen || targetDestinationClassId || movableDestinationClasses.length === 0) return;
-    const preferred =
-      movableDestinationClasses.find((cls) => cls.id !== item.id) ?? movableDestinationClasses[0];
-    if (preferred) setTargetDestinationClassId(preferred.id);
-  }, [moveItemModalOpen, targetDestinationClassId, movableDestinationClasses, item.id]);
-
-  // Nạp danh sách thư mục hợp lệ từ class_folders của lớp đích khi mở hoặc đổi lớp
-  useEffect(() => {
-    if (!moveItemModalOpen || !itemForMove || !targetDestinationClassId) {
-      setTargetDestinationFolders([]);
-      setTargetDestinationFolder("");
-      return;
-    }
-    const controller = new AbortController();
-    setLoadingDestinationFolders(true);
-    apiRequest<{ materials: string[]; lectures: string[]; assignments: string[] }>(
-      `/classes/${encodeURIComponent(targetDestinationClassId)}/folders`,
-      { roleCode: session.roleCode, signal: controller.signal },
-    )
-      .then((folders) => {
-        if (controller.signal.aborted) return;
-        const candidates = itemForMove.kind === "LECTURE" ? folders.lectures : folders.materials;
-        setTargetDestinationFolders(candidates);
-        setTargetDestinationFolder((prev) =>
-          candidates.includes(prev) ? prev : (candidates[0] ?? ""),
-        );
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) {
-          setTargetDestinationFolders([]);
-          setTargetDestinationFolder("");
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoadingDestinationFolders(false);
-      });
-    return () => controller.abort();
-  }, [moveItemModalOpen, itemForMove, targetDestinationClassId, session.roleCode]);
-
-  /** Mở hộp thoại di chuyển đến lớp được phân công giảng dạy và thư mục hợp lệ. */
-  const handleOpenMoveItem = (id: string, title: string, kind: "LECTURE" | "MATERIAL") => {
-    const preferredClass =
-      movableDestinationClasses.find((cls) => cls.id !== item.id) ?? movableDestinationClasses[0];
-    setItemForMove({ id, title, kind });
-    setTargetDestinationClassId(preferredClass?.id ?? "");
-    setTargetDestinationFolder("");
-    setMoveItemModalOpen(true);
-  };
-
-  /** Di chuyển học liệu sang lớp và thư mục thuộc class_folders. */
-  const handleConfirmMoveItem = async () => {
-    if (!itemForMove) return;
-    if (!targetDestinationClassId || !targetDestinationFolder) {
-      notify("Vui lòng chọn lớp và thư mục đích hợp lệ.", "error");
-      return;
-    }
-    try {
-      await apiRequest(`/instructor/materials/${itemForMove.id}`, {
-        method: "PATCH",
-        roleCode: session.roleCode,
-        body: JSON.stringify({
-          classId: targetDestinationClassId,
-          scope: "CLASS",
-          folder: targetDestinationFolder,
-        }),
-      });
-
-      if (targetDestinationClassId !== item.id) {
-        if (itemForMove.kind === "LECTURE") {
-          setLectures((prev) => prev.filter((l) => l.id !== itemForMove.id));
-        } else {
-          setMaterialsList((prev) => prev.filter((m) => m.id !== itemForMove.id));
-          setSelectedMaterialForPage((current) => (current?.id === itemForMove.id ? null : current));
-        }
-      } else {
-        await loadClassData();
-      }
-
-      const targetCls = movableDestinationClasses.find((c) => c.id === targetDestinationClassId);
-      const destName = targetCls?.name || "lớp mới";
-      notify(`Đã di chuyển '${itemForMove.title}' sang ${destName} (${targetDestinationFolder}) thành công!`, "success");
-    } catch (err) {
-      console.warn("Lỗi di chuyển học liệu trong CSDL:", err);
-      notify(err instanceof Error ? err.message : "Có lỗi khi di chuyển học liệu. Vui lòng thử lại!", "error");
-    } finally {
-      setMoveItemModalOpen(false);
-      setItemForMove(null);
-    }
-  };
 
   const learnersLoadedClassRef = useRef<string | null>(null);
   const learnersRequestRef = useRef(0);
@@ -1131,11 +924,6 @@ export function InstructorClassWorkspace({
       notify("Vui lòng chọn tệp bài giảng hợp lệ.", "error");
       return;
     }
-    const targetFolder = lectureFormFolder.trim();
-    if (!targetFolder || !customLectureFolders.includes(targetFolder)) {
-      notify("Vui lòng chọn hoặc tạo thư mục bài giảng hợp lệ trong lớp trước.", "error");
-      return;
-    }
     setLectureSaving(true);
     let uploadedId: string | null = null;
     try {
@@ -1150,7 +938,7 @@ export function InstructorClassWorkspace({
           body: JSON.stringify({
             name: lectureFormTitle.trim(), mimeType: "text/uri-list",
             sizeBytes: new TextEncoder().encode(lectureUrl).length,
-            folder: targetFolder,
+            folder: "Chung",
             tags: [...tags, `lecture-url:${lectureUrl}`],
             scope: "CLASS",
             visibility: lectureFormVisibility,
@@ -1159,7 +947,7 @@ export function InstructorClassWorkspace({
       } else {
         const form = new FormData();
         form.append("file", lectureFileObj!);
-        form.append("folder", targetFolder);
+        form.append("folder", "Chung");
         form.append("tags", tags.join(","));
         form.append("scope", "CLASS");
         form.append("visibility", lectureFormVisibility);
@@ -1180,7 +968,6 @@ export function InstructorClassWorkspace({
       }
       await loadClassData();
       setSelectedLectureId(created.id);
-      setSelectedLectureFolder(targetFolder);
       setAddLectureModalOpen(false);
       notify("Đã lưu bài giảng.", "success");
 
@@ -1207,7 +994,6 @@ export function InstructorClassWorkspace({
     setSelectedExamId(exam.id);
     examPage.refresh(exam.id);
     setSearchQuery("");
-    setSelectedFolder("__ALL__");
     setAssignmentViewMode("list");
   };
 
@@ -1355,7 +1141,7 @@ export function InstructorClassWorkspace({
       if (data.attachedFile) {
         const form = new FormData();
         form.append("file", data.attachedFile);
-        form.append("folder", "Bài tập tự luận");
+        form.append("folder", "Chung");
         form.append("tags", "ESSAY,ASSIGNMENT");
         form.append("visibility", data.hidden ? "HIDDEN" : "PUBLISHED");
         form.append("scope", "CLASS");
@@ -1432,48 +1218,6 @@ export function InstructorClassWorkspace({
 
     await loadClassData();
     setAddAssignmentModalOpen(false);
-  };
-  // Thư mục bài giảng của lớp học (kết hợp từ dữ liệu thực tế và thư mục giảng viên vừa tạo)
-  const lectureFolders = useMemo(
-    () => [...customLectureFolders].sort((a, b) => a.localeCompare(b, "vi")),
-    [customLectureFolders],
-  );
-
-  // Thư mục tài liệu của lớp học (kết hợp từ dữ liệu thực tế và thư mục giảng viên vừa tạo)
-  const materialFolders = useMemo(
-    () => [...customMaterialFolders].sort((a, b) => a.localeCompare(b, "vi")),
-    [customMaterialFolders],
-  );
-
-  // Tạo thư mục mới đúng theo tab đang mở (Bài tập, Bài giảng hoặc Tài liệu)
-  const handleCreateFolder = async () => {
-    const folderName = newFolderInput.trim();
-    const kind = activeTab === "lectures" || activeTab === "materials" ? activeTab : "assignments";
-    if (!folderName) return;
-    try {
-      const folders = await apiRequest<{ assignments: string[]; lectures: string[]; materials: string[] }>(
-        `/instructor/classes/${encodeURIComponent(item.id)}/folders`,
-        { method: "POST", roleCode: session.roleCode, body: JSON.stringify({ kind, name: folderName }) }
-      );
-      setCustomFolders(folders.assignments);
-      setCustomLectureFolders(folders.lectures);
-      setCustomMaterialFolders(folders.materials);
-    } catch {
-      notify("Không tạo được thư mục trong lớp.", "error");
-      return;
-    }
-    if (kind === "lectures") {
-      setSelectedLectureFolder(folderName);
-      setLectureFormFolder(folderName);
-    } else if (kind === "materials") {
-      setSelectedMaterialFolder(folderName);
-      setMaterialFormFolder(folderName);
-    } else {
-      setSelectedFolder(folderName);
-    }
-    setNewFolderInput("");
-    setShowNewFolderModal(false);
-    notify("Đã tạo thư mục mới!", "success");
   };
 
   // Xóa học liệu bài giảng tại máy chủ rồi đồng bộ lại danh sách.
@@ -1552,7 +1296,6 @@ export function InstructorClassWorkspace({
     setEditingLecture({ ...lec });
     setEditLectureFormTitle(lec.title);
     setEditLectureFormVisibility(lec.visibility || "PUBLISHED");
-    setEditLectureFormFolder(lec.folder);
     setEditLectureFileObj(null);
     const attachedIds = lec.tags?.length
       ? getLectureAttachedWorkIds(lec.tags)
@@ -1596,7 +1339,6 @@ export function InstructorClassWorkspace({
       notify("Để chuyển bài giảng từ tệp sang liên kết, hãy tạo bài giảng liên kết mới.", "error");
       return;
     }
-    const targetFolder = editLectureFormFolder.trim() || "Bài giảng chung";
     const tags = stripLectureAttachmentTags(editingLecture.tags ?? []).filter((tag) =>
       !tag.startsWith("Mô tả: ") && !tag.startsWith("youtube:") && !tag.startsWith("lecture-url:"));
     if (!tags.some((tag) => /^(lecture|bài giảng)$/i.test(tag))) tags.push("LECTURE");
@@ -1610,7 +1352,7 @@ export function InstructorClassWorkspace({
         if (editLectureFileObj.size === 0) throw new Error("Tệp thay thế không có dữ liệu.");
         const form = new FormData();
         form.append("file", editLectureFileObj);
-        form.append("folder", targetFolder);
+        form.append("folder", "Chung");
         form.append("tags", tags.join(","));
         form.append("visibility", editLectureFormVisibility);
         await apiRequest<Material>(`${path}/file`, {
@@ -1622,7 +1364,7 @@ export function InstructorClassWorkspace({
         method: "PATCH", roleCode: session.roleCode,
         body: JSON.stringify({
           name: editLectureFormTitle.trim(),
-          folder: targetFolder,
+          folder: "Chung",
           tags,
           visibility: editLectureFormVisibility,
         }),
@@ -1708,7 +1450,6 @@ export function InstructorClassWorkspace({
   const handleOpenEditMaterial = (mat: MaterialDisplayItem) => {
     setEditingMaterial({ ...mat });
     setEditMaterialFormTitle(mat.title);
-    setEditMaterialFormFolder(mat.folder);
     setEditMaterialFormVisibility(mat.visibility || "PUBLISHED");
     setEditMaterialFileObj(null);
     setEditMaterialModalOpen(true);
@@ -1721,11 +1462,6 @@ export function InstructorClassWorkspace({
       notify("Vui lòng nhập tên tài liệu!", "error");
       return;
     }
-    const targetFolder = editMaterialFormFolder.trim();
-    if (!targetFolder || !materialFolders.includes(targetFolder)) {
-      notify("Vui lòng chọn thư mục tài liệu hợp lệ trong lớp.", "error");
-      return;
-    }
     setMaterialSaving(true);
     let versionUploaded = false;
     try {
@@ -1735,7 +1471,7 @@ export function InstructorClassWorkspace({
       if (editMaterialFileObj) {
         const form = new FormData();
         form.append("file", editMaterialFileObj);
-        form.append("folder", targetFolder);
+        form.append("folder", "Chung");
         form.append("tags", tags.join(","));
         form.append("visibility", editMaterialFormVisibility);
         await apiRequest<Material>(`${path}/file`, { method: "PUT", roleCode: session.roleCode, body: form });
@@ -1745,7 +1481,7 @@ export function InstructorClassWorkspace({
         method: "PATCH", roleCode: session.roleCode,
         body: JSON.stringify({
           name: editMaterialFormTitle.trim(),
-          folder: targetFolder,
+          folder: "Chung",
           tags,
           visibility: editMaterialFormVisibility,
         }),
@@ -2260,17 +1996,12 @@ export function InstructorClassWorkspace({
       notify("Vui lòng chọn tệp tài liệu hợp lệ!", "error");
       return;
     }
-    const targetFolder = materialFormFolder.trim();
-    if (!targetFolder || !materialFolders.includes(targetFolder)) {
-      notify("Vui lòng chọn hoặc tạo thư mục tài liệu hợp lệ trong lớp trước.", "error");
-      return;
-    }
     setMaterialSaving(true);
     let uploadedId: string | null = null;
     try {
       const form = new FormData();
       form.append("file", materialUploadFile);
-      form.append("folder", targetFolder);
+      form.append("folder", "Chung");
       form.append("tags", "");
       form.append("scope", "CLASS");
       form.append("visibility", materialFormVisibility);
@@ -2290,7 +2021,6 @@ export function InstructorClassWorkspace({
       }
       await loadClassData();
       setSelectedMaterialId(created.id);
-      setSelectedMaterialFolder(targetFolder);
       setAddMaterialModalOpen(false);
       setMaterialFormTitle("");
       setMaterialFormVisibility("PUBLISHED");
@@ -2317,9 +2047,7 @@ export function InstructorClassWorkspace({
       editLectureDetectedPlatform={editLectureDetectedPlatform}
       editLectureFileObj={editLectureFileObj}
       editLectureFormTitle={editLectureFormTitle}
-      editLectureFormFolder={editLectureFormFolder}
       editLectureFormVisibility={editLectureFormVisibility}
-      lectureFolders={lectureFolders}
       attachableWorks={attachableWorks}
       loadingAttachableWorks={loadingAttachableWorks}
       editLectureAttachedAssignments={editLectureAttachedAssignments}
@@ -2331,7 +2059,6 @@ export function InstructorClassWorkspace({
       onEditLinkChange={handleEditLectureLinkChange}
       onEditFileSelect={handleEditLectureFileSelect}
       onSetEditLectureFormTitle={setEditLectureFormTitle}
-      onSetEditLectureFormFolder={setEditLectureFormFolder}
       onSetEditLectureFormVisibility={setEditLectureFormVisibility}
       onSetEditLectureAttachedAssignments={setEditLectureAttachedAssignments}
       onSaveEditLecture={() => void handleSaveEditLecture()}
@@ -2350,8 +2077,6 @@ export function InstructorClassWorkspace({
           canManageClassContent={canManageClassContent}
           selectedLectureForPage={selectedLectureForPage}
           lectures={lectures}
-          lectureFolders={lectureFolders}
-          selectedLectureFolder={selectedLectureFolder}
           lectureRightSidebarTab={lectureRightSidebarTab}
           attachableWorks={attachableWorks}
           loadingAttachedWorks={loadingAttachableWorks}
@@ -2359,7 +2084,6 @@ export function InstructorClassWorkspace({
           onSelectTab={handleSelectTab}
           onNotify={notify}
           onChangeRightSidebarTab={setLectureRightSidebarTab}
-          onSelectLectureFolder={setSelectedLectureFolder}
           onSelectLecture={setSelectedLectureForPage}
           onOpenEditLecture={handleOpenEditLecture}
           onDeleteLecture={(id, title) => void handleDeleteLecture(id, title)}
@@ -2407,16 +2131,12 @@ export function InstructorClassWorkspace({
         <MaterialViewerPage
           material={toInstructorViewerItem(selectedMaterialForPage)}
           materials={materialsList.map(toInstructorViewerItem)}
-          folders={materialFolders}
-          selectedFolder={materialPageFolder}
-          onSelectFolder={setMaterialPageFolder}
           onSelectMaterial={(next) => {
             const matched = materialsList.find((entry) => entry.id === next.id);
             if (matched) setSelectedMaterialForPage(matched);
           }}
           onBack={() => setSelectedMaterialForPage(null)}
           backLabel="Quay lại tài liệu"
-          allFolderLabel="Tất cả tài liệu"
           showVisibilityStatus={true}
           onDownload={(target) => void handleDownloadMaterial(target.id)}
           classContext={{
@@ -2448,12 +2168,6 @@ export function InstructorClassWorkspace({
                       selectedMaterialForPage.id,
                       selectedMaterialForPage.visibility,
                       selectedMaterialForPage.title,
-                    ),
-                  onMove: () =>
-                    handleOpenMoveItem(
-                      selectedMaterialForPage.id,
-                      selectedMaterialForPage.title,
-                      "MATERIAL",
                     ),
                   onDelete: () =>
                     void handleDeleteMaterial(
@@ -2545,8 +2259,6 @@ export function InstructorClassWorkspace({
             assignmentListDisplayMode={assignmentListDisplayMode}
             assignmentSort={assignmentSort}
             searchQuery={searchQuery}
-            selectedFolder={selectedFolder}
-            customFolders={customFolders}
             changingWork={changingWork}
             workDetails={workDetails}
             examPage={examPage}
@@ -2554,8 +2266,6 @@ export function InstructorClassWorkspace({
             onSetAssignmentListDisplayMode={setAssignmentListDisplayMode}
             onSetAssignmentSort={setAssignmentSort}
             onSetSearchQuery={setSearchQuery}
-            onSetSelectedFolder={setSelectedFolder}
-            onOpenNewFolderModal={() => setShowNewFolderModal(true)}
             onOpenCreationHub={() => handleOpenCreationHub("ASSIGNMENT")}
             onSelectExam={(examId) => setSelectedExamId(examId)}
             onSelectAssignment={(work) => {
@@ -2587,26 +2297,17 @@ export function InstructorClassWorkspace({
         {activeTab === "lectures" && (
           <InstructorLecturesTab
             lectures={lectures}
-            lectureFolders={lectureFolders}
-            selectedLectureFolder={selectedLectureFolder}
             selectedLectureId={selectedLectureId}
             canManageClassContent={canManageClassContent}
-            onSelectFolder={setSelectedLectureFolder}
             onSelectLectureId={setSelectedLectureId}
             onOpenLecturePage={setSelectedLectureForPage}
             onOpenAddLecture={() => {
-              const defaultFolder = customLectureFolders.includes(selectedLectureFolder)
-                ? selectedLectureFolder
-                : (customLectureFolders[0] ?? "");
-              setLectureFormFolder(defaultFolder);
               setLectureFormVisibility("PUBLISHED");
               setLectureAttachedAssignments([]);
               setAddLectureModalOpen(true);
             }}
-            onOpenNewFolder={() => setShowNewFolderModal(true)}
             onToggleVisibility={(id, visibility, title) => void handleToggleResourceVisibility(id, visibility, title)}
             onEditLecture={handleOpenEditLecture}
-            onMoveLecture={(id, title) => handleOpenMoveItem(id, title, "LECTURE")}
             onDeleteLecture={(id, title) => void handleDeleteLecture(id, title)}
           />
         )}
@@ -2616,29 +2317,19 @@ export function InstructorClassWorkspace({
           <InstructorMaterialsTab
             materials={materialsList}
             materialMimeTypes={materialMimeTypes}
-            materialFolders={materialFolders}
-            selectedMaterialFolder={selectedMaterialFolder}
             selectedMaterialId={selectedMaterialId}
             canManageClassContent={canManageClassContent}
-            onSelectFolder={setSelectedMaterialFolder}
             onSelectMaterialId={setSelectedMaterialId}
             onOpenMaterialPage={(material) => {
-              setMaterialPageFolder(selectedMaterialFolder);
               setSelectedMaterialForPage(material);
             }}
             onOpenAddMaterial={() => {
-              const defaultFolder = customMaterialFolders.includes(selectedMaterialFolder)
-                ? selectedMaterialFolder
-                : (customMaterialFolders[0] ?? "");
-              setMaterialFormFolder(defaultFolder);
               setMaterialFormVisibility("PUBLISHED");
               setAddMaterialModalOpen(true);
             }}
-            onOpenNewFolder={() => setShowNewFolderModal(true)}
             onDownloadMaterial={(id) => void handleDownloadMaterial(id)}
             onToggleVisibility={(id, visibility, title) => void handleToggleResourceVisibility(id, visibility, title)}
             onEditMaterial={handleOpenEditMaterial}
-            onMoveMaterial={(id, title) => handleOpenMoveItem(id, title, "MATERIAL")}
             onDeleteMaterial={(id, title) => void handleDeleteMaterial(id, title)}
           />
         )}
@@ -2718,8 +2409,6 @@ export function InstructorClassWorkspace({
         lectureFileObj={lectureFileObj}
         lectureFormTitle={lectureFormTitle}
         lectureFormVisibility={lectureFormVisibility}
-        lectureFormFolder={lectureFormFolder}
-        customLectureFolders={customLectureFolders}
         attachableWorks={attachableWorks}
         loadingAttachableWorks={loadingAttachableWorks}
         lectureAttachedAssignments={lectureAttachedAssignments}
@@ -2729,7 +2418,6 @@ export function InstructorClassWorkspace({
         onFileSelect={handleFileSelect}
         onSetLectureFormTitle={setLectureFormTitle}
         onSetLectureFormVisibility={setLectureFormVisibility}
-        onSetLectureFormFolder={setLectureFormFolder}
         onSetLectureAttachedAssignments={setLectureAttachedAssignments}
         onOpenCreateAssignmentNow={() => {
           setOpenedFromCreationHub(false);
@@ -2766,14 +2454,6 @@ export function InstructorClassWorkspace({
         selectedStudentAttempt={selectedStudentAttempt}
         onSelectStudentAttempt={setSelectedStudentAttempt}
         onClose={() => setStatsModalOpen(false)}
-      />
-
-      <NewFolderModal
-        open={showNewFolderModal}
-        value={newFolderInput}
-        onChange={setNewFolderInput}
-        onClose={() => setShowNewFolderModal(false)}
-        onCreate={() => void handleCreateFolder()}
       />
 
       {/* =========================================================================
@@ -2854,13 +2534,10 @@ export function InstructorClassWorkspace({
         open={addMaterialModalOpen}
         materialSaving={materialSaving}
         materialFormTitle={materialFormTitle}
-        materialFormFolder={materialFormFolder}
         materialUploadFile={materialUploadFile}
         materialFormVisibility={materialFormVisibility}
-        customMaterialFolders={customMaterialFolders}
         onClose={() => setAddMaterialModalOpen(false)}
         onSetMaterialFormTitle={setMaterialFormTitle}
-        onSetMaterialFormFolder={setMaterialFormFolder}
         onSetMaterialUploadFile={setMaterialUploadFile}
         onSetMaterialFormVisibility={setMaterialFormVisibility}
         onSave={() => void handleSaveNewMaterial()}
@@ -2872,16 +2549,13 @@ export function InstructorClassWorkspace({
         materialSaving={materialSaving}
         editMaterialFileObj={editMaterialFileObj}
         editMaterialFormTitle={editMaterialFormTitle}
-        editMaterialFormFolder={editMaterialFormFolder}
         editMaterialFormVisibility={editMaterialFormVisibility}
-        materialFolders={materialFolders}
         onClose={() => {
           setEditMaterialModalOpen(false);
           setEditingMaterial(null);
         }}
         onFileSelect={handleEditMaterialFileSelect}
         onSetTitle={setEditMaterialFormTitle}
-        onSetFolder={setEditMaterialFormFolder}
         onSetVisibility={setEditMaterialFormVisibility}
         onSave={() => void handleSaveEditMaterial()}
       />
@@ -3084,20 +2758,6 @@ export function InstructorClassWorkspace({
         onCreateManual={() => void handleCreateExamManual()}
         onCreateAiCriteria={() => void handleCreateExamAiCriteria()}
         onCreateRandom={() => void handleCreateExamRandom()}
-      />
-
-      <MoveClassItemModal
-        open={moveItemModalOpen}
-        itemForMove={itemForMove}
-        targetDestinationClassId={targetDestinationClassId}
-        targetDestinationFolder={targetDestinationFolder}
-        loadingDestinationFolders={loadingDestinationFolders}
-        targetDestinationFolders={targetDestinationFolders}
-        movableDestinationClasses={movableDestinationClasses}
-        onSetDestinationClassId={setTargetDestinationClassId}
-        onSetDestinationFolder={setTargetDestinationFolder}
-        onClose={() => setMoveItemModalOpen(false)}
-        onConfirm={() => void handleConfirmMoveItem()}
       />
     </div>
   );

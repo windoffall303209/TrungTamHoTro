@@ -82,14 +82,9 @@ export interface MaterialViewerManagementActions {
 export interface MaterialViewerPageProps {
   material: MaterialViewerItem;
   materials: MaterialViewerItem[];
-  folders: string[];
-  selectedFolder: string;
-  onSelectFolder: (folder: string) => void;
   onSelectMaterial: (material: MaterialViewerItem) => void;
   onBack: () => void;
   backLabel?: string;
-  allFolderLabel?: string;
-  showFolderSelector?: boolean;
   showVisibilityStatus?: boolean;
   onDownload: (material: MaterialViewerItem) => void;
   classContext?: MaterialViewerClassContext;
@@ -153,14 +148,9 @@ function formatDisplaySize(size?: string, sizeBytes?: number): string {
 export function MaterialViewerPage({
   material,
   materials,
-  folders,
-  selectedFolder,
-  onSelectFolder,
   onSelectMaterial,
   onBack,
   backLabel = "Quay lại tài liệu",
-  allFolderLabel = "Tất cả tài liệu",
-  showFolderSelector = true,
   showVisibilityStatus = false,
   onDownload,
   classContext,
@@ -177,10 +167,7 @@ export function MaterialViewerPage({
   const activeBadge = resolveMaterialBadgeMeta(material.fileType, material.mimeType, material.title);
   const displaySize = formatDisplaySize(material.size, material.sizeBytes);
 
-  const playlist =
-    selectedFolder === "__ALL__"
-      ? materials
-      : materials.filter((item) => (item.folder || "Tài liệu chung") === selectedFolder);
+  const playlist = materials;
   const currentIndex = playlist.findIndex((item) => item.id === material.id);
   const prevMaterial = currentIndex > 0 ? playlist[currentIndex - 1] ?? null : null;
   const nextMaterial =
@@ -425,12 +412,6 @@ export function MaterialViewerPage({
                 Dung lượng:{" "}
                 <strong className="text-slate-900 dark:text-slate-100">{displaySize}</strong>
               </span>
-              <span>
-                Thư mục:{" "}
-                <strong className="text-slate-900 dark:text-slate-100">
-                  {material.folder || "Tài liệu chung"}
-                </strong>
-              </span>
               {material.uploadedAt && (
                 <span>
                   Ngày tải lên:{" "}
@@ -569,48 +550,20 @@ export function MaterialViewerPage({
                 youtubeId={material.youtubeId}
               />
             ) : (
-              <>
-                {showFolderSelector ? (
-                  <div className="space-y-1.5 pb-3 border-b border-slate-200/80 dark:border-slate-800">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      <Folder size={14} className="text-sky-600 dark:text-sky-400" />
-                      <span>Thư mục tài liệu</span>
-                    </div>
-                    <select
-                      aria-label="Chọn thư mục tài liệu"
-                      value={selectedFolder}
-                      onChange={(e) => onSelectFolder(e.target.value)}
-                      className="w-full py-2 px-3 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-800 dark:text-slate-200 cursor-pointer focus:outline-none focus:border-sky-500"
-                    >
-                      <option value="__ALL__">{allFolderLabel}</option>
-                      {folders.map((folderName) => (
-                        <option key={folderName} value={folderName}>
-                          {folderName}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 pb-2 border-b border-slate-200/80 dark:border-slate-800">
-                    <Folder size={14} className="text-sky-600 dark:text-sky-400" />
-                    <span className="truncate">{selectedFolder || material.folder || "Tài liệu"}</span>
-                  </div>
-                )}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs text-slate-500">
+                  <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                    Danh sách tài liệu
+                  </span>
+                  <span className="tabular-nums">{playlist.length} tài liệu</span>
+                </div>
 
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs text-slate-500">
-                    <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
-                      {selectedFolder === "__ALL__" ? allFolderLabel : selectedFolder}
-                    </span>
-                    <span className="tabular-nums">{playlist.length} tài liệu</span>
-                  </div>
-
-                  <div className="space-y-1 max-h-[600px] overflow-y-auto pr-0.5">
-                    {playlist.length === 0 ? (
-                      <p className="py-6 text-center text-xs text-slate-400">
-                        Không có tài liệu nào trong thư mục này.
-                      </p>
-                    ) : (
+                <div className="space-y-1 max-h-[600px] overflow-y-auto pr-0.5">
+                  {playlist.length === 0 ? (
+                    <p className="py-6 text-center text-xs text-slate-400">
+                      Chưa có tài liệu nào.
+                    </p>
+                  ) : (
                       playlist.map((entry) => {
                         const isCurrent = entry.id === material.id;
                         const entrySize = formatDisplaySize(entry.size, entry.sizeBytes);
@@ -659,10 +612,9 @@ export function MaterialViewerPage({
                           </button>
                         );
                       })
-                    )}
-                  </div>
+                  )}
                 </div>
-              </>
+              </div>
             )}
           </div>
         </aside>

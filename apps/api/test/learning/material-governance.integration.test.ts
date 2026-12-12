@@ -103,8 +103,7 @@ describe("material governance and folder integration", () => {
     await learning.assignInstructor(classA.id, coId, "CO_INSTRUCTOR", "usr-manager");
     await learning.assignInstructor(classB.id, outsiderId, "PRIMARY", "usr-manager");
 
-    // 1. Giảng viên chính và đồng giảng viên tạo thư mục và học liệu hợp lệ trong classA
-    await learning.classFolders(classA.id, "usr-instructor", { kind: "materials", name: "Chuyên đề A" }, "INSTRUCTOR");
+    // 1. Giảng viên chính và đồng giảng viên tạo học liệu hợp lệ trong classA
     const mat = await learning.createMaterial(
       classA.id,
       {
@@ -130,9 +129,6 @@ describe("material governance and folder integration", () => {
     expect(coUpdated).toMatchObject({ name: "Tài liệu đồng phụ trách sửa.pdf", visibility: "HIDDEN", scope: "CLASS" });
 
     // 3. Người ngoài lớp, admin hệ thống và quản lý trung tâm KHÔNG có quyền tạo/sửa/xóa trên classA
-    await expect(
-      learning.classFolders(classA.id, outsiderId, { kind: "materials", name: "Trái phép" }, "INSTRUCTOR"),
-    ).rejects.toThrow(NotFoundException);
     await expect(
       learning.createMaterial(
         classA.id,
@@ -167,11 +163,11 @@ describe("material governance and folder integration", () => {
     await expect(learning.deleteMaterial(mat.id, coId, "INSTRUCTOR")).resolves.toBeUndefined();
   });
 
-  it("validates class_id and strict class_folders existence & content kind across uploads and updates", async () => {
+  it("validates class_id and normalizes folder to Chung across uploads and updates", async () => {
     const classA = await learning.createClass({
       courseId: "course-web",
       code: `MAT-FLD-A-${suffix}`,
-      name: "Lớp kiểm thư mục A",
+      name: "Lớp kiểm học liệu A",
       term: "2027-HK3",
       startAt: "2027-01-01T00:00:00.000Z",
       endAt: "2027-06-01T00:00:00.000Z",
@@ -180,7 +176,7 @@ describe("material governance and folder integration", () => {
     const classB = await learning.createClass({
       courseId: "course-web",
       code: `MAT-FLD-B-${suffix}`,
-      name: "Lớp kiểm thư mục B",
+      name: "Lớp kiểm học liệu B",
       term: "2027-HK4",
       startAt: "2027-01-01T00:00:00.000Z",
       endAt: "2027-06-01T00:00:00.000Z",
@@ -190,51 +186,28 @@ describe("material governance and folder integration", () => {
     await learning.assignInstructor(classA.id, "usr-instructor", "PRIMARY", "usr-manager");
     await learning.assignInstructor(classB.id, "usr-instructor", "PRIMARY", "usr-manager");
 
-    await learning.classFolders(classA.id, "usr-instructor", { kind: "materials", name: "Mục Tài liệu" }, "INSTRUCTOR");
-    await learning.classFolders(classA.id, "usr-instructor", { kind: "lectures", name: "Mục Bài giảng" }, "INSTRUCTOR");
-    await learning.classFolders(classB.id, "usr-instructor", { kind: "materials", name: "Thư mục riêng lớp B" }, "INSTRUCTOR");
-
     // Thiếu class_id bị từ chối
     await expect(
-      learning.createMaterial(null, { name: "Không lớp.pdf", mimeType: "application/pdf", sizeBytes: 100, folder: "Tài liệu chung", tags: ["MATERIAL"] }, undefined, "usr-instructor", "INSTRUCTOR"),
+      learning.createMaterial(null, { name: "Không lớp.pdf", mimeType: "application/pdf", sizeBytes: 100, folder: "Chung", tags: ["MATERIAL"] }, undefined, "usr-instructor", "INSTRUCTOR"),
     ).rejects.toThrow(BadRequestException);
 
-    // Thư mục chưa tồn tại bị từ chối
-    await expect(
-      learning.createMaterial(classA.id, { name: "Sai thư mục.pdf", mimeType: "application/pdf", sizeBytes: 100, folder: "Chưa tạo", tags: ["MATERIAL"] }, undefined, "usr-instructor", "INSTRUCTOR"),
-    ).rejects.toThrow(BadRequestException);
-
-    // Thư mục thuộc lớp khác bị từ chối
-    await expect(
-      learning.createMaterial(classA.id, { name: "Thư mục lớp B.pdf", mimeType: "application/pdf", sizeBytes: 100, folder: "Thư mục riêng lớp B", tags: ["MATERIAL"] }, undefined, "usr-instructor", "INSTRUCTOR"),
-    ).rejects.toThrow(BadRequestException);
-
-    // Sai loại nội dung (MATERIAL vào thư mục lectures hoặc LECTURE vào thư mục materials) bị từ chối
-    await expect(
-      learning.createMaterial(classA.id, { name: "Nhầm loại tài liệu.pdf", mimeType: "application/pdf", sizeBytes: 100, folder: "Mục Bài giảng", tags: ["MATERIAL"] }, undefined, "usr-instructor", "INSTRUCTOR"),
-    ).rejects.toThrow(BadRequestException);
-    await expect(
-      learning.createMaterial(classA.id, { name: "Nhầm loại bài giảng.mp4", mimeType: "video/mp4", sizeBytes: 100, folder: "Mục Tài liệu", tags: ["LECTURE"] }, undefined, "usr-instructor", "INSTRUCTOR"),
-    ).rejects.toThrow(BadRequestException);
-
-    // Đúng lớp, đúng thư mục, đúng loại nội dung được chấp nhận và không thể chuyển ra ngoài lớp
+    // Đúng lớp được chấp nhận và chuẩn hóa folder về "Chung"
     const okMat = await learning.createMaterial(classA.id, {
       name: "Tài liệu đúng chỗ.pdf",
       mimeType: "application/pdf",
       sizeBytes: 100,
-      folder: "Mục Tài liệu",
+      folder: "Thư mục cũ bất kỳ",
       tags: ["MATERIAL"],
     }, undefined, "usr-instructor", "INSTRUCTOR");
     createdMaterialIds.push(okMat.id);
-    expect(okMat).toMatchObject({ classId: classA.id, folder: "Mục Tài liệu", scope: "CLASS" });
+    expect(okMat).toMatchObject({ classId: classA.id, folder: "Chung", scope: "CLASS" });
 
-    // Không cho phép chuyển tệp ra khỏi lớp hoặc sang thư mục chưa đăng ký của lớp B
+    // Không cho phép chuyển tệp ra khỏi lớp
     await expect(learning.updateMaterial(okMat.id, { classId: null }, "usr-instructor", "INSTRUCTOR")).rejects.toThrow(BadRequestException);
-    await expect(learning.updateMaterial(okMat.id, { classId: classB.id, folder: "Mục Tài liệu" }, "usr-instructor", "INSTRUCTOR")).rejects.toThrow(BadRequestException);
 
-    // Di chuyển sang đúng thư mục của lớp B phải thành công
-    const moved = await learning.updateMaterial(okMat.id, { classId: classB.id, folder: "Thư mục riêng lớp B" }, "usr-instructor", "INSTRUCTOR");
-    expect(moved).toMatchObject({ classId: classB.id, folder: "Thư mục riêng lớp B", scope: "CLASS" });
+    // Di chuyển sang lớp B được phân công phải thành công và giữ folder "Chung"
+    const moved = await learning.updateMaterial(okMat.id, { classId: classB.id }, "usr-instructor", "INSTRUCTOR");
+    expect(moved).toMatchObject({ classId: classB.id, folder: "Chung", scope: "CLASS" });
   });
 
   it("migration script assigns uniquely determinable class_id=NULL records and halts with report when ambiguous", async () => {

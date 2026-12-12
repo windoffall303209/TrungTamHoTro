@@ -12,7 +12,6 @@ import type {
   UploadedMaterialFile,
 } from "../core/learning.shared.js";
 import type { LearningMaterial } from "../core/learning.types.js";
-import * as folderOps from "../operations/materials/class-folders.js";
 import * as material_downloads_ops from "../operations/materials/learning-material-downloads.js";
 import * as materials_ops from "../operations/materials/learning-materials.js";
 
@@ -23,16 +22,6 @@ export class ContentMaterialService {
 
   constructor(@Optional() runtime?: LearningRuntimeService) {
     this.runtime = runtime ?? new LearningRuntimeService();
-  }
-
-  /** Đọc hoặc tạo thư mục một cấp trong lớp được phân công. */
-  async classFolders(
-    classId: string,
-    actorId: string,
-    input: { kind: string; name: string } | undefined,
-    actorRole: string,
-  ): Promise<{ materials: string[]; lectures: string[]; assignments: string[] }> {
-    return folderOps.classFolders(this.runtime.context, classId, actorId, input, actorRole);
   }
 
   /** Liệt kê danh sách học liệu hiển thị theo phạm vi quyền của vai trò hiện tại. */

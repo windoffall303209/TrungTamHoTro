@@ -4,7 +4,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AppModule } from "../../src/app.module.js";
 import type { AuthenticatedSession } from "../../src/auth/auth.service.js";
 import { PrismaService } from "../../src/database/prisma.service.js";
-import { LearningService } from "../../src/domains/learning/core/learning.service.js";
 import { AcademicService } from "../../src/domains/learning/academic/academic.service.js";
 import { AntivirusService } from "../../src/infrastructure/antivirus.service.js";
 import { ObjectStorageService } from "../../src/infrastructure/object-storage.service.js";
@@ -52,7 +51,6 @@ const administrator: AuthenticatedSession = {
 
 describe("AcademicService", () => {
   let service: AcademicService;
-  let learning: LearningService;
   let prisma: PrismaService;
   let assignmentId = "";
   let attachmentAssignmentId = "";
@@ -84,7 +82,6 @@ describe("AcademicService", () => {
       })
       .compile();
     service = module.get(AcademicService);
-    learning = module.get(LearningService);
     prisma = module.get(PrismaService);
     expect(
       await prisma.learningClass.findUnique({ where: { id: "class-web-01" } }),
@@ -116,19 +113,6 @@ describe("AcademicService", () => {
       });
     if (assignmentId)
       await prisma.assignment.deleteMany({ where: { id: assignmentId } });
-  });
-
-  it("persists empty class folders and rejects a folder from the wrong section", async () => {
-    const name = "Thư mục kiểm thử " + suffix;
-    const classId = "class-web-01";
-    try {
-      await learning.classFolders(classId, instructor.user.id, { kind: "lectures", name }, "INSTRUCTOR");
-      expect((await learning.classFolders(classId, instructor.user.id, undefined, "INSTRUCTOR")).lectures).toContain(name);
-      expect(await prisma.classFolder.count({ where: { classId, kind: "lectures", name } })).toBe(1);
-      await expect(learning.createMaterial(classId, { name: "Bài đọc", folder: name, mimeType: "application/pdf", sizeBytes: 1, tags: ["MATERIAL"] }, undefined, "usr-instructor", "INSTRUCTOR")).rejects.toThrow("Thư mục");
-    } finally {
-      await prisma.classFolder.deleteMany({ where: { classId, name } });
-    }
   });
 
   it("keeps the source material hidden when creating or publishing an assignment", async () => {

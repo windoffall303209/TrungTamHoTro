@@ -253,7 +253,7 @@ describe("ManagerClassWorkspace visibility controls", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Xem trước" }));
     expect(screen.getByRole("button", { name: "Quay lại tài liệu" })).toBeInTheDocument();
-    expect(screen.getByText("Thư mục tài liệu")).toBeInTheDocument();
+    expect(screen.getByText("Danh sách tài liệu")).toBeInTheDocument();
     expect(openSpy).not.toHaveBeenCalled();
 
     await waitFor(() => {

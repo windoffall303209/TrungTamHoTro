@@ -27,8 +27,6 @@ export interface LearnerLectureDetailPageProps {
   lecturesList: LearnerLectureItem[];
   assignmentsList: LearnerAssignmentItem[];
   assignmentsLoadedForClass: string | null;
-  lectureFolders: string[];
-  lecturePageFolder: string;
   lectureRightSidebarTab: "playlist" | "ai";
   examTakingModal: ReactNode;
   essaySubmissionModal?: ReactNode;
@@ -37,7 +35,6 @@ export interface LearnerLectureDetailPageProps {
   onSelectTab: (tab: LearnerSubTab) => void;
   onNotify: (message: string, tone: "success" | "error") => void;
   onChangeRightSidebarTab: Dispatch<SetStateAction<"playlist" | "ai">>;
-  onSelectLecturePageFolder: (folder: string) => void;
   onSelectLecture: (lecture: LearnerLectureItem) => void;
   onDownloadMaterial: (materialId: string) => void;
   onOpenAssignment: (assignment: LearnerAssignmentItem) => void;
@@ -51,8 +48,6 @@ export function LearnerLectureDetailPage({
   lecturesList,
   assignmentsList,
   assignmentsLoadedForClass,
-  lectureFolders,
-  lecturePageFolder,
   lectureRightSidebarTab,
   examTakingModal,
   essaySubmissionModal,
@@ -61,14 +56,11 @@ export function LearnerLectureDetailPage({
   onSelectTab,
   onNotify,
   onChangeRightSidebarTab,
-  onSelectLecturePageFolder,
   onSelectLecture,
   onDownloadMaterial,
   onOpenAssignment,
 }: LearnerLectureDetailPageProps) {
-  const lecturePlaylist = lecturesList.filter(
-    (l) => lecturePageFolder === "__ALL__" || l.folder === lecturePageFolder,
-  );
+  const lecturePlaylist = lecturesList;
   const attachedWorkIdSet = new Set(selectedLectureForPage.attachedWorkIds ?? []);
   if (selectedLectureForPage.attachedExamId) {
     attachedWorkIdSet.add(selectedLectureForPage.attachedExamId);
@@ -312,9 +304,6 @@ export function LearnerLectureDetailPage({
           onChangeTab={onChangeRightSidebarTab}
           activeLecture={selectedLectureForPage}
           playlist={lecturePlaylist}
-          folders={lectureFolders}
-          selectedFolder={lecturePageFolder}
-          onSelectFolder={onSelectLecturePageFolder}
           onSelectLecture={onSelectLecture}
         />
       </div>

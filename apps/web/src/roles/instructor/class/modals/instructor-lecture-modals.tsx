@@ -100,8 +100,6 @@ export interface AddLectureModalProps {
   lectureFileObj: File | null;
   lectureFormTitle: string;
   lectureFormVisibility: "PUBLISHED" | "HIDDEN";
-  lectureFormFolder: string;
-  customLectureFolders: string[];
   attachableWorks: AttachableClassWork[];
   loadingAttachableWorks?: boolean;
   lectureAttachedAssignments: string[];
@@ -111,7 +109,6 @@ export interface AddLectureModalProps {
   onFileSelect: (event: ChangeEvent<HTMLInputElement>) => void;
   onSetLectureFormTitle: (title: string) => void;
   onSetLectureFormVisibility: (visibility: "PUBLISHED" | "HIDDEN") => void;
-  onSetLectureFormFolder: (folder: string) => void;
   onSetLectureAttachedAssignments: (ids: string[]) => void;
   onOpenCreateAssignmentNow: () => void;
   onSaveLecture: () => void;
@@ -128,8 +125,6 @@ export function AddLectureModal({
   lectureFileObj,
   lectureFormTitle,
   lectureFormVisibility,
-  lectureFormFolder,
-  customLectureFolders,
   attachableWorks,
   loadingAttachableWorks,
   lectureAttachedAssignments,
@@ -139,7 +134,6 @@ export function AddLectureModal({
   onFileSelect,
   onSetLectureFormTitle,
   onSetLectureFormVisibility,
-  onSetLectureFormFolder,
   onSetLectureAttachedAssignments,
   onOpenCreateAssignmentNow,
   onSaveLecture,
@@ -286,31 +280,6 @@ export function AddLectureModal({
               </select>
             </div>
 
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Thư mục lưu trữ bài giảng:
-              </label>
-              <div className="flex gap-2">
-                <select
-                  value={lectureFormFolder}
-                  onChange={(e) => onSetLectureFormFolder(e.target.value)}
-                  className="flex-1 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium"
-                >
-                  {customLectureFolders.length === 0 && (
-                    <option value="">Chưa có thư mục bài giảng</option>
-                  )}
-                  {Array.from(new Set(customLectureFolders.filter(Boolean))).map((f) => (
-                    <option key={f} value={f}>
-                      📁 {f}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <span className="text-[10px] text-slate-400 mt-1 block">
-                Đang lưu vào thư mục: <strong className="text-purple-600 dark:text-purple-400">{lectureFormFolder}</strong>
-              </span>
-            </div>
-
             <LectureAttachedWorksPicker
               attachableWorks={attachableWorks}
               loadingAttachableWorks={loadingAttachableWorks}
@@ -344,9 +313,7 @@ export interface EditLectureModalProps {
   editLectureDetectedPlatform: "YOUTUBE" | "FACEBOOK" | "DRIVE" | "INVALID";
   editLectureFileObj: File | null;
   editLectureFormTitle: string;
-  editLectureFormFolder: string;
   editLectureFormVisibility: "PUBLISHED" | "HIDDEN";
-  lectureFolders: string[];
   attachableWorks: AttachableClassWork[];
   loadingAttachableWorks?: boolean;
   editLectureAttachedAssignments: string[];
@@ -355,7 +322,6 @@ export interface EditLectureModalProps {
   onEditLinkChange: (value: string) => void;
   onEditFileSelect: (event: ChangeEvent<HTMLInputElement>) => void;
   onSetEditLectureFormTitle: (title: string) => void;
-  onSetEditLectureFormFolder: (folder: string) => void;
   onSetEditLectureFormVisibility: (visibility: "PUBLISHED" | "HIDDEN") => void;
   onSetEditLectureAttachedAssignments: (ids: string[]) => void;
   onSaveEditLecture: () => void;
@@ -371,9 +337,7 @@ export function EditLectureModal({
   editLectureDetectedPlatform,
   editLectureFileObj,
   editLectureFormTitle,
-  editLectureFormFolder,
   editLectureFormVisibility,
-  lectureFolders,
   attachableWorks,
   loadingAttachableWorks,
   editLectureAttachedAssignments,
@@ -382,7 +346,6 @@ export function EditLectureModal({
   onEditLinkChange,
   onEditFileSelect,
   onSetEditLectureFormTitle,
-  onSetEditLectureFormFolder,
   onSetEditLectureFormVisibility,
   onSetEditLectureAttachedAssignments,
   onSaveEditLecture,
@@ -527,29 +490,6 @@ export function EditLectureModal({
                 onChange={(e) => onSetEditLectureFormTitle(sanitizeSingleLineInput(e.target.value, 255))}
                 className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-slate-100"
               />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Thư mục lưu trữ:
-              </label>
-              <div className="flex gap-2">
-                <select
-                  value={editLectureFormFolder}
-                  onChange={(e) => onSetEditLectureFormFolder(e.target.value)}
-                  className="flex-1 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-slate-100"
-                >
-                  {Array.from(
-                    new Set(
-                      [...lectureFolders, editLectureFormFolder, "Bài giảng chung"].filter(Boolean),
-                    ),
-                  ).map((f) => (
-                    <option key={f} value={f}>
-                      📁 {f}
-                    </option>
-                  ))}
-                </select>
-              </div>
             </div>
 
             <div>

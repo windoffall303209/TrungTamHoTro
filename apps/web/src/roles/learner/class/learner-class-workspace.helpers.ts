@@ -1,28 +1,19 @@
-type FolderItem = { folder?: string };
-type TitledItem = FolderItem & { title: string };
+type TitledItem = { title: string };
 type FileItem = TitledItem & { fileType: string; uploadedAt: string };
 type AssignmentItem = TitledItem & { createdAt?: string; dueAt?: string };
 
-export { getFolderNames as getLearnerFolderNames } from "@/features/class-detail/folder-names";
-
-// Lọc thư mục và tìm kiếm trên bản sao để không làm thay đổi dữ liệu đầu vào.
-function filterByFolderAndTitle<T extends TitledItem>(items: ReadonlyArray<T>, folder: string, search: string): T[] {
-  let result = [...items];
-  if (folder !== "__ALL__") {
-    result = result.filter((item) => item.folder === folder);
-  }
-  if (search.trim()) {
-    const query = search.toLowerCase().trim();
-    result = result.filter((item) => item.title.toLowerCase().includes(query));
-  }
-  return result;
+// Lọc danh sách theo từ khóa tìm kiếm trên bản sao để không thay đổi dữ liệu gốc.
+function filterByTitle<T extends TitledItem>(items: ReadonlyArray<T>, search: string): T[] {
+  if (!search.trim()) return [...items];
+  const query = search.toLowerCase().trim();
+  return items.filter((item) => item.title.toLowerCase().includes(query));
 }
 
 // Sắp xếp bài tập theo tên, thời gian tạo hoặc hạn nộp như màn hình học viên.
 export function filterLearnerAssignments<T extends AssignmentItem>(
-  items: ReadonlyArray<T>, folder: string, search: string, sort: "alpha" | "newest" | "due",
+  items: ReadonlyArray<T>, search: string, sort: "alpha" | "newest" | "due",
 ): T[] {
-  const result = filterByFolderAndTitle(items, folder, search);
+  const result = filterByTitle(items, search);
   if (sort === "alpha") {
     result.sort((a, b) => a.title.localeCompare(b.title));
   } else if (sort === "newest") {
@@ -35,9 +26,9 @@ export function filterLearnerAssignments<T extends AssignmentItem>(
 
 // Lọc bài giảng và tài liệu theo tên, định dạng hoặc ngày tải lên.
 export function filterLearnerFiles<T extends FileItem>(
-  items: ReadonlyArray<T>, folder: string, search: string, sort: "alpha" | "newest" | "type",
+  items: ReadonlyArray<T>, search: string, sort: "alpha" | "newest" | "type",
 ): T[] {
-  const result = filterByFolderAndTitle(items, folder, search);
+  const result = filterByTitle(items, search);
   if (sort === "alpha") {
     result.sort((a, b) => a.title.localeCompare(b.title));
   } else if (sort === "type") {

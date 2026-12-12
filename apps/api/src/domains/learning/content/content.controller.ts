@@ -11,7 +11,7 @@ import type { AuthenticatedSession } from "../../../auth/auth.service.js";
 import { CurrentSession } from "../../../auth/current-session.decorator.js";
 import { RequirePermissions } from "../../../auth/require-permissions.decorator.js";
 import { fileContentDisposition, normalizeMultipartFileName } from "../../../infrastructure/file-transfer.js";
-import { AskExamTutorDto, AskInstructorPreviewTutorDto, AskMaterialAiTutorDto, ClassFolderDto, CreateExamDto, CreateMaterialDto, CreateQuestionDto, DraftAiExamDto, GenerateAiExamDto, GradeAttemptDto, ImportQuestionsDto, SaveAnswerDto, SubmitAttemptDto, UpdateExamDto, UpdateMaterialDto, UpdateQuestionDto, UploadMaterialDto } from "../core/learning.dto.js";
+import { AskExamTutorDto, AskInstructorPreviewTutorDto, AskMaterialAiTutorDto, CreateExamDto, CreateMaterialDto, CreateQuestionDto, DraftAiExamDto, GenerateAiExamDto, GradeAttemptDto, ImportQuestionsDto, SaveAnswerDto, SubmitAttemptDto, UpdateExamDto, UpdateMaterialDto, UpdateQuestionDto, UploadMaterialDto } from "../core/learning.dto.js";
 import type { MaterialAccessAction, MaterialSearchResult, MaterialSummaryBucket, QuestionSummary, UploadedMaterialFile } from "../core/learning.shared.js";
 import { ContentMaterialService } from "./content-material.service.js";
 import { ExamAssessmentService } from "../exams/exam-assessment.service.js";
@@ -40,26 +40,6 @@ export class ContentController {
   /** Chặn mọi thao tác tạo, sửa, xuất bản và AI trên câu hỏi/đề thi đối với vai trò chỉ xem. */
   private assertInstructorMutation(session: AuthenticatedSession): void {
     if (session.roleCode !== "INSTRUCTOR") throw new ForbiddenException("Chỉ giảng viên được thao tác câu hỏi và đề thi.");
-  }
-
-  /** Liệt kê thư mục một cấp của lớp học (bao gồm thư mục rỗng) cho người có quyền xem lớp. */
-  @Get("classes/:classId/folders") @RequirePermissions("material:view")
-  publicFolders(@Param("classId") id: string, @CurrentSession() session: AuthenticatedSession): Promise<{ materials: string[]; lectures: string[]; assignments: string[] }> {
-    return this.materials.classFolders(id, session.user.id, undefined, session.roleCode);
-  }
-
-  /** Liệt kê danh sách thư mục một cấp của lớp giảng viên phụ trách, bao gồm thư mục rỗng. */
-  @Get("instructor/classes/:classId/folders") @RequirePermissions("material:manage")
-  folders(@Param("classId") id: string, @CurrentSession() session: AuthenticatedSession): Promise<{ materials: string[]; lectures: string[]; assignments: string[] }> {
-    this.assertInstructorMutation(session);
-    return this.materials.classFolders(id, session.user.id, undefined, session.roleCode);
-  }
-
-  /** Tạo mới thư mục một cấp trong lớp học được phân công. */
-  @Post("instructor/classes/:classId/folders") @RequirePermissions("material:manage")
-  createFolder(@Param("classId") id: string, @Body() input: ClassFolderDto, @CurrentSession() session: AuthenticatedSession): Promise<{ materials: string[]; lectures: string[]; assignments: string[] }> {
-    this.assertInstructorMutation(session);
-    return this.materials.classFolders(id, session.user.id, input, session.roleCode);
   }
 
   @Get("materials") @RequirePermissions("material:view")
@@ -128,7 +108,7 @@ export class ContentController {
   /** Tạo bài giảng dạng liên kết (không kèm tệp) cho lớp giảng viên; dung lượng do máy chủ tính theo URL. */
   createMaterial(@Param("classId") classId: string, @Body() input: CreateMaterialDto, @CurrentSession() session: AuthenticatedSession): Promise<LearningMaterial> {
     this.assertInstructorMutation(session);
-    return this.materials.createMaterial(classId, input, undefined, session.user.id, session.roleCode);
+    return this.materials.createMaterial(classId, { ...input, folder: "Chung" }, undefined, session.user.id, session.roleCode);
   }
 
   @Post("instructor/classes/:classId/material-uploads") @RequirePermissions("material:manage")
@@ -148,7 +128,7 @@ export class ContentController {
       name: originalName,
       mimeType: file.mimetype,
       sizeBytes: file.size,
-      folder: input.folder,
+      folder: "Chung",
       tags: input.tags.split(",").map((tag) => tag.trim()).filter(Boolean),
       scope: input.scope,
       visibility: input.visibility,
@@ -166,7 +146,7 @@ export class ContentController {
   ): Promise<LearningMaterial> {
     this.assertInstructorMutation(session);
     if (!file) throw new BadRequestException("Cần chọn tệp thay thế.");
-    return this.materials.replaceMaterialFile(materialId, { folder: input.folder, tags: input.tags.split(",").map((tag) => tag.trim()).filter(Boolean) }, { originalName: normalizeMultipartFileName(file.originalname), mimeType: file.mimetype, size: file.size, path: file.path, buffer: await readFileHead(file.path) }, session.user.id);
+    return this.materials.replaceMaterialFile(materialId, { folder: "Chung", tags: input.tags.split(",").map((tag) => tag.trim()).filter(Boolean) }, { originalName: normalizeMultipartFileName(file.originalname), mimeType: file.mimetype, size: file.size, path: file.path, buffer: await readFileHead(file.path) }, session.user.id);
   }
 
   @Patch("instructor/materials/:materialId") @RequirePermissions("material:manage")

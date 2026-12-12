@@ -7,16 +7,12 @@ import {
   Edit3,
   Eye,
   EyeOff,
-  Folder,
-  FolderInput,
   Play,
   Plus,
   Search,
-  SlidersHorizontal,
   Trash2,
   Video,
 } from "lucide-react";
-import { ClassFolderEntry } from "@/features/class-detail/class-folder-entry";
 import {
   ResourceSourceIcon,
   detectResourceIconKind,
@@ -26,45 +22,34 @@ import { filterClassResources, type LectureItem } from "../instructor-class-work
 
 export interface InstructorLecturesTabProps {
   lectures: LectureItem[];
-  lectureFolders: string[];
-  selectedLectureFolder: string;
   selectedLectureId: string;
   canManageClassContent: boolean;
-  onSelectFolder: (folder: string) => void;
   onSelectLectureId: (id: string) => void;
   onOpenLecturePage: (lecture: LectureItem) => void;
   onOpenAddLecture: () => void;
-  onOpenNewFolder: () => void;
   onToggleVisibility: (id: string, visibility: "PUBLISHED" | "HIDDEN", title: string) => void;
   onEditLecture: (lecture: LectureItem) => void;
-  onMoveLecture: (id: string, title: string) => void;
   onDeleteLecture: (id: string, title: string) => void;
 }
 
-/** Tab Bài giảng tách độc lập, tự giữ state tìm kiếm/sắp xếp/đóng mở thư mục để gõ lọc không re-render workspace cha. */
+/** Tab Bài giảng tách độc lập, hiển thị danh sách phẳng kèm tìm kiếm và chi tiết bài giảng. */
 export const InstructorLecturesTab = memo(function InstructorLecturesTab({
   lectures,
-  lectureFolders,
-  selectedLectureFolder,
   selectedLectureId,
   canManageClassContent,
-  onSelectFolder,
   onSelectLectureId,
   onOpenLecturePage,
   onOpenAddLecture,
-  onOpenNewFolder,
   onToggleVisibility,
   onEditLecture,
-  onMoveLecture,
   onDeleteLecture,
 }: InstructorLecturesTabProps) {
   const [lectureSearch, setLectureSearch] = useState("");
   const [lectureSort, setLectureSort] = useState<"alpha" | "newest" | "type">("newest");
-  const [lectureFolderExpanded, setLectureFolderExpanded] = useState<Record<string, boolean>>({});
 
   const filteredLectures = useMemo(
-    () => filterClassResources(lectures, selectedLectureFolder, lectureSearch, lectureSort, false),
-    [lectures, selectedLectureFolder, lectureSearch, lectureSort],
+    () => filterClassResources(lectures, "__ALL__", lectureSearch, lectureSort, false),
+    [lectures, lectureSearch, lectureSort],
   );
 
   const activeLectureItem = useMemo(() => {
@@ -73,22 +58,17 @@ export const InstructorLecturesTab = memo(function InstructorLecturesTab({
   }, [filteredLectures, selectedLectureId]);
 
   return (
-    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 overflow-hidden">
+    <div className="overflow-hidden">
       {/* Header tiêu đề danh mục */}
-      <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
-        <div>
-          <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-            Bài giảng
-          </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Video bài học chuyên đề, slide trình chiếu và audio ghi âm theo chương mục.
-          </p>
-        </div>
+      <div className="pb-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+          Bài giảng ({lectures.length})
+        </h3>
         {canManageClassContent && (
           <button
             type="button"
             onClick={onOpenAddLecture}
-            className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
           >
             <Plus size={14} />
             <span>Thêm bài giảng</span>
@@ -96,69 +76,10 @@ export const InstructorLecturesTab = memo(function InstructorLecturesTab({
         )}
       </div>
 
-      {/* Khung 3 cột Master-Detail */}
+      {/* Khung 2 cột Master-Detail */}
       <div className="flex flex-col lg:flex-row min-h-[580px]">
-        {/* CỘT 1: CÂY THƯ MỤC */}
-        <div className="w-full lg:w-56 shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-800 p-3.5 space-y-3 bg-slate-50/50 dark:bg-slate-900/40">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200 pb-2 border-b border-slate-200/60 dark:border-slate-800/60">
-            <span>Thư mục</span>
-            <div className="flex items-center gap-1.5">
-              {canManageClassContent && (
-                <button
-                  type="button"
-                  onClick={onOpenNewFolder}
-                  className="text-blue-600 dark:text-blue-400 hover:underline text-[11px] font-bold cursor-pointer"
-                  title="Tạo thư mục mới"
-                >
-                  + Tạo
-                </button>
-              )}
-              <SlidersHorizontal size={14} className="text-slate-400" />
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <button
-              type="button"
-              onClick={() => onSelectFolder("__ALL__")}
-              className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors text-left cursor-pointer ${
-                selectedLectureFolder === "__ALL__"
-                  ? "text-blue-600 dark:text-blue-400 font-bold bg-blue-50/80 dark:bg-blue-950/50"
-                  : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60"
-              }`}
-            >
-              <Folder
-                size={16}
-                className={
-                  selectedLectureFolder === "__ALL__"
-                    ? "text-blue-600 fill-blue-500/20"
-                    : "text-slate-400"
-                }
-              />
-              <span className="truncate">Tất cả bài giảng</span>
-            </button>
-
-            {lectureFolders.map((folderName) => (
-              <ClassFolderEntry
-                key={folderName}
-                name={folderName}
-                expanded={lectureFolderExpanded[folderName] ?? true}
-                selected={selectedLectureFolder === folderName}
-                onSelect={() => onSelectFolder(folderName)}
-                onToggle={() =>
-                  setLectureFolderExpanded((prev) => ({
-                    ...prev,
-                    [folderName]: !(prev[folderName] ?? true),
-                  }))
-                }
-                toggleCursor
-              />
-            ))}
-          </div>
-        </div>
-
-        {/* CỘT 2: DANH SÁCH BÀI GIẢNG */}
-        <div className="flex-1 min-w-0 border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-800 p-4 space-y-3">
+        {/* DANH SÁCH BÀI GIẢNG */}
+        <div className="flex-1 min-w-0 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 py-4 lg:pr-4 space-y-3">
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
               <input
@@ -166,7 +87,7 @@ export const InstructorLecturesTab = memo(function InstructorLecturesTab({
                 value={lectureSearch}
                 onChange={(e) => setLectureSearch(e.target.value)}
                 placeholder="Tìm kiếm bài giảng..."
-                className="w-full pl-3 pr-8 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:border-blue-500"
+                className="w-full pl-3 pr-8 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:border-sky-500"
               />
               <Search
                 size={14}
@@ -195,7 +116,7 @@ export const InstructorLecturesTab = memo(function InstructorLecturesTab({
             {filteredLectures.length === 0 ? (
               <div className="py-12 text-center space-y-2">
                 <Video size={32} className="mx-auto text-slate-300 dark:text-slate-400" />
-                <p className="text-xs text-slate-400">Không có bài giảng nào trong thư mục này</p>
+                <p className="text-xs text-slate-400">Chưa có bài giảng nào</p>
               </div>
             ) : (
               filteredLectures.map((lec) => {
@@ -370,15 +291,6 @@ export const InstructorLecturesTab = memo(function InstructorLecturesTab({
                     >
                       <span>Chỉnh sửa</span>
                       <Edit3 size={15} className="shrink-0" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => onMoveLecture(activeLectureItem.id, activeLectureItem.title)}
-                      className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50/50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-xs font-bold transition-colors cursor-pointer"
-                    >
-                      <span>Di chuyển</span>
-                      <FolderInput size={15} className="shrink-0" />
                     </button>
 
                     <button

@@ -296,16 +296,6 @@ export class LearningService {
     return await this.courseClass.reopenClass(classId, rawReason, actorId);
   }
 
-  /** Đọc hoặc tạo thư mục trong lớp được phân công. */
-  async classFolders(
-    classId: string,
-    actorId: string,
-    input: { kind: string; name: string } | undefined,
-    actorRole: string,
-  ): Promise<{ materials: string[]; lectures: string[]; assignments: string[] }> {
-    return this.contentMaterial.classFolders(classId, actorId, input, actorRole);
-  }
-
   /** Liệt kê danh sách học liệu hiển thị theo phạm vi quyền của vai trò hiện tại. */
   async listMaterials(
     role: string,

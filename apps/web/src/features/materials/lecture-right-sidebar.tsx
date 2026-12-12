@@ -23,21 +23,15 @@ export interface LectureRightSidebarProps<T extends LectureRightSidebarEntry> {
   onChangeTab: (tab: "playlist" | "ai") => void;
   activeLecture: T;
   playlist: readonly T[];
-  folders: readonly string[];
-  selectedFolder: string;
-  onSelectFolder: (folder: string) => void;
   onSelectLecture: (lecture: T) => void;
 }
 
-/** Cột bên phải trang chi tiết bài giảng: chuyển đổi giữa Danh sách phát theo thư mục và khung Hỏi đáp AI đa lượt. */
+/** Cột bên phải trang chi tiết bài giảng: chuyển đổi giữa Danh sách phát và khung Hỏi đáp AI đa lượt. */
 export function LectureRightSidebar<T extends LectureRightSidebarEntry>({
   activeTab,
   onChangeTab,
   activeLecture,
   playlist,
-  folders,
-  selectedFolder,
-  onSelectFolder,
   onSelectLecture,
 }: LectureRightSidebarProps<T>) {
   const activeYoutubeId =
@@ -114,36 +108,15 @@ export function LectureRightSidebar<T extends LectureRightSidebarEntry>({
             youtubeId={activeYoutubeId}
           />
         ) : (
-          <>
-            <div className="space-y-1.5 pb-3 border-b border-slate-200/80 dark:border-slate-800">
-              <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
-                <Folder size={14} className="text-sky-600 dark:text-sky-400" />
-                <span>Thư mục bài giảng</span>
-              </div>
-              <select
-                aria-label="Chọn thư mục bài giảng"
-                value={selectedFolder}
-                onChange={(e) => onSelectFolder(e.target.value)}
-                className="w-full py-2 px-3 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-800 dark:text-slate-200 cursor-pointer focus:outline-none focus:border-sky-500"
-              >
-                <option value="__ALL__">Tất cả bài giảng</option>
-                {folders.map((folderName) => (
-                  <option key={folderName} value={folderName}>
-                    {folderName}
-                  </option>
-                ))}
-              </select>
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-xs text-slate-500">
+              <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                Danh sách bài giảng
+              </span>
+              <span className="tabular-nums">{playlist.length} bài giảng</span>
             </div>
 
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-xs text-slate-500">
-                <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
-                  {selectedFolder === "__ALL__" ? "Tất cả bài giảng" : selectedFolder}
-                </span>
-                <span className="tabular-nums">{playlist.length} bài giảng</span>
-              </div>
-
-              <div className="space-y-1 max-h-[600px] overflow-y-auto pr-0.5">
+            <div className="space-y-1 max-h-[600px] overflow-y-auto pr-0.5">
                 {playlist.map((lec) => {
                   const isPlaying = lec.id === activeLecture.id;
                   const ytId = lec.youtubeId || getLectureYoutubeId(lec.sourceUrl);
@@ -204,7 +177,6 @@ export function LectureRightSidebar<T extends LectureRightSidebarEntry>({
                 })}
               </div>
             </div>
-          </>
         )}
       </div>
     </aside>

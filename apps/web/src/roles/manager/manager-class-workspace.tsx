@@ -206,8 +206,7 @@ export function ManagerClassWorkspace({
   const [closeReadinessError, setCloseReadinessError] = useState("");
   const closeReadinessRequestRef = useRef(0);
 
-  // Trạng thái tab Bài tập (chuẩn giao diện học sinh)
-  const [selectedAssignmentFolder, setSelectedAssignmentFolder] = useState<string>("__ALL__");
+  // Trạng thái tab Bài tập
   const [assignmentSearch, setAssignmentSearch] = useState("");
   const [selectedAssignmentId, setSelectedAssignmentId] = useState<string>("");
 
@@ -217,17 +216,14 @@ export function ManagerClassWorkspace({
   const loadedMaterialsFor = useRef<{ classId: string; roleCode: string } | null>(null);
   const needsMaterials = activeTab === "materials" || activeTab === "lectures";
 
-  // Trạng thái tab Bài giảng (chuẩn giao diện học sinh)
-  const [selectedLectureFolder, setSelectedLectureFolder] = useState<string>("__ALL__");
+  // Trạng thái tab Bài giảng
   const [lectureSearch, setLectureSearch] = useState("");
   const [selectedLectureId, setSelectedLectureId] = useState<string>("");
 
-  // Trạng thái tab Tài liệu (chuẩn giao diện học sinh)
-  const [selectedMaterialFolder, setSelectedMaterialFolder] = useState<string>("__ALL__");
+  // Trạng thái tab Tài liệu
   const [materialSearch, setMaterialSearch] = useState("");
   const [selectedMaterialId, setSelectedMaterialId] = useState<string>("");
   const [selectedMaterialForPageId, setSelectedMaterialForPageId] = useState<string | null>(null);
-  const [materialPageFolder, setMaterialPageFolder] = useState<string>("__ALL__");
 
   // Đồng bộ lại khi prop item thay đổi
   useEffect(() => {
@@ -554,9 +550,6 @@ export function ManagerClassWorkspace({
   const activeManagerViewerMaterial = selectedMaterialForPageId
     ? (managerVisibleMaterials.find((entry) => entry.id === selectedMaterialForPageId) ?? null)
     : null;
-  const managerViewerFolders = Array.from(
-    new Set(managerVisibleMaterials.map((entry) => entry.folder || "Tài liệu chung")),
-  ).sort((a, b) => a.localeCompare(b, "vi"));
 
   const managerMetaParts = [
     classGradeLabel || null,
@@ -571,13 +564,9 @@ export function ManagerClassWorkspace({
         <MaterialViewerPage
           material={activeManagerViewerMaterial}
           materials={managerVisibleMaterials}
-          folders={managerViewerFolders}
-          selectedFolder={materialPageFolder}
-          onSelectFolder={setMaterialPageFolder}
           onSelectMaterial={(next) => setSelectedMaterialForPageId(next.id)}
           onBack={() => setSelectedMaterialForPageId(null)}
           backLabel="Quay lại tài liệu"
-          allFolderLabel="Tất cả tài liệu"
           showVisibilityStatus={true}
           onDownload={(target) => void handleDownloadMaterial(target.id, target.visibility ?? "PUBLISHED")}
           classContext={{
@@ -753,10 +742,8 @@ export function ManagerClassWorkspace({
               classExams={classExams}
               assignmentsLoading={assignmentsLoading}
               examPage={examPage}
-              selectedAssignmentFolder={selectedAssignmentFolder}
               assignmentSearch={assignmentSearch}
               selectedAssignmentId={selectedAssignmentId}
-              onSelectFolder={setSelectedAssignmentFolder}
               onSearchChange={setAssignmentSearch}
               onSelectAssignmentId={setSelectedAssignmentId}
             />
@@ -769,14 +756,11 @@ export function ManagerClassWorkspace({
               classMaterials={classMaterials}
               materialsLoading={materialsLoading}
               primaryInstructorName={primaryInstructor?.displayName}
-              selectedMaterialFolder={selectedMaterialFolder}
               materialSearch={materialSearch}
               selectedMaterialId={selectedMaterialId}
-              onSelectFolder={setSelectedMaterialFolder}
               onSearchChange={setMaterialSearch}
               onSelectMaterialId={setSelectedMaterialId}
               onOpenMaterialViewer={(materialId) => {
-                setMaterialPageFolder(selectedMaterialFolder);
                 setSelectedMaterialForPageId(materialId);
               }}
               onDownloadMaterial={(materialId, visibility) =>
@@ -798,10 +782,8 @@ export function ManagerClassWorkspace({
               classMaterials={classMaterials}
               materialsLoading={materialsLoading}
               primaryInstructorName={primaryInstructor?.displayName}
-              selectedLectureFolder={selectedLectureFolder}
               lectureSearch={lectureSearch}
               selectedLectureId={selectedLectureId}
-              onSelectFolder={setSelectedLectureFolder}
               onSearchChange={setLectureSearch}
               onSelectLectureId={setSelectedLectureId}
               onPreviewLecture={(materialId, title, visibility, sourceUrl) =>

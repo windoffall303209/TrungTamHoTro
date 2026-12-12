@@ -18,7 +18,6 @@ export interface LearningServiceContext {
   courses: LearningCourse[];
   courseVersions: CourseVersionSnapshot[];
   classes: LearningClass[];
-  folderRegistry: Map<string, Set<string>>;
   materials: LearningMaterial[];
   questions: LearningQuestion[];
   questionImages: Map<string, MemoryQuestionImage>;

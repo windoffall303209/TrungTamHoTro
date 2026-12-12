@@ -8,13 +8,10 @@ import {
   Eye,
   EyeOff,
   FileText,
-  Folder,
-  FolderInput,
   Search,
   Trash2,
   UploadCloud,
 } from "lucide-react";
-import { ClassFolderEntry } from "@/features/class-detail/class-folder-entry";
 import { ClassMaterialRow } from "@/features/class-detail/class-material-row";
 import { resolveShortMaterialFormat } from "@/shared/ui/resource-source-icon";
 import { filterClassResources, type MaterialDisplayItem } from "../instructor-class-workspace.helpers";
@@ -22,48 +19,37 @@ import { filterClassResources, type MaterialDisplayItem } from "../instructor-cl
 export interface InstructorMaterialsTabProps {
   materials: MaterialDisplayItem[];
   materialMimeTypes?: Record<string, string | undefined>;
-  materialFolders: string[];
-  selectedMaterialFolder: string;
   selectedMaterialId: string;
   canManageClassContent: boolean;
-  onSelectFolder: (folder: string) => void;
   onSelectMaterialId: (id: string) => void;
   onOpenMaterialPage: (material: MaterialDisplayItem) => void;
   onOpenAddMaterial: () => void;
-  onOpenNewFolder: () => void;
   onDownloadMaterial: (id: string) => void;
   onToggleVisibility: (id: string, visibility: "PUBLISHED" | "HIDDEN", title: string) => void;
   onEditMaterial: (material: MaterialDisplayItem) => void;
-  onMoveMaterial: (id: string, title: string) => void;
   onDeleteMaterial: (id: string, title: string) => void;
 }
 
-/** Tab Tài liệu tách độc lập, tự giữ state tìm kiếm/sắp xếp/thư mục để gõ lọc không re-render workspace cha. */
+/** Tab Tài liệu tách độc lập, hiển thị danh sách phẳng kèm tìm kiếm và chi tiết tài liệu. */
 export const InstructorMaterialsTab = memo(function InstructorMaterialsTab({
   materials,
   materialMimeTypes,
-  materialFolders,
-  selectedMaterialFolder,
   selectedMaterialId,
   canManageClassContent,
-  onSelectFolder,
   onSelectMaterialId,
   onOpenMaterialPage,
   onOpenAddMaterial,
-  onOpenNewFolder,
   onDownloadMaterial,
   onToggleVisibility,
   onEditMaterial,
-  onMoveMaterial,
   onDeleteMaterial,
 }: InstructorMaterialsTabProps) {
   const [materialSearch, setMaterialSearch] = useState("");
   const [materialSort, setMaterialSort] = useState<"alpha" | "newest" | "type">("alpha");
-  const [materialFolderExpanded, setMaterialFolderExpanded] = useState<Record<string, boolean>>({});
 
   const filteredMaterials = useMemo(
-    () => filterClassResources(materials, selectedMaterialFolder, materialSearch, materialSort, true),
-    [materials, selectedMaterialFolder, materialSearch, materialSort],
+    () => filterClassResources(materials, "__ALL__", materialSearch, materialSort, true),
+    [materials, materialSearch, materialSort],
   );
 
   const activeMaterialItem = useMemo(() => {
@@ -72,22 +58,17 @@ export const InstructorMaterialsTab = memo(function InstructorMaterialsTab({
   }, [filteredMaterials, selectedMaterialId]);
 
   return (
-    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 overflow-hidden">
+    <div className="overflow-hidden">
       {/* Header tiêu đề danh mục */}
-      <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
-        <div>
-          <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-            Tài liệu ({materials.length})
-          </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Học liệu số, giáo trình và tài liệu tham khảo phân loại theo thư mục chuyên đề.
-          </p>
-        </div>
+      <div className="pb-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+          Tài liệu ({materials.length})
+        </h3>
         {canManageClassContent && (
           <button
             type="button"
             onClick={onOpenAddMaterial}
-            className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
           >
             <UploadCloud size={14} />
             <span>Tải tài liệu</span>
@@ -95,64 +76,10 @@ export const InstructorMaterialsTab = memo(function InstructorMaterialsTab({
         )}
       </div>
 
-      {/* Khung 3 cột Master-Detail */}
+      {/* Khung 2 cột Master-Detail */}
       <div className="flex flex-col lg:flex-row min-h-[580px]">
-        {/* CỘT 1: CÂY THƯ MỤC */}
-        <div className="w-full lg:w-56 shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-800 p-3.5 space-y-3 bg-slate-50/50 dark:bg-slate-900/40">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200 pb-2 border-b border-slate-200/60 dark:border-slate-800/60">
-            <span>Thư mục</span>
-            {canManageClassContent && (
-              <button
-                type="button"
-                onClick={onOpenNewFolder}
-                className="text-blue-600 dark:text-blue-400 hover:underline text-[11px] font-bold cursor-pointer"
-              >
-                + Tạo
-              </button>
-            )}
-          </div>
-
-          <div className="space-y-1">
-            <button
-              type="button"
-              onClick={() => onSelectFolder("__ALL__")}
-              className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors text-left cursor-pointer ${
-                selectedMaterialFolder === "__ALL__"
-                  ? "text-blue-600 dark:text-blue-400 font-bold bg-blue-50/80 dark:bg-blue-950/50"
-                  : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60"
-              }`}
-            >
-              <Folder
-                size={16}
-                className={
-                  selectedMaterialFolder === "__ALL__"
-                    ? "text-blue-600 fill-blue-500/20"
-                    : "text-slate-400"
-                }
-              />
-              <span className="truncate">Tất cả tài liệu</span>
-            </button>
-
-            {materialFolders.map((folderName) => (
-              <ClassFolderEntry
-                key={folderName}
-                name={folderName}
-                expanded={materialFolderExpanded[folderName] ?? true}
-                selected={selectedMaterialFolder === folderName}
-                onSelect={() => onSelectFolder(folderName)}
-                onToggle={() =>
-                  setMaterialFolderExpanded((prev) => ({
-                    ...prev,
-                    [folderName]: !(prev[folderName] ?? true),
-                  }))
-                }
-              />
-            ))}
-          </div>
-        </div>
-
-        {/* CỘT 2: DANH SÁCH TÀI LIỆU */}
-        <div className="flex-1 min-w-0 border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-800 p-4 space-y-3">
+        {/* DANH SÁCH TÀI LIỆU */}
+        <div className="flex-1 min-w-0 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 py-4 lg:pr-4 space-y-3">
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
               <input
@@ -160,7 +87,7 @@ export const InstructorMaterialsTab = memo(function InstructorMaterialsTab({
                 value={materialSearch}
                 onChange={(e) => setMaterialSearch(e.target.value)}
                 placeholder="Tìm kiếm tài liệu..."
-                className="w-full pl-3 pr-8 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:border-blue-500"
+                className="w-full pl-3 pr-8 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:border-sky-500"
               />
               <Search
                 size={14}
@@ -188,8 +115,8 @@ export const InstructorMaterialsTab = memo(function InstructorMaterialsTab({
           <div className="space-y-2">
             {filteredMaterials.length === 0 ? (
               <div className="py-12 text-center space-y-2">
-                <Folder size={32} className="mx-auto text-slate-300 dark:text-slate-400" />
-                <p className="text-xs text-slate-400">Không có tài liệu nào trong thư mục này</p>
+                <FileText size={32} className="mx-auto text-slate-300 dark:text-slate-400" />
+                <p className="text-xs text-slate-400">Chưa có tài liệu nào</p>
               </div>
             ) : (
               filteredMaterials.map((mat) => {
@@ -346,15 +273,6 @@ export const InstructorMaterialsTab = memo(function InstructorMaterialsTab({
                     >
                       <span>Chỉnh sửa</span>
                       <Edit3 size={15} className="shrink-0" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => onMoveMaterial(activeMaterialItem.id, activeMaterialItem.title)}
-                      className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50/50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-xs font-bold transition-colors cursor-pointer"
-                    >
-                      <span>Di chuyển</span>
-                      <FolderInput size={15} className="shrink-0" />
                     </button>
 
                     <button

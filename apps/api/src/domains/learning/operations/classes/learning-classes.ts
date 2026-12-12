@@ -11,7 +11,6 @@ import {
   type PaginatedResult,
 } from "../../../../common/pagination.js";
 import { copyLearningClass, id, now } from "../../core/learning.shared.js";
-import { seedDefaultClassFolders } from "../materials/class-folders.js";
 import {
   normalizeGradeText,
   STANDARD_K12_GRADES,
@@ -508,7 +507,6 @@ export async function createClass(
           },
           include: { instructors: true, enrollments: true },
         });
-        await seedDefaultClassFolders({ database: prisma }, row.id);
         await prisma.auditLog.create({
           data: {
             actorId,
@@ -621,7 +619,6 @@ export async function createClass(
           },
           include: { instructors: true, enrollments: true },
         });
-        await seedDefaultClassFolders({ database: transaction }, created.id);
         await transaction.auditLog.create({
           data: {
             actorId,
@@ -735,7 +732,6 @@ export async function createClass(
     learnerIds: [],
   };
   serviceContext.classes.unshift(item);
-  await seedDefaultClassFolders(serviceContext, item.id);
   return { ...item, instructorIds: [], learnerIds: [] };
 }
 

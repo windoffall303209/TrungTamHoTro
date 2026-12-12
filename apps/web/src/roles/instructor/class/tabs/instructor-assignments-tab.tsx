@@ -13,9 +13,6 @@ import {
   Edit2,
   Eye,
   EyeOff,
-  Filter,
-  Folder,
-  FolderPlus,
   LayoutGrid,
   List,
   Play,
@@ -49,8 +46,6 @@ export interface InstructorAssignmentsTabProps {
   assignmentListDisplayMode: "list" | "grid";
   assignmentSort: "newest" | "oldest";
   searchQuery: string;
-  selectedFolder: string;
-  customFolders: string[];
   changingWork: boolean;
   workDetails: Array<[string, string | number | undefined]>;
   examPage: {
@@ -64,8 +59,6 @@ export interface InstructorAssignmentsTabProps {
   onSetAssignmentListDisplayMode: (mode: "list" | "grid") => void;
   onSetAssignmentSort: (sort: "newest" | "oldest") => void;
   onSetSearchQuery: (query: string) => void;
-  onSetSelectedFolder: (folder: string) => void;
-  onOpenNewFolderModal: () => void;
   onOpenCreationHub: () => void;
   onSelectExam: (examId: string) => void;
   onSelectAssignment: (assignment: AssignmentPreviewItem) => void;
@@ -94,8 +87,6 @@ export function InstructorAssignmentsTab({
   assignmentListDisplayMode,
   assignmentSort,
   searchQuery,
-  selectedFolder,
-  customFolders,
   changingWork,
   workDetails,
   examPage,
@@ -103,8 +94,6 @@ export function InstructorAssignmentsTab({
   onSetAssignmentListDisplayMode,
   onSetAssignmentSort,
   onSetSearchQuery,
-  onSetSelectedFolder,
-  onOpenNewFolderModal,
   onOpenCreationHub,
   onSelectExam,
   onSelectAssignment,
@@ -143,71 +132,10 @@ export function InstructorAssignmentsTab({
   }
 
   return (
-    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 overflow-hidden">
+    <div className="overflow-hidden">
       <div className="flex flex-col lg:flex-row min-h-[620px]">
-        {/* CỘT 1: CÂY THƯ MỤC BÀI TẬP */}
-        <div className="w-full lg:w-60 shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-800 p-3.5 space-y-3 bg-slate-50/40 dark:bg-slate-900/40 flex flex-col justify-between">
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
-                <Filter size={14} className="text-slate-500" />
-                <span>Thư mục</span>
-              </div>
-              <button
-                type="button"
-                onClick={onOpenNewFolderModal}
-                className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-500 hover:text-blue-600 transition cursor-pointer"
-                title="Tạo thư mục mới"
-              >
-                <FolderPlus size={15} />
-              </button>
-            </div>
-
-            <div className="space-y-1">
-              <button
-                type="button"
-                onClick={() => onSetSelectedFolder("__ALL__")}
-                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-bold transition text-left cursor-pointer ${
-                  selectedFolder === "__ALL__" || selectedFolder === "Tất cả bài tập"
-                    ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60"
-                    : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-                }`}
-              >
-                <Folder
-                  size={16}
-                  className={
-                    selectedFolder === "__ALL__" || selectedFolder === "Tất cả bài tập"
-                      ? "text-blue-600 fill-blue-500/20"
-                      : "text-blue-500"
-                  }
-                />
-                <span className="truncate">Tất cả bài tập</span>
-              </button>
-
-              {customFolders.map((f) => (
-                <button
-                  key={f}
-                  type="button"
-                  onClick={() => onSetSelectedFolder(f)}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-bold transition text-left cursor-pointer ${
-                    selectedFolder === f
-                      ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60"
-                      : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-                  }`}
-                >
-                  <Folder
-                    size={15}
-                    className={selectedFolder === f ? "text-blue-600 fill-blue-500/20" : "text-slate-400"}
-                  />
-                  <span className="truncate">{f}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* CỘT 2: DANH SÁCH BÀI TẬP VÀ TOOLBAR TÌM KIẾM */}
-        <div className="flex-1 border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-800 p-4 flex flex-col space-y-3">
+        {/* DANH SÁCH BÀI TẬP VÀ TOOLBAR TÌM KIẾM */}
+        <div className="flex-1 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 py-4 lg:pr-4 flex flex-col space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2.5 pb-2 border-b border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-2">
               <div className="flex items-center rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 p-0.5">

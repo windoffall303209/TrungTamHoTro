@@ -4,21 +4,13 @@ import { createLearningTestRuntime } from "../../src/domains/learning/core/learn
 import { ExamAssessmentService } from "../../src/domains/learning/exams/exam-assessment.service.js";
 
 describe("F02b ContentMaterialService & ExamAssessmentService slices", () => {
-  it("ContentMaterialService quản lý thư mục, chính sách tải lên và tìm kiếm học liệu độc lập", async () => {
+  it("ContentMaterialService quản lý chính sách tải lên và tìm kiếm học liệu độc lập", async () => {
     const runtime = createLearningTestRuntime();
     const materials = new ContentMaterialService(runtime);
 
     const policy = await materials.getMaterialUploadPolicy();
     expect(policy.maxFileSizeMb).toBe(50);
     expect(policy.allowedMimeTypes.length).toBeGreaterThan(0);
-
-    const folders = await materials.classFolders(
-      "class-web-01",
-      "usr-instructor",
-      { kind: "materials", name: "Tuần 9" },
-      "INSTRUCTOR",
-    );
-    expect(folders.materials).toContain("Tuần 9");
 
     const found = await materials.searchAccessibleMaterials(
       { classId: "class-web-01", query: "REST" },

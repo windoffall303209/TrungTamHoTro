@@ -104,9 +104,7 @@ type ClassResource = {
   uploadedAt: string;
 };
 
-export { getFolderNames as getClassFolderNames } from "@/features/class-detail/folder-names";
-
-// Lọc, sắp xếp học liệu như giao diện hiện tại; bài giảng giữ nguyên thứ tự khi chọn mới nhất.
+// Lọc, sắp xếp học liệu theo từ khóa và thứ tự.
 export function filterClassResources<T extends ClassResource>(
   items: T[], folder: string, search: string, sort: "alpha" | "newest" | "type", newestByDate: boolean,
 ): T[] {
