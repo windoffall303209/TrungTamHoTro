@@ -207,12 +207,12 @@ export const ROLE_GUIDE_CATALOG: readonly [RoleGuideContent, ...RoleGuideContent
         id: "instructor-questions-latex",
         title: "Ngân hàng câu hỏi LaTeX và quét ảnh đề OCR",
         summary: "Soạn câu hỏi toán/khoa học với công thức LaTeX, kiểm tra bản render trước khi lưu và quét ảnh đề thi.",
-        actionHref: "/questions",
-        actionLabel: "Mở Ngân hàng câu hỏi",
+        actionHref: "/courses",
+        actionLabel: "Mở Lớp học",
         steps: [
           {
             title: "Xem công thức tự động ở danh sách",
-            detail: "Cả trang Ngân hàng câu hỏi chung lẫn tab Ngân hàng câu hỏi riêng trong lớp đều tự động render công thức KaTeX cho đề bài, các phương án A/B/C/D và lời giải.",
+            detail: "Tab Ngân hàng câu hỏi riêng trong từng lớp tự động render công thức KaTeX cho đề bài, các phương án A/B/C/D và lời giải.",
           },
           {
             title: "Chỉnh sửa bằng text LaTeX gốc",
@@ -223,7 +223,7 @@ export const ROLE_GUIDE_CATALOG: readonly [RoleGuideContent, ...RoleGuideContent
             detail: "Bấm nút Xem giao diện ngay trên hộp thoại soạn/chỉnh sửa để xem trước toàn bộ thẻ câu hỏi sau khi render KaTeX, sau đó bấm Quay lại chỉnh sửa hoặc Lưu.",
           },
         ],
-        tip: "Bạn cũng có thể vào Quét ảnh đề (/questions/scan) hoặc nhập nhanh JSONL khi cần đưa hàng loạt câu hỏi vào ngân hàng.",
+        tip: "Mở trực tiếp tab Ngân hàng câu hỏi trong lớp học để soạn, quét ảnh đề OCR hoặc đóng gói thành đề kiểm tra.",
       },
       {
         id: "instructor-exams-grading",

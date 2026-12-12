@@ -30,7 +30,7 @@ describe("GuideScreen", () => {
 
     expect(screen.getByRole("tab", { name: "Giáo viên" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("heading", { name: "Ngân hàng câu hỏi LaTeX và quét ảnh đề OCR" })).toBeVisible();
-    expect(screen.getByRole("link", { name: "Mở Ngân hàng câu hỏi" })).toHaveAttribute("href", "/questions");
+    expect(screen.getByRole("link", { name: "Mở Lớp học" })).toHaveAttribute("href", "/courses");
     expect(screen.getByRole("link", { name: "Mở trang Học Liệu" })).toHaveAttribute("href", "/materials");
 
     fireEvent.click(screen.getByRole("tab", { name: "Quản trị hệ thống" }));

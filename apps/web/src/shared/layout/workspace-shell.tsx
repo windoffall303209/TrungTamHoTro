@@ -12,7 +12,6 @@ import {
   ChevronLeft,
   ClipboardCheck,
   Database,
-  FileQuestion,
   GraduationCap,
   Headphones,
   History,
@@ -85,7 +84,7 @@ export function resolveNotificationHref(
   const destinations: Record<string, string> = {
     CLASS: `/courses/classes/${entityId}`,
     MATERIAL: `/materials?materialId=${entityId}`,
-    QUESTION: `/questions?questionId=${entityId}`,
+    QUESTION: classId ? `/courses/classes/${encodeURIComponent(classId)}?tab=questions` : "/courses",
     EXAM: `/exams?examId=${entityId}`,
     EXAM_ATTEMPT: `/exams?attemptId=${entityId}`,
     ASSIGNMENT: `/academic?assignmentId=${entityId}`,
@@ -125,13 +124,6 @@ const allNavItems: NavigationItem[] = [
     icon: Database,
     permissions: ["material:view"],
     roles: ["SYSTEM_ADMIN", "CENTER_MANAGER", "INSTRUCTOR", "LEARNER"],
-  },
-  {
-    href: "/questions",
-    label: "Ngân hàng câu hỏi",
-    icon: FileQuestion,
-    permissions: ["question:view"],
-    roles: ["SYSTEM_ADMIN", "INSTRUCTOR"],
   },
   {
     href: "/exams",
@@ -385,7 +377,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
         title: "Khảo thí & Học liệu",
         icon: BookOpenCheck,
         items: availableItems.filter((i) =>
-          ["/exams", "/questions", "/materials"].includes(i.href),
+          ["/exams", "/materials"].includes(i.href),
         ),
       },
       {
@@ -425,12 +417,11 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
     [],
   );
 
-  // Danh sách điều hướng trung tâm dành riêng cho Giáo viên: Lớp học, Học Liệu, Ngân hàng câu hỏi, Lịch Học, Tin nhắn
+  // Danh sách điều hướng trung tâm dành riêng cho Giáo viên: Lớp học, Học Liệu, Lịch Học, Tin nhắn
   const instructorNavItems = useMemo(
     () => [
       { href: "/courses", label: "Lớp học", icon: GraduationCap },
       { href: "/materials", label: "Học Liệu", icon: Database },
-      { href: "/questions", label: "Ngân hàng câu hỏi", icon: FileQuestion },
       { href: "/live-classes", label: "Lịch Học", icon: CalendarDays },
       { href: "/messages", label: "Tin nhắn", icon: MessageSquareText },
     ],

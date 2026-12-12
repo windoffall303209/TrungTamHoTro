@@ -158,7 +158,6 @@ describe("WorkspaceShell", () => {
     expect(screen.getAllByRole("link", { name: /Vai trò & quyền/i })).not.toHaveLength(0);
     expect(screen.getAllByRole("link", { name: /Khóa học & lớp/i })).not.toHaveLength(0);
     expect(screen.getAllByRole("link", { name: /Kho học liệu/i })).not.toHaveLength(0);
-    expect(screen.getAllByRole("link", { name: /Ngân hàng câu hỏi/i })).not.toHaveLength(0);
     expect(screen.getAllByRole("link", { name: /Điều hành lớp/i })).not.toHaveLength(0);
     expect(screen.getAllByRole("link", { name: /Cấu hình/i })).not.toHaveLength(0);
     expect(screen.queryAllByRole("link", { name: /Nghiệp vụ giảng dạy/i })).toHaveLength(0);
@@ -284,7 +283,7 @@ describe("WorkspaceShell", () => {
     render(<WorkspaceShell><p>Nội dung</p></WorkspaceShell>);
 
     expect(screen.getAllByRole("link", { name: /Nghiệp vụ giảng dạy/i })).not.toHaveLength(0);
-    expect(screen.getAllByRole("link", { name: /Ngân hàng câu hỏi/i })).not.toHaveLength(0);
+    expect(screen.queryAllByRole("link", { name: /Ngân hàng câu hỏi/i })).toHaveLength(0);
   });
 
   it("chuyển về /courses và làm mới router khi đổi từ SYSTEM_ADMIN ở trang cấu hình sang LEARNER", async () => {
