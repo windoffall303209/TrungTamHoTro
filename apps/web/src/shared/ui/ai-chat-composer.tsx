@@ -219,7 +219,7 @@ export function AiChatComposer({
             type="submit"
             aria-label={submitAriaLabel}
             disabled={!canSend}
-            className="grid size-8 shrink-0 place-items-center rounded-full bg-slate-900 text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-35 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200 cursor-pointer"
+            className="grid size-8 shrink-0 place-items-center rounded-full bg-sky-600 text-white transition-colors hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-sky-500 dark:hover:bg-sky-400 cursor-pointer"
           >
             <ArrowUp size={16} />
           </button>
