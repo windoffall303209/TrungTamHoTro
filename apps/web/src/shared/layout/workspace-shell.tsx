@@ -21,7 +21,6 @@ import {
   Presentation,
   Settings,
   ShieldCheck,
-  ShieldEllipsis,
   UserRound,
   Users,
   X,
@@ -178,15 +177,8 @@ const allNavItems: NavigationItem[] = [
   },
   {
     href: "/admin/settings",
-    label: "Cấu hình",
+    label: "Cấu hình hệ thống",
     icon: Settings,
-    permissions: ["system:configure"],
-    roles: ["SYSTEM_ADMIN"],
-  },
-  {
-    href: "/admin/operations",
-    label: "Vận hành & tuân thủ",
-    icon: ShieldEllipsis,
     permissions: ["system:configure"],
     roles: ["SYSTEM_ADMIN"],
   },
@@ -258,12 +250,8 @@ export function shouldRedirectAfterRoleSwitch(nextRole: RoleCode, pathname: stri
 }
 
 /** Giữ nguyên cách xác định mục đang mở, kể cả nhóm tuyến đặc biệt của quản trị viên. */
-function isMobileRoleNavActive(roleCode: RoleCode, href: string, pathname: string): boolean {
+function isMobileRoleNavActive(_roleCode: RoleCode, href: string, pathname: string): boolean {
   if (href === "/dashboard") return pathname === "/dashboard";
-  if (roleCode === "SYSTEM_ADMIN") {
-    if (href === "/admin/users") return pathname.startsWith("/admin");
-    if (href === "/admin/settings") return pathname.startsWith("/admin");
-  }
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
@@ -340,7 +328,6 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
             "/teaching-operations",
             "/admin/users",
             "/admin/settings",
-            "/admin/operations",
           ].includes(i.href),
         ),
       },
@@ -371,7 +358,8 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   const adminNavItems = useMemo(
     () => [
       { href: "/courses", label: "Lớp học", icon: GraduationCap },
-      { href: "/admin/settings", label: "Cấu hình", icon: Settings },
+      { href: "/admin/users", label: "Người dùng", icon: Users },
+      { href: "/admin/settings", label: "Cấu hình hệ thống", icon: Settings },
       { href: "/messages", label: "Tin nhắn", icon: MessageSquareText },
     ],
     [],
@@ -1002,12 +990,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                   const isSelected =
                     href === "/dashboard"
                       ? pathname === "/dashboard"
-                      : href === "/admin/users"
-                        ? pathname.startsWith("/admin")
-                        : href === "/admin/settings"
-                          ? pathname.startsWith("/admin")
-                          : pathname === href ||
-                            pathname.startsWith(`${href}/`);
+                      : pathname === href || pathname.startsWith(`${href}/`);
                   return (
                     <Link
                       className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-semibold whitespace-nowrap transition-colors ${

@@ -1,7 +1,14 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AiGradingOperations } from "../../../../src/features/operations/ai-grading-operations";
-import OperationsScreen from "../../../../src/features/operations/operations-screen";
+import { AiGradingOperations } from "../../../../src/features/settings/ai-grading-operations";
+import SettingsScreen from "../../../../src/features/settings/settings-screen";
+
+const mockPush = vi.fn();
+let mockSection = "ai-reconciliation";
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: mockPush }),
+  useSearchParams: () => new URLSearchParams(`section=${mockSection}`),
+}));
 
 const api = vi.fn();
 const session = { sessionId: "sess-1", roleCode: "SYSTEM_ADMIN", permissions: ["system:configure"], user: { id: "admin" } };
@@ -69,12 +76,12 @@ describe("admin AI grading queue", () => {
     expect(screen.queryByRole("button", { name: "Mở lại bằng bằng chứng" })).not.toBeInTheDocument();
   });
 
-  it("mounts AiGradingOperations inside OperationsScreen under the Đối soát AI tab", () => {
+  it("mounts AiGradingOperations inside SettingsScreen under the Đối soát AI tab", () => {
+    mockSection = "ai-reconciliation";
     api.mockResolvedValue({ items: [], total: 0, page: 1, totalPages: 1 });
-    render(<OperationsScreen />);
+    render(<SettingsScreen />);
     const aiTab = screen.getByRole("tab", { name: /Đối soát AI/ });
     expect(aiTab).toBeInTheDocument();
-    fireEvent.click(aiTab);
     expect(screen.getByRole("region", { name: "Đối soát chấm AI" })).toBeVisible();
     expect(screen.queryByRole("option", { name: /Bộ ôn tập/ })).not.toBeInTheDocument();
   });
