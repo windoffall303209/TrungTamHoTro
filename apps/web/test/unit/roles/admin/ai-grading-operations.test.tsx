@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AiGradingOperations } from "../../../../src/roles/admin/ai-grading-operations";
+import { AiGradingOperations } from "../../../../src/features/operations/ai-grading-operations";
 import OperationsScreen from "../../../../src/features/operations/operations-screen";
 
 const api = vi.fn();

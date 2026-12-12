@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Environment } from "../../src/config/environment.js";
-import { validateAssignmentFiles } from "../../src/domains/learning/operations/academic/academic-files.js";
+import { validateAssignmentFiles } from "../../src/domains/learning/operations/academic-files.js";
 import type { UploadedAssignmentFile } from "../../src/domains/learning/academic/academic.shared.js";
 import { assertSafeUpload } from "../../src/infrastructure/file-signature.js";
 import { readFileHead } from "../../src/infrastructure/file-streams.js";

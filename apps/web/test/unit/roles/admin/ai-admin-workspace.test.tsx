@@ -10,7 +10,7 @@ import type {
   ModelCatalog,
   Settings,
 } from "../../../../src/features/settings/settings.shared";
-import { AiAdminWorkspace } from "../../../../src/roles/admin/ai-admin-workspace";
+import { AiAdminWorkspace } from "../../../../src/features/settings/ai-admin-workspace";
 
 const apiRequest = vi.fn();
 const notify = vi.fn();

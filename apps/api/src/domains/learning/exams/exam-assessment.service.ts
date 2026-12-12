@@ -20,20 +20,20 @@ import type {
   QuestionImportResult,
   RegradeRequest,
 } from "../core/learning.types.js";
-import * as analytics_ops from "../operations/analytics/learning-analytics.js";
-import * as attempts_ops from "../operations/exams/learning-attempts.js";
-import * as exam_approval_ops from "../operations/exams/learning-exam-approval.js";
-import * as exam_editing_ops from "../operations/exams/learning-exam-editing.js";
-import * as exam_generation_ops from "../operations/exams/learning-exam-generation.js";
+import * as analytics_ops from "../operations/learning-analytics.js";
+import * as attempts_ops from "../operations/learning-attempts.js";
+import * as exam_approval_ops from "../operations/learning-exam-approval.js";
+import * as exam_editing_ops from "../operations/learning-exam-editing.js";
+import * as exam_generation_ops from "../operations/learning-exam-generation.js";
 import {
   listExamPage,
   type ExamPage,
   type ExamPageQuery,
-} from "../operations/exams/learning-exam-page.js";
-import * as exams_ops from "../operations/exams/learning-exams.js";
-import * as grading_ops from "../operations/grading/learning-grading.js";
-import * as regrades_ops from "../operations/grading/learning-regrades.js";
-import * as questions_ops from "../operations/questions/learning-questions.js";
+} from "../operations/learning-exam-page.js";
+import * as exams_ops from "../operations/learning-exams.js";
+import * as grading_ops from "../operations/learning-grading.js";
+import * as regrades_ops from "../operations/learning-regrades.js";
+import * as questions_ops from "../operations/learning-questions.js";
 
 @Injectable()
 /** Service miền ngân hàng câu hỏi, đề kiểm tra, lượt thi, chấm bài, phúc khảo và phân tích đề. */

@@ -2,8 +2,8 @@ import { ForbiddenException } from "@nestjs/common";
 import { describe, expect, it, vi } from "vitest";
 import type { AuthenticatedSession } from "../../src/auth/auth.service.js";
 import type { AcademicServiceContext } from "../../src/domains/learning/academic/academic.context.js";
-import { isAcademicSupervisor } from "../../src/domains/learning/operations/academic/academic-access.js";
-import { listSubmissions } from "../../src/domains/learning/operations/academic/academic-submissions.js";
+import { isAcademicSupervisor } from "../../src/domains/learning/operations/academic-access.js";
+import { listSubmissions } from "../../src/domains/learning/operations/academic-submissions.js";
 
 /** Phiên tối thiểu theo vai trò và quyền cho kiểm thử quyền đọc. */
 function session(roleCode: string, permissions: string[]): AuthenticatedSession {

@@ -11,18 +11,18 @@ import { EmailDeliveryService } from "../../../infrastructure/email-delivery.ser
 import { ObjectStorageService } from "../../../infrastructure/object-storage.service.js";
 import { asPrismaJsonRecord } from "../../../infrastructure/prisma-json.js";
 import { MetricsService } from "../../../observability/metrics.service.js";
-import * as audit_ops from "../operations/monitoring/system-audit.js";
-import * as monitoring_ops from "../operations/monitoring/system-monitoring.js";
-import * as notifications_ops from "../operations/notifications/system-notifications.js";
-import * as backups_ops from "../operations/retention/system-backups.js";
-import * as settings_ops from "../operations/settings/system-settings.js";
-import * as export_download_ops from "../operations/storage/system-export-download.js";
-import * as export_format_ops from "../operations/storage/system-export-format.js";
-import * as exports_ops from "../operations/storage/system-exports.js";
-import * as integrations_ops from "../operations/integrations/system-integrations.js";
-import * as mapping_ops from "../operations/core/system-mapping.js";
-import * as storage_audit_ops from "../operations/storage/system-storage-audit.js";
-import * as worker_ops from "../operations/workers/system-worker.js";
+import * as audit_ops from "../operations/system-audit.js";
+import * as monitoring_ops from "../operations/system-monitoring.js";
+import * as notifications_ops from "../operations/system-notifications.js";
+import * as backups_ops from "../operations/system-backups.js";
+import * as settings_ops from "../operations/system-settings.js";
+import * as export_download_ops from "../operations/system-export-download.js";
+import * as export_format_ops from "../operations/system-export-format.js";
+import * as exports_ops from "../operations/system-exports.js";
+import * as integrations_ops from "../operations/system-integrations.js";
+import * as mapping_ops from "../operations/system-mapping.js";
+import * as storage_audit_ops from "../operations/system-storage-audit.js";
+import * as worker_ops from "../operations/system-worker.js";
 import type { SystemServiceContext } from "./system.context.js";
 import {
   AuditEvent,

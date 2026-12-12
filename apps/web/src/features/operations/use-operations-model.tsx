@@ -1,11 +1,11 @@
 "use client";
-import { useServerPagination, type PaginatedResponse } from "@/shared/hooks/use-server-pagination";
+import { useServerPagination, type PaginatedResponse } from "@/shared/use-server-pagination";
 import { hasPermission } from "@/lib/access-control";
 import { apiRequest } from "@/lib/api-client";
 import { realtimeClient } from "@/lib/realtime-client";
 import { useApp } from "@/providers/app-provider";
 import { type Dispatch, type SetStateAction, useCallback, useEffect, useRef, useState } from "react";
-import type { OperationsView } from "@/roles/manager/operations-navigation";
+import type { OperationsView } from "@/features/operations/operations-navigation";
 import {
   Audit,
   Backup,

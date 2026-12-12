@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AuthenticatedSession } from "../../src/auth/auth.service.js";
 import type { AcademicServiceContext } from "../../src/domains/learning/academic/academic.context.js";
-import { gradebook } from "../../src/domains/learning/operations/academic/academic-grading.js";
+import { gradebook } from "../../src/domains/learning/operations/academic-grading.js";
 
 const past = new Date(Date.now() - 86_400_000);
 

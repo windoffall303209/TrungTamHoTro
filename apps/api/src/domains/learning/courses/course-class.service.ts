@@ -13,13 +13,13 @@ import type {
   LearningClass,
   LearningCourse,
 } from "../core/learning.types.js";
-import * as class_enrollments_ops from "../operations/classes/learning-class-enrollments.js";
-import * as class_instructors_ops from "../operations/classes/learning-class-instructors.js";
-import * as class_lifecycle_ops from "../operations/classes/learning-class-lifecycle.js";
-import * as classes_ops from "../operations/classes/learning-classes.js";
-import * as class_avatar_ops from "../operations/classes/learning-class-avatar.js";
-import * as courses_ops from "../operations/courses/learning-courses.js";
-import * as directory_ops from "../operations/directory/learning-directory.js";
+import * as class_enrollments_ops from "../operations/learning-class-enrollments.js";
+import * as class_instructors_ops from "../operations/learning-class-instructors.js";
+import * as class_lifecycle_ops from "../operations/learning-class-lifecycle.js";
+import * as classes_ops from "../operations/learning-classes.js";
+import * as class_avatar_ops from "../operations/learning-class-avatar.js";
+import * as courses_ops from "../operations/learning-courses.js";
+import * as directory_ops from "../operations/learning-directory.js";
 
 @Injectable()
 /** Service miền khóa học, lớp học, giảng viên, ghi danh và danh bạ thành viên lớp. */

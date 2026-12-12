@@ -12,30 +12,30 @@ import {
   createEmptyLearningMemoryState,
   type LearningMemoryState,
 } from "./learning-memory-store.js";
-import * as access_ops from "../operations/access/learning-access.js";
-import * as analytics_ops from "../operations/analytics/learning-analytics.js";
-import * as attempts_ops from "../operations/exams/learning-attempts.js";
-import * as class_enrollments_ops from "../operations/classes/learning-class-enrollments.js";
-import * as class_lifecycle_ops from "../operations/classes/learning-class-lifecycle.js";
-import * as class_rules_ops from "../operations/classes/learning-class-rules.js";
-import * as content_rules_ops from "../operations/content/learning-content-rules.js";
-import * as engagement_mapping_ops from "../operations/engagement/learning-engagement-mapping.js";
-import * as file_rules_ops from "../operations/materials/learning-file-rules.js";
-import * as forum_rules_ops from "../operations/forum/learning-forum-rules.js";
-import * as grading_ops from "../operations/grading/learning-grading.js";
-import * as lookups_ops from "../operations/support/learning-lookups.js";
-import * as mapping_ops from "../operations/mapping/learning-mapping.js";
-import * as material_downloads_ops from "../operations/materials/learning-material-downloads.js";
-import * as materials_ops from "../operations/materials/learning-materials.js";
-import * as moderation_ops from "../operations/moderation/learning-moderation.js";
-import * as providers_ops from "../operations/support/learning-providers.js";
-import * as question_rules_ops from "../operations/questions/learning-question-rules.js";
-import * as questions_ops from "../operations/questions/learning-questions.js";
-import * as recordings_ops from "../operations/live/learning-recordings.js";
-import * as report_rules_ops from "../operations/reports/learning-report-rules.js";
-import * as result_mapping_ops from "../operations/mapping/learning-result-mapping.js";
-import * as session_mapping_ops from "../operations/mapping/learning-session-mapping.js";
-import * as storage_ops from "../operations/storage/learning-storage.js";
+import * as access_ops from "../operations/learning-access.js";
+import * as analytics_ops from "../operations/learning-analytics.js";
+import * as attempts_ops from "../operations/learning-attempts.js";
+import * as class_enrollments_ops from "../operations/learning-class-enrollments.js";
+import * as class_lifecycle_ops from "../operations/learning-class-lifecycle.js";
+import * as class_rules_ops from "../operations/learning-class-rules.js";
+import * as content_rules_ops from "../operations/learning-content-rules.js";
+import * as engagement_mapping_ops from "../operations/learning-engagement-mapping.js";
+import * as file_rules_ops from "../operations/learning-file-rules.js";
+import * as forum_rules_ops from "../operations/learning-forum-rules.js";
+import * as grading_ops from "../operations/learning-grading.js";
+import * as lookups_ops from "../operations/learning-lookups.js";
+import * as mapping_ops from "../operations/learning-mapping.js";
+import * as material_downloads_ops from "../operations/learning-material-downloads.js";
+import * as materials_ops from "../operations/learning-materials.js";
+import * as moderation_ops from "../operations/learning-moderation.js";
+import * as providers_ops from "../operations/learning-providers.js";
+import * as question_rules_ops from "../operations/learning-question-rules.js";
+import * as questions_ops from "../operations/learning-questions.js";
+import * as recordings_ops from "../operations/learning-recordings.js";
+import * as report_rules_ops from "../operations/learning-report-rules.js";
+import * as result_mapping_ops from "../operations/learning-result-mapping.js";
+import * as session_mapping_ops from "../operations/learning-session-mapping.js";
+import * as storage_ops from "../operations/learning-storage.js";
 
 @Injectable()
 /** Cung cấp ngữ cảnh hạ tầng dùng chung (Prisma, storage, antivirus, system) và ranh giới bộ nhớ kiểm thử cho các domain service đào tạo. */

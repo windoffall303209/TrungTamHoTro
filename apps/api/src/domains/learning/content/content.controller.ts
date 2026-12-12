@@ -3,7 +3,7 @@ import type { Request, Response } from "express";
 import { rethrowWithRangeHeaders, sendRangedStreamableFile } from "../../../infrastructure/http-range-stream.js";
 import { ApiTags } from "@nestjs/swagger";
 import { parseOptionalQueryInt, parseOptionalQueryString, parsePageQuery, type PaginatedResult } from "../../../common/pagination.js";
-import { parseExamPageQuery, type ExamPage } from "../operations/exams/learning-exam-page.js";
+import { parseExamPageQuery, type ExamPage } from "../operations/learning-exam-page.js";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { MaterialUploadInterceptor } from "../../../infrastructure/material-upload.interceptor.js";
 import { readFileHead } from "../../../infrastructure/file-streams.js";

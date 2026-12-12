@@ -25,8 +25,8 @@ import { useState } from "react";
 import {
   OperationsNavigation,
   type OperationsView,
-} from "@/roles/manager/operations-navigation";
-import { AiGradingOperations } from "@/roles/admin/ai-grading-operations";
+} from "@/features/operations/operations-navigation";
+import { AiGradingOperations } from "@/features/operations/ai-grading-operations";
 
 /** Lắp ghép màn hình vận hành & tuân thủ theo bố cục phẳng, gọn gàng không bo card thừa. */
 export default function OperationsScreen() {

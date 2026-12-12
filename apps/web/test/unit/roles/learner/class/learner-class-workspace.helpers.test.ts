@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterLearnerAssignments, filterLearnerFiles } from "../../../../../src/roles/learner/class/learner-class-workspace.helpers";
+import { filterLearnerAssignments, filterLearnerFiles } from "../../../../../src/features/class-workspace/learner/learner-class-workspace.helpers";
 
 describe("learner class workspace filters", () => {
   it("filters assignments by trimmed case-insensitive title without mutating input", () => {

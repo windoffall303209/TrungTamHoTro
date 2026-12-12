@@ -7,8 +7,6 @@ import {
   removeSessionDraft,
   writeSessionDraft,
 } from "../../../src/lib/session-drafts";
-import { isExamEditorDraft } from "@/features/exams/exam-draft";
-import { blank, blankAiConfig } from "@/features/exams/exams.shared";
 
 /** Nhận bản nháp chuỗi đơn giản dùng để kiểm tra cơ chế lưu trữ độc lập. */
 function isText(value: unknown): value is string {
@@ -33,9 +31,9 @@ describe("Bộ nhớ nháp của tab", () => {
     sessionStorage.setItem("wind-edu:draft:v1:bad", "{");
     expect(readSessionDraft("bad", isText)).toBeNull();
     writeSessionDraft("shape", { form: null });
-    expect(readSessionDraft("shape", isExamEditorDraft)).toBeNull();
-    writeSessionDraft("valid", { form: blank, aiConfig: blankAiConfig });
-    expect(readSessionDraft("valid", isExamEditorDraft)?.form.title).toBe("");
+    expect(readSessionDraft("shape", isText)).toBeNull();
+    writeSessionDraft("valid", "Bản hợp lệ");
+    expect(readSessionDraft("valid", isText)).toBe("Bản hợp lệ");
   });
   it("từ chối giá trị quá lớn và không ném lỗi khi storage đầy", () => {
     expect(writeSessionDraft("large", "a".repeat(200_001))).toBe(false);

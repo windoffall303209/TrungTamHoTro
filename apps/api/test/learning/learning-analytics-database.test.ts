@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, type Mock } from "vitest";
 import type { LearningServiceContext } from "../../src/domains/learning/core/learning.context.js";
-import { getExamAnalytics } from "../../src/domains/learning/operations/analytics/learning-analytics.js";
+import { getExamAnalytics } from "../../src/domains/learning/operations/learning-analytics.js";
 
 // Tạo ngữ cảnh dữ liệu giả để kiểm thử thống kê mà không cần kết nối cơ sở dữ liệu.
 function analyticsContext(exams: unknown[]): {

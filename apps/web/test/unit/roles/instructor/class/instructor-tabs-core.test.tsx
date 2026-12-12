@@ -2,9 +2,9 @@ import { Profiler } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DirectoryUser, GradebookRow, LearningClass } from "@/lib/learning-types";
-import { InstructorGradebookTab } from "@/roles/instructor/class/tabs/instructor-gradebook-tab";
-import { InstructorMembersTab } from "@/roles/instructor/class/tabs/instructor-members-tab";
-import { InstructorSettingsTab } from "@/roles/instructor/class/tabs/instructor-settings-tab";
+import { InstructorGradebookTab } from "@/features/class-workspace/instructor/tabs/instructor-gradebook-tab";
+import { InstructorMembersTab } from "@/features/class-workspace/instructor/tabs/instructor-members-tab";
+import { InstructorSettingsTab } from "@/features/class-workspace/instructor/tabs/instructor-settings-tab";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),

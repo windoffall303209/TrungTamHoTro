@@ -21,7 +21,7 @@ import { InlineFilePreview } from "@/features/academic/inline-file-preview";
 import {
   LectureSidebarNavigation,
   type LectureSidebarTab,
-} from "@/features/class-detail/lecture-sidebar-navigation";
+} from "@/features/class-workspace/shared/lecture-sidebar-navigation";
 import {
   MaterialAiTutorPanel,
   isMaterialAiQaSupported,

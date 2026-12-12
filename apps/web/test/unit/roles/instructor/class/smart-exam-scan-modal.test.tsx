@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SmartExamScanModal } from "../../../../../src/roles/instructor/class/smart-exam-scan-modal";
+import { SmartExamScanModal } from "../../../../../src/features/class-workspace/instructor/smart-exam-scan-modal";
 
 const { apiMock, notifyMock } = vi.hoisted(() => ({
   apiMock: vi.fn(),

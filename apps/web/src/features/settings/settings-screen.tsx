@@ -1,6 +1,6 @@
 "use client";
 import { AccessDenied } from "@/shared/auth/access-denied";
-import { AiAdminWorkspace } from "@/roles/admin/ai-admin-workspace";
+import { AiAdminWorkspace } from "@/features/settings/ai-admin-workspace";
 import { Tabs } from "@/shared/ui/ui";
 import { SettingsSection, settingsSections } from "./settings.shared";
 import { useSettingsModel } from "./use-settings-model";

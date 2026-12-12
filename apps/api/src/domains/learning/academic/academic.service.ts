@@ -14,14 +14,14 @@ import {
   type GradingAnswerSource,
   type GradingDocumentReader,
 } from "../ai/ai-grading-source.js";
-import * as access_ops from "../operations/academic/academic-access.js";
-import * as announcements_ops from "../operations/academic/academic-announcements.js";
-import * as assignments_ops from "../operations/academic/academic-assignments.js";
-import * as calendar_ops from "../operations/academic/academic-calendar.js";
-import * as files_ops from "../operations/academic/academic-files.js";
-import * as grading_ops from "../operations/academic/academic-grading.js";
-import * as mapping_ops from "../operations/academic/academic-mapping.js";
-import * as submissions_ops from "../operations/academic/academic-submissions.js";
+import * as access_ops from "../operations/academic-access.js";
+import * as announcements_ops from "../operations/academic-announcements.js";
+import * as assignments_ops from "../operations/academic-assignments.js";
+import * as calendar_ops from "../operations/academic-calendar.js";
+import * as files_ops from "../operations/academic-files.js";
+import * as grading_ops from "../operations/academic-grading.js";
+import * as mapping_ops from "../operations/academic-mapping.js";
+import * as submissions_ops from "../operations/academic-submissions.js";
 export * from "./academic.shared.js";
 
 @Injectable()

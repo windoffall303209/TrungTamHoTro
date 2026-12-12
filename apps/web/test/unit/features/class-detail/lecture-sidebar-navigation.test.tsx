@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { LectureSidebarNavigation } from "../../../../src/features/class-detail/lecture-sidebar-navigation";
+import { LectureSidebarNavigation } from "../../../../src/features/class-workspace/shared/lecture-sidebar-navigation";
 
 afterEach(cleanup);
 

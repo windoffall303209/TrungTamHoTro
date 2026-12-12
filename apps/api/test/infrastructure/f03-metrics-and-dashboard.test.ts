@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AppModule } from "../../src/app.module.js";
 import { PrismaService } from "../../src/database/prisma.service.js";
 import { SystemService } from "../../src/domains/system/core/system.service.js";
-import { getDashboardSummary } from "../../src/domains/system/operations/monitoring/system-monitoring.js";
+import { getDashboardSummary } from "../../src/domains/system/operations/system-monitoring.js";
 import type { SystemServiceContext } from "../../src/domains/system/core/system.context.js";
 import { MetricsInterceptor } from "../../src/observability/metrics.interceptor.js";
 import { MetricsService } from "../../src/observability/metrics.service.js";

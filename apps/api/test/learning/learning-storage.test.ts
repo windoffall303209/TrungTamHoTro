@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { LearningServiceContext } from "../../src/domains/learning/core/learning.context.js";
-import { storeUpload, writeStoredFile } from "../../src/domains/learning/operations/storage/learning-storage.js";
+import { storeUpload, writeStoredFile } from "../../src/domains/learning/operations/learning-storage.js";
 
 describe("Learning storage fallback", () => {
   it("keeps upload bytes and SHA-256 intact, rejects collisions and invalid sizes", async () => {

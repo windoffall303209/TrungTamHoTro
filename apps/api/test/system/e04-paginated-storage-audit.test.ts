@@ -11,12 +11,12 @@ import {
   getLatestSnapshotAssetAudit,
   queueStorageAudit,
   runPaginatedStorageAudit,
-} from "../../src/domains/system/operations/storage/system-storage-audit.js";
+} from "../../src/domains/system/operations/system-storage-audit.js";
 import {
   drainOperationalJobs,
   processQueuedStorageAudit,
   retryStorageAuditJob,
-} from "../../src/domains/system/operations/workers/system-worker.js";
+} from "../../src/domains/system/operations/system-worker.js";
 import { ObjectStorageService } from "../../src/infrastructure/object-storage.service.js";
 
 /** Tạo ObjectStorageService cục bộ trên thư mục tạm cho bài test storage audit phân trang. */

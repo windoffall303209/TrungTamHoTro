@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { csvSafeText, redactSensitive, redactSensitiveValue } from "../../src/common/redaction.js";
-import { serializeExport } from "../../src/domains/system/operations/storage/system-export-format.js";
+import { serializeExport } from "../../src/domains/system/operations/system-export-format.js";
 import { SystemService } from "../../src/domains/system/core/system.service.js";
 
 const jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c3ItMSJ9.c2lnbmF0dXJlLXZhbHVl";

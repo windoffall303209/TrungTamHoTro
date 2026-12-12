@@ -4,7 +4,7 @@ import { ContentMaterialService } from "../content/content-material.service.js";
 import { ExamAssessmentService } from "../exams/exam-assessment.service.js";
 import { EngagementSupportService } from "../engagement/engagement-support.service.js";
 import { Injectable, Optional } from "@nestjs/common";
-import type { ExamPage, ExamPageQuery } from "../operations/exams/learning-exam-page.js";
+import type { ExamPage, ExamPageQuery } from "../operations/learning-exam-page.js";
 import type { PaginatedResult } from "../../../common/pagination.js";
 import { ConfigService } from "@nestjs/config";
 import { randomUUID } from "node:crypto";
@@ -20,14 +20,14 @@ import { SystemService } from "../../system/core/system.service.js";
 import type { AttachmentDocumentPreview } from "../academic/academic.shared.js";
 import { type ExamGenerationContext, type MaterialAccessAction, type MaterialDownload, type MaterialSearchResult, type MaterialSummaryBucket, type QuestionSummary, type UploadedMaterialFile } from "./learning.shared.js";
 import type { ClassCapabilities, ClassClosureReadiness, ClassRoster, CourseVersionSnapshot, DirectoryUser, EnrollmentImportResult, ExamAnalytics, ExamAttempt, ExamAttemptReview, ForumPost, ForumTopic, InstructorRole, LearnerExamSummary, LearnerResult, LearningClass, LearningCourse, LearningExam, LearningMaterial, LearningNotification, LearningQuestion, LiveSession, QuestionImportResult, RegradeRequest, SupportAttachment, SupportTicket, TicketComment } from "./learning.types.js";
-import type * as classes_ops from "../operations/classes/learning-classes.js";
-import type * as courses_ops from "../operations/courses/learning-courses.js";
-import type * as forum_ops from "../operations/forum/learning-forum.js";
-import type * as live_sessions_ops from "../operations/live/learning-live-sessions.js";
-import type * as questions_ops from "../operations/questions/learning-questions.js";
-import type * as support_ops from "../operations/support/learning-support.js";
+import type * as classes_ops from "../operations/learning-classes.js";
+import type * as courses_ops from "../operations/learning-courses.js";
+import type * as forum_ops from "../operations/learning-forum.js";
+import type * as live_sessions_ops from "../operations/learning-live-sessions.js";
+import type * as questions_ops from "../operations/learning-questions.js";
+import type * as support_ops from "../operations/learning-support.js";
 export * from "./learning.shared.js";
-export type { ForumPostPageResult } from "../operations/forum/learning-forum.js";
+export type { ForumPostPageResult } from "../operations/learning-forum.js";
 
 @Injectable()
 /** Facade điều phối tương thích ngược của miền đào tạo, ủy quyền trọn vẹn cho 4 domain service và LearningRuntimeService. */

@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams, useSearchParams } from "next/navigation";
-import { AssignmentSubmissionReviewScreen } from "@/roles/instructor/class/assignment-submission-review-screen";
+import { AssignmentSubmissionReviewScreen } from "@/features/class-workspace/instructor/assignment-submission-review-screen";
 
 /** Điểm vào trang xem và chấm bài làm tự luận chi tiết của một lớp học. */
 export default function AssignmentSubmissionsReviewPage() {

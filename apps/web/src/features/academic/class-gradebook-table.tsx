@@ -6,7 +6,7 @@ import type {
   GradebookResponse,
   GradebookRow,
 } from "@/lib/learning-types";
-import { getScoreColorClass } from "@/roles/instructor/class/instructor-class-workspace.helpers";
+import { getScoreColorClass } from "@/features/class-workspace/instructor/instructor-class-workspace.helpers";
 import { UserAvatar } from "@/shared/ui/user-avatar";
 
 export interface GradebookCellSelection {

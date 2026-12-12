@@ -2,8 +2,8 @@ import { BadRequestException, ConflictException } from "@nestjs/common";
 import { describe, expect, it, vi } from "vitest";
 import type { PrismaService } from "../../src/database/prisma.service.js";
 import type { SystemServiceContext } from "../../src/domains/system/core/system.context.js";
-import { approveRestore } from "../../src/domains/system/operations/retention/system-backups.js";
-import { drainOperationalJobs } from "../../src/domains/system/operations/workers/system-worker.js";
+import { approveRestore } from "../../src/domains/system/operations/system-backups.js";
+import { drainOperationalJobs } from "../../src/domains/system/operations/system-worker.js";
 
 type OperationalJobRow = {
   id: string;

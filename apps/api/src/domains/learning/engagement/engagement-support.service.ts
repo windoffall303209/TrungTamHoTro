@@ -13,11 +13,11 @@ import type {
   SupportTicket,
   TicketComment,
 } from "../core/learning.types.js";
-import * as forum_ops from "../operations/forum/learning-forum.js";
-import * as live_sessions_ops from "../operations/live/learning-live-sessions.js";
-import * as recordings_ops from "../operations/live/learning-recordings.js";
-import * as moderation_ops from "../operations/moderation/learning-moderation.js";
-import * as support_ops from "../operations/support/learning-support.js";
+import * as forum_ops from "../operations/learning-forum.js";
+import * as live_sessions_ops from "../operations/learning-live-sessions.js";
+import * as recordings_ops from "../operations/learning-recordings.js";
+import * as moderation_ops from "../operations/learning-moderation.js";
+import * as support_ops from "../operations/learning-support.js";
 
 @Injectable()
 /** Service miền tương tác học tập: diễn đàn, thông báo, lớp trực tuyến, bản ghi và phiếu hỗ trợ. */

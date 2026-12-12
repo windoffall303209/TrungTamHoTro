@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Assignment, AssignmentSubmission, DirectoryUser, LearningClass } from "@/lib/learning-types";
-import { AssignmentSubmissionReviewScreen } from "@/roles/instructor/class/assignment-submission-review-screen";
-import { ClassWorkDetailView } from "@/roles/instructor/class/class-work-detail-view";
-import { InstructorQuestionsTab } from "@/roles/instructor/class/tabs/instructor-questions-tab";
+import { AssignmentSubmissionReviewScreen } from "@/features/class-workspace/instructor/assignment-submission-review-screen";
+import { ClassWorkDetailView } from "@/features/class-workspace/instructor/class-work-detail-view";
+import { InstructorQuestionsTab } from "@/features/class-workspace/instructor/tabs/instructor-questions-tab";
 
 const mocks = vi.hoisted(() => ({
   apiRequest: vi.fn(),

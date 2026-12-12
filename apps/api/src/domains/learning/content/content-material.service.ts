@@ -12,8 +12,8 @@ import type {
   UploadedMaterialFile,
 } from "../core/learning.shared.js";
 import type { LearningMaterial } from "../core/learning.types.js";
-import * as material_downloads_ops from "../operations/materials/learning-material-downloads.js";
-import * as materials_ops from "../operations/materials/learning-materials.js";
+import * as material_downloads_ops from "../operations/learning-material-downloads.js";
+import * as materials_ops from "../operations/learning-materials.js";
 
 @Injectable()
 /** Service miền học liệu, thư mục lớp học, chính sách tải lên, xem trước và phát luồng tải tệp. */

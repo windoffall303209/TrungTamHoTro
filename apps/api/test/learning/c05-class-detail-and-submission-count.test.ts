@@ -2,9 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import { NotFoundException } from "@nestjs/common";
 import type { AuthenticatedSession } from "../../src/auth/auth.service.js";
 import type { AcademicServiceContext } from "../../src/domains/learning/academic/academic.context.js";
-import { mapAssignment } from "../../src/domains/learning/operations/academic/academic-mapping.js";
-import { listAssignments } from "../../src/domains/learning/operations/academic/academic-assignments.js";
-import { getClassById } from "../../src/domains/learning/operations/classes/learning-classes.js";
+import { mapAssignment } from "../../src/domains/learning/operations/academic-mapping.js";
+import { listAssignments } from "../../src/domains/learning/operations/academic-assignments.js";
+import { getClassById } from "../../src/domains/learning/operations/learning-classes.js";
 import type { LearningServiceContext } from "../../src/domains/learning/core/learning.context.js";
 import type { LearningClass } from "../../src/domains/learning/core/learning.types.js";
 

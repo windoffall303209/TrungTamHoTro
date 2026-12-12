@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AiExamBuilderModal } from "../../../../../src/roles/instructor/class/ai-exam-builder-modal";
+import { AiExamBuilderModal } from "../../../../../src/features/class-workspace/instructor/ai-exam-builder-modal";
 
 const { apiMock, notifyMock } = vi.hoisted(() => ({
   apiMock: vi.fn(),

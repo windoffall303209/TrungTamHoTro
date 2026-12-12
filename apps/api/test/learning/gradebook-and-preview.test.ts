@@ -13,7 +13,7 @@ import {
   buildDocumentPreview,
   extractLegacyDocText,
   sanitizePreviewHtml,
-} from "../../src/domains/learning/operations/academic/academic-document-preview.js";
+} from "../../src/domains/learning/operations/academic-document-preview.js";
 
 /** Tạo một tệp DOCX tối thiểu hợp lệ trong bộ nhớ để kiểm thử trình trích xuất xem trước. */
 async function createMinimalDocxBuffer(paragraphText: string, styleMap?: string): Promise<Buffer> {
