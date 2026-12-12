@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import QRCode from "qrcode";
 import { ShieldCheck, UserRound } from "lucide-react";
 import { ApiError, apiRequest } from "@/lib/api-client";
-import type { AccountProfile, AccountSession } from "@/lib/app-types";
+import type { AccountProfile } from "@/lib/app-types";
 import { useApp } from "@/providers/app-provider";
 import { useI18n } from "@/providers/i18n-provider";
 import {
@@ -60,7 +60,6 @@ function AccountContent() {
 
   const [profile, setProfile] = useState<AccountProfile>(emptyProfile);
   const [profileErrors, setProfileErrors] = useState<AccountProfileErrors>({});
-  const [sessions, setSessions] = useState<AccountSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -153,18 +152,14 @@ function AccountContent() {
     }
   }, [searchParams]);
 
-  /** Nạp song song hồ sơ và phiên đăng nhập để đồng bộ toàn bộ màn hình tài khoản. */
+  /** Nạp hồ sơ người dùng để đồng bộ toàn bộ màn hình tài khoản. */
   const load = useCallback(async () => {
     const requestId = ++loadRequestId.current;
     setLoading(true);
     try {
-      const [profileData, sessionData] = await Promise.all([
-        apiRequest<AccountProfile>("/account/profile"),
-        apiRequest<AccountSession[]>("/account/sessions"),
-      ]);
+      const profileData = await apiRequest<AccountProfile>("/account/profile");
       if (requestId !== loadRequestId.current) return;
       setProfile(profileData);
-      setSessions(sessionData);
       setEmailModalOpen(false);
       setEmailModalStep(profileData.hasPassword ? "password" : "email");
       setEmailDraft("");
@@ -541,7 +536,6 @@ function AccountContent() {
       setPasswordError("");
       setPasswordFieldErrors({});
       setShowPasswordFields({ current: false, next: false, confirm: false });
-      setSessions((prev) => prev.filter((item) => item.current));
       notify("Đổi mật khẩu thành công. Các phiên khác đã được đóng.", "success");
     } catch (error) {
       const message = error instanceof Error ? error.message : "Không thể đổi mật khẩu.";
@@ -997,7 +991,6 @@ function AccountContent() {
       {activeTab === "security" && (
         <AccountSecurityTab
           profile={profile}
-          sessions={sessions}
           loading={loading}
           t={t}
           mfaSetup={mfaSetup}

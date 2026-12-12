@@ -1,7 +1,6 @@
 import { AuthRepository, type UserWithRoles } from "./auth.repository.js";
 import type {
   AccountProfile,
-  AccountSession,
   AuthenticatedSession,
   SessionContext,
   SessionIssue,
@@ -180,7 +179,7 @@ export class AuthService {
     await this.notifySecurityEvent(
       email,
       "Đăng nhập Wind EDU bằng mã xác thực email",
-      "Tài khoản Wind EDU của bạn vừa đăng nhập bằng mã OTP gửi về email thay thế cho xác thực hai bước.\n\nNếu không phải bạn, hãy đổi mật khẩu và kiểm tra danh sách thiết bị đăng nhập ngay.",
+      "Tài khoản Wind EDU của bạn vừa đăng nhập bằng mã OTP gửi về email thay thế cho xác thực hai bước.\n\nNếu không phải bạn, hãy đổi mật khẩu và kiểm tra bảo mật tài khoản ngay.",
       `mfa-email-used/${challenge.id}`,
     );
     return this.createSession(user, rememberMe, context);
@@ -433,14 +432,6 @@ export class AuthService {
     if (recent) return canReturnId ? { accepted: true, verificationId: recent.id } : { accepted: true };
     const result = await this.sendVerificationEmail(user.id, user.email);
     return canReturnId ? { accepted: true, verificationId: result.verificationId } : { accepted: true };
-  }
-
-  /** Gửi lại xác minh cho người dùng đã có phiên và bỏ qua nếu email đã được xác minh. */
-  async resendVerification(userId: string): Promise<{ sent: boolean }> {
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user) throw new NotFoundException("Không tìm thấy tài khoản.");
-    if (!user.email || user.emailVerifiedAt) return { sent: false };
-    return { sent: (await this.sendVerificationEmail(user.id, user.email)).sent };
   }
 
   /** Đọc và ánh xạ hồ sơ tài khoản sang dữ liệu an toàn cho giao diện. */
@@ -759,27 +750,6 @@ export class AuthService {
       );
     }
     return { disabled: true };
-  }
-
-  /** Liệt kê phiên còn hiệu lực và đánh dấu phiên đang gọi. */
-  async listSessions(userId: string, currentSessionId: string): Promise<AccountSession[]> {
-    const rows = await this.prisma.authSession.findMany({ where: { userId, revokedAt: null, expiresAt: { gt: new Date() } }, orderBy: { lastSeenAt: "desc" } });
-    return rows.map((row) => ({ id: row.id, current: row.id === currentSessionId, currentRoleCode: row.currentRoleCode as RoleCode, ipAddress: row.ipAddress ?? "Không xác định", userAgent: row.userAgent ?? "Thiết bị không xác định", createdAt: row.createdAt.toISOString(), lastSeenAt: row.lastSeenAt.toISOString(), expiresAt: row.expiresAt.toISOString() }));
-  }
-
-  /** Thu hồi một phiên sở hữu bởi người dùng và không cho tự thu hồi phiên hiện tại qua endpoint này. */
-  async revokeSession(userId: string, currentSessionId: string, sessionId: string): Promise<void> {
-    if (sessionId === currentSessionId) throw new BadRequestException("Hãy dùng chức năng đăng xuất để đóng phiên hiện tại.");
-    const result = await this.prisma.authSession.updateMany({ where: { id: sessionId, userId, revokedAt: null }, data: { revokedAt: new Date() } });
-    if (!result.count) throw new NotFoundException("Phiên đăng nhập không còn tồn tại.");
-    this.notifySessionRevoked({ sessionId });
-  }
-
-  /** Thu hồi toàn bộ phiên khác của người dùng trong một lệnh cập nhật. */
-  async revokeOtherSessions(userId: string, currentSessionId: string): Promise<{ revokedSessions: number }> {
-    const result = await this.prisma.authSession.updateMany({ where: { userId, id: { not: currentSessionId }, revokedAt: null }, data: { revokedAt: new Date() } });
-    if (result.count > 0) this.notifySessionRevoked({ userId, keepSessionId: currentSessionId });
-    return { revokedSessions: result.count };
   }
 
   /** Phát tín hiệu nội bộ đóng tức thì các luồng SSE thuộc phiên hoặc người dùng vừa bị thu hồi. */

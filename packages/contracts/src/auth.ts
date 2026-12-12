@@ -96,18 +96,6 @@ export interface AccountProfile {
   createdAt: IsoDateTimeString;
 }
 
-/** Thông tin phiên đăng nhập hoạt động của tài khoản hiện hành. */
-export interface AccountSession {
-  id: string;
-  current: boolean;
-  currentRoleCode: RoleCode;
-  ipAddress: string;
-  userAgent: string;
-  createdAt: IsoDateTimeString;
-  lastSeenAt: IsoDateTimeString;
-  expiresAt: IsoDateTimeString;
-}
-
 /** View model người dùng quản trị, cố ý không chứa mật khẩu hay token. */
 export interface IdentityUser {
   id: string;
