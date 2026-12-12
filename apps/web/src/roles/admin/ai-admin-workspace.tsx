@@ -432,326 +432,281 @@ export function AiAdminWorkspace({
       ) : null}
 
       {activeTab === "quota" ? (
-        <section className="space-y-6">
+        <section className="space-y-4">
           {settings ? (
-            <div className="space-y-8">
-              {/* 1. Hạn mức hỏi đáp AI khi làm bài */}
-              <div className="space-y-4">
-                <div className="max-w-2xl">
-                  <h3 className="font-heading text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
-                    Hạn mức hỏi đáp AI khi làm bài
-                  </h3>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    Áp dụng cho trợ giảng Socratic trên từng câu hỏi và toàn bộ đề kiểm tra của học viên.
-                  </p>
-                </div>
+            <>
+              <div className="divide-y divide-slate-200 dark:divide-slate-800 border-y border-slate-200 dark:border-slate-800">
+                {/* 1. Hạn mức hỏi đáp AI khi làm bài */}
+                <div className="py-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+                  <div className="space-y-2 min-w-0">
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                        Hạn mức hỏi đáp AI khi làm bài
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Áp dụng cho trợ giảng Socratic trên từng câu hỏi và toàn bộ đề kiểm tra.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {QUOTA_PRESETS.map((preset) => {
+                        const selected =
+                          settings.aiTutorMaxPerQuestion === preset.perQuestion &&
+                          settings.aiTutorMaxPerExam === preset.perExam;
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            aria-pressed={selected}
+                            onClick={() =>
+                              setSettings({
+                                ...settings,
+                                aiTutorMaxPerQuestion: preset.perQuestion,
+                                aiTutorMaxPerExam: preset.perExam,
+                              })
+                            }
+                            className={`rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer tabular-nums ${
+                              selected
+                                ? "border-sky-500 bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300"
+                                : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-sky-300 dark:hover:border-sky-700"
+                            }`}
+                          >
+                            {preset.label} ({preset.perQuestion}/{preset.perExam})
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
 
-                <div className="space-y-2">
-                  <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Mức thiết lập nhanh
-                  </p>
-                  <div className="grid gap-3 sm:grid-cols-3">
-                    {QUOTA_PRESETS.map((preset) => {
-                      const selected =
-                        settings.aiTutorMaxPerQuestion === preset.perQuestion &&
-                        settings.aiTutorMaxPerExam === preset.perExam;
-                      return (
-                        <button
-                          key={preset.id}
-                          type="button"
-                          aria-pressed={selected}
-                          onClick={() =>
-                            setSettings({
-                              ...settings,
-                              aiTutorMaxPerQuestion: preset.perQuestion,
-                              aiTutorMaxPerExam: preset.perExam,
-                            })
-                          }
-                          className={`rounded-lg border p-3.5 text-left transition-colors cursor-pointer ${
-                            selected
-                              ? "border-sky-500 bg-sky-50/80 dark:bg-sky-950/40 ring-2 ring-sky-500/15"
-                              : "border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 hover:border-sky-300 dark:hover:border-sky-700"
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                              {preset.label}
-                            </span>
-                            <span className="rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2 py-0.5 text-xs font-bold text-sky-700 dark:text-sky-300 tabular-nums">
-                              {preset.perQuestion} / {preset.perExam} lượt
-                            </span>
-                          </div>
-                          <p className="mt-1.5 text-xs leading-5 text-slate-500 dark:text-slate-400">
-                            {preset.note}
-                          </p>
-                        </button>
-                      );
-                    })}
+                  <div className="grid grid-cols-2 gap-3 sm:w-80 shrink-0">
+                    <Field error={quotaErrors.perQuestion} label="Mỗi câu (1–20)">
+                      <input
+                        aria-invalid={Boolean(quotaErrors.perQuestion) || undefined}
+                        aria-label="Số lượt hỏi tối đa mỗi câu"
+                        className={withInputError(inputClass, quotaErrors.perQuestion)}
+                        inputMode="numeric"
+                        maxLength={2}
+                        type="text"
+                        value={settings.aiTutorMaxPerQuestion || ""}
+                        onChange={(e) => {
+                          const digits = sanitizeIntegerInput(e.target.value, 2);
+                          const num = digits ? Number(digits) : 0;
+                          setSettings({ ...settings, aiTutorMaxPerQuestion: num });
+                          setQuotaErrors((prev) => ({
+                            ...prev,
+                            perQuestion:
+                              validateIntegerRange(digits, 1, 20, "Hạn mức hỏi AI mỗi câu") ||
+                              undefined,
+                          }));
+                        }}
+                      />
+                    </Field>
+                    <Field error={quotaErrors.perExam} label="Mỗi đề (1–200)">
+                      <input
+                        aria-invalid={Boolean(quotaErrors.perExam) || undefined}
+                        aria-label="Số lượt hỏi tối đa mỗi đề"
+                        className={withInputError(inputClass, quotaErrors.perExam)}
+                        inputMode="numeric"
+                        maxLength={3}
+                        type="text"
+                        value={settings.aiTutorMaxPerExam || ""}
+                        onChange={(e) => {
+                          const digits = sanitizeIntegerInput(e.target.value, 3);
+                          const num = digits ? Number(digits) : 0;
+                          setSettings({ ...settings, aiTutorMaxPerExam: num });
+                          setQuotaErrors((prev) => ({
+                            ...prev,
+                            perExam:
+                              validateIntegerRange(digits, 1, 200, "Hạn mức hỏi AI mỗi đề") ||
+                              undefined,
+                          }));
+                        }}
+                      />
+                    </Field>
                   </div>
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-2 max-w-2xl">
-                  <Field error={quotaErrors.perQuestion} label="Số lượt hỏi tối đa / 1 câu (1–20)">
-                    <input
-                      aria-invalid={Boolean(quotaErrors.perQuestion) || undefined}
-                      aria-label="Số lượt hỏi tối đa mỗi câu"
-                      className={withInputError(inputClass, quotaErrors.perQuestion)}
-                      inputMode="numeric"
-                      maxLength={2}
-                      type="text"
-                      value={settings.aiTutorMaxPerQuestion || ""}
-                      onChange={(e) => {
-                        const digits = sanitizeIntegerInput(e.target.value, 2);
-                        const num = digits ? Number(digits) : 0;
-                        setSettings({ ...settings, aiTutorMaxPerQuestion: num });
-                        setQuotaErrors((prev) => ({
-                          ...prev,
-                          perQuestion:
-                            validateIntegerRange(digits, 1, 20, "Hạn mức hỏi AI mỗi câu") ||
-                            undefined,
-                        }));
-                      }}
-                    />
-                  </Field>
-                  <Field error={quotaErrors.perExam} label="Số lượt hỏi tối đa / 1 đề (1–200)">
-                    <input
-                      aria-invalid={Boolean(quotaErrors.perExam) || undefined}
-                      aria-label="Số lượt hỏi tối đa mỗi đề"
-                      className={withInputError(inputClass, quotaErrors.perExam)}
-                      inputMode="numeric"
-                      maxLength={3}
-                      type="text"
-                      value={settings.aiTutorMaxPerExam || ""}
-                      onChange={(e) => {
-                        const digits = sanitizeIntegerInput(e.target.value, 3);
-                        const num = digits ? Number(digits) : 0;
-                        setSettings({ ...settings, aiTutorMaxPerExam: num });
-                        setQuotaErrors((prev) => ({
-                          ...prev,
-                          perExam:
-                            validateIntegerRange(digits, 1, 200, "Hạn mức hỏi AI mỗi đề") ||
-                            undefined,
-                        }));
-                      }}
-                    />
-                  </Field>
+                {/* 2. Hạn mức hỏi đáp AI tài liệu */}
+                <div className="py-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+                  <div className="space-y-2 min-w-0">
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                        Hạn mức hỏi đáp AI tài liệu
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Giới hạn lượt hỏi trên mỗi tài liệu (PDF, DOCX, ảnh) và tổng lượt trong ngày.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {MATERIAL_QUOTA_PRESETS.map((preset) => {
+                        const selected =
+                          settings.aiMaterialQaMaxPerMaterial === preset.perItem &&
+                          settings.aiMaterialQaMaxPerDay === preset.perDay;
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            aria-pressed={selected}
+                            onClick={() =>
+                              setSettings({
+                                ...settings,
+                                aiMaterialQaMaxPerMaterial: preset.perItem,
+                                aiMaterialQaMaxPerDay: preset.perDay,
+                              })
+                            }
+                            className={`rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer tabular-nums ${
+                              selected
+                                ? "border-sky-500 bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300"
+                                : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-sky-300 dark:hover:border-sky-700"
+                            }`}
+                          >
+                            {preset.label} ({preset.perItem}/{preset.perDay})
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 sm:w-80 shrink-0">
+                    <Field error={quotaErrors.perMaterial} label="Mỗi tài liệu (1–100)">
+                      <input
+                        aria-invalid={Boolean(quotaErrors.perMaterial) || undefined}
+                        aria-label="Số lượt hỏi tối đa mỗi tài liệu"
+                        className={withInputError(inputClass, quotaErrors.perMaterial)}
+                        inputMode="numeric"
+                        maxLength={3}
+                        type="text"
+                        value={settings.aiMaterialQaMaxPerMaterial || ""}
+                        onChange={(e) => {
+                          const digits = sanitizeIntegerInput(e.target.value, 3);
+                          const num = digits ? Number(digits) : 0;
+                          setSettings({ ...settings, aiMaterialQaMaxPerMaterial: num });
+                          setQuotaErrors((prev) => ({
+                            ...prev,
+                            perMaterial:
+                              validateIntegerRange(digits, 1, 100, "Hạn mức mỗi tài liệu") ||
+                              undefined,
+                          }));
+                        }}
+                      />
+                    </Field>
+                    <Field error={quotaErrors.materialPerDay} label="Mỗi ngày (1–500)">
+                      <input
+                        aria-invalid={Boolean(quotaErrors.materialPerDay) || undefined}
+                        aria-label="Số lượt hỏi tài liệu tối đa mỗi ngày"
+                        className={withInputError(inputClass, quotaErrors.materialPerDay)}
+                        inputMode="numeric"
+                        maxLength={3}
+                        type="text"
+                        value={settings.aiMaterialQaMaxPerDay || ""}
+                        onChange={(e) => {
+                          const digits = sanitizeIntegerInput(e.target.value, 3);
+                          const num = digits ? Number(digits) : 0;
+                          setSettings({ ...settings, aiMaterialQaMaxPerDay: num });
+                          setQuotaErrors((prev) => ({
+                            ...prev,
+                            materialPerDay:
+                              validateIntegerRange(digits, 1, 500, "Hạn mức tài liệu mỗi ngày") ||
+                              undefined,
+                          }));
+                        }}
+                      />
+                    </Field>
+                  </div>
                 </div>
 
-                <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                  Tỷ lệ phân bổ hiện tại: tối đa{" "}
-                  <strong className="text-slate-800 dark:text-slate-200">
-                    {Math.max(
-                      1,
-                      Math.floor(
-                        (settings.aiTutorMaxPerExam || 1) /
-                          Math.max(1, settings.aiTutorMaxPerQuestion || 1),
-                      ),
-                    )}{" "}
-                    câu hỏi
-                  </strong>{" "}
-                  trong đề có thể dùng tối đa hạn mức riêng.
-                </p>
-              </div>
+                {/* 3. Hạn mức hỏi đáp AI bài giảng */}
+                <div className="py-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+                  <div className="space-y-2 min-w-0">
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                        Hạn mức hỏi đáp AI bài giảng
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Giới hạn lượt hỏi trên mỗi bài giảng (YouTube, slide, video) và tổng lượt trong ngày.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {LECTURE_QUOTA_PRESETS.map((preset) => {
+                        const selected =
+                          settings.aiLectureQaMaxPerLecture === preset.perItem &&
+                          settings.aiLectureQaMaxPerDay === preset.perDay;
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            aria-pressed={selected}
+                            onClick={() =>
+                              setSettings({
+                                ...settings,
+                                aiLectureQaMaxPerLecture: preset.perItem,
+                                aiLectureQaMaxPerDay: preset.perDay,
+                              })
+                            }
+                            className={`rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer tabular-nums ${
+                              selected
+                                ? "border-sky-500 bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300"
+                                : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-sky-300 dark:hover:border-sky-700"
+                            }`}
+                          >
+                            {preset.label} ({preset.perItem}/{preset.perDay})
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
 
-              {/* 2. Hạn mức hỏi đáp AI tài liệu */}
-              <div className="space-y-4 border-t border-slate-100 dark:border-slate-800 pt-6">
-                <div className="max-w-2xl">
-                  <h3 className="font-heading text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
-                    Hạn mức hỏi đáp AI tài liệu
-                  </h3>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    Giới hạn lượt hỏi trên mỗi tài liệu (PDF, DOCX, ảnh, văn bản) và tổng lượt hỏi tài liệu trong ngày của mỗi người dùng.
-                  </p>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-3">
-                  {MATERIAL_QUOTA_PRESETS.map((preset) => {
-                    const selected =
-                      settings.aiMaterialQaMaxPerMaterial === preset.perItem &&
-                      settings.aiMaterialQaMaxPerDay === preset.perDay;
-                    return (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        aria-pressed={selected}
-                        onClick={() =>
-                          setSettings({
-                            ...settings,
-                            aiMaterialQaMaxPerMaterial: preset.perItem,
-                            aiMaterialQaMaxPerDay: preset.perDay,
-                          })
-                        }
-                        className={`rounded-lg border p-3.5 text-left transition-colors cursor-pointer ${
-                          selected
-                            ? "border-sky-500 bg-sky-50/80 dark:bg-sky-950/40 ring-2 ring-sky-500/15"
-                            : "border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 hover:border-sky-300 dark:hover:border-sky-700"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                            {preset.label}
-                          </span>
-                          <span className="rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2 py-0.5 text-xs font-bold text-sky-700 dark:text-sky-300 tabular-nums">
-                            {preset.perItem} / {preset.perDay} lượt
-                          </span>
-                        </div>
-                        <p className="mt-1.5 text-xs leading-5 text-slate-500 dark:text-slate-400">
-                          {preset.note}
-                        </p>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2 max-w-2xl">
-                  <Field error={quotaErrors.perMaterial} label="Số lượt hỏi tối đa / 1 tài liệu (1–100)">
-                    <input
-                      aria-invalid={Boolean(quotaErrors.perMaterial) || undefined}
-                      aria-label="Số lượt hỏi tối đa mỗi tài liệu"
-                      className={withInputError(inputClass, quotaErrors.perMaterial)}
-                      inputMode="numeric"
-                      maxLength={3}
-                      type="text"
-                      value={settings.aiMaterialQaMaxPerMaterial || ""}
-                      onChange={(e) => {
-                        const digits = sanitizeIntegerInput(e.target.value, 3);
-                        const num = digits ? Number(digits) : 0;
-                        setSettings({ ...settings, aiMaterialQaMaxPerMaterial: num });
-                        setQuotaErrors((prev) => ({
-                          ...prev,
-                          perMaterial:
-                            validateIntegerRange(digits, 1, 100, "Hạn mức mỗi tài liệu") ||
-                            undefined,
-                        }));
-                      }}
-                    />
-                  </Field>
-                  <Field error={quotaErrors.materialPerDay} label="Số lượt hỏi tài liệu tối đa / ngày (1–500)">
-                    <input
-                      aria-invalid={Boolean(quotaErrors.materialPerDay) || undefined}
-                      aria-label="Số lượt hỏi tài liệu tối đa mỗi ngày"
-                      className={withInputError(inputClass, quotaErrors.materialPerDay)}
-                      inputMode="numeric"
-                      maxLength={3}
-                      type="text"
-                      value={settings.aiMaterialQaMaxPerDay || ""}
-                      onChange={(e) => {
-                        const digits = sanitizeIntegerInput(e.target.value, 3);
-                        const num = digits ? Number(digits) : 0;
-                        setSettings({ ...settings, aiMaterialQaMaxPerDay: num });
-                        setQuotaErrors((prev) => ({
-                          ...prev,
-                          materialPerDay:
-                            validateIntegerRange(digits, 1, 500, "Hạn mức tài liệu mỗi ngày") ||
-                            undefined,
-                        }));
-                      }}
-                    />
-                  </Field>
-                </div>
-              </div>
-
-              {/* 3. Hạn mức hỏi đáp AI bài giảng */}
-              <div className="space-y-4 border-t border-slate-100 dark:border-slate-800 pt-6">
-                <div className="max-w-2xl">
-                  <h3 className="font-heading text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
-                    Hạn mức hỏi đáp AI bài giảng
-                  </h3>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    Giới hạn lượt hỏi trên mỗi bài giảng (YouTube, slide PowerPoint, video/âm thanh) và tổng lượt hỏi bài giảng trong ngày của mỗi người dùng.
-                  </p>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-3">
-                  {LECTURE_QUOTA_PRESETS.map((preset) => {
-                    const selected =
-                      settings.aiLectureQaMaxPerLecture === preset.perItem &&
-                      settings.aiLectureQaMaxPerDay === preset.perDay;
-                    return (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        aria-pressed={selected}
-                        onClick={() =>
-                          setSettings({
-                            ...settings,
-                            aiLectureQaMaxPerLecture: preset.perItem,
-                            aiLectureQaMaxPerDay: preset.perDay,
-                          })
-                        }
-                        className={`rounded-lg border p-3.5 text-left transition-colors cursor-pointer ${
-                          selected
-                            ? "border-sky-500 bg-sky-50/80 dark:bg-sky-950/40 ring-2 ring-sky-500/15"
-                            : "border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 hover:border-sky-300 dark:hover:border-sky-700"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                            {preset.label}
-                          </span>
-                          <span className="rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2 py-0.5 text-xs font-bold text-sky-700 dark:text-sky-300 tabular-nums">
-                            {preset.perItem} / {preset.perDay} lượt
-                          </span>
-                        </div>
-                        <p className="mt-1.5 text-xs leading-5 text-slate-500 dark:text-slate-400">
-                          {preset.note}
-                        </p>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2 max-w-2xl">
-                  <Field error={quotaErrors.perLecture} label="Số lượt hỏi tối đa / 1 bài giảng (1–100)">
-                    <input
-                      aria-invalid={Boolean(quotaErrors.perLecture) || undefined}
-                      aria-label="Số lượt hỏi tối đa mỗi bài giảng"
-                      className={withInputError(inputClass, quotaErrors.perLecture)}
-                      inputMode="numeric"
-                      maxLength={3}
-                      type="text"
-                      value={settings.aiLectureQaMaxPerLecture || ""}
-                      onChange={(e) => {
-                        const digits = sanitizeIntegerInput(e.target.value, 3);
-                        const num = digits ? Number(digits) : 0;
-                        setSettings({ ...settings, aiLectureQaMaxPerLecture: num });
-                        setQuotaErrors((prev) => ({
-                          ...prev,
-                          perLecture:
-                            validateIntegerRange(digits, 1, 100, "Hạn mức mỗi bài giảng") ||
-                            undefined,
-                        }));
-                      }}
-                    />
-                  </Field>
-                  <Field error={quotaErrors.lecturePerDay} label="Số lượt hỏi bài giảng tối đa / ngày (1–500)">
-                    <input
-                      aria-invalid={Boolean(quotaErrors.lecturePerDay) || undefined}
-                      aria-label="Số lượt hỏi bài giảng tối đa mỗi ngày"
-                      className={withInputError(inputClass, quotaErrors.lecturePerDay)}
-                      inputMode="numeric"
-                      maxLength={3}
-                      type="text"
-                      value={settings.aiLectureQaMaxPerDay || ""}
-                      onChange={(e) => {
-                        const digits = sanitizeIntegerInput(e.target.value, 3);
-                        const num = digits ? Number(digits) : 0;
-                        setSettings({ ...settings, aiLectureQaMaxPerDay: num });
-                        setQuotaErrors((prev) => ({
-                          ...prev,
-                          lecturePerDay:
-                            validateIntegerRange(digits, 1, 500, "Hạn mức bài giảng mỗi ngày") ||
-                            undefined,
-                        }));
-                      }}
-                    />
-                  </Field>
+                  <div className="grid grid-cols-2 gap-3 sm:w-80 shrink-0">
+                    <Field error={quotaErrors.perLecture} label="Mỗi bài giảng (1–100)">
+                      <input
+                        aria-invalid={Boolean(quotaErrors.perLecture) || undefined}
+                        aria-label="Số lượt hỏi tối đa mỗi bài giảng"
+                        className={withInputError(inputClass, quotaErrors.perLecture)}
+                        inputMode="numeric"
+                        maxLength={3}
+                        type="text"
+                        value={settings.aiLectureQaMaxPerLecture || ""}
+                        onChange={(e) => {
+                          const digits = sanitizeIntegerInput(e.target.value, 3);
+                          const num = digits ? Number(digits) : 0;
+                          setSettings({ ...settings, aiLectureQaMaxPerLecture: num });
+                          setQuotaErrors((prev) => ({
+                            ...prev,
+                            perLecture:
+                              validateIntegerRange(digits, 1, 100, "Hạn mức mỗi bài giảng") ||
+                              undefined,
+                          }));
+                        }}
+                      />
+                    </Field>
+                    <Field error={quotaErrors.lecturePerDay} label="Mỗi ngày (1–500)">
+                      <input
+                        aria-invalid={Boolean(quotaErrors.lecturePerDay) || undefined}
+                        aria-label="Số lượt hỏi bài giảng tối đa mỗi ngày"
+                        className={withInputError(inputClass, quotaErrors.lecturePerDay)}
+                        inputMode="numeric"
+                        maxLength={3}
+                        type="text"
+                        value={settings.aiLectureQaMaxPerDay || ""}
+                        onChange={(e) => {
+                          const digits = sanitizeIntegerInput(e.target.value, 3);
+                          const num = digits ? Number(digits) : 0;
+                          setSettings({ ...settings, aiLectureQaMaxPerDay: num });
+                          setQuotaErrors((prev) => ({
+                            ...prev,
+                            lecturePerDay:
+                              validateIntegerRange(digits, 1, 500, "Hạn mức bài giảng mỗi ngày") ||
+                              undefined,
+                          }));
+                        }}
+                      />
+                    </Field>
+                  </div>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 dark:border-slate-800 pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Các hạn mức được áp dụng đồng thời ở giao diện người học và xác thực bắt buộc tại máy chủ.
+                  Hạn mức được áp dụng đồng thời ở giao diện người học và xác thực tại máy chủ.
                 </p>
                 <Button
                   disabled={saving}
@@ -759,13 +714,13 @@ export function AiAdminWorkspace({
                   onClick={() => void handleSaveQuota()}
                   type="button"
                 >
-                  <Save aria-hidden="true" size={15} />
+                  <Save aria-hidden="true" size={14} />
                   Lưu hạn mức hỏi đáp
                 </Button>
               </div>
-            </div>
+            </>
           ) : (
-            <div className="h-36 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800/60" />
+            <div className="h-32 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800/60" />
           )}
         </section>
       ) : null}

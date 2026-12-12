@@ -2,7 +2,6 @@
 
 import {
   AiModelGlyph,
-  AiModelIdentityBadge,
   AiProviderGlyph,
   resolveAiModelVisual,
   resolveAiProviderVisual,
@@ -13,7 +12,6 @@ import { useI18n } from "@/providers/i18n-provider";
 import { SearchableSelect } from "@/shared/ui/searchable-select";
 import { Button, inputClass } from "@/shared/ui/ui";
 import {
-  ArrowRight,
   BookOpen,
   ClipboardCheck,
   FileSearch,
@@ -197,17 +195,16 @@ export function AiTaskSettings({
           {error}
         </div>
       ) : !saved ? (
-        <div
+        <p
           role="status"
-          className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-6 text-sm text-slate-500 dark:text-slate-400"
+          className="border-y border-slate-200 dark:border-slate-800 py-6 text-center text-sm text-slate-500 dark:text-slate-400"
         >
           Đang tải cấu hình…
-        </div>
+        </p>
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-5">
           <TaskGroupSection
             title="Khảo thí, Quét đề & Gia sư dẫn dắt"
-            subtitle="Các luồng xử lý trực tiếp đề kiểm tra, nhận diện ảnh đề thi và trợ giảng Socratic trong phòng thi."
             tasks={EXAM_AND_TUTOR_TASKS}
             saved={saved}
             onSaved={(task, nextSelection) =>
@@ -220,7 +217,6 @@ export function AiTaskSettings({
           />
           <TaskGroupSection
             title="Học liệu số & Hỗ trợ chấm bài"
-            subtitle="Các luồng đọc hiểu tài liệu PDF/ảnh, trả lời trích dẫn học liệu và chấm nhận xét theo rubric."
             tasks={DOCUMENT_AND_GRADING_TASKS}
             saved={saved}
             onSaved={(task, nextSelection) =>
@@ -237,10 +233,9 @@ export function AiTaskSettings({
   );
 }
 
-/** Hiển thị một nhóm tác vụ AI liên quan trong một khung phân cách mạch lạc, không cắt che dropdown. */
+/** Hiển thị một nhóm tác vụ AI liên quan dạng danh sách phẳng gọn gàng, không bo card thừa. */
 function TaskGroupSection({
   title,
-  subtitle,
   tasks,
   saved,
   onSaved,
@@ -250,7 +245,6 @@ function TaskGroupSection({
   notify,
 }: {
   title: string;
-  subtitle: string;
   tasks: ReadonlyArray<TaskDefinition>;
   saved: Partial<Record<Task, Selection>>;
   onSaved: (task: Task, next: Selection) => void;
@@ -260,16 +254,11 @@ function TaskGroupSection({
   notify: ReturnType<typeof useApp>["notify"];
 }) {
   return (
-    <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90">
-      <div className="border-b border-slate-100 dark:border-slate-800 px-5 py-4 md:px-6">
-        <h4 className="font-heading text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">
-          {title}
-        </h4>
-        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-          {subtitle}
-        </p>
-      </div>
-      <div className="divide-y divide-slate-100 dark:divide-slate-800">
+    <section className="space-y-2">
+      <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        {title}
+      </h4>
+      <div className="divide-y divide-slate-200 dark:divide-slate-800 border-y border-slate-200 dark:border-slate-800">
         {tasks.map((definition) => (
           <TaskEditor
             key={definition.task}
@@ -287,7 +276,7 @@ function TaskGroupSection({
   );
 }
 
-/** Chỉnh và lưu một tác vụ AI độc lập, xóa lựa chọn model khi đổi nhà cung cấp. */
+/** Chỉnh và lưu một tác vụ AI độc lập trên một hàng gọn, xóa lựa chọn model khi đổi nhà cung cấp. */
 function TaskEditor({
   definition,
   initial,
@@ -314,9 +303,6 @@ function TaskEditor({
   const [saving, setSaving] = useState(false);
 
   const provider = providers.find((item) => item.id === value.providerId);
-  const committedProvider = providers.find(
-    (item) => item.id === committed?.providerId,
-  );
   const eligibleProviders = filterEligibleProviders(providers, task);
 
   const rawCatalogModels = catalog[provider?.provider ?? ""] ?? [];
@@ -363,192 +349,145 @@ function TaskEditor({
   return (
     <fieldset
       disabled={saving}
-      className="min-w-0 px-5 py-5 md:px-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:items-start"
+      className="min-w-0 py-3 grid gap-3 lg:grid-cols-[minmax(0,1fr)_185px_225px_auto] lg:items-center"
     >
-      <div className="min-w-0 space-y-2.5">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span
-            aria-hidden="true"
-            className="grid size-9 shrink-0 place-items-center rounded-lg border border-sky-200/80 dark:border-sky-800/70 bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300"
-          >
-            <TaskIcon size={18} />
-          </span>
-          <legend className="font-heading text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">
+      <div className="min-w-0 space-y-0.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <TaskIcon size={15} />
+          <legend className="text-sm font-bold text-slate-900 dark:text-slate-100">
             {label}
           </legend>
-          <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-            {scopeBadge}
+          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            · {scopeBadge}
           </span>
-        </div>
-
-        <p className="text-xs sm:text-sm leading-6 text-slate-600 dark:text-slate-400">
-          {description}
-        </p>
-
-        <div className="flex flex-wrap items-center gap-2 pt-0.5">
-          {committed?.providerId && committed.model ? (
-            <div className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/40 px-2.5 py-1.5 text-xs">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
-                {committedProvider ? (
-                  <AiProviderGlyph
-                    provider={committedProvider.provider}
-                    size="xs"
-                  />
-                ) : null}
-                <span>{committedProvider?.name ?? committed.providerId}</span>
-              </span>
-              <ArrowRight
-                aria-hidden="true"
-                size={12}
-                className="text-slate-400 shrink-0"
-              />
-              <AiModelIdentityBadge
-                model={committed.model}
-                provider={committedProvider?.provider}
-                showTier={false}
-              />
-            </div>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-              <span className="size-1.5 rounded-full bg-slate-400" />
-              Chưa gán model riêng
-            </span>
-          )}
           {isDirty && value.providerId && value.model.trim() ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/70 px-2.5 py-1 text-[11px] font-bold text-amber-800 dark:text-amber-300">
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
               <span className="size-1.5 rounded-full bg-amber-500" />
-              Chưa lưu thay đổi
+              Chưa lưu
+            </span>
+          ) : !committed?.providerId ? (
+            <span className="text-[11px] text-slate-400 dark:text-slate-500">
+              (Mặc định)
             </span>
           ) : null}
         </div>
+        <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+          {description}
+        </p>
       </div>
 
-      <div className="min-w-0 space-y-3.5">
-        <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-          <label className="min-w-0 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-            <span className="mb-1.5 block">Nhà cung cấp</span>
+      <div className="min-w-0">
+        <SearchableSelect
+          aria-label={`${t("Nhà cung cấp")} ${t(label)}`}
+          value={value.providerId}
+          onChange={(providerId) => setValue({ providerId, model: "" })}
+          options={eligibleProviders.map((item) => {
+            const providerMeta = resolveAiProviderVisual(item.provider);
+            return {
+              value: item.id,
+              label: item.name,
+              badge: providerMeta.shortLabel,
+              description: item.model ? `Mặc định: ${item.model}` : undefined,
+              keywords: `${item.name} ${item.provider} ${item.model}`,
+              icon: <AiProviderGlyph provider={item.provider} size="xs" />,
+            };
+          })}
+          placeholder="Nhà cung cấp"
+        />
+      </div>
+
+      <div className="min-w-0">
+        {provider?.provider === "CUSTOM" ? (
+          <input
+            className={inputClass}
+            aria-label={`${t("Model")} ${t(label)}`}
+            maxLength={200}
+            value={value.model}
+            onChange={(event) =>
+              setValue({ ...value, model: event.target.value })
+            }
+            placeholder={
+              task === "SCAN_IMAGE"
+                ? "Nhập model hỗ trợ ảnh"
+                : "Nhập tên model Custom"
+            }
+          />
+        ) : (
+          <SearchableSelect
+            aria-label={`${t("Model")} ${t(label)}`}
+            disabled={!provider}
+            value={value.model}
+            onChange={(model) => setValue({ ...value, model })}
+            options={modelOptions.map((entry) => {
+              const modelMeta = resolveAiModelVisual(
+                entry.value,
+                provider?.provider,
+              );
+              return {
+                value: entry.value,
+                label: entry.label,
+                badge: modelMeta.tierBadge,
+                description: entry.description || modelMeta.capabilityLabel,
+                keywords: `${entry.value} ${entry.label} ${modelMeta.familyLabel}`,
+                icon: (
+                  <AiModelGlyph
+                    model={entry.value}
+                    provider={provider?.provider}
+                    size="xs"
+                  />
+                ),
+              };
+            })}
+            placeholder="Chọn model"
+          />
+        )}
+      </div>
+
+      <div className="flex justify-end shrink-0">
+        <Button
+          type="button"
+          aria-label={saving ? t("Đang lưu…") : t(`Lưu ${label.toLowerCase()}`)}
+          variant={isDirty ? "primary" : "secondary"}
+          loading={saving}
+          disabled={saving || !value.providerId || !value.model.trim()}
+          onClick={() => void save()}
+        >
+          <Save aria-hidden="true" size={14} />
+          <span>{saving ? t("Đang lưu…") : "Lưu"}</span>
+        </Button>
+      </div>
+
+      {task === "GENERATE_EXAM" && provider?.provider === "CUSTOM" ? (
+        <div className="lg:col-span-4 border-l-2 border-l-sky-600 pl-3 py-1 flex flex-wrap items-center gap-3 text-xs">
+          <div className="w-60 shrink-0">
             <SearchableSelect
-              aria-label={`${t("Nhà cung cấp")} ${t(label)}`}
-              value={value.providerId}
-              onChange={(providerId) => setValue({ providerId, model: "" })}
-              options={eligibleProviders.map((item) => {
-                const providerMeta = resolveAiProviderVisual(item.provider);
-                return {
+              aria-label="Gemini hỗ trợ ngữ cảnh"
+              value={value.contextProviderId ?? ""}
+              onChange={(contextProviderId) =>
+                setValue({ ...value, contextProviderId })
+              }
+              options={providers
+                .filter(
+                  (item) =>
+                    item.provider === "GEMINI" &&
+                    item.enabled &&
+                    item.hasApiKey,
+                )
+                .map((item) => ({
                   value: item.id,
                   label: item.name,
-                  badge: providerMeta.shortLabel,
-                  description: item.model ? `Mặc định: ${item.model}` : undefined,
-                  keywords: `${item.name} ${item.provider} ${item.model}`,
-                  icon: <AiProviderGlyph provider={item.provider} size="xs" />,
-                };
-              })}
-              placeholder="Chọn nhà cung cấp đang bật"
+                  badge: "Gemini OCR",
+                  description: item.model,
+                  icon: <AiProviderGlyph provider="GEMINI" size="xs" />,
+                }))}
+              placeholder="Gemini hỗ trợ ngữ cảnh"
             />
-          </label>
-
-          <label className="min-w-0 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-            <span className="mb-1.5 block">Model</span>
-            {provider?.provider === "CUSTOM" ? (
-              <div className="space-y-2">
-                <input
-                  className={inputClass}
-                  aria-label={`${t("Model")} ${t(label)}`}
-                  maxLength={200}
-                  value={value.model}
-                  onChange={(event) =>
-                    setValue({ ...value, model: event.target.value })
-                  }
-                  placeholder={
-                    task === "SCAN_IMAGE"
-                      ? "Nhập model hỗ trợ ảnh"
-                      : "Nhập tên model Custom"
-                  }
-                />
-                {value.model.trim() ? (
-                  <AiModelIdentityBadge
-                    model={value.model}
-                    provider={provider.provider}
-                  />
-                ) : null}
-              </div>
-            ) : (
-              <SearchableSelect
-                aria-label={`${t("Model")} ${t(label)}`}
-                disabled={!provider}
-                value={value.model}
-                onChange={(model) => setValue({ ...value, model })}
-                options={modelOptions.map((entry) => {
-                  const modelMeta = resolveAiModelVisual(
-                    entry.value,
-                    provider?.provider,
-                  );
-                  return {
-                    value: entry.value,
-                    label: entry.label,
-                    badge: modelMeta.tierBadge,
-                    description: entry.description || modelMeta.capabilityLabel,
-                    keywords: `${entry.value} ${entry.label} ${modelMeta.familyLabel}`,
-                    icon: (
-                      <AiModelGlyph
-                        model={entry.value}
-                        provider={provider?.provider}
-                        size="xs"
-                      />
-                    ),
-                  };
-                })}
-                placeholder="Chọn model"
-              />
-            )}
-          </label>
-        </div>
-
-        {task === "GENERATE_EXAM" && provider?.provider === "CUSTOM" ? (
-          <div className="rounded-lg border border-sky-200/80 dark:border-sky-800/60 bg-sky-50/50 dark:bg-sky-950/30 p-3.5 space-y-2">
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-              <span className="mb-1.5 block">Gemini hỗ trợ ngữ cảnh</span>
-              <SearchableSelect
-                aria-label="Gemini hỗ trợ ngữ cảnh"
-                value={value.contextProviderId ?? ""}
-                onChange={(contextProviderId) =>
-                  setValue({ ...value, contextProviderId })
-                }
-                options={providers
-                  .filter(
-                    (item) =>
-                      item.provider === "GEMINI" &&
-                      item.enabled &&
-                      item.hasApiKey,
-                  )
-                  .map((item) => ({
-                    value: item.id,
-                    label: item.name,
-                    badge: "Gemini OCR",
-                    description: item.model,
-                    icon: <AiProviderGlyph provider="GEMINI" size="xs" />,
-                  }))}
-                placeholder="Chọn Gemini để đọc tài liệu và tìm web"
-              />
-            </label>
-            <p className="text-xs leading-5 text-slate-600 dark:text-slate-400">
-              Gemini lấy ngữ cảnh; Custom sinh câu hỏi từ văn bản. Cả hai provider đều có thể phát sinh phí. Tài liệu hỗ trợ PDF và ảnh.
-            </p>
           </div>
-        ) : null}
-
-        <div className="flex items-center justify-end pt-1">
-          <Button
-            type="button"
-            variant={isDirty ? "primary" : "secondary"}
-            loading={saving}
-            disabled={saving || !value.providerId || !value.model.trim()}
-            onClick={() => void save()}
-          >
-            <Save aria-hidden="true" size={15} />
-            {saving ? t("Đang lưu…") : t(`Lưu ${label.toLowerCase()}`)}
-          </Button>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Gemini lấy ngữ cảnh PDF/ảnh; Custom sinh câu hỏi từ văn bản.
+          </p>
         </div>
-      </div>
+      ) : null}
     </fieldset>
   );
 }
