@@ -41,7 +41,7 @@ export function WorkspaceSubNavigation({
         </div>
 
         <nav aria-label={t(ariaLabel)} className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
-          {items.map(({ href, label, description, icon: Icon, badge, exact }) => {
+          {items.map(({ href, label, icon: Icon, badge, exact }) => {
             const active = exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
             return (
               <Link
@@ -76,11 +76,6 @@ export function WorkspaceSubNavigation({
                     ) : (
                       <span className="block truncate font-semibold text-xs sm:text-[13px]">{t(label)}</span>
                     )}
-                    {description ? (
-                      <span className="hidden lg:block truncate text-[11px] font-normal text-slate-500 dark:text-slate-400">
-                        {t(description)}
-                      </span>
-                    ) : null}
                   </div>
                 </div>
               </Link>
