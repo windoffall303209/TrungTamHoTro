@@ -8,7 +8,6 @@ import {
   ChevronRight,
   FileText,
   LoaderCircle,
-  Sparkles,
   Zap,
 } from "lucide-react";
 import { apiRequest } from "@/lib/api-client";
@@ -337,12 +336,9 @@ export function MaterialAiTutorPanel({
     >
       {/* Thanh tiêu đề tối giản */}
       <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200/80 dark:border-slate-800 min-w-0">
-        <div className="flex items-center gap-2 min-w-0">
-          <Sparkles size={15} className="shrink-0 text-sky-600 dark:text-sky-400" />
-          <h4 className="truncate text-[13px] font-semibold text-slate-900 dark:text-slate-100">
-            {isLecture ? "Trợ lý AI bài giảng" : "Trợ lý AI học liệu"}
-          </h4>
-        </div>
+        <h4 className="truncate text-[13px] font-semibold text-slate-900 dark:text-slate-100">
+          {isLecture ? "Trợ lý AI bài giảng" : "Trợ lý AI học liệu"}
+        </h4>
         {quota ? (
           <span
             title={`Hôm nay còn ${quota.remainingToday}/${quota.maxPerDay} lượt`}
@@ -382,10 +378,7 @@ export function MaterialAiTutorPanel({
           <div ref={scrollContainerRef} className="flex-1 overflow-y-auto py-4 pr-1 space-y-6">
             {turns.length === 0 && !asking ? (
               <div className="flex min-h-full flex-col justify-center px-1 py-4 space-y-5">
-                <div className="space-y-2 text-center">
-                  <span className="mx-auto grid size-10 place-items-center rounded-full bg-sky-50 text-sky-600 dark:bg-sky-950/60 dark:text-sky-400">
-                    <Sparkles size={18} />
-                  </span>
+                <div className="space-y-1.5 text-center">
                   <h5 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                     {isLecture ? "Hỏi đáp về bài giảng này" : "Hỏi đáp về tài liệu này"}
                   </h5>
@@ -436,15 +429,11 @@ export function MaterialAiTutorPanel({
                         </div>
                       </div>
 
-                      {/* Phản hồi AI - không bo khung card, chữ thoáng kiểu Claude/Gemini */}
-                      <div className="flex items-start gap-3">
-                        <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-sky-50 text-sky-600 dark:bg-sky-950/60 dark:text-sky-400">
-                          <Sparkles size={14} />
-                        </span>
-                        <div className="min-w-0 flex-1 space-y-2.5">
-                          <RichText className="text-[14px] leading-7 text-slate-800 dark:text-slate-200 [&>p:first-child]:mt-0 [&>p:last-child]:mb-0">
-                            {turn.aiReply}
-                          </RichText>
+                      {/* Phản hồi AI - toàn chiều ngang, không icon/card thừa */}
+                      <div className="min-w-0 space-y-2.5">
+                        <RichText className="text-[14px] leading-7 text-slate-800 dark:text-slate-200 [&>p:first-child]:mt-0 [&>p:last-child]:mb-0">
+                          {turn.aiReply}
+                        </RichText>
 
                           {turn.fromCache && (
                             <div className="flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
@@ -542,18 +531,15 @@ export function MaterialAiTutorPanel({
                               })}
                             </div>
                           )}
-                        </div>
                       </div>
                     </div>
                   );
                 })}
 
                 {asking && (
-                  <div className="flex items-center gap-3">
-                    <span className="grid size-7 shrink-0 place-items-center rounded-full bg-sky-50 text-sky-600 dark:bg-sky-950/60 dark:text-sky-400">
-                      <LoaderCircle size={14} className="animate-spin" />
-                    </span>
-                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                  <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                    <LoaderCircle size={14} className="animate-spin text-sky-600 dark:text-sky-400" />
+                    <span>
                       {isLecture
                         ? "Đang phân tích nội dung bài giảng..."
                         : "Đang đối chiếu nội dung tài liệu..."}

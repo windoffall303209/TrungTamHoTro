@@ -6,7 +6,6 @@ import {
   Check,
   ChevronRight,
   LoaderCircle,
-  Sparkles,
   Zap,
 } from "lucide-react";
 import { apiRequest } from "@/lib/api-client";
@@ -250,7 +249,6 @@ export function QuestionAiTutorPanel({
       {/* Thanh tiêu đề tối giản và bộ đếm quota */}
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200/80 dark:border-slate-800">
         <div className="flex items-center gap-2 min-w-0">
-          <Sparkles size={15} className="shrink-0 text-sky-600 dark:text-sky-400" />
           <h4 className="truncate text-[13px] font-semibold text-slate-900 dark:text-slate-100">
             Gia sư AI dẫn dắt · Câu {questionNumber}
           </h4>
@@ -309,9 +307,6 @@ export function QuestionAiTutorPanel({
             {turns.length === 0 && !asking ? (
               <div className="flex min-h-full flex-col justify-center px-1 py-3 space-y-4">
                 <div className="space-y-1.5 text-center">
-                  <span className="mx-auto grid size-9 place-items-center rounded-full bg-sky-50 text-sky-600 dark:bg-sky-950/60 dark:text-sky-400">
-                    <Sparkles size={16} />
-                  </span>
                   <h5 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                     Cần gợi ý cho Câu {questionNumber}?
                   </h5>
@@ -359,15 +354,11 @@ export function QuestionAiTutorPanel({
                         </div>
                       </div>
 
-                      {/* Phản hồi AI biên tập phẳng, dễ đọc */}
-                      <div className="flex items-start gap-3">
-                        <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-sky-50 text-sky-600 dark:bg-sky-950/60 dark:text-sky-400">
-                          <Sparkles size={14} />
-                        </span>
-                        <div className="min-w-0 flex-1 space-y-2.5">
-                          <RichText className="text-[14px] leading-7 text-slate-800 dark:text-slate-200 [&>p:first-child]:mt-0 [&>p:last-child]:mb-0">
-                            {turn.aiReply}
-                          </RichText>
+                      {/* Phản hồi AI toàn chiều ngang, không icon/card thừa */}
+                      <div className="min-w-0 space-y-2.5">
+                        <RichText className="text-[14px] leading-7 text-slate-800 dark:text-slate-200 [&>p:first-child]:mt-0 [&>p:last-child]:mb-0">
+                          {turn.aiReply}
+                        </RichText>
 
                           {turn.fromCache && (
                             <div className="flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
@@ -413,20 +404,15 @@ export function QuestionAiTutorPanel({
                               })}
                             </div>
                           )}
-                        </div>
                       </div>
                     </div>
                   );
                 })}
 
                 {asking && (
-                  <div className="flex items-center gap-3">
-                    <span className="grid size-7 shrink-0 place-items-center rounded-full bg-sky-50 text-sky-600 dark:bg-sky-950/60 dark:text-sky-400">
-                      <LoaderCircle size={14} className="animate-spin" />
-                    </span>
-                    <span className="text-xs text-slate-500 dark:text-slate-400">
-                      Đang phân tích hướng dẫn cho bạn...
-                    </span>
+                  <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                    <LoaderCircle size={14} className="animate-spin text-sky-600 dark:text-sky-400" />
+                    <span>Đang phân tích hướng dẫn cho bạn...</span>
                   </div>
                 )}
               </div>
