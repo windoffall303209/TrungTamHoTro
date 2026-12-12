@@ -59,29 +59,12 @@ export const InstructorMaterialsTab = memo(function InstructorMaterialsTab({
 
   return (
     <div className="overflow-hidden">
-      {/* Header tiêu đề danh mục */}
-      <div className="pb-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-        <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-          Tài liệu ({materials.length})
-        </h3>
-        {canManageClassContent && (
-          <button
-            type="button"
-            onClick={onOpenAddMaterial}
-            className="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
-          >
-            <UploadCloud size={14} />
-            <span>Tải tài liệu</span>
-          </button>
-        )}
-      </div>
-
       {/* Khung 2 cột Master-Detail */}
       <div className="flex flex-col lg:flex-row min-h-[580px]">
         {/* DANH SÁCH TÀI LIỆU */}
-        <div className="flex-1 min-w-0 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 py-4 lg:pr-4 space-y-3">
-          <div className="flex items-center gap-2">
-            <div className="relative flex-1">
+        <div className="flex-1 min-w-0 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 pb-4 lg:pr-4 space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative flex-1 min-w-[180px]">
               <input
                 type="text"
                 value={materialSearch}
@@ -110,6 +93,17 @@ export const InstructorMaterialsTab = memo(function InstructorMaterialsTab({
                 className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
               />
             </div>
+
+            {canManageClassContent && (
+              <button
+                type="button"
+                onClick={onOpenAddMaterial}
+                className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shrink-0"
+              >
+                <UploadCloud size={14} />
+                <span>Tải tài liệu</span>
+              </button>
+            )}
           </div>
 
           <div className="space-y-2">

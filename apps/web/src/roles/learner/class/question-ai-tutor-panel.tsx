@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
   ArrowUp,
-  Check,
   ChevronRight,
   LoaderCircle,
   Zap,
@@ -343,8 +342,13 @@ export function QuestionAiTutorPanel({
             ) : (
               <div className="space-y-6">
                 {turns.map((turn, turnIndex) => {
-                  const followUps = turn.followUpPresets ?? [];
                   const isLatestTurn = turnIndex === turns.length - 1;
+                  const followUps =
+                    isLatestTurn && !asking
+                      ? (turn.followUpPresets ?? []).filter(
+                          (followUp) => !turns.some((item) => item.presetKey === followUp.key),
+                        )
+                      : [];
                   return (
                     <div key={turn.id} className="space-y-4">
                       {/* Tin nhắn người dùng */}
@@ -373,9 +377,7 @@ export function QuestionAiTutorPanel({
                               className="flex flex-wrap gap-1.5 pt-1"
                             >
                               {followUps.map((followUp) => {
-                                const alreadyUsed = turns.some((item) => item.presetKey === followUp.key);
-                                const isPendingThis = asking && pendingPresetKey === followUp.key;
-                                const disabled = asking || alreadyUsed || effectiveRemaining <= 0;
+                                const disabled = asking || effectiveRemaining <= 0;
                                 return (
                                   <button
                                     key={followUp.key}
@@ -384,20 +386,11 @@ export function QuestionAiTutorPanel({
                                     disabled={disabled}
                                     onClick={() => void sendInquiry({ presetKey: followUp.key })}
                                     className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-left text-xs font-medium transition-colors ${
-                                      alreadyUsed
-                                        ? "border-emerald-200 bg-emerald-50/70 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300"
-                                        : disabled
-                                          ? "border-slate-200 bg-slate-50 text-slate-400 opacity-60 dark:border-slate-800 dark:bg-slate-900"
-                                          : isLatestTurn
-                                            ? "border-slate-200 bg-white text-slate-700 hover:border-sky-400 hover:bg-slate-50 hover:text-sky-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-sky-600 dark:hover:text-sky-300 cursor-pointer"
-                                            : "border-slate-200/80 bg-transparent text-slate-600 hover:border-sky-300 hover:text-sky-700 dark:border-slate-800 dark:text-slate-400 dark:hover:border-sky-700 cursor-pointer"
+                                      disabled
+                                        ? "border-slate-200 bg-slate-50 text-slate-400 opacity-60 dark:border-slate-800 dark:bg-slate-900"
+                                        : "border-slate-200 bg-white text-slate-700 hover:border-sky-400 hover:bg-slate-50 hover:text-sky-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-sky-600 dark:hover:text-sky-300 cursor-pointer"
                                     }`}
                                   >
-                                    {isPendingThis ? (
-                                      <LoaderCircle size={12} className="animate-spin shrink-0 text-sky-600" />
-                                    ) : alreadyUsed ? (
-                                      <Check size={12} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
-                                    ) : null}
                                     <span>{followUp.label}</span>
                                   </button>
                                 );

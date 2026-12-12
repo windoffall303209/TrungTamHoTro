@@ -255,7 +255,6 @@ export interface ManagerMaterialsTabProps {
 
 /** Hiển thị tab Tài liệu 2 cột chỉ xem cho quản lý trung tâm kèm xem trước và tải xuống. */
 export function ManagerMaterialsTab({
-  currentClass,
   classMaterials,
   materialsLoading,
   primaryInstructorName,
@@ -285,14 +284,8 @@ export function ManagerMaterialsTab({
 
   return (
     <div className="overflow-hidden">
-      <div className="pb-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-        <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-          Tài liệu ({currentClass.name})
-        </h3>
-      </div>
-
       <div className="flex flex-col lg:flex-row min-h-[540px]">
-        <div className="flex-1 min-w-0 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 py-4 lg:pr-4 space-y-3">
+        <div className="flex-1 min-w-0 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 pb-4 lg:pr-4 space-y-3">
           <ManagerFolderSearch value={materialSearch} onChange={onSearchChange} placeholder="Tìm kiếm tài liệu..." />
 
           <div className="space-y-2">
@@ -458,7 +451,6 @@ export interface ManagerLecturesTabProps {
 
 /** Hiển thị tab Bài giảng 2 cột chỉ xem cho quản lý trung tâm. */
 export function ManagerLecturesTab({
-  currentClass,
   classMaterials,
   materialsLoading,
   primaryInstructorName,
@@ -500,14 +492,8 @@ export function ManagerLecturesTab({
 
   return (
     <div className="overflow-hidden">
-      <div className="pb-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-        <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-          Bài giảng ({currentClass.name})
-        </h3>
-      </div>
-
       <div className="flex flex-col lg:flex-row min-h-[540px]">
-        <div className="flex-1 min-w-0 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 py-4 lg:pr-4 space-y-3">
+        <div className="flex-1 min-w-0 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 pb-4 lg:pr-4 space-y-3">
           <ManagerFolderSearch value={lectureSearch} onChange={onSearchChange} placeholder="Tìm kiếm bài giảng..." />
 
           <div className="space-y-2">

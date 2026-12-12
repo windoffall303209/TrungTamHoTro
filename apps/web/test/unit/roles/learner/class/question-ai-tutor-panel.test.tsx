@@ -176,11 +176,11 @@ describe("QuestionAiTutorPanel - Cây câu hỏi mẫu nối tiếp theo ngữ c
       presetKey: "FIRST_STEP.F2",
     });
 
-    // Nút FIRST_STEP.F2 đã bấm được đánh dấu hoàn thành (disabled) và xuất hiện gợi ý tầng 3 FIRST_STEP.F2.F1.
+    // Đợt gợi ý cũ (FIRST_STEP.F1, FIRST_STEP.F2) biến mất hoàn toàn và chỉ hiển thị gợi ý tầng 3 mới nhất.
     await waitFor(() => {
       expect(
-        screen.getByRole("button", { name: "Bước biến đổi sau khi có điều kiện" }),
-      ).toBeDisabled();
+        screen.queryByRole("button", { name: "Bước biến đổi sau khi có điều kiện" }),
+      ).not.toBeInTheDocument();
     });
     expect(
       screen.getByRole("button", { name: "Cách chọn mẫu thức chung gọn nhất" }),
