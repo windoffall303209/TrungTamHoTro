@@ -6,9 +6,26 @@ Backend áp dụng quyền theo vai trò, quan hệ với lớp và trạng thá
 
 ## Tổ chức mã nguồn
 
-- Backend giữ controller và lớp service làm điểm vào ổn định. Với học tập, học vụ và hệ thống, phần xử lý nằm trong `operations/`, chia theo nghiệp vụ như ghi danh, phân công giảng viên, quản lý học liệu và chấm điểm. Sửa quy tắc tại file nghiệp vụ tương ứng thay vì thêm tiếp vào service lớn.
-- Các file `*.context.ts` mô tả phụ thuộc và trạng thái nội bộ bằng kiểu tĩnh; service sở hữu trạng thái và cung cấp truy cập tới cùng một phiên bản. Các file `*.shared.ts` chứa kiểu, hằng số và hàm thuần dùng chung trong miền. Các lời gọi nội bộ vẫn đi qua service để giữ hành vi và điểm chặn kiểm thử hiện có.
-- API đối soát AI có DTO, service và controller riêng; `ai-grading-operations.ts` chỉ giữ đường import tương thích.
+### Backend
+
+Bắt đầu ở `apps/api/src/modules/<nghiệp vụ>/`. Đọc `*.controller.ts` để tìm đường dẫn, `*.dto.ts` để xem dữ liệu đầu vào và `*.service.ts` để theo dõi cách xử lý. Các hàm truy vấn phức tạp hoặc xử lý chuyên biệt nằm trong repository, tệp `*.operations.ts` hoặc tệp có tên theo nhiệm vụ.
+
+| Việc cần tìm | Điểm bắt đầu trong `apps/api/src/` |
+| --- | --- |
+| Đăng nhập và tra cứu phiên | `modules/auth/auth.controller.ts`, `modules/auth/auth.repository.ts` |
+| Ghi danh vào lớp | `modules/classes/class.controller.ts`, `modules/classes/class-enrollment.ts` |
+| Tạo và sửa đề | `modules/exams/exam.controller.ts`, `modules/exams/exam-editing.ts` |
+| Kiểm tra câu trả lời khi nộp đề | `modules/exams/attempts/attempt.dto.ts`, `modules/exams/attempts/attempt.operations.ts` |
+| Tệp bài nộp | `modules/assignments/submissions/` |
+| Chấm bài tự luận và bảng điểm | `modules/grading/assignment-grading.controller.ts` |
+| Đối soát tác vụ AI | `modules/ai/operations/` |
+
+`modules/learning.module.ts` ghép các module nghiệp vụ. `core/learning/learning-runtime.module.ts` cung cấp một runtime dùng chung để các service đọc cùng trạng thái trong chế độ bộ nhớ. Controller mới nên nhận trực tiếp service phụ trách qua constructor. `modules/learning.service.ts` duy trì cách gọi cũ.
+
+Các bài kiểm thử nằm trong `apps/api/test/{unit,integration,e2e}`, chia tiếp theo nghiệp vụ. Dữ liệu và hàm hỗ trợ kiểm thử nằm trong `test/fixtures`.
+
+### Frontend
+
 - Bảy màn hình lớn nằm tại `apps/web/src/features/`: `exams`, `academic`, `operations`, `settings`, `teaching`, `messages`, `class-detail`. `page.tsx` chỉ trỏ tới màn hình; `*-screen.tsx` lắp ghép giao diện, `use-*-model.tsx` quản lý trạng thái/tải dữ liệu/hành động, `*-dialog.tsx` xử lý giao diện hộp thoại theo nghiệp vụ và `*.shared.tsx` chứa phần dùng chung trong tính năng.
 - Component riêng của tính năng không đưa vào thư viện UI chung. `apps/web/src/components/` tiếp tục chứa các thành phần dùng lại ở nhiều nơi.
 - Chú thích tiếng Việt giải thích trách nhiệm của hàm và các ràng buộc quan trọng, không diễn giải từng dòng. `pnpm comments:check` kiểm tra hàm có tên, phương thức có thân và callback có tên qua `useCallback` trong mã nguồn, script và kiểm thử. Đây là kiểm tra sự hiện diện, không thay thế việc đọc và đánh giá chất lượng chú thích; callback nội tuyến đơn giản, getter/setter chuyển tiếp và mã sinh tự động không thuộc phép đếm.
@@ -119,17 +136,35 @@ Các tác vụ sinh đề, OCR, hỏi đáp, bộ ôn tập và chấm bài dùn
 TestDoAn/
 ├── apps/
 │   ├── api/
-│   │   ├── prisma/             # Schema, migration và seed PostgreSQL
-│   │   ├── scripts/            # Công cụ database thử độc lập
-│   │   ├── src/auth/           # Session, OAuth, xác minh, MFA và RBAC
-│   │   ├── src/identity/       # Người dùng, vai trò và quyền
-│   │   ├── src/domains/
-│   │   │   ├── learning/       # Khóa học, lớp, học liệu, khảo thí, chat, báo cáo
-│   │   │   │   └── operations/ # Use case theo nghiệp vụ, giữ transaction/CAS/idempotency
-│   │   │   └── system/         # Cấu hình, AI provider và vận hành hệ thống
-│   │   │       └── operations/ # Audit, backup, export và worker
-│   │   ├── src/infrastructure/ # Email, storage, backup, outbox và antivirus
-│   │   └── src/observability/  # Metrics và telemetry
+│   │   ├── prisma/              # Schema và dữ liệu mẫu
+│   │   ├── src/
+│   │   │   ├── core/            # Cấu hình, database, guard, decorator và runtime
+│   │   │   ├── shared/          # Kiểu, hằng số, phân trang, chuẩn hóa và tiện ích
+│   │   │   ├── infrastructure/  # Storage, email, backup, outbox, mã hóa và giám sát
+│   │   │   ├── modules/
+│   │   │   │   ├── auth/
+│   │   │   │   ├── users/
+│   │   │   │   ├── courses/
+│   │   │   │   ├── classes/
+│   │   │   │   ├── materials/
+│   │   │   │   ├── assignments/ # submissions
+│   │   │   │   ├── exams/       # attempts
+│   │   │   │   ├── questions/
+│   │   │   │   ├── grading/
+│   │   │   │   ├── class-feed/
+│   │   │   │   ├── forum/
+│   │   │   │   ├── chat/
+│   │   │   │   ├── notifications/
+│   │   │   │   ├── live-sessions/
+│   │   │   │   ├── support/
+│   │   │   │   ├── ai/          # providers, prompts, tutors, documents, grading, generation, operations
+│   │   │   │   ├── reports/
+│   │   │   │   ├── system/      # exports, jobs
+│   │   │   │   └── health/
+│   │   │   ├── generated/       # Prisma Client
+│   │   │   ├── app.module.ts
+│   │   │   └── main.ts
+│   │   └── test/                # unit, integration, e2e và fixtures
 │   └── web/
 │       ├── src/app/            # Route adapter Next.js, giữ nguyên public URL
 │       ├── src/features/       # Capability dùng chung nhiều role
@@ -150,7 +185,7 @@ TestDoAn/
 
 - `src/app` của web chỉ làm route adapter; màn hình và trạng thái nằm trong `src/features` hoặc `src/roles`.
 - `src/shared` không import ngược từ `src/roles`; feature dùng chung không phụ thuộc vào một role cụ thể.
-- API `src/domains/learning` và `src/domains/system` giữ nghiệp vụ theo bounded context; quyền vẫn kiểm tra ở guard và service, không suy ra từ vị trí thư mục.
+- API kiểm tra quyền tại guard và service của từng nghiệp vụ trong `src/modules/`.
 - `prisma/`, migration, generated client, `.env` và API route contract không thuộc phạm vi đổi cấu trúc.
 - `src/components` chỉ nhận code mới khi thành phần thực sự được dùng bởi nhiều capability; code nghiệp vụ mới phải đặt trong feature/role owner.
 

@@ -2,7 +2,7 @@ import { createHash, randomBytes, scryptSync } from "node:crypto";
 import { config } from "dotenv";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client.js";
-import { buildDatabaseUrl } from "../src/config/database-connection.js";
+import { buildDatabaseUrl } from "../src/core/config/database-connection.js";
 import { seedDemoData } from "./demo-data.mjs";
 
 config({ path: new URL("../../../.env", import.meta.url) });
@@ -16,7 +16,7 @@ if (!production && (!defaultPassword || defaultPassword.length < 12)) throw new 
 const adapter = new PrismaPg({ connectionString: buildDatabaseUrl(process.env), max: 4 });
 const prisma = new PrismaClient({ adapter });
 
-/** Băm mật khẩu bằng scrypt với salt ngẫu nhiên riêng cho từng tài khoản, cùng định dạng với src/auth/password.ts. */
+/** Băm mật khẩu bằng scrypt với salt ngẫu nhiên riêng cho từng tài khoản, cùng định dạng với src/modules/auth/password.ts. */
 function hashSeedPassword(password) {
   const salt = randomBytes(16).toString("hex");
   return `scrypt:${salt}:${scryptSync(password, salt, 64).toString("hex")}`;

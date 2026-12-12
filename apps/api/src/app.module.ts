@@ -2,18 +2,18 @@ import { MiddlewareConsumer, Module, type NestModule } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { APP_GUARD } from "@nestjs/core";
 import { ThrottlerModule } from "@nestjs/throttler";
-import { AppThrottlerGuard, AUTH_THROTTLER, IP_THROTTLER } from "./auth/auth-rate-limit.js";
-import { RequestIdMiddleware } from "./common/request-id.middleware.js";
-import { validateEnvironment, type Environment } from "./config/environment.js";
-import { DatabaseModule } from "./database/database.module.js";
-import { HealthModule } from "./health/health.module.js";
-import { AuthModule } from "./auth/auth.module.js";
-import { IdentityModule } from "./identity/identity.module.js";
-import { LearningModule } from "./domains/learning-core/learning.module.js";
-import { SystemModule } from "./domains/system/system.module.js";
+import { AppThrottlerGuard, AUTH_THROTTLER, IP_THROTTLER } from "./modules/auth/auth-rate-limit.js";
+import { RequestIdMiddleware } from "./core/http/request-id.middleware.js";
+import { validateEnvironment, type Environment } from "./core/config/environment.js";
+import { DatabaseModule } from "./core/database/database.module.js";
+import { HealthModule } from "./modules/health/health.module.js";
+import { AuthModule } from "./modules/auth/auth.module.js";
+import { UserModule } from "./modules/users/user.module.js";
+import { LearningModule } from "./modules/learning.module.js";
+import { SystemModule } from "./modules/system/system.module.js";
 import { InfrastructureModule } from "./infrastructure/infrastructure.module.js";
-import { ObservabilityModule } from "./observability/observability.module.js";
-import { MaintenanceGuard } from "./domains/system/maintenance.guard.js";
+import { ObservabilityModule } from "./infrastructure/monitoring/observability.module.js";
+import { MaintenanceGuard } from "./core/guards/maintenance.guard.js";
 
 @Module({
   imports: [
@@ -51,7 +51,7 @@ import { MaintenanceGuard } from "./domains/system/maintenance.guard.js";
     InfrastructureModule,
     ObservabilityModule,
     AuthModule,
-    IdentityModule,
+    UserModule,
     LearningModule,
     HealthModule,
     SystemModule,

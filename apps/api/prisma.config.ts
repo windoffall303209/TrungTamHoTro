@@ -1,6 +1,6 @@
 import { config as loadEnvironment } from "dotenv";
 import { defineConfig } from "prisma/config";
-import { buildDatabaseUrl } from "./src/config/database-connection.js";
+import { buildDatabaseUrl } from "./src/core/config/database-connection.js";
 
 loadEnvironment({ path: "../../.env" });
 loadEnvironment();
