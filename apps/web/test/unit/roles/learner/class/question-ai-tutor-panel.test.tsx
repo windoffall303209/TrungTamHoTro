@@ -6,7 +6,7 @@ import type {
   ExamAttemptTutorState,
   ExamTutorAskResult,
 } from "@/lib/learning-types";
-import { QuestionAiTutorPanel } from "@/features/class-workspace/learner/question-ai-tutor-panel";
+import { QuestionAiTutorPanel } from "@/features/class-workspace/shared/exam/question-ai-tutor-panel";
 
 const apiRequestMock = vi.fn();
 

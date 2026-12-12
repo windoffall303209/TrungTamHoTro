@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AiGradingOperations } from "../../../../src/features/settings/ai-grading-operations";
+import { AiGradingOperations } from "@/features/settings/ai/ai-grading-operations";
 import SettingsScreen from "../../../../src/features/settings/settings-screen";
 
 const mockPush = vi.fn();

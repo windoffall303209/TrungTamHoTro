@@ -3,14 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   resolveAiModelVisual,
   resolveAiProviderVisual,
-} from "../../../../src/features/settings/ai-model-icons";
+} from "@/features/settings/ai/ai-model-icons";
 import SettingsScreen from "../../../../src/features/settings/settings-screen";
 import type {
   AiProvider,
   ModelCatalog,
   Settings,
 } from "../../../../src/features/settings/settings.shared";
-import { AiAdminWorkspace } from "../../../../src/features/settings/ai-admin-workspace";
+import { AiAdminWorkspace } from "@/features/settings/ai/ai-admin-workspace";
 
 const apiRequest = vi.fn();
 const notify = vi.fn();

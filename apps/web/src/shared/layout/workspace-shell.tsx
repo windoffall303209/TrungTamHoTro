@@ -267,6 +267,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   const [profileOpen, setProfileOpen] = useState(false);
   const [roleMenuOpen, setRoleMenuOpen] = useState(false);
   const [switchingRole, setSwitchingRole] = useState(false);
+  const [pendingRedirectPath, setPendingRedirectPath] = useState<string | null>(null);
   const [notifications, setNotifications] = useState<LearningNotification[]>([]);
   const [notificationLoading, setNotificationLoading] = useState(true);
   const [notificationError, setNotificationError] = useState("");
@@ -467,7 +468,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!notificationOpen) return;
-    /** Đảm nhiệm closeOnOutsidePointer trong phạm vi module hiện tại. */
+    /** Đóng danh sách thông báo khi nhấn ra ngoài. */
     const closeOnOutsidePointer = (event: PointerEvent) => {
       if (!notificationRef.current?.contains(event.target as Node)) {
         setNotificationOpen(false);
@@ -479,7 +480,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
     };
   }, [notificationOpen]);
 
-  /** Đảm nhiệm markRead trong phạm vi module hiện tại. */
+  /** Đánh dấu một thông báo chưa đọc và cập nhật danh sách. */
   async function markRead(item: LearningNotification): Promise<void> {
     if (item.readAt) return;
     try {
@@ -502,7 +503,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
     }
   }
 
-  /** Đảm nhiệm markAllRead trong phạm vi module hiện tại. */
+  /** Đánh dấu các thông báo chưa đọc bằng một yêu cầu gộp. */
   async function markAllRead(): Promise<void> {
     const unread = notifications.filter((item) => !item.readAt);
     if (!unread.length) return;
@@ -531,26 +532,42 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
     return resolveNotificationHref(item, session.roleCode);
   }
 
-  /** Đảm nhiệm signOut trong phạm vi module hiện tại. */
+  /** Đăng xuất rồi chuyển về màn hình đăng nhập. */
   async function signOut(): Promise<void> {
     await logout();
     router.replace("/login");
   }
 
-  /** Chuyển đổi vai trò an toàn, dọn thông báo cũ và điều hướng khỏi trang không còn phù hợp. */
+  // Xóa trạng thái chờ điều hướng ngay khi route đã chuyển sang đích sau khi đổi vai trò.
+  useEffect(() => {
+    if (!pendingRedirectPath) return;
+    const normalizedPath = pathname.replace(/\/+$/u, "") || "/";
+    const normalizedTarget = pendingRedirectPath.replace(/\/+$/u, "") || "/";
+    if (normalizedPath === normalizedTarget) {
+      setPendingRedirectPath(null);
+    }
+  }, [pathname, pendingRedirectPath]);
+
+  /** Chuyển đổi vai trò an toàn, chặn remount trang lớp cũ trước khi rời route để không phát sinh lỗi không thấy lớp. */
   const handleSwitchRole = useCallback(async (nextRole: RoleCode) => {
     if (switchingRole || nextRole === session.roleCode) return;
+    const needsRedirect = shouldRedirectAfterRoleSwitch(nextRole, pathname);
+    const targetPath = needsRedirect ? getDefaultHomeForRole(nextRole) : null;
     setSwitchingRole(true);
+    setPendingRedirectPath(targetPath);
+    setRoleMenuOpen(false);
+    setProfileOpen(false);
+    setNotificationOpen(false);
+    setMenuOpen(false);
     try {
       await setRole(nextRole);
       setNotifications([]);
-      setNotificationOpen(false);
-      setMenuOpen(false);
-      if (shouldRedirectAfterRoleSwitch(nextRole, pathname)) {
-        router.replace(getDefaultHomeForRole(nextRole));
+      if (targetPath) {
+        router.replace(targetPath);
       }
       router.refresh?.();
     } catch (error) {
+      setPendingRedirectPath(null);
       notify(
         error instanceof Error ? error.message : "Không thể chuyển đổi vai trò lúc này.",
         "error",
@@ -1120,7 +1137,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
 
       {/* VÙNG NỘI DUNG CHÍNH (Full Width Canvas) */}
       <main id="workspace-main" tabIndex={-1} className="flex-1 outline-none">
-        {canViewCurrentPath ? (
+        {canViewCurrentPath && !switchingRole && !pendingRedirectPath ? (
           <div key={`${session.user.id}:${session.roleCode}`}>
             {children}
           </div>

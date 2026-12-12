@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { useServerPagination } from "../../../src/shared/use-server-pagination";
+import { useServerPagination } from "../../../src/lib/use-server-pagination";
 
 describe("useServerPagination", () => {
   it("khởi tạo kích thước trang hợp lệ và fallback khi truyền kích thước ngoài danh sách", () => {

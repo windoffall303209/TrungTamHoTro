@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LectureItem, MaterialDisplayItem } from "@/features/class-workspace/instructor/instructor-class-workspace.helpers";
-import { InstructorLecturesTab } from "@/features/class-workspace/instructor/tabs/instructor-lectures-tab";
-import { InstructorMaterialsTab } from "@/features/class-workspace/instructor/tabs/instructor-materials-tab";
+import { InstructorLecturesTab } from "@/features/class-workspace/instructor/lectures/instructor-lectures-tab";
+import { InstructorMaterialsTab } from "@/features/class-workspace/instructor/materials/instructor-materials-tab";
 
 afterEach(() => {
   cleanup();

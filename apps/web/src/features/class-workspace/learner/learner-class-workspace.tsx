@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ClassFeedView } from "@/features/class-feed/class-feed-view";
-import { ClassWorkspaceShell } from "@/shared/layout/class-workspace-shell";
+import { ClassWorkspaceShell, useClassWorkspaceTab } from "@/features/class-workspace/shared/class-workspace-shell";
 import {
   MaterialViewerPage,
   type MaterialViewerItem,
@@ -48,7 +48,7 @@ import { useApp } from "@/providers/app-provider";
 import { useI18n } from "@/providers/i18n-provider";
 import { UserAvatar } from "@/shared/ui/user-avatar";
 import { ClassGradebookTable, normalizeGradebookResponse } from "@/features/academic/class-gradebook-table";
-import { ExamTakingModal, type ExamTakingData } from "./exam-taking-modal";
+import { ExamTakingModal, type ExamTakingData } from "@/features/class-workspace/shared/exam/exam-taking-modal";
 import { filterLearnerAssignments, filterLearnerFiles } from "./learner-class-workspace.helpers";
 import { detachOpener, safeExternalUrl } from "@/lib/safe-content";
 import type {
@@ -86,12 +86,11 @@ interface LearnerClassWorkspaceProps {
   onBack?: () => void;
 }
 
-type SubTab = LearnerSubTab;
 type AssignmentItem = LearnerAssignmentItem;
 type LectureItem = LearnerLectureItem;
 type MaterialItem = LearnerMaterialItem;
 
-/** Component Không gian Chi tiết Lớp học dành cho Học sinh theo phong cách SHub Classroom */
+/** Điều phối lịch học, học liệu, bài làm và bảng điểm của học viên trong lớp. */
 export function LearnerClassWorkspace({
   item,
   course,
@@ -103,44 +102,15 @@ export function LearnerClassWorkspace({
   const { session, notify } = useApp();
   const { locale } = useI18n();
 
-  // Tab điều hướng dọc của học sinh: mặc định là bảng tin ("feed"), lưu bền vững qua URL và sessionStorage
-  const [activeTab, setActiveTab] = useState<SubTab>(() => {
-    if (typeof window !== "undefined") {
-      const tabParam = new URLSearchParams(window.location.search).get("tab") as SubTab | null;
-      const validTabs: SubTab[] = [
-        "feed",
-        "schedule",
-        "members",
-        "assignments",
-        "lectures",
-        "materials",
-        ...(item.allowPeerGradeViewing ? ["gradebook" as const] : []),
-      ];
-      if (tabParam && validTabs.includes(tabParam)) return tabParam;
-
-      const stored = sessionStorage.getItem(`class_tab_learner_${item.id}`) as SubTab | null;
-      if (stored && validTabs.includes(stored)) return stored;
-    }
-    return "feed";
-  });
-
-  /** Chuyển tab và đồng bộ vào URL query params cùng sessionStorage để khi F5 không bị mất trang */
-  const handleSelectTab = useCallback(
-    (tab: SubTab) => {
-      setActiveTab(tab);
-      if (typeof window !== "undefined") {
-        try {
-          sessionStorage.setItem(`class_tab_learner_${item.id}`, tab);
-          const url = new URL(window.location.href);
-          url.searchParams.set("tab", tab);
-          window.history.replaceState({}, "", url.toString());
-        } catch (e) {
-          console.error("Lỗi cập nhật query param tab:", e);
-        }
-      }
-    },
-    [item.id],
-  );
+  const { activeTab, handleSelectTab } = useClassWorkspaceTab<LearnerSubTab>("learner", item.id, [
+    "feed",
+    "schedule",
+    "members",
+    "assignments",
+    "lectures",
+    "materials",
+    ...(item.allowPeerGradeViewing ? ["gradebook" as const] : []),
+  ]);
 
   // Dữ liệu thật nạp từ cơ sở dữ liệu backend
   const [classExams, setClassExams] = useState<LearnerExamSummary[]>([]);

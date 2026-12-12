@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ClassScheduleMonthList } from "../../../../src/features/class-workspace/shared/class-schedule-month-list";
+import { ClassScheduleMonthList } from "@/features/class-workspace/shared/schedule/class-schedule-month-list";
 
 afterEach(cleanup);
 

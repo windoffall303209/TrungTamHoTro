@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { canLearnerJoinSession } from "@/features/class-workspace/shared/live-session-utils";
+import { canLearnerJoinSession } from "@/features/class-workspace/shared/schedule/live-session-utils";
 import type { LiveSession } from "@/lib/learning-types";
 import { UserAvatar } from "@/shared/ui/user-avatar";
 import { inputClass } from "@/shared/ui/ui";

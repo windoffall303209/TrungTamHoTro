@@ -159,7 +159,6 @@ export function AiChatComposer({
         {attachedImage ? (
           <div className="flex items-center gap-2.5 pl-1">
             <div className="relative shrink-0">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={attachedImage.dataUrl}
                 alt={attachedImage.name}

@@ -1,10 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { parseEssayQuestions } from "../../../../src/features/academic/assignment-question-parser";
+import { parseEssayQuestions } from "@/features/academic/assignments/assignment-question-parser";
 import { ClassGradebookTable } from "../../../../src/features/academic/class-gradebook-table";
-import { DocumentRichViewer } from "../../../../src/features/academic/document-rich-viewer";
+import { DocumentRichViewer } from "@/features/academic/documents/document-rich-viewer";
 import type { Assignment, AssignmentSubmission, GradebookRow, LearningClass } from "../../../../src/lib/learning-types";
-import { AssignmentSubmissionReviewScreen } from "../../../../src/features/class-workspace/instructor/assignment-submission-review-screen";
+import { AssignmentSubmissionReviewScreen } from "@/features/class-workspace/instructor/assignments/assignment-submission-review-screen";
 
 const mocks = vi.hoisted(() => ({
   apiRequest: vi.fn(),

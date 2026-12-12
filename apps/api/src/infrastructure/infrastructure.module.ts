@@ -1,9 +1,9 @@
 import { Global, Module } from "@nestjs/common";
-import { EmailDeliveryService } from "./email-delivery.service.js";
-import { ObjectStorageService } from "./object-storage.service.js";
-import { AntivirusService } from "./antivirus.service.js";
-import { DatabaseBackupService } from "./database-backup.service.js";
-import { OutboxDeliveryService } from "./outbox-delivery.service.js";
+import { EmailDeliveryService } from "./email/email-delivery.service.js";
+import { ObjectStorageService } from "./storage/object-storage.service.js";
+import { AntivirusService } from "./antivirus/antivirus.service.js";
+import { DatabaseBackupService } from "./backup/database-backup.service.js";
+import { OutboxDeliveryService } from "./outbox/outbox-delivery.service.js";
 
 @Global()
 @Module({

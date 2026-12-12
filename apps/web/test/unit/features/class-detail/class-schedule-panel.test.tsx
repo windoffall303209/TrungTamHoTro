@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ClassSchedulePanel } from "../../../../src/features/class-workspace/shared/class-schedule-panel";
+import { ClassSchedulePanel } from "@/features/class-workspace/shared/schedule/class-schedule-panel";
 import type { LearningClass, LiveSession } from "@/lib/learning-types";
 
 const mockApiRequest = vi.hoisted(() => vi.fn());

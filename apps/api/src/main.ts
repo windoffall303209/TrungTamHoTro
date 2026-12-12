@@ -1,4 +1,4 @@
-import "./threadpool.js";
+import "./core/config/threadpool.js";
 import "reflect-metadata";
 import { Logger, ValidationPipe, VersioningType } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
@@ -8,10 +8,10 @@ import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import compression from "compression";
 import helmet from "helmet";
 import { AppModule } from "./app.module.js";
-import { HttpExceptionFilter } from "./common/http-exception.filter.js";
-import { ResponseInterceptor } from "./common/response.interceptor.js";
-import type { Environment } from "./config/environment.js";
-import { parseTrustProxy } from "./config/trust-proxy.js";
+import { HttpExceptionFilter } from "./core/filters/http-exception.filter.js";
+import { ResponseInterceptor } from "./core/interceptors/response.interceptor.js";
+import type { Environment } from "./core/config/environment.js";
+import { parseTrustProxy } from "./core/config/trust-proxy.js";
 
 /**
  * Khởi tạo HTTP API và lắp toàn bộ pipeline dùng chung của NestJS.

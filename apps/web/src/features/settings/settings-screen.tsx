@@ -1,7 +1,7 @@
 "use client";
 import { AccessDenied } from "@/shared/auth/access-denied";
-import { AiAdminWorkspace } from "@/features/settings/ai-admin-workspace";
-import { AiGradingOperations } from "@/features/settings/ai-grading-operations";
+import { AiAdminWorkspace } from "@/features/settings/ai/ai-admin-workspace";
+import { AiGradingOperations } from "@/features/settings/ai/ai-grading-operations";
 import { Tabs } from "@/shared/ui/ui";
 import { SettingsSection, settingsSections } from "./settings.shared";
 import { useSettingsModel } from "./use-settings-model";

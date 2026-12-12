@@ -1,7 +1,7 @@
 import type { RoleCode } from "./app-types";
 import { apiRequest } from "./api-client";
 import type { Material } from "./learning-types";
-import type { PaginatedResponse } from "@/shared/use-server-pagination";
+import type { PaginatedResponse } from "@/lib/use-server-pagination";
 
 const MATERIALS_PAGE_SIZE = 50;
 const MAX_MATERIALS_PAGE = 1_000_000;

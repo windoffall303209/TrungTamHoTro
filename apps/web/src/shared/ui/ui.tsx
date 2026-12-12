@@ -411,13 +411,13 @@ export function Modal({
     const releaseIsolation = dialog?.parentElement ? isolateModal(dialog.parentElement) : () => {};
     const frame = window.requestAnimationFrame(() => focusable?.focus());
 
-/** Đảm nhiệm containFocus trong phạm vi module hiện tại. */
+    /** Đưa tiêu điểm trở lại hộp thoại đang mở khi người dùng rời khỏi nó. */
     const containFocus = (event: FocusEvent) => {
       if (!dialog || dialog.closest("[inert]") || dialog.contains(event.target as Node)) return;
       modalControls(dialog)[0]?.focus();
     };
 
-/** Đảm nhiệm handleKeyDown trong phạm vi module hiện tại. */
+    /** Xử lý phím Escape và giữ vòng di chuyển bằng Tab trong hộp thoại. */
     const handleKeyDown = (event: KeyboardEvent) => {
       if (dialog?.closest("[inert]")) return;
       if (event.key === "Escape") {
@@ -528,7 +528,7 @@ export function FormattedTextarea({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const errorId = useId();
 
-/** Đảm nhiệm applyFormat trong phạm vi module hiện tại. */
+  /** Áp dụng định dạng cho đoạn văn bản đang chọn trong trình soạn thảo. */
   const applyFormat = (action: FormatAction) => {
     const textarea = textareaRef.current;
     if (!textarea) return;
@@ -648,7 +648,7 @@ export function StatusBadge({ status }: { status: string }) {
     PENDING_REVIEW: "Chờ phê duyệt",
     ACTIVE: "Đang hoạt động",
     PUBLISHED: "Đã phát hành",
-    DRAFT: "Bản nháp",
+    DRAFT: "Chưa kích hoạt",
     LOCKED: "Đã khóa",
     REJECTED: "Đã từ chối",
     COMPLETED: "Đã hoàn tất",

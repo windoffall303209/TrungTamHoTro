@@ -1,6 +1,6 @@
 "use client";
 
-import { SubmissionFile } from "@/features/academic/submission-file";
+import { SubmissionFile } from "@/features/academic/assignments/submission-file";
 import type { Assignment } from "@/lib/learning-types";
 import { RichText } from "@/shared/ui/ui";
 import { X } from "lucide-react";

@@ -15,9 +15,9 @@ import {
   Share2,
   Trash2,
 } from "lucide-react";
-import { DocumentRichViewer } from "@/features/academic/document-rich-viewer";
+import { DocumentRichViewer } from "@/features/academic/documents/document-rich-viewer";
 import { formatFileSize } from "@/lib/materials";
-import { InlineFilePreview } from "@/features/academic/inline-file-preview";
+import { InlineFilePreview } from "@/features/academic/documents/inline-file-preview";
 import {
   LectureSidebarNavigation,
   type LectureSidebarTab,
