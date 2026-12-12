@@ -12,9 +12,16 @@ import {
   normalizeAiClaimState,
   type AiClaimLeaseOptions,
 } from "../operations/claim.policy.js";
-import type { AiProviderService } from "../providers/ai-provider.service.js";
+import type { ContextChunk } from "./ai-document-context.js";
 
-export type SavedDocumentAnswer = Awaited<ReturnType<AiProviderService["answerDocument"]>> & { warning: string; version: number };
+export type SavedDocumentAnswer = {
+  answer: string;
+  insufficientContext: boolean;
+  citations: ContextChunk[];
+  model?: string;
+  warning: string;
+  version: number;
+};
 export type DocumentAnswerIdentity = { ownerId: string; materialId: string; version: number; question: string; language: "VI" | "EN" | "BILINGUAL" };
 export type DocumentAnswerStatus = { state: "NOT_REQUESTED" | "GENERATING" | "UNCERTAIN" } | { state: "READY"; result: SavedDocumentAnswer };
 type HistoryScope = Pick<DocumentAnswerIdentity, "ownerId" | "materialId" | "version">;
