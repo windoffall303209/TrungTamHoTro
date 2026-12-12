@@ -393,6 +393,7 @@ export function MaterialViewerPage({
                 sizeBytes: material.sizeBytes,
               }}
               heightClass="h-[84dvh] min-h-[760px]"
+              hideToolbarDownload
             />
           )}
 
