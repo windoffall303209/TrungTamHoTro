@@ -267,6 +267,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   const [profileOpen, setProfileOpen] = useState(false);
   const [roleMenuOpen, setRoleMenuOpen] = useState(false);
   const [switchingRole, setSwitchingRole] = useState(false);
+  const [pendingRedirectPath, setPendingRedirectPath] = useState<string | null>(null);
   const [notifications, setNotifications] = useState<LearningNotification[]>([]);
   const [notificationLoading, setNotificationLoading] = useState(true);
   const [notificationError, setNotificationError] = useState("");
@@ -537,20 +538,36 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
     router.replace("/login");
   }
 
-  /** Chuyển đổi vai trò an toàn, dọn thông báo cũ và điều hướng khỏi trang không còn phù hợp. */
+  // Xóa trạng thái chờ điều hướng ngay khi route đã chuyển sang đích sau khi đổi vai trò.
+  useEffect(() => {
+    if (!pendingRedirectPath) return;
+    const normalizedPath = pathname.replace(/\/+$/u, "") || "/";
+    const normalizedTarget = pendingRedirectPath.replace(/\/+$/u, "") || "/";
+    if (normalizedPath === normalizedTarget) {
+      setPendingRedirectPath(null);
+    }
+  }, [pathname, pendingRedirectPath]);
+
+  /** Chuyển đổi vai trò an toàn, chặn remount trang lớp cũ trước khi rời route để không phát sinh lỗi không thấy lớp. */
   const handleSwitchRole = useCallback(async (nextRole: RoleCode) => {
     if (switchingRole || nextRole === session.roleCode) return;
+    const needsRedirect = shouldRedirectAfterRoleSwitch(nextRole, pathname);
+    const targetPath = needsRedirect ? getDefaultHomeForRole(nextRole) : null;
     setSwitchingRole(true);
+    setPendingRedirectPath(targetPath);
+    setRoleMenuOpen(false);
+    setProfileOpen(false);
+    setNotificationOpen(false);
+    setMenuOpen(false);
     try {
       await setRole(nextRole);
       setNotifications([]);
-      setNotificationOpen(false);
-      setMenuOpen(false);
-      if (shouldRedirectAfterRoleSwitch(nextRole, pathname)) {
-        router.replace(getDefaultHomeForRole(nextRole));
+      if (targetPath) {
+        router.replace(targetPath);
       }
       router.refresh?.();
     } catch (error) {
+      setPendingRedirectPath(null);
       notify(
         error instanceof Error ? error.message : "Không thể chuyển đổi vai trò lúc này.",
         "error",
@@ -1120,7 +1137,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
 
       {/* VÙNG NỘI DUNG CHÍNH (Full Width Canvas) */}
       <main id="workspace-main" tabIndex={-1} className="flex-1 outline-none">
-        {canViewCurrentPath ? (
+        {canViewCurrentPath && !switchingRole && !pendingRedirectPath ? (
           <div key={`${session.user.id}:${session.roleCode}`}>
             {children}
           </div>
