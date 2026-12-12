@@ -16,6 +16,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { apiRequest, downloadApiFile, publicApiUrl } from "@/lib/api-client";
+import { formatFileSize } from "@/lib/materials";
 import type { AssignmentSubmission, AttachmentDocumentPreview } from "@/lib/learning-types";
 import { useApp } from "@/providers/app-provider";
 import { isSafePreviewImage, safePreviewBlob, sanitizePreviewHtml } from "@/lib/safe-content";
@@ -272,19 +273,19 @@ function DocumentRichViewerContent({
       className={
         fullscreen
           ? "fixed inset-0 z-[95] flex flex-col bg-slate-950/90 p-4 sm:p-6 backdrop-blur-xs"
-          : "flex flex-col rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs"
+          : "flex flex-col rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden"
       }
     >
       {/* Thanh công cụ thao tác tài liệu */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/95 px-3.5 py-2.5 text-xs">
-        <div className="flex items-center gap-2 min-w-0 flex-1">
+        <div className="flex items-center gap-2 min-w-[160px] flex-1">
           <FileText size={15} className="text-sky-600 dark:text-sky-400 shrink-0" />
           <span className="font-bold text-slate-900 dark:text-slate-100 truncate max-w-[220px] sm:max-w-md lg:max-w-lg" title={fileName}>
             {fileName}
           </span>
           {fileSizeBytes > 0 && (
             <span className="text-[11px] text-slate-400 shrink-0">
-              ({fileSizeBytes >= 1024 * 1024 ? `${(fileSizeBytes / (1024 * 1024)).toFixed(2)} MB` : `${(fileSizeBytes / 1024).toFixed(1)} KB`})
+              ({formatFileSize(fileSizeBytes)})
             </span>
           )}
         </div>
@@ -435,7 +436,7 @@ function DocumentRichViewerContent({
             <button
               type="button"
               onClick={() => void handleDownload()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-xs font-bold text-white hover:bg-sky-700 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-4 py-2 text-xs font-bold text-white hover:bg-sky-700 cursor-pointer"
             >
               <Download size={14} />
               <span>Tải xuống tệp gốc</span>
@@ -465,13 +466,13 @@ function DocumentRichViewerContent({
         ) : docPreview && docPreview.kind !== "unsupported" ? (
           <div className="mx-auto max-w-4xl space-y-3 p-5 sm:p-8">
             {docPreview.warnings.length > 0 && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50/90 p-3 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
+              <div className="rounded-lg border border-amber-200 bg-amber-50/90 p-3 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
                 {docPreview.warnings.map((warning, idx) => (
                   <p key={idx}>{warning}</p>
                 ))}
               </div>
             )}
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 shadow-xs">
+            <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8">
               {docPreview.kind === "html" && docPreview.html && !searchTerm.trim() ? (
                 <div
                   ref={docHtmlContainerRef}
@@ -497,7 +498,7 @@ function DocumentRichViewerContent({
             <button
               type="button"
               onClick={() => void handleDownload()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-xs font-bold text-white hover:bg-sky-700 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-4 py-2 text-xs font-bold text-white hover:bg-sky-700 cursor-pointer"
             >
               <Download size={14} />
               <span>Tải tệp xuống máy</span>

@@ -28,7 +28,7 @@ export function ClassAvatar({
 
   return (
     <span
-      className={`relative grid shrink-0 place-items-center overflow-hidden rounded-xl bg-gradient-to-tr ${gradient} text-white shadow-xs select-none ${sizeClass} ${className}`}
+      className={`relative grid shrink-0 place-items-center overflow-hidden rounded-lg bg-gradient-to-tr ${gradient} text-white select-none ${sizeClass} ${className}`}
     >
       <GraduationCap aria-hidden="true" size={iconSize} />
       {source ? <ClassAvatarImage key={source} alt={name} source={source} /> : null}

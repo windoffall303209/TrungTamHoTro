@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Course, CourseVersionSnapshot, LearningClass } from "@/lib/learning-types";
+import type { LearningClass } from "@/lib/learning-types";
 import CoursesPage from "../../../../../src/app/(workspace)/courses/page";
 
 const mocks = vi.hoisted(() => ({
@@ -37,23 +37,6 @@ function makeClass(name: string): LearningClass {
     name, term: "2026-2027", startAt: "2026-10-31T00:00:00Z",
     endAt: "2027-10-31T00:00:00Z", capacity: 30, timezone: "Asia/Bangkok",
     status: "ACTIVE", instructorIds: [], learnerIds: [],
-  };
-}
-
-// Tạo môn học có thể mở lịch sử phiên bản từ danh sách quản trị.
-function makeCourse(id: string): Course {
-  return {
-    id, code: `COURSE-${id}`, name: `Course ${id}`, description: "Description",
-    outcomes: [], status: "PUBLISHED", version: 1,
-    createdAt: "2026-10-31T00:00:00Z", updatedAt: "2026-10-31T00:00:00Z",
-  };
-}
-
-// Tạo bản ghi lịch sử với nhãn riêng để xác định dữ liệu thực sự đang hiển thị.
-function makeVersion(courseId: string, name: string): CourseVersionSnapshot {
-  return {
-    id: name, courseId, version: 1, name, description: "Description", outcomes: [],
-    publishedBy: "admin", publishedAt: "2026-10-31T00:00:00Z",
   };
 }
 
@@ -151,74 +134,20 @@ describe("CoursesPage request lifecycle", () => {
   });
 });
 
-describe("CoursesPage version history lifecycle", () => {
-  let first: ReturnType<typeof deferred<CourseVersionSnapshot[]>>;
-  let second: ReturnType<typeof deferred<CourseVersionSnapshot[]>>;
-
+describe("CoursesPage class pagination and creation", () => {
   beforeEach(() => {
     mocks.session.roleCode = "CENTER_MANAGER";
     mocks.request.mockReset();
     mocks.notify.mockReset();
-    first = deferred<CourseVersionSnapshot[]>();
-    second = deferred<CourseVersionSnapshot[]>();
-    mocks.request.mockImplementation((path: string) => {
-      if (path === "/manager/courses") return Promise.resolve([makeCourse("a"), makeCourse("b")]);
-      if (path.startsWith("/manager/courses/page?")) return Promise.resolve(toPage([makeCourse("a"), makeCourse("b")]));
-      if (path.startsWith("/classes/page?")) return Promise.resolve(toPage([]));
-      if (path === "/manager/courses/a/versions") return first.promise;
-      if (path === "/manager/courses/b/versions") return second.promise;
-      throw new Error(`Unexpected request: ${path}`);
-    });
   });
 
   afterEach(() => cleanup());
 
-  it("giữ lịch sử được chọn gần nhất khi hai request trả về đảo thứ tự", async () => {
-    render(<CoursesPage />);
-    fireEvent.click(screen.getByRole("button", { name: /Môn học/ }));
-    const buttons = await screen.findAllByRole("button", { name: "Lịch sử" });
-    fireEvent.click(buttons[0]!);
-    fireEvent.click(buttons[1]!);
-
-    await act(async () => second.resolve([makeVersion("b", "Latest version")]));
-    expect(screen.getByText("Latest version")).toBeInTheDocument();
-    await act(async () => first.resolve([makeVersion("a", "Obsolete version")]));
-    expect(screen.getByText("Latest version")).toBeInTheDocument();
-    expect(screen.queryByText("Obsolete version")).not.toBeInTheDocument();
-  });
-
-  it("không thông báo lỗi từ lịch sử phiên bản cũ", async () => {
-    render(<CoursesPage />);
-    fireEvent.click(screen.getByRole("button", { name: /Môn học/ }));
-    const buttons = await screen.findAllByRole("button", { name: "Lịch sử" });
-    fireEvent.click(buttons[0]!);
-    fireEvent.click(buttons[1]!);
-
-    await act(async () => first.reject(new Error("Old version history failed")));
-    await act(async () => second.resolve([makeVersion("b", "Latest version")]));
-    expect(screen.getByText("Latest version")).toBeInTheDocument();
-    expect(mocks.notify).not.toHaveBeenCalled();
-  });
-
-  it("không thông báo lỗi lịch sử phiên bản sau khi unmount", async () => {
-    const page = render(<CoursesPage />);
-    fireEvent.click(screen.getByRole("button", { name: /Môn học/ }));
-    fireEvent.click((await screen.findAllByRole("button", { name: "Lịch sử" }))[0]!);
-    page.unmount();
-    await act(async () => first.reject(new Error("Unmounted history failed")));
-    expect(mocks.notify).not.toHaveBeenCalled();
-  });
-
-  it("gọi /classes/page và /manager/courses/page theo đúng trang khi người dùng chuyển trang", async () => {
+  it("gọi /classes/page theo đúng trang khi người dùng chuyển trang", async () => {
     mocks.request.mockImplementation((path: string) => {
-      if (path === "/manager/courses") return Promise.resolve([makeCourse("c1")]);
       if (path.startsWith("/classes/page?")) {
         const page = Number(new URL(path, "http://localhost").searchParams.get("page") ?? "1");
         return Promise.resolve(toPage([makeClass(page === 1 ? "Class page 1" : "Class page 2")], page, 10, 15));
-      }
-      if (path.startsWith("/manager/courses/page?")) {
-        const page = Number(new URL(path, "http://localhost").searchParams.get("page") ?? "1");
-        return Promise.resolve(toPage([makeCourse(page === 1 ? "p1" : "p2")], page, 10, 12));
       }
       throw new Error(`Unexpected request: ${path}`);
     });
@@ -227,16 +156,10 @@ describe("CoursesPage version history lifecycle", () => {
     expect(await screen.findByText("Class page 1")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Trang sau/i }));
     expect(await screen.findByText("Class page 2")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: /Môn học/ }));
-    expect(await screen.findByText("Course p1")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Trang sau/i }));
-    expect(await screen.findByText("Course p2")).toBeInTheDocument();
   });
 
   it("mở lớp học mới bằng cách chọn Khối và Môn học trên cùng một hàng kèm tùy chọn Khác", async () => {
     mocks.request.mockImplementation((path: string, options?: { method?: string; body?: string }) => {
-      if (path === "/manager/courses") return Promise.resolve([]);
       if (path.startsWith("/classes/page?")) return Promise.resolve(toPage([]));
       if (path === "/manager/classes" && options?.method === "POST") {
         return Promise.resolve({
@@ -249,7 +172,12 @@ describe("CoursesPage version history lifecycle", () => {
     });
 
     render(<CoursesPage />);
-    await waitFor(() => expect(mocks.request).toHaveBeenCalledWith("/manager/courses", expect.anything()));
+    await waitFor(() =>
+      expect(mocks.request).toHaveBeenCalledWith(
+        "/classes/page?page=1&pageSize=10",
+        expect.anything(),
+      ),
+    );
 
     fireEvent.click(screen.getByRole("button", { name: /Mở lớp học/ }));
     const gradeSelect = screen.getByLabelText("Chọn khối");
@@ -290,5 +218,29 @@ describe("CoursesPage version history lifecycle", () => {
     });
     expect("courseId" in body).toBe(false);
     expect("allowLateEnrollment" in body).toBe(false);
+  });
+
+  it("hiển thị bộ lọc khối, môn học cho cả học viên/giảng viên và gửi đúng query lọc lên /classes/page", async () => {
+    mocks.session.roleCode = "LEARNER";
+    mocks.request.mockImplementation((path: string) => {
+      if (path.startsWith("/classes/page?")) return Promise.resolve(toPage([makeClass("Lớp Toán 10A")]));
+      throw new Error(`Unexpected request: ${path}`);
+    });
+
+    render(<CoursesPage />);
+    expect(await screen.findByText("Lớp Toán 10A")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Lọc theo khối"), { target: { value: "10" } });
+    fireEvent.change(screen.getByLabelText("Lọc theo môn học"), { target: { value: "Toán" } });
+    fireEvent.change(screen.getByPlaceholderText("Tìm kiếm lớp học theo tên, mã lớp, học kỳ..."), {
+      target: { value: "10A" },
+    });
+
+    await waitFor(() =>
+      expect(mocks.request).toHaveBeenCalledWith(
+        "/classes/page?page=1&pageSize=10&query=10A&grade=10&subject=To%C3%A1n",
+        expect.objectContaining({ roleCode: "LEARNER" }),
+      ),
+    );
   });
 });

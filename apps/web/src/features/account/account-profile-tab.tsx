@@ -61,11 +61,11 @@ export function AccountProfileTab({
 }: AccountProfileTabProps) {
   return (
     <form
-      className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 shadow-xs space-y-6"
+      className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 space-y-6"
       noValidate
       onSubmit={(event) => void onSaveProfile(event)}
     >
-      <div className="flex flex-col sm:flex-row items-center gap-5 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/60">
+      <div className="flex flex-col sm:flex-row items-center gap-5 p-4 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/60">
         <UserAvatar
           avatarUrl={avatarPreview || profile.avatarUrl}
           className="size-24 text-2xl ring-4 ring-blue-500/20"
@@ -78,7 +78,7 @@ export function AccountProfileTab({
             Hỗ trợ định dạng PNG, JPEG hoặc WebP; dung lượng tối đa 3 MB.
           </p>
           <div className="mt-3 flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
-            <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 text-xs font-bold text-slate-800 dark:text-slate-200 hover:border-blue-500 transition-colors shadow-2xs">
+            <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 text-xs font-bold text-slate-800 dark:text-slate-200 hover:border-blue-500 transition-colors">
               <Camera size={15} />
               <span>{profile.avatarUrl ? "Chọn ảnh khác" : "Tải ảnh lên"}</span>
               <input
@@ -154,7 +154,7 @@ export function AccountProfileTab({
         <div
           className={
             mfaNeedsEmailNotice && (!profile.email || !profile.emailVerifiedAt)
-              ? "rounded-xl border border-amber-300 dark:border-amber-700/80 bg-amber-50/70 dark:bg-amber-950/30 p-3 -m-3 transition-colors"
+              ? "rounded-lg border border-amber-300 dark:border-amber-700/80 bg-amber-50/70 dark:bg-amber-950/30 p-3 -m-3 transition-colors"
               : undefined
           }
           ref={emailSectionRef}

@@ -1,11 +1,6 @@
 import {
-  Activity,
   Bell,
   Bot,
-  CloudCog,
-  DatabaseBackup,
-  HardDrive,
-  ShieldCheck,
 } from "lucide-react";
 
 export interface Settings {
@@ -50,30 +45,6 @@ export interface Backup {
   sizeMb: number;
 }
 
-export interface Health {
-  status: string;
-  database: string;
-  apiLatencyMs: number;
-  storageUsagePercent: number;
-  queueDepth: number;
-  checkedAt: string;
-}
-
-export interface StorageOverview {
-  quotaBytes: number;
-  usedBytes: number;
-  usagePercent: number;
-  maxFileSizeMb: number;
-  allowedMimeTypes: string[];
-  byClass: Array<{
-    classId: string;
-    classCode: string;
-    className: string;
-    fileCount: number;
-    usedBytes: number;
-  }>;
-}
-
 export type AiProviderType = "GEMINI" | "NVIDIA_NIM" | "OPENAI" | "CUSTOM";
 
 export interface AiApiKeySlot {
@@ -106,35 +77,14 @@ export type ModelCatalog = Record<
   ModelOption[]
 >;
 
-export type SettingsSection =
-  | "general"
-  | "notifications"
-  | "ai-providers"
-  | "integrations"
-  | "backups"
-  | "storage"
-  | "health";
+export type SettingsSection = "ai-providers" | "notifications";
 
 export const settingsSections: Array<{
   id: SettingsSection;
   title: string;
   description: string;
-  icon: typeof Activity;
+  icon: typeof Bot;
 }> = [
-  {
-    id: "general",
-    title: "Quy định vận hành",
-    description:
-      "Tên trung tâm, vùng thời gian, giới hạn tải tệp và bảo trì.",
-    icon: ShieldCheck,
-  },
-  {
-    id: "notifications",
-    title: "Cài đặt thông báo",
-    description:
-      "Quản lý gửi thông báo hệ thống và nhắc việc qua email tới học viên.",
-    icon: Bell,
-  },
   {
     id: "ai-providers",
     title: "AI và quét đề",
@@ -143,28 +93,10 @@ export const settingsSections: Array<{
     icon: Bot,
   },
   {
-    id: "integrations",
-    title: "Tích hợp lớp học",
+    id: "notifications",
+    title: "Cài đặt thông báo",
     description:
-      "Cấu hình, kiểm tra và chọn nhà cung cấp phòng học trực tuyến.",
-    icon: CloudCog,
-  },
-  {
-    id: "backups",
-    title: "Sao lưu dữ liệu",
-    description: "Chạy sao lưu và theo dõi các bản sao gần nhất.",
-    icon: DatabaseBackup,
-  },
-  {
-    id: "storage",
-    title: "Phân bổ lưu trữ",
-    description: "Theo dõi quota và dung lượng học liệu theo từng lớp.",
-    icon: HardDrive,
-  },
-  {
-    id: "health",
-    title: "Tình trạng dịch vụ",
-    description: "Kiểm tra cơ sở dữ liệu, độ trễ API, lưu trữ và hàng đợi.",
-    icon: Activity,
+      "Quản lý gửi thông báo hệ thống và nhắc việc qua email tới học viên.",
+    icon: Bell,
   },
 ];

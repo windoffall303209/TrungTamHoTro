@@ -1,6 +1,5 @@
 "use client";
 
-import { ClassFolderEntry } from "@/features/class-detail/class-folder-entry";
 import { ClassMaterialRow } from "@/features/class-detail/class-material-row";
 import type { Assignment } from "@/lib/learning-types";
 import {
@@ -15,14 +14,11 @@ import {
   Download,
   Eye,
   FileText,
-  Folder,
   Lock,
   Play,
   Search,
-  SlidersHorizontal,
   Video,
 } from "lucide-react";
-import type { Dispatch, SetStateAction } from "react";
 import {
   getScoreTheme,
   type AttemptRecord,
@@ -32,21 +28,16 @@ import {
 } from "../learner-class-workspace.types";
 
 export interface LearnerAssignmentsTabProps {
-  assignmentFolders: string[];
-  selectedAssignmentFolder: string;
-  assignmentFolderExpanded: Record<string, boolean>;
   assignmentSearch: string;
   assignmentSort: "alpha" | "newest" | "due";
   filteredAssignments: LearnerAssignmentItem[];
   activeAssignment: LearnerAssignmentItem | null;
   classAssignments: Assignment[];
-  isAssignmentDetailExpanded: boolean;
-  onSetSelectedAssignmentFolder: (folder: string) => void;
-  onSetAssignmentFolderExpanded: Dispatch<SetStateAction<Record<string, boolean>>>;
+  isAssignmentDetailExpanded?: boolean;
   onSetAssignmentSearch: (search: string) => void;
   onSetAssignmentSort: (sort: "alpha" | "newest" | "due") => void;
   onSelectAssignmentId: (id: string) => void;
-  onToggleDetailExpanded: () => void;
+  onToggleDetailExpanded?: () => void;
   onOpenAssignment: (assignment: LearnerAssignmentItem) => void;
   onReviewAttempt: (payload: {
     examTitle: string;
@@ -56,87 +47,24 @@ export interface LearnerAssignmentsTabProps {
   onNotifyNoAttempt: (assignment: LearnerAssignmentItem) => void;
 }
 
-/** Hiển thị tab Bài tập & Đề kiểm tra 3 cột cho học viên. */
+/** Hiển thị tab Bài tập & Đề kiểm tra 2 cột cho học viên. */
 export function LearnerAssignmentsTab({
-  assignmentFolders,
-  selectedAssignmentFolder,
-  assignmentFolderExpanded,
   assignmentSearch,
   assignmentSort,
   filteredAssignments,
   activeAssignment,
   classAssignments,
-  isAssignmentDetailExpanded,
-  onSetSelectedAssignmentFolder,
-  onSetAssignmentFolderExpanded,
   onSetAssignmentSearch,
   onSetAssignmentSort,
   onSelectAssignmentId,
-  onToggleDetailExpanded,
   onOpenAssignment,
   onReviewAttempt,
   onNotifyNoAttempt,
 }: LearnerAssignmentsTabProps) {
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs overflow-hidden">
-      <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
-        <div>
-          <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-            Bài tập
-          </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Danh sách bài tập và đề kiểm tra phân bổ theo cấu trúc thư mục môn học.
-          </p>
-        </div>
-      </div>
-
+    <div className="overflow-hidden">
       <div className="flex flex-col lg:flex-row min-h-[580px]">
-        <div className="w-full lg:w-56 shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-800 p-3.5 space-y-3 bg-slate-50/50 dark:bg-slate-900/40">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200 pb-2 border-b border-slate-200/60 dark:border-slate-800/60">
-            <span>Thư mục</span>
-            <SlidersHorizontal size={14} className="text-slate-400" />
-          </div>
-
-          <div className="space-y-1">
-            <button
-              type="button"
-              onClick={() => onSetSelectedAssignmentFolder("__ALL__")}
-              className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors text-left cursor-pointer ${
-                selectedAssignmentFolder === "__ALL__"
-                  ? "text-blue-600 dark:text-blue-400 font-bold bg-blue-50/80 dark:bg-blue-950/50"
-                  : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60"
-              }`}
-            >
-              <Folder
-                size={16}
-                className={
-                  selectedAssignmentFolder === "__ALL__"
-                    ? "text-blue-600 fill-blue-500/20"
-                    : "text-slate-400"
-                }
-              />
-              <span className="truncate">Tất cả bài tập</span>
-            </button>
-
-            {assignmentFolders.map((folderName) => (
-              <ClassFolderEntry
-                key={folderName}
-                name={folderName}
-                expanded={assignmentFolderExpanded[folderName] ?? true}
-                selected={selectedAssignmentFolder === folderName}
-                onSelect={() => onSetSelectedAssignmentFolder(folderName)}
-                onToggle={() =>
-                  onSetAssignmentFolderExpanded((prev) => ({
-                    ...prev,
-                    [folderName]: !(assignmentFolderExpanded[folderName] ?? true),
-                  }))
-                }
-              />
-            ))}
-          </div>
-        </div>
-
-        <div className="flex-1 min-w-0 border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-800 p-4 space-y-3">
+        <div className="flex-1 min-w-0 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 pb-4 lg:pr-4 space-y-3">
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
               <input
@@ -144,7 +72,7 @@ export function LearnerAssignmentsTab({
                 value={assignmentSearch}
                 onChange={(e) => onSetAssignmentSearch(e.target.value)}
                 placeholder="Tìm kiếm bài tập..."
-                className="w-full pl-3 pr-8 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:border-blue-500"
+                className="w-full pl-3 pr-8 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:border-sky-500"
               />
               <Search
                 size={14}
@@ -156,7 +84,7 @@ export function LearnerAssignmentsTab({
               <select
                 value={assignmentSort}
                 onChange={(e) => onSetAssignmentSort(e.target.value as "alpha" | "newest" | "due")}
-                className="appearance-none py-1.5 pl-3 pr-7 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
+                className="appearance-none py-1.5 pl-3 pr-7 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
               >
                 <option value="newest">Mới nhất</option>
                 <option value="alpha">Tên A-Z</option>
@@ -169,11 +97,11 @@ export function LearnerAssignmentsTab({
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="divide-y divide-slate-100 dark:divide-slate-800/80 border-t border-b border-slate-200/80 dark:border-slate-800">
             {filteredAssignments.length === 0 ? (
               <div className="py-12 text-center space-y-2">
-                <Folder size={32} className="mx-auto text-slate-300 dark:text-slate-600" />
-                <p className="text-xs text-slate-400">Không có bài tập nào trong thư mục này</p>
+                <FileText size={32} className="mx-auto text-slate-300 dark:text-slate-400" />
+                <p className="text-xs text-slate-400">Chưa có bài tập nào</p>
               </div>
             ) : (
               filteredAssignments.map((assign) => {
@@ -186,17 +114,17 @@ export function LearnerAssignmentsTab({
                   <div
                     key={assign.id}
                     onClick={() => onSelectAssignmentId(assign.id)}
-                    className={`flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer ${
+                    className={`flex items-center justify-between px-2.5 py-2.5 border-l-2 transition-colors cursor-pointer ${
                       isSelected
-                        ? "bg-sky-50/85 dark:bg-blue-950/40 border-blue-400 dark:border-blue-500 shadow-2xs"
-                        : "bg-white dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-800"
+                        ? "border-l-sky-500 bg-sky-50/75 dark:bg-sky-950/35"
+                        : "border-l-transparent hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
                     }`}
                   >
-                    <div className="flex items-center gap-3 min-w-0 flex-1 pr-3">
-                      <div className="size-8 rounded-lg bg-blue-600 text-white font-black text-sm flex items-center justify-center shrink-0 shadow-xs">
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1 pr-3">
+                      <div className="size-8 rounded-lg bg-sky-600 text-white font-black text-sm flex items-center justify-center shrink-0">
                         W
                       </div>
-                      <div className="min-w-0 flex-1 space-y-1">
+                      <div className="min-w-0 flex-1 space-y-0.5">
                         <strong className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 block truncate">
                           {assign.title}
                         </strong>
@@ -236,77 +164,90 @@ export function LearnerAssignmentsTab({
           </div>
         </div>
 
-        <div className="w-full lg:w-80 shrink-0 p-4 space-y-4 bg-slate-50/20 dark:bg-slate-900/20 flex flex-col justify-between">
+        <div className="w-full lg:w-[360px] xl:w-[400px] shrink-0 py-4 lg:pl-5 space-y-5 flex flex-col justify-between min-w-0">
           {activeAssignment ? (
-            <div className="space-y-4">
-              <div
-                className={`rounded-xl py-2.5 px-4 flex items-center justify-center transition-all ${
-                  getScoreTheme(activeAssignment.score).badgeBg
-                }`}
-              >
-                <span className="text-sm font-bold tracking-wide">
-                  {activeAssignment.score === undefined && activeAssignment.status === "SUBMITTED"
-                    ? "Đã nộp, chờ chấm"
-                    : getScoreTheme(activeAssignment.score).label}
-                </span>
-              </div>
-
-              <div>
-                <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                  {activeAssignment.title}
-                </h4>
-              </div>
-
-              <div className="space-y-2 text-xs">
-                <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                  <span>Số lần làm bài</span>
-                  <span className="font-semibold text-slate-900 dark:text-slate-100">
-                    {activeAssignment.attemptLimit ?? "Không giới hạn"}
+            <div className="space-y-5 min-w-0">
+              <div className="space-y-2 min-w-0">
+                <div className="flex items-start justify-between gap-2">
+                  <h4 className="text-base font-bold text-slate-900 dark:text-slate-100 leading-snug">
+                    {activeAssignment.title}
+                  </h4>
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                      getScoreTheme(activeAssignment.score).badgeBg
+                    }`}
+                  >
+                    {activeAssignment.score === undefined && activeAssignment.status === "SUBMITTED"
+                      ? "Chờ chấm"
+                      : getScoreTheme(activeAssignment.score).label}
                   </span>
                 </div>
-                <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                  <span>Đã làm</span>
-                  <span className="font-semibold text-slate-900 dark:text-slate-100">
+              </div>
+
+              <dl className="divide-y divide-slate-100 dark:divide-slate-800/80 border-t border-b border-slate-200/80 dark:border-slate-800 text-[13px]">
+                <div className="flex items-center justify-between gap-4 py-2.5">
+                  <dt className="text-slate-500 dark:text-slate-400">Số lần làm bài</dt>
+                  <dd className="font-semibold text-slate-900 dark:text-slate-100">
+                    {activeAssignment.attemptLimit ?? "Không giới hạn"}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-4 py-2.5">
+                  <dt className="text-slate-500 dark:text-slate-400">Đã làm</dt>
+                  <dd className="font-semibold text-slate-900 dark:text-slate-100">
                     {activeAssignment.completedAttempts ?? 0}
                     {activeAssignment.attemptLimit !== undefined ? `/${activeAssignment.attemptLimit}` : ""}
-                  </span>
+                  </dd>
                 </div>
-                <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                  <span>Lấy điểm</span>
-                  <span className="font-semibold text-slate-900 dark:text-slate-100">
+                <div className="flex items-center justify-between gap-4 py-2.5">
+                  <dt className="text-slate-500 dark:text-slate-400">Lấy điểm</dt>
+                  <dd className="font-semibold text-slate-900 dark:text-slate-100">
                     {activeAssignment.scoringMethod || "Chưa có thông tin"}
-                  </span>
+                  </dd>
                 </div>
-                <div className="flex items-start justify-between gap-2 text-slate-600 dark:text-slate-300">
-                  <span className="shrink-0">Loại</span>
-                  <span className="font-semibold text-slate-900 dark:text-slate-100 text-right">
+                <div className="flex items-start justify-between gap-4 py-2.5">
+                  <dt className="text-slate-500 dark:text-slate-400 shrink-0">Loại</dt>
+                  <dd className="font-semibold text-slate-900 dark:text-slate-100 text-right">
                     {activeAssignment.subtypeText || (activeAssignment.type === "EXAM" ? "Trắc nghiệm" : "Tự luận")}
-                  </span>
+                  </dd>
                 </div>
-                <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                  <span>Ngày tạo</span>
-                  <span className="font-semibold text-slate-900 dark:text-slate-100">
+                <div className="flex items-center justify-between gap-4 py-2.5">
+                  <dt className="text-slate-500 dark:text-slate-400">Ngày tạo</dt>
+                  <dd className="font-semibold text-slate-900 dark:text-slate-100">
                     {activeAssignment.createdAt || "Chưa có thông tin"}
-                  </span>
+                  </dd>
                 </div>
-              </div>
+              </dl>
 
-              <div className="flex justify-center pt-1">
-                <button
-                  type="button"
-                  onClick={onToggleDetailExpanded}
-                  className="p-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
-                >
-                  <ChevronDown
-                    size={14}
-                    className={`transition-transform duration-150 ${
-                      isAssignmentDetailExpanded ? "rotate-180" : ""
-                    }`}
-                  />
-                </button>
-              </div>
+              <div className="space-y-2.5 pt-1">
+                {activeAssignment.remainingAttempts === 0 ||
+                (activeAssignment.type === "ESSAY" &&
+                  (classAssignments.find((entry) => entry.id === activeAssignment.id)?.submission?.status === "GRADED" ||
+                    (activeAssignment.dueAt ? new Date(activeAssignment.dueAt).getTime() < Date.now() : false))) ? (
+                  <button
+                    type="button"
+                    disabled
+                    className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-400 text-xs font-bold cursor-not-allowed opacity-80"
+                  >
+                    <Lock size={14} />
+                    <span>{activeAssignment.type === "ESSAY" ? "Đã đóng nộp bài" : "Hết lượt làm"}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => onOpenAssignment(activeAssignment)}
+                    className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    <Play size={14} />
+                    <span>
+                      {activeAssignment.type === "ESSAY"
+                        ? activeAssignment.completedAttempts
+                          ? "Sửa bài nộp"
+                          : "Nộp bài"
+                        : "Làm bài"}
+                    </span>
+                  </button>
+                )}
 
-              <div className="border-t border-slate-200 dark:border-slate-800 pt-3 flex items-center justify-between">
                 <button
                   type="button"
                   onClick={() => {
@@ -325,40 +266,11 @@ export function LearnerAssignmentsTab({
                       onNotifyNoAttempt(activeAssignment);
                     }
                   }}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold transition-colors cursor-pointer"
                 >
                   <span>Chi tiết</span>
                   <ArrowRight size={14} />
                 </button>
-
-                {activeAssignment.remainingAttempts === 0 ||
-                (activeAssignment.type === "ESSAY" &&
-                  (classAssignments.find((entry) => entry.id === activeAssignment.id)?.submission?.status === "GRADED" ||
-                    (activeAssignment.dueAt ? new Date(activeAssignment.dueAt).getTime() < Date.now() : false))) ? (
-                  <button
-                    type="button"
-                    disabled
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-400 text-xs font-bold cursor-not-allowed opacity-80"
-                  >
-                    <Lock size={13} />
-                    <span>{activeAssignment.type === "ESSAY" ? "Đã đóng nộp bài" : "Hết lượt làm"}</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => onOpenAssignment(activeAssignment)}
-                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
-                  >
-                    <Play size={13} />
-                    <span>
-                      {activeAssignment.type === "ESSAY"
-                        ? activeAssignment.completedAttempts
-                          ? "Sửa bài nộp"
-                          : "Nộp bài"
-                        : "Làm bài"}
-                    </span>
-                  </button>
-                )}
               </div>
             </div>
           ) : (
@@ -374,98 +286,32 @@ export function LearnerAssignmentsTab({
 
 export interface LearnerLecturesTabProps {
   locale: string;
-  lectureFolders: string[];
-  selectedLectureFolder: string;
-  lectureFolderExpanded: Record<string, boolean>;
   lectureSearch: string;
   lectureSort: "alpha" | "newest" | "type";
   filteredLectures: LearnerLectureItem[];
   activeLectureItem: LearnerLectureItem | null;
-  onSetSelectedLectureFolder: (folder: string) => void;
-  onSetLectureFolderExpanded: Dispatch<SetStateAction<Record<string, boolean>>>;
   onSetLectureSearch: (search: string) => void;
   onSetLectureSort: (sort: "alpha" | "newest" | "type") => void;
   onSelectLectureId: (id: string) => void;
   onOpenLecturePage: (lecture: LearnerLectureItem) => void;
 }
 
-/** Hiển thị tab Bài giảng 3 cột cho học viên. */
+/** Hiển thị tab Bài giảng 2 cột cho học viên. */
 export function LearnerLecturesTab({
   locale,
-  lectureFolders,
-  selectedLectureFolder,
-  lectureFolderExpanded,
   lectureSearch,
   lectureSort,
   filteredLectures,
   activeLectureItem,
-  onSetSelectedLectureFolder,
-  onSetLectureFolderExpanded,
   onSetLectureSearch,
   onSetLectureSort,
   onSelectLectureId,
   onOpenLecturePage,
 }: LearnerLecturesTabProps) {
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs overflow-hidden">
-      <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
-        <div>
-          <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-            Bài giảng
-          </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Video bài học chuyên đề, slide trình chiếu và audio ghi âm theo chương mục.
-          </p>
-        </div>
-      </div>
-
+    <div className="overflow-hidden">
       <div className="flex flex-col lg:flex-row min-h-[580px]">
-        <div className="w-full lg:w-56 shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-800 p-3.5 space-y-3 bg-slate-50/50 dark:bg-slate-900/40">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200 pb-2 border-b border-slate-200/60 dark:border-slate-800/60">
-            <span>Thư mục</span>
-            <SlidersHorizontal size={14} className="text-slate-400" />
-          </div>
-
-          <div className="space-y-1">
-            <button
-              type="button"
-              onClick={() => onSetSelectedLectureFolder("__ALL__")}
-              className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors text-left cursor-pointer ${
-                selectedLectureFolder === "__ALL__"
-                  ? "text-blue-600 dark:text-blue-400 font-bold bg-blue-50/80 dark:bg-blue-950/50"
-                  : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60"
-              }`}
-            >
-              <Folder
-                size={16}
-                className={
-                  selectedLectureFolder === "__ALL__"
-                    ? "text-blue-600 fill-blue-500/20"
-                    : "text-slate-400"
-                }
-              />
-              <span className="truncate">Tất cả bài giảng</span>
-            </button>
-
-            {lectureFolders.map((folderName) => (
-              <ClassFolderEntry
-                key={folderName}
-                name={folderName}
-                expanded={lectureFolderExpanded[folderName] ?? true}
-                selected={selectedLectureFolder === folderName}
-                onSelect={() => onSetSelectedLectureFolder(folderName)}
-                onToggle={() =>
-                  onSetLectureFolderExpanded((prev) => ({
-                    ...prev,
-                    [folderName]: !(lectureFolderExpanded[folderName] ?? true),
-                  }))
-                }
-              />
-            ))}
-          </div>
-        </div>
-
-        <div className="flex-1 min-w-0 border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-800 p-4 space-y-3">
+        <div className="flex-1 min-w-0 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 pb-4 lg:pr-4 space-y-3">
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
               <input
@@ -473,7 +319,7 @@ export function LearnerLecturesTab({
                 value={lectureSearch}
                 onChange={(e) => onSetLectureSearch(e.target.value)}
                 placeholder="Tìm kiếm bài giảng..."
-                className="w-full pl-3 pr-8 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:border-blue-500"
+                className="w-full pl-3 pr-8 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:border-sky-500"
               />
               <Search
                 size={14}
@@ -485,7 +331,7 @@ export function LearnerLecturesTab({
               <select
                 value={lectureSort}
                 onChange={(e) => onSetLectureSort(e.target.value as "alpha" | "newest" | "type")}
-                className="appearance-none py-1.5 pl-3 pr-7 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
+                className="appearance-none py-1.5 pl-3 pr-7 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
               >
                 <option value="newest">Mới nhất</option>
                 <option value="alpha">Tên A-Z</option>
@@ -498,11 +344,11 @@ export function LearnerLecturesTab({
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="divide-y divide-slate-100 dark:divide-slate-800/80 border-t border-b border-slate-200/80 dark:border-slate-800">
             {filteredLectures.length === 0 ? (
               <div className="py-12 text-center space-y-2">
-                <Video size={32} className="mx-auto text-slate-300 dark:text-slate-600" />
-                <p className="text-xs text-slate-400">Không có bài giảng nào trong thư mục này</p>
+                <Video size={32} className="mx-auto text-slate-300 dark:text-slate-400" />
+                <p className="text-xs text-slate-400">Chưa có bài giảng nào</p>
               </div>
             ) : (
               filteredLectures.map((lec) => {
@@ -513,13 +359,13 @@ export function LearnerLecturesTab({
                     onClick={() => onSelectLectureId(lec.id)}
                     onDoubleClick={() => onOpenLecturePage(lec)}
                     title="Bấm đúp để xem bài giảng"
-                    className={`flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer ${
+                    className={`flex items-center justify-between px-2.5 py-2.5 border-l-2 transition-colors cursor-pointer ${
                       isSelected
-                        ? "bg-purple-50/70 dark:bg-purple-950/30 border-purple-400 dark:border-purple-500 shadow-2xs"
-                        : "bg-white dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 hover:border-purple-300 dark:hover:border-purple-800"
+                        ? "border-l-sky-500 bg-sky-50/75 dark:bg-sky-950/35"
+                        : "border-l-transparent hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
                     }`}
                   >
-                    <div className="flex items-center gap-3 min-w-0 flex-1 pr-3">
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1 pr-3">
                       <ResourceSourceIcon
                         platform={lec.platform}
                         sourceUrl={lec.sourceUrl}
@@ -527,30 +373,17 @@ export function LearnerLecturesTab({
                         fileName={lec.title}
                         mimeType={lec.mimeType}
                         fileType={lec.fileType}
-                        sizeClass="size-9"
+                        sizeClass="size-8"
                       />
-                      <div className="min-w-0 flex-1 space-y-1">
+                      <div className="min-w-0 flex-1 space-y-0.5">
                         <strong className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 block truncate">
                           {lec.title}
                         </strong>
-                        {lec.progressPercent !== undefined && (
-                          <div className="w-full max-w-[200px] h-1 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
-                            <div className="h-full bg-purple-500 rounded-full" style={{ width: `${lec.progressPercent}%` }} />
-                          </div>
-                        )}
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                          {lec.duration ? `${lec.duration} · ` : ""}GV: {lec.teacher}
+                          Tạo ngày {new Date(lec.uploadedAt).toLocaleDateString(locale)}
                         </p>
                       </div>
                     </div>
-
-                    {lec.progressPercent !== undefined && (
-                      <div className="shrink-0 text-right">
-                        <span className="text-[11px] font-bold text-purple-600 dark:text-purple-400">
-                          {lec.progressPercent}% đã xem
-                        </span>
-                      </div>
-                    )}
                   </div>
                 );
               })
@@ -558,17 +391,14 @@ export function LearnerLecturesTab({
           </div>
         </div>
 
-        <div className="w-full lg:w-80 shrink-0 p-5 space-y-4 bg-slate-50/20 dark:bg-slate-900/20 flex flex-col justify-between">
+        <div className="w-full lg:w-[360px] xl:w-[400px] shrink-0 py-4 lg:pl-5 space-y-5 flex flex-col justify-between min-w-0">
           {activeLectureItem ? (
-            <div className="space-y-4">
-              <div className="space-y-1">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400 block">
-                  Bài giảng
-                </span>
-                <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug">
+            <div className="space-y-5 min-w-0">
+              <div className="space-y-2 min-w-0">
+                <h4 className="text-base font-bold text-slate-900 dark:text-slate-100 leading-snug">
                   {activeLectureItem.title}
                 </h4>
-                <div className="inline-flex items-center gap-1.5 pt-0.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                <div className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
                   <ResourceSourceIcon
                     platform={activeLectureItem.platform}
                     sourceUrl={activeLectureItem.sourceUrl}
@@ -593,23 +423,25 @@ export function LearnerLecturesTab({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 py-1.5 border-t border-b border-slate-200/60 dark:border-slate-800/60">
-                <span className="flex items-center gap-1.5">
-                  <Calendar size={13} className="text-slate-400" />
-                  <span>Ngày đăng</span>
-                </span>
-                <span className="font-semibold text-slate-900 dark:text-slate-100">
-                  {new Date(activeLectureItem.uploadedAt).toLocaleDateString(locale)}
-                </span>
-              </div>
+              <dl className="divide-y divide-slate-100 dark:divide-slate-800/80 border-t border-b border-slate-200/80 dark:border-slate-800 text-[13px]">
+                <div className="flex items-center justify-between gap-4 py-2.5">
+                  <dt className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+                    <Calendar size={14} className="text-slate-400" />
+                    <span>Ngày tạo</span>
+                  </dt>
+                  <dd className="font-semibold text-slate-900 dark:text-slate-100">
+                    {new Date(activeLectureItem.uploadedAt).toLocaleDateString(locale)}
+                  </dd>
+                </div>
+              </dl>
 
-              <div className="pt-2">
+              <div className="pt-1">
                 <button
                   type="button"
                   onClick={() => onOpenLecturePage(activeLectureItem)}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition-colors cursor-pointer"
                 >
-                  <Play size={14} />
+                  <Play size={15} />
                   <span>Xem bài giảng</span>
                 </button>
               </div>
@@ -627,104 +459,36 @@ export function LearnerLecturesTab({
 
 export interface LearnerMaterialsTabProps {
   locale: string;
-  materialFolders: string[];
-  selectedMaterialFolder: string;
-  materialFolderExpanded: Record<string, boolean>;
   materialSearch: string;
   materialSort: "alpha" | "newest" | "type";
   filteredMaterials: LearnerMaterialItem[];
   activeMaterialItem: LearnerMaterialItem | null;
-  isMaterialDetailExpanded: boolean;
-  onSetSelectedMaterialFolder: (folder: string) => void;
-  onSetMaterialFolderExpanded: Dispatch<SetStateAction<Record<string, boolean>>>;
+  isMaterialDetailExpanded?: boolean;
   onSetMaterialSearch: (search: string) => void;
   onSetMaterialSort: (sort: "alpha" | "newest" | "type") => void;
   onSelectMaterialId: (id: string) => void;
   onOpenMaterialPage: (mat: LearnerMaterialItem) => void;
-  onToggleDetailExpanded: () => void;
+  onToggleDetailExpanded?: () => void;
   onDownloadMaterial: (materialId: string) => void;
 }
 
-/** Hiển thị tab Tài liệu 3 cột cho học viên kèm xem trước và tải xuống. */
+/** Hiển thị tab Tài liệu 2 cột cho học viên kèm xem trước và tải xuống. */
 export function LearnerMaterialsTab({
   locale,
-  materialFolders,
-  selectedMaterialFolder,
-  materialFolderExpanded,
   materialSearch,
   materialSort,
   filteredMaterials,
   activeMaterialItem,
-  isMaterialDetailExpanded,
-  onSetSelectedMaterialFolder,
-  onSetMaterialFolderExpanded,
   onSetMaterialSearch,
   onSetMaterialSort,
   onSelectMaterialId,
   onOpenMaterialPage,
-  onToggleDetailExpanded,
   onDownloadMaterial,
 }: LearnerMaterialsTabProps) {
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs overflow-hidden">
-      <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
-        <div>
-          <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-            Tài liệu
-          </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Học liệu số, giáo trình và tài liệu tham khảo phân loại theo thư mục chuyên đề.
-          </p>
-        </div>
-      </div>
-
+    <div className="overflow-hidden">
       <div className="flex flex-col lg:flex-row min-h-[580px]">
-        <div className="w-full lg:w-56 shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-800 p-3.5 space-y-3 bg-slate-50/50 dark:bg-slate-900/40">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200 pb-2 border-b border-slate-200/60 dark:border-slate-800/60">
-            <span>Thư mục</span>
-            <SlidersHorizontal size={14} className="text-slate-400" />
-          </div>
-
-          <div className="space-y-1">
-            <button
-              type="button"
-              onClick={() => onSetSelectedMaterialFolder("__ALL__")}
-              className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors text-left cursor-pointer ${
-                selectedMaterialFolder === "__ALL__"
-                  ? "text-blue-600 dark:text-blue-400 font-bold bg-blue-50/80 dark:bg-blue-950/50"
-                  : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60"
-              }`}
-            >
-              <Folder
-                size={16}
-                className={
-                  selectedMaterialFolder === "__ALL__"
-                    ? "text-blue-600 fill-blue-500/20"
-                    : "text-slate-400"
-                }
-              />
-              <span className="truncate">Tất cả tài liệu</span>
-            </button>
-
-            {materialFolders.map((folderName) => (
-              <ClassFolderEntry
-                key={folderName}
-                name={folderName}
-                expanded={materialFolderExpanded[folderName] ?? true}
-                selected={selectedMaterialFolder === folderName}
-                onSelect={() => onSetSelectedMaterialFolder(folderName)}
-                onToggle={() =>
-                  onSetMaterialFolderExpanded((prev) => ({
-                    ...prev,
-                    [folderName]: !(materialFolderExpanded[folderName] ?? true),
-                  }))
-                }
-              />
-            ))}
-          </div>
-        </div>
-
-        <div className="flex-1 min-w-0 border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-800 p-4 space-y-3">
+        <div className="flex-1 min-w-0 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 pb-4 lg:pr-4 space-y-3">
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
               <input
@@ -732,7 +496,7 @@ export function LearnerMaterialsTab({
                 value={materialSearch}
                 onChange={(e) => onSetMaterialSearch(e.target.value)}
                 placeholder="Tìm kiếm tài liệu..."
-                className="w-full pl-3 pr-8 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:border-blue-500"
+                className="w-full pl-3 pr-8 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:border-sky-500"
               />
               <Search
                 size={14}
@@ -744,7 +508,7 @@ export function LearnerMaterialsTab({
               <select
                 value={materialSort}
                 onChange={(e) => onSetMaterialSort(e.target.value as "alpha" | "newest" | "type")}
-                className="appearance-none py-1.5 pl-3 pr-7 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
+                className="appearance-none py-1.5 pl-3 pr-7 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
               >
                 <option value="alpha">Tên A-Z</option>
                 <option value="type">Theo loại tệp</option>
@@ -757,11 +521,11 @@ export function LearnerMaterialsTab({
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="divide-y divide-slate-100 dark:divide-slate-800/80 border-t border-b border-slate-200/80 dark:border-slate-800">
             {filteredMaterials.length === 0 ? (
               <div className="py-12 text-center space-y-2">
-                <Folder size={32} className="mx-auto text-slate-300 dark:text-slate-600" />
-                <p className="text-xs text-slate-400">Không có tài liệu nào trong thư mục này</p>
+                <FileText size={32} className="mx-auto text-slate-300 dark:text-slate-400" />
+                <p className="text-xs text-slate-400">Chưa có tài liệu nào</p>
               </div>
             ) : (
               filteredMaterials.map((mat) => {
@@ -791,93 +555,73 @@ export function LearnerMaterialsTab({
           </div>
         </div>
 
-        <div className="w-full lg:w-80 shrink-0 p-4 space-y-4 bg-slate-50/20 dark:bg-slate-900/20 flex flex-col justify-between">
+        <div className="w-full lg:w-[360px] xl:w-[400px] shrink-0 py-4 lg:pl-5 space-y-5 flex flex-col justify-between min-w-0">
           {activeMaterialItem ? (
-            <div className="space-y-4">
-              <div className="rounded-xl bg-slate-800 text-white py-2.5 px-4 flex items-center justify-center gap-2 shadow-sm min-w-0">
-                <FileText size={16} className="text-emerald-400 shrink-0" />
-                <span className="text-sm font-bold truncate">
-                  {activeMaterialItem.fileType.toUpperCase()} · {activeMaterialItem.size}
-                </span>
-              </div>
-
-              <div className="min-w-0">
+            <div className="space-y-5 min-w-0">
+              <div className="space-y-2 min-w-0">
                 <h4
                   title={activeMaterialItem.title}
-                  className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate"
+                  className="text-base font-bold text-slate-900 dark:text-slate-100 leading-snug"
                 >
                   {activeMaterialItem.title}
                 </h4>
-              </div>
-
-              <div className="space-y-2 text-xs">
-                <div className="flex items-center justify-between gap-2 text-slate-600 dark:text-slate-300">
-                  <span className="shrink-0">Định dạng</span>
-                  <span className="font-semibold text-slate-900 dark:text-slate-100 uppercase truncate">
-                    {activeMaterialItem.fileType}
+                <div className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+                  <ResourceSourceIcon
+                    fileName={activeMaterialItem.title}
+                    fileType={activeMaterialItem.fileType}
+                    sizeClass="size-5"
+                  />
+                  <span>
+                    {activeMaterialItem.fileType.toUpperCase()} · {activeMaterialItem.size}
                   </span>
                 </div>
-                <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                  <span>Dung lượng</span>
-                  <span className="font-semibold text-slate-900 dark:text-slate-100">
+              </div>
+
+              <dl className="divide-y divide-slate-100 dark:divide-slate-800/80 border-t border-b border-slate-200/80 dark:border-slate-800 text-[13px]">
+                <div className="flex items-center justify-between gap-4 py-2.5">
+                  <dt className="text-slate-500 dark:text-slate-400 shrink-0">Định dạng</dt>
+                  <dd className="font-semibold text-slate-900 dark:text-slate-100 uppercase truncate">
+                    {activeMaterialItem.fileType}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-4 py-2.5">
+                  <dt className="text-slate-500 dark:text-slate-400">Dung lượng</dt>
+                  <dd className="font-semibold text-slate-900 dark:text-slate-100">
                     {activeMaterialItem.size}
-                  </span>
+                  </dd>
                 </div>
                 {activeMaterialItem.pageCount !== undefined && (
-                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                    <span>Số trang</span>
-                    <span className="font-semibold text-slate-900 dark:text-slate-100">
+                  <div className="flex items-center justify-between gap-4 py-2.5">
+                    <dt className="text-slate-500 dark:text-slate-400">Số trang</dt>
+                    <dd className="font-semibold text-slate-900 dark:text-slate-100">
                       {activeMaterialItem.pageCount} trang
-                    </span>
+                    </dd>
                   </div>
                 )}
-                {activeMaterialItem.downloadsCount !== undefined && (
-                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                    <span>Lượt tải</span>
-                    <span className="font-semibold text-slate-900 dark:text-slate-100">
-                      {activeMaterialItem.downloadsCount} lượt
-                    </span>
-                  </div>
-                )}
-                <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                  <span>Ngày tải lên</span>
-                  <span className="font-semibold text-slate-900 dark:text-slate-100">
+                <div className="flex items-center justify-between gap-4 py-2.5">
+                  <dt className="text-slate-500 dark:text-slate-400">Ngày tải lên</dt>
+                  <dd className="font-semibold text-slate-900 dark:text-slate-100">
                     {new Date(activeMaterialItem.uploadedAt).toLocaleDateString(locale)}
-                  </span>
+                  </dd>
                 </div>
-              </div>
+              </dl>
 
-              <div className="flex justify-center pt-1">
-                <button
-                  type="button"
-                  onClick={onToggleDetailExpanded}
-                  className="p-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
-                >
-                  <ChevronDown
-                    size={14}
-                    className={`transition-transform duration-150 ${
-                      isMaterialDetailExpanded ? "rotate-180" : ""
-                    }`}
-                  />
-                </button>
-              </div>
-
-              <div className="border-t border-slate-200 dark:border-slate-800 pt-3 flex items-center justify-between gap-2">
+              <div className="space-y-2.5 pt-1">
                 <button
                   type="button"
                   onClick={() => onOpenMaterialPage(activeMaterialItem)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900 text-blue-600 dark:text-blue-400 text-xs font-bold transition-colors cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition-colors cursor-pointer"
                 >
-                  <Eye size={13} />
+                  <Eye size={15} />
                   <span>Xem trước</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => onDownloadMaterial(activeMaterialItem.id)}
-                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold transition-colors cursor-pointer"
                 >
-                  <Download size={13} />
+                  <Download size={14} />
                   <span>Tải xuống</span>
                 </button>
               </div>

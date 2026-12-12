@@ -229,11 +229,10 @@ describe("LearnerClassWorkspace", () => {
     renderWorkspace();
 
     fireEvent.click(screen.getByText("Lịch học"));
-    expect(screen.getByText(/Lịch học của Lớp Toán 6/i)).toBeInTheDocument();
-    expect(screen.getByText("Dạng tuần (Lưới)")).toBeInTheDocument();
+    expect(screen.getByText("Tuần")).toBeInTheDocument();
 
     // Chuyển sang dạng tháng
-    fireEvent.click(screen.getByText("Dạng tháng (Danh sách)"));
+    fireEvent.click(screen.getByText("Tháng"));
     expect(await screen.findByText(/Buổi 01:/i)).toBeInTheDocument();
   });
 
@@ -246,7 +245,7 @@ describe("LearnerClassWorkspace", () => {
 
     renderWorkspace();
     fireEvent.click(screen.getByText("Lịch học"));
-    fireEvent.click(screen.getByText("Dạng tháng (Danh sách)"));
+    fireEvent.click(screen.getByText("Tháng"));
     fireEvent.click(await screen.findByText("Vào phòng"));
 
     expect(openSpy).toHaveBeenCalledWith("", "_blank");
@@ -287,7 +286,7 @@ describe("LearnerClassWorkspace", () => {
 
     renderWorkspace();
     fireEvent.click(screen.getByText("Lịch học"));
-    fireEvent.click(screen.getByText("Dạng tháng (Danh sách)"));
+    fireEvent.click(screen.getByText("Tháng"));
 
     expect(await screen.findByText("Đã kết thúc")).toBeInTheDocument();
     expect(screen.queryByText("COMPLETED")).not.toBeInTheDocument();
@@ -304,7 +303,7 @@ describe("LearnerClassWorkspace", () => {
 
     renderWorkspace();
     fireEvent.click(screen.getByText("Lịch học"));
-    fireEvent.click(screen.getByText("Dạng tháng (Danh sách)"));
+    fireEvent.click(screen.getByText("Tháng"));
     fireEvent.click(await screen.findByText("Vào phòng"));
 
     rejectJoin?.(new Error("Chưa được phép tham gia."));
@@ -313,8 +312,8 @@ describe("LearnerClassWorkspace", () => {
     expect(screen.getByText("Chưa được phép tham gia.")).toBeInTheDocument();
   });
 
-  it("tab Thành viên hiển thị danh sách kèm nút Nhắn tin phát sự kiện open-mini-chat", () => {
-    const dispatchSpy = vi.spyOn(window, "dispatchEvent");
+  it("tab Thành viên hiển thị danh sách kèm nút Nhắn tin điều hướng sang /messages?userId=...", () => {
+    mockRouterPush.mockClear();
     renderWorkspace();
 
     fireEvent.click(screen.getByText("Thành viên"));
@@ -323,10 +322,7 @@ describe("LearnerClassWorkspace", () => {
 
     // Bấm nút Nhắn tin với giáo viên
     fireEvent.click(chatButtons[0]!);
-    expect(dispatchSpy).toHaveBeenCalled();
-    const eventArg = dispatchSpy.mock.calls[0]?.[0] as CustomEvent;
-    expect(eventArg.type).toBe("open-mini-chat");
-    dispatchSpy.mockRestore();
+    expect(mockRouterPush).toHaveBeenCalledWith(expect.stringMatching(/^\/messages\?userId=/));
   });
 
   it("tab Bài tập cho phép tìm kiếm và mở ExamTakingModal với Question Palette 3 màu", async () => {
@@ -346,15 +342,12 @@ describe("LearnerClassWorkspace", () => {
     expect(screen.getByText("Nộp bài")).toBeInTheDocument();
   });
 
-  it("tab Bài tập hiển thị giao diện 3 cột Master-Detail: Thư mục, Danh sách và Bảng chi tiết điểm", async () => {
+  it("tab Bài tập hiển thị giao diện 2 cột Master-Detail: Danh sách và Bảng chi tiết điểm", async () => {
     renderWorkspace();
 
     fireEvent.click(screen.getAllByText("Bài tập")[0]!);
 
-    // Cột 1: Cây thư mục
-    expect(screen.getByText("Thư mục")).toBeInTheDocument();
-    expect(screen.getByText("Tất cả bài tập")).toBeInTheDocument();
-    // Endpoint bài kiểm tra không trả về thông tin thư mục.
+    expect(screen.getByPlaceholderText("Tìm kiếm bài tập...")).toBeInTheDocument();
     expect((await screen.findAllByText("Kiểm tra phân số")).length).toBeGreaterThanOrEqual(1);
 
     // Cột 3: Bảng thông số chi tiết
@@ -369,10 +362,9 @@ describe("LearnerClassWorkspace", () => {
 
     fireEvent.click(screen.getAllByText("Bài giảng")[0]!);
 
-    expect(screen.getByText("Tất cả bài giảng")).toBeInTheDocument();
     expect(screen.getByPlaceholderText("Tìm kiếm bài giảng...")).toBeInTheDocument();
     expect((await screen.findAllByText(/Xem bài giảng/i)).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText("Ngày đăng")).toBeInTheDocument();
+    expect(screen.getByText("Ngày tạo")).toBeInTheDocument();
     expect(screen.queryByText("Mô tả")).not.toBeInTheDocument();
     expect(screen.queryByText("Bài giảng đã ẩn.mp4")).not.toBeInTheDocument();
 
@@ -388,10 +380,10 @@ describe("LearnerClassWorkspace", () => {
     const viewLectureBtn = (await screen.findAllByText("Xem bài giảng"))[0];
     fireEvent.click(viewLectureBtn!);
 
-    // Trang chi tiết bài giảng hiển thị với nút quay lại, khối mô tả, bài tập đính kèm và thư mục
+    // Trang chi tiết bài giảng hiển thị với nút quay lại, bài tập đính kèm và danh sách bài giảng
     expect(screen.getByText("Quay lại bài giảng")).toBeInTheDocument();
     expect(screen.getByText(/Bài tập & tài liệu đính kèm/i)).toBeInTheDocument();
-    expect(screen.getByText("Thư mục bài giảng")).toBeInTheDocument();
+    expect(screen.getByText("Danh sách bài giảng")).toBeInTheDocument();
     expect(screen.getByText("Chưa có bài tập đính kèm.")).toBeInTheDocument();
   });
 
@@ -435,12 +427,11 @@ describe("LearnerClassWorkspace", () => {
     expect(screen.getAllByText("Nhận xét của giáo viên", { exact: true }).length).toBeGreaterThan(0);
   });
 
-  it("tab Tài liệu hiển thị giao diện 3 cột với cấu trúc thư mục học liệu và thông số tài liệu", async () => {
+  it("tab Tài liệu hiển thị giao diện 2 cột phẳng kèm danh sách và thông số tài liệu", async () => {
     renderWorkspace();
 
     fireEvent.click(screen.getByText("Tài liệu"));
 
-    expect(screen.getByText("Tất cả tài liệu")).toBeInTheDocument();
     expect(screen.getByPlaceholderText("Tìm kiếm tài liệu...")).toBeInTheDocument();
     expect((await screen.findAllByText(/Xem trước/i)).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("Định dạng")).toBeInTheDocument();
@@ -597,7 +588,7 @@ describe("LearnerClassWorkspace", () => {
     fireEvent.click(screen.getByRole("button", { name: "Xem trước" }));
 
     expect(screen.getByRole("button", { name: "Quay lại tài liệu" })).toBeInTheDocument();
-    expect(screen.getByText("Thư mục tài liệu")).toBeInTheDocument();
+    expect(screen.getByText("Danh sách tài liệu")).toBeInTheDocument();
     expect(openSpy).not.toHaveBeenCalled();
 
     await waitFor(() => {

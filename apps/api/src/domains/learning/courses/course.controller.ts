@@ -6,9 +6,9 @@ import type { AuthenticatedSession } from "../../../auth/auth.service.js";
 import { CurrentSession } from "../../../auth/current-session.decorator.js";
 import { RequireAuthentication, RequirePermissions } from "../../../auth/require-permissions.decorator.js";
 import { USER_FILE_CSP } from "../../../infrastructure/file-signature.js";
-import { ArchiveCourseDto, AssignInstructorDto, AssignUserDto, BulkEnrollmentDto, CloseClassDto, CreateClassDto, CreateCourseDto, DirectoryQueryDto, RemoveMemberDto, ReopenClassDto, TransferPrimaryInstructorDto, UpdateClassDto, UpdateCourseDto } from "../core/learning.dto.js";
+import { AssignInstructorDto, AssignUserDto, BulkEnrollmentDto, CloseClassDto, CreateClassDto, DirectoryQueryDto, RemoveMemberDto, TransferPrimaryInstructorDto, UpdateClassDto } from "../core/learning.dto.js";
 import { CourseClassService } from "./course-class.service.js";
-import type { ClassCapabilities, ClassRoster, CourseVersionSnapshot, DirectoryUser, EnrollmentImportResult, LearningClass, LearningCourse } from "../core/learning.types.js";
+import type { ClassCapabilities, ClassRoster, DirectoryUser, EnrollmentImportResult, LearningClass } from "../core/learning.types.js";
 
 /** Chuẩn hóa tham số status tùy chọn theo tập giá trị hợp lệ của khóa học hoặc lớp học. */
 function parseStatusFilter<T extends string>(rawValue: unknown, allowed: readonly T[]): T | undefined {
@@ -25,49 +25,6 @@ function parseStatusFilter<T extends string>(rawValue: unknown, allowed: readonl
 /** API quản lý vòng đời khóa học, lớp, giảng viên và ghi danh học viên. */
 export class CourseController {
   constructor(private readonly learning: CourseClassService) {}
-
-  @Get("manager/courses") @RequirePermissions("course:view")
-  /** Liệt kê danh mục khóa học; người không có course:manage chỉ thấy khóa học đã xuất bản. */
-  async listCourses(@CurrentSession() session: AuthenticatedSession): Promise<LearningCourse[]> {
-    const courses = await this.learning.listCourses();
-    return session.permissions.includes("course:manage") ? courses : courses.filter((course) => course.status === "PUBLISHED");
-  }
-
-  @Get("manager/courses/page") @RequirePermissions("course:view")
-  /** Trả danh mục khóa học phân trang; người không có course:manage bị ép lọc trạng thái PUBLISHED. */
-  listCoursesPage(@Query() raw: Record<string, unknown>, @CurrentSession() session: AuthenticatedSession): Promise<PaginatedResult<LearningCourse>> {
-    const { page, pageSize } = parsePageQuery(raw, { pageSize: 10, maxPageSize: 100 });
-    const requestedStatus = parseStatusFilter(raw.status, ["DRAFT", "PUBLISHED", "ARCHIVED"] as const);
-    const canManageCourse = Array.isArray(session.permissions) && session.permissions.includes("course:manage");
-    return this.learning.listCoursesPage({
-      query: parseOptionalQueryString(raw.query, "query", 255),
-      grade: parseOptionalQueryString(raw.grade, "grade", 100),
-      subject: parseOptionalQueryString(raw.subject, "subject", 100),
-      status: canManageCourse ? requestedStatus : "PUBLISHED",
-      page,
-      pageSize,
-    });
-  }
-
-  @Post("manager/courses") @RequirePermissions("course:manage")
-  /** Tạo khóa học nháp và ghi actor từ phiên hiện tại. */
-  createCourse(@Body() input: CreateCourseDto, @CurrentSession() session: AuthenticatedSession): Promise<LearningCourse> { return this.learning.createCourse(input, session.user.id); }
-
-  @Post("manager/courses/:courseId/publish") @RequirePermissions("course:manage")
-  /** Xuất bản khóa học và chốt snapshot phiên bản nội dung. */
-  publishCourse(@Param("courseId") courseId: string, @CurrentSession() session: AuthenticatedSession): Promise<LearningCourse> { return this.learning.publishCourse(courseId, session.user.id); }
-
-  @Patch("manager/courses/:courseId") @RequirePermissions("course:manage")
-  /** Cập nhật nội dung khóa học theo quy tắc trạng thái trong service. */
-  updateCourse(@Param("courseId") courseId: string, @Body() input: UpdateCourseDto, @CurrentSession() session: AuthenticatedSession): Promise<LearningCourse> { return this.learning.updateCourse(courseId, input, session.user.id); }
-
-  @Get("manager/courses/:courseId/versions") @RequirePermissions("course:manage")
-  /** Đọc lịch sử snapshot của các lần xuất bản khóa học. */
-  listCourseVersions(@Param("courseId") courseId: string): Promise<CourseVersionSnapshot[]> { return this.learning.listCourseVersions(courseId); }
-
-  @Post("manager/courses/:courseId/archive") @RequirePermissions("course:manage")
-  /** Ngừng sử dụng khóa học với lý do được lưu vào audit. */
-  archiveCourse(@Param("courseId") courseId: string, @Body() input: ArchiveCourseDto, @CurrentSession() session: AuthenticatedSession): Promise<LearningCourse> { return this.learning.archiveCourse(courseId, input.reason, session.user.id); }
 
   @Get("classes") @RequirePermissions("class:view")
   /** Liệt kê lớp theo vai trò và quan hệ thành viên của phiên. */
@@ -213,8 +170,4 @@ export class CourseController {
   @Get("manager/classes/:classId/closure-readiness") @RequirePermissions("class:manage")
   /** Kiểm tra các đề mở, điểm chờ, buổi học và khiếu nại đang chặn đóng lớp. */
   getClassClosureReadiness(@Param("classId") classId: string): Promise<object> { return this.learning.getClassClosureReadiness(classId); }
-
-  @Post("manager/classes/:classId/reopen") @RequirePermissions("class:manage")
-  /** Mở lại lớp đã đóng và ghi nhận lý do quản trị. */
-  reopenClass(@Param("classId") classId: string, @Body() input: ReopenClassDto, @CurrentSession() session: AuthenticatedSession): Promise<LearningClass> { return this.learning.reopenClass(classId, input.reason, session.user.id); }
 }

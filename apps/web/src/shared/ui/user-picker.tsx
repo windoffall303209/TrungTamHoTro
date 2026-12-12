@@ -52,7 +52,7 @@ export function UserPicker({ classId, disabled, label, onChange, role, value }: 
     <label className="relative block min-w-0 text-xs font-semibold text-slate-700 dark:text-slate-300">
       {label}
       {selected && value ? (
-        <div className="mt-1.5 flex min-h-10 items-center justify-between gap-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 px-3 shadow-2xs">
+        <div className="mt-1.5 flex min-h-10 items-center justify-between gap-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 px-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <span className="grid size-7 shrink-0 place-items-center rounded-full bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400">
               <UserRound size={14} />
@@ -79,7 +79,7 @@ export function UserPicker({ classId, disabled, label, onChange, role, value }: 
             aria-autocomplete="list"
             aria-controls={listboxId}
             aria-expanded={open}
-            className="min-h-10 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 pl-9 pr-4 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none transition-all duration-150 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/15 disabled:cursor-not-allowed disabled:bg-slate-100 dark:disabled:bg-slate-800/50 shadow-2xs"
+            className="min-h-10 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 pl-9 pr-4 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none transition-all duration-150 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/15 disabled:cursor-not-allowed disabled:bg-slate-100 dark:disabled:bg-slate-800/50"
             disabled={disabled}
             onChange={(event) => { setQuery(event.target.value); setOpen(true); }}
             onFocus={() => setOpen(true)}
@@ -88,7 +88,7 @@ export function UserPicker({ classId, disabled, label, onChange, role, value }: 
             value={query}
           />
           {open ? (
-            <div className="absolute z-40 mt-1.5 max-h-64 w-full overflow-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1 shadow-lg dark:shadow-2xl" id={listboxId} role="listbox">
+            <div className="absolute z-40 mt-1.5 max-h-64 w-full overflow-auto rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1 shadow-lg dark:shadow-2xl" id={listboxId} role="listbox">
               {loading ? (
                 <p className="px-3 py-3 text-xs sm:text-sm font-normal text-slate-400 dark:text-slate-500">Đang tìm người dùng…</p>
               ) : items.length ? (

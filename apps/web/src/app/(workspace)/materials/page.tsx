@@ -1,8 +1,6 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { InstructorMaterialsView } from "@/roles/instructor/materials/instructor-materials-view";
-
-// Trang Kho học liệu phân cấp theo Khối -> Môn -> Lớp chuẩn hóa mới.
+// Học liệu và tài liệu được quản lý trực tiếp bên trong từng lớp học.
 export default function MaterialsPage() {
-  return <InstructorMaterialsView />;
+  redirect("/courses");
 }

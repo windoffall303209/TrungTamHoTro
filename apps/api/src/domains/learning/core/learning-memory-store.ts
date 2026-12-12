@@ -22,7 +22,6 @@ export interface LearningMemoryState {
   courses: LearningCourse[];
   courseVersions: CourseVersionSnapshot[];
   classes: LearningClass[];
-  folderRegistry: Map<string, Set<string>>;
   materials: LearningMaterial[];
   questions: LearningQuestion[];
   questionImages: Map<string, MemoryQuestionImage>;
@@ -46,7 +45,6 @@ export function createEmptyLearningMemoryState(): LearningMemoryState {
     courses: [],
     courseVersions: [],
     classes: [],
-    folderRegistry: new Map(),
     materials: [],
     questions: [],
     questionImages: new Map(),
@@ -129,16 +127,6 @@ export function createDefaultLearningMemoryState(): LearningMemoryState {
         learnerIds: ["usr-learner"],
       },
     ],
-    folderRegistry: new Map<string, Set<string>>([
-      [
-        JSON.stringify(["class-web-01", "materials"]),
-        new Set(["Tài liệu chung", "Tài liệu", "Bài tập tự luận", "Tuần 1", "Tuần 2"]),
-      ],
-      [
-        JSON.stringify(["class-web-01", "lectures"]),
-        new Set(["Bài giảng chung", "Bài giảng"]),
-      ],
-    ]),
     materials: [
       {
         id: "mat-web-intro",

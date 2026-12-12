@@ -148,7 +148,7 @@ export function ManagerClassModals({
       >
         <form noValidate onSubmit={(e) => void handleSubmitSettings(e)} className="space-y-4">
           <Field label="Ảnh đại diện lớp học">
-            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-3">
+            <div className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-3">
               <ClassAvatar
                 avatarUrl={currentClass.avatarUrl}
                 name={currentClass.name}
@@ -235,7 +235,7 @@ export function ManagerClassModals({
             />
           </Field>
 
-          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/50">
+          <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/50">
             <input
               type="checkbox"
               className="mt-1 h-4 w-4 accent-sky-600"
@@ -257,7 +257,7 @@ export function ManagerClassModals({
             </span>
           </label>
 
-          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/50">
+          <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/50">
             <input
               type="checkbox"
               className="mt-1 h-4 w-4 accent-sky-600"
@@ -326,15 +326,15 @@ export function ManagerClassModals({
             Sau khi đóng, lớp học sẽ chuyển sang trạng thái lưu trữ (CLOSED). Học viên sẽ không thể nộp bài tập mới hoặc thực hiện các hoạt động tính điểm.
           </p>
           {closeReadinessLoading ? (
-            <p role="status" className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+            <p role="status" className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">
               Đang kiểm tra bài thi, bài tập, buổi học còn mở...
             </p>
           ) : closeReadiness?.eligible ? (
-            <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
+            <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
               Lớp đã đủ điều kiện đóng và lưu trữ.
             </p>
           ) : closeReadiness && closeReadiness.blockers.length > 0 ? (
-            <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-950/40">
+            <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-950/40">
               <p className="text-xs font-bold text-amber-900 dark:text-amber-200">Cần xử lý trước khi đóng lớp:</p>
               <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-amber-800 dark:text-amber-300">
                 {closeReadiness.blockers.map((blocker) => (
@@ -350,7 +350,7 @@ export function ManagerClassModals({
             </div>
           ) : null}
           {closeReadinessError && (
-            <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
+            <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
               Không kiểm tra được điều kiện: {closeReadinessError}. Hệ thống vẫn sẽ kiểm tra lại khi xác nhận.
             </p>
           )}
@@ -465,7 +465,7 @@ export function ManagerClassModals({
           </Field>
 
           {importResults.length > 0 && (
-            <div className="max-h-40 overflow-y-auto space-y-1 p-2 rounded-xl bg-slate-50 dark:bg-slate-800/50 text-xs">
+            <div className="max-h-40 overflow-y-auto space-y-1 p-2 rounded-lg bg-slate-50 dark:bg-slate-800/50 text-xs">
               {importResults.map((res, i) => (
                 <div key={i} className="flex justify-between py-0.5">
                   <span className="font-mono">{res.userId}</span>

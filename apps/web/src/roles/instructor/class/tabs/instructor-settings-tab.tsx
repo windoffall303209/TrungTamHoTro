@@ -171,13 +171,13 @@ export const InstructorSettingsTab = memo(function InstructorSettingsTab({
       </div>
 
       {isClosed && (
-        <div className="rounded-2xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 px-4 py-3 text-xs font-semibold text-amber-800 dark:text-amber-300">
+        <div className="rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 px-4 py-3 text-xs font-semibold text-amber-800 dark:text-amber-300">
           Lớp đã lưu trữ và chỉ cho phép đọc.
         </div>
       )}
 
       {/* Ảnh đại diện lớp học */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 shadow-xs space-y-4">
+      <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 space-y-4">
         <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
           Ảnh đại diện lớp học
         </h3>
@@ -205,7 +205,7 @@ export const InstructorSettingsTab = memo(function InstructorSettingsTab({
                 type="button"
                 disabled={isClosed || uploadingAvatar}
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 px-3.5 py-2 text-xs font-bold text-white disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 px-3.5 py-2 text-xs font-bold text-white disabled:opacity-50 cursor-pointer"
               >
                 {uploadingAvatar ? (
                   <Loader2 size={14} className="animate-spin" />
@@ -219,7 +219,7 @@ export const InstructorSettingsTab = memo(function InstructorSettingsTab({
                   type="button"
                   disabled={isClosed || uploadingAvatar}
                   onClick={() => void handleRemoveAvatar()}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-3.5 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/30 disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 px-3.5 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/30 disabled:opacity-50 cursor-pointer"
                 >
                   <Trash2 size={14} />
                   <span>Dùng icon mặc định</span>
@@ -234,7 +234,7 @@ export const InstructorSettingsTab = memo(function InstructorSettingsTab({
       <form
         noValidate
         onSubmit={(event) => void handleSave(event)}
-        className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 shadow-xs space-y-5"
+        className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 space-y-5"
       >
         <div className="space-y-4">
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
@@ -260,7 +260,7 @@ export const InstructorSettingsTab = memo(function InstructorSettingsTab({
                   }));
                 }}
                 className={withInputError(
-                  "w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-medium text-slate-900 dark:text-slate-100 disabled:opacity-60",
+                  "w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-medium text-slate-900 dark:text-slate-100 disabled:opacity-60",
                   fieldErrors.name,
                 )}
               />
@@ -288,7 +288,7 @@ export const InstructorSettingsTab = memo(function InstructorSettingsTab({
                   }));
                 }}
                 className={withInputError(
-                  "w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-medium text-slate-900 dark:text-slate-100 disabled:opacity-60",
+                  "w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-medium text-slate-900 dark:text-slate-100 disabled:opacity-60",
                   fieldErrors.capacity,
                 )}
               />
@@ -296,7 +296,7 @@ export const InstructorSettingsTab = memo(function InstructorSettingsTab({
             </label>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-xl bg-slate-100/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/60 text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-lg bg-slate-100/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/60 text-xs">
             <div>
               <span className="text-slate-400 block text-[10px] font-bold">MÃ LỚP CHÍNH THỨC</span>
               <strong className="text-slate-700 dark:text-slate-200">{item.code}</strong>
@@ -325,7 +325,7 @@ export const InstructorSettingsTab = memo(function InstructorSettingsTab({
             Quyền & tương tác của học sinh
           </h3>
 
-          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-700 dark:bg-slate-800/50">
+          <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-700 dark:bg-slate-800/50">
             <input
               type="checkbox"
               disabled={isClosed}
@@ -343,7 +343,7 @@ export const InstructorSettingsTab = memo(function InstructorSettingsTab({
             </span>
           </label>
 
-          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-700 dark:bg-slate-800/50">
+          <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-700 dark:bg-slate-800/50">
             <input
               type="checkbox"
               disabled={isClosed}
@@ -366,7 +366,7 @@ export const InstructorSettingsTab = memo(function InstructorSettingsTab({
           <button
             type="submit"
             disabled={isClosed || saving}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-bold text-white shadow-xs disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-50 cursor-pointer"
           >
             {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
             <span>Lưu cài đặt</span>

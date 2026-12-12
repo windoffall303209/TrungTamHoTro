@@ -22,19 +22,8 @@ import {
 } from "class-validator";
 import { Transform, Type } from "class-transformer";
 import { OmitType } from "@nestjs/swagger";
-import { FOLDER_NAME_REGEX, TERM_REGEX, VALIDATION_MESSAGES } from "@wind-of-fall/contracts";
+import { TERM_REGEX, VALIDATION_MESSAGES } from "@wind-of-fall/contracts";
 import type { AiTutorPresetKey, LearningQuestion, MaterialAiPresetKey } from "./learning.types.js";
-
-/** Từ khóa tùy chọn để tìm đoạn trong tài liệu đã được kiểm tra quyền. */
-export class ClassFolderDto {
-  @IsIn(["lectures", "materials", "assignments"]) kind!: string;
-  @Transform(({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value))
-  @IsString()
-  @MinLength(1)
-  @MaxLength(120)
-  @Matches(FOLDER_NAME_REGEX, { message: VALIDATION_MESSAGES.folderNameInvalid })
-  name!: string;
-}
 
 /** Nội dung và đáp án sửa trong một đề nháp cụ thể. */
 export class EditExamQuestionDto {
@@ -181,7 +170,7 @@ export class CreateMaterialDto {
   // Route JSON chỉ tạo bài giảng dạng liên kết; mọi tệp phải đi qua material-uploads để máy chủ đo dung lượng thật.
   @IsIn(["text/uri-list"], { message: "Học liệu dạng tệp phải được tải lên kèm nội dung." }) mimeType!: string;
   @IsInt() @Min(1) sizeBytes!: number;
-  @IsString() folder!: string;
+  @IsOptional() @IsString() folder?: string;
   @IsArray() @IsString({ each: true }) tags!: string[];
   @IsOptional() @IsIn(["CLASS"]) scope?: "CLASS";
   @IsOptional() @IsIn(["PUBLISHED", "HIDDEN"]) visibility?: "PUBLISHED" | "HIDDEN";
@@ -189,7 +178,7 @@ export class CreateMaterialDto {
 
 /** Metadata đi kèm file upload học liệu; nội dung binary do interceptor cung cấp. */
 export class UploadMaterialDto {
-  @IsString() folder!: string;
+  @IsOptional() @IsString() folder?: string;
   @IsOptional() @IsString() tags = "";
   @IsOptional() @IsIn(["CLASS"]) scope?: "CLASS";
   @IsOptional() @IsIn(["PUBLISHED", "HIDDEN"]) visibility?: "PUBLISHED" | "HIDDEN";

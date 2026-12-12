@@ -2,12 +2,9 @@
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
-  Bot,
-  Check,
-  Lightbulb,
+  ArrowUp,
+  ChevronRight,
   LoaderCircle,
-  Send,
-  Sparkles,
   Zap,
 } from "lucide-react";
 import { apiRequest } from "@/lib/api-client";
@@ -246,69 +243,58 @@ export function QuestionAiTutorPanel({
   return (
     <section
       aria-label={`Gia sư AI dẫn dắt câu ${questionNumber}`}
-      className="flex flex-1 min-h-[320px] flex-col overflow-hidden rounded-2xl border border-indigo-200/90 bg-white shadow-xs dark:border-indigo-900/60 dark:bg-[#131520]"
+      className="flex flex-1 min-h-[380px] flex-col overflow-hidden border-t border-slate-200 pt-3 dark:border-slate-800"
     >
-      {/* Thanh tiêu đề và bộ đếm quota 2 tầng */}
-      <div className="border-b border-indigo-100 bg-gradient-to-r from-indigo-50/90 via-blue-50/60 to-white px-3.5 py-3 dark:border-indigo-950/80 dark:from-indigo-950/50 dark:via-slate-900 dark:to-[#131520]">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="grid size-7 shrink-0 place-items-center rounded-xl bg-indigo-600 text-white shadow-2xs">
-              <Sparkles size={14} />
+      {/* Thanh tiêu đề tối giản và bộ đếm quota */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200/80 dark:border-slate-800">
+        <div className="flex items-center gap-2 min-w-0">
+          <h4 className="truncate text-[13px] font-semibold text-slate-900 dark:text-slate-100">
+            Gia sư AI dẫn dắt · Câu {questionNumber}
+          </h4>
+          {isInstructorPreview && (
+            <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">
+              Làm thử
             </span>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <h4 className="truncate text-xs font-extrabold text-slate-900 dark:text-slate-100">
-                  Gia sư AI dẫn dắt · Câu {questionNumber}
-                </h4>
-                {isInstructorPreview && (
-                  <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">
-                    Làm thử
-                  </span>
-                )}
-              </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Gợi mở cách tư duy, không tiết lộ đáp án
-              </p>
-            </div>
-          </div>
+          )}
+        </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold tabular-nums">
-            <span
-              className={`rounded-lg px-2 py-0.5 border ${
-                questionRemaining > 0
-                  ? "border-indigo-200 bg-white text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300"
-                  : "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-300"
-              }`}
-            >
-              Câu này: {questionRemaining}/{maxPerQuestion}
-            </span>
-            <span
-              className={`rounded-lg px-2 py-0.5 border ${
-                examRemaining > 0
-                  ? "border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                  : "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-300"
-              }`}
-            >
-              Toàn đề: {examRemaining}/{maxPerExam}
-            </span>
-          </div>
+        <div className="flex items-center gap-2 text-[11px] font-medium tabular-nums">
+          <span
+            className={
+              questionRemaining > 0
+                ? "text-slate-600 dark:text-slate-300"
+                : "text-rose-600 dark:text-rose-400"
+            }
+          >
+            Câu này: {questionRemaining}/{maxPerQuestion}
+          </span>
+          <span className="text-slate-300 dark:text-slate-700">·</span>
+          <span
+            className={
+              examRemaining > 0
+                ? "text-slate-500 dark:text-slate-400"
+                : "text-rose-600 dark:text-rose-400"
+            }
+          >
+            Toàn đề: {examRemaining}/{maxPerExam}
+          </span>
         </div>
       </div>
 
       {/* Thân khung hỏi đáp theo từng câu */}
       {loadingState ? (
-        <div className="flex flex-1 items-center justify-center gap-2 p-6 text-xs font-semibold text-slate-500">
-          <LoaderCircle size={16} className="animate-spin text-indigo-600" />
+        <div className="flex flex-1 items-center justify-center gap-2 p-6 text-xs font-medium text-slate-500">
+          <LoaderCircle size={16} className="animate-spin text-sky-600 dark:text-sky-400" />
           <span>Đang tải khung gia sư AI...</span>
         </div>
       ) : loadStateError ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-2.5 p-5 text-center text-xs">
-          <p className="text-rose-600 dark:text-rose-400 font-semibold">{loadStateError}</p>
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 p-5 text-center text-xs">
+          <p className="text-rose-600 dark:text-rose-400 font-medium">{loadStateError}</p>
           {onRetryLoadState && (
             <button
               type="button"
               onClick={onRetryLoadState}
-              className="rounded-xl bg-indigo-600 px-3.5 py-1.5 font-bold text-white hover:bg-indigo-700 cursor-pointer"
+              className="rounded-lg bg-sky-600 px-3.5 py-1.5 font-semibold text-white hover:bg-sky-700 cursor-pointer"
             >
               Thử tải lại
             </button>
@@ -316,152 +302,107 @@ export function QuestionAiTutorPanel({
         </div>
       ) : (
         <>
-          <div ref={scrollContainerRef} className="flex-1 space-y-3 overflow-y-auto p-3.5">
-            {/* Cụm câu hỏi dẫn dắt mẫu bấm chọn 1 chạm */}
-            <div className="space-y-1.5">
-              <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                Chọn nhanh gợi ý dẫn dắt cho Câu {questionNumber}:
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {presets.map((preset) => {
-                  const alreadyUsed = turns.some((turn) => turn.presetKey === preset.key);
-                  const isPendingThis = asking && pendingPresetKey === preset.key;
-                  const disabled = asking || alreadyUsed || effectiveRemaining <= 0;
-                  return (
-                    <button
-                      key={preset.key}
-                      type="button"
-                      disabled={disabled}
-                      onClick={() => void sendInquiry({ presetKey: preset.key })}
-                      className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-left text-[11px] font-semibold transition-all ${
-                        alreadyUsed
-                          ? "border-emerald-200 bg-emerald-50/70 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300"
-                          : disabled
-                            ? "border-slate-200 bg-slate-50 text-slate-400 opacity-60 dark:border-slate-800 dark:bg-slate-900"
-                            : "border-indigo-200 bg-indigo-50/60 text-indigo-800 hover:border-indigo-400 hover:bg-indigo-100/70 dark:border-indigo-900/70 dark:bg-indigo-950/40 dark:text-indigo-200 dark:hover:border-indigo-700 cursor-pointer"
-                      }`}
-                    >
-                      {isPendingThis ? (
-                        <LoaderCircle size={12} className="animate-spin shrink-0 text-indigo-600" />
-                      ) : alreadyUsed ? (
-                        <Check size={12} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
-                      ) : (
-                        <Lightbulb size={12} className="shrink-0 text-amber-500" />
-                      )}
-                      <span>{preset.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Lịch sử trao đổi riêng của câu hỏi hiện tại */}
+          <div ref={scrollContainerRef} className="flex-1 overflow-y-auto py-4 pr-1 space-y-6">
             {turns.length === 0 && !asking ? (
-              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-3.5 text-center text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-400">
-                Chưa có trao đổi nào ở Câu {questionNumber}. Hãy bấm một câu hỏi mẫu phía trên hoặc nhập vướng mắc của bạn để AI gợi mở cách làm.
+              <div className="flex min-h-full flex-col justify-center px-1 py-3 space-y-4">
+                <div className="text-center">
+                  <h5 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    Cần gợi ý cho Câu {questionNumber}?
+                  </h5>
+                </div>
+
+                {presets.length > 0 && (
+                  <div className="grid grid-cols-1 gap-2">
+                    {presets.map((preset) => {
+                      const isPendingThis = asking && pendingPresetKey === preset.key;
+                      const disabled = asking || effectiveRemaining <= 0;
+                      return (
+                        <button
+                          key={preset.key}
+                          type="button"
+                          disabled={disabled}
+                          onClick={() => void sendInquiry({ presetKey: preset.key })}
+                          className="group flex items-center justify-between gap-2.5 rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 text-left text-[13px] font-medium text-slate-700 transition-colors hover:border-sky-300 hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-200 dark:hover:border-sky-700/80 dark:hover:bg-slate-800/70 cursor-pointer"
+                        >
+                          <span className="min-w-0 leading-snug">{preset.label}</span>
+                          {isPendingThis ? (
+                            <LoaderCircle size={14} className="shrink-0 animate-spin text-sky-600" />
+                          ) : (
+                            <ChevronRight size={14} className="shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-sky-600" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             ) : (
-              <div className="space-y-3 pt-1">
+              <div className="space-y-6">
                 {turns.map((turn, turnIndex) => {
-                  const followUps = turn.followUpPresets ?? [];
                   const isLatestTurn = turnIndex === turns.length - 1;
+                  const followUps =
+                    isLatestTurn && !asking
+                      ? (turn.followUpPresets ?? []).filter(
+                          (followUp) => !turns.some((item) => item.presetKey === followUp.key),
+                        )
+                      : [];
                   return (
-                    <div key={turn.id} className="space-y-2">
+                    <div key={turn.id} className="space-y-4">
+                      {/* Tin nhắn người dùng */}
                       <div className="flex justify-end">
-                        <div className="max-w-[88%] rounded-2xl rounded-tr-sm bg-indigo-600 px-3 py-2 text-xs text-white shadow-2xs">
-                          <p className="whitespace-pre-wrap leading-relaxed">{turn.userPrompt}</p>
+                        <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-slate-100 px-4 py-2.5 text-[13.5px] leading-relaxed text-slate-900 dark:bg-slate-800 dark:text-slate-100">
+                          <p className="whitespace-pre-wrap">{turn.userPrompt}</p>
                         </div>
                       </div>
 
-                      <div className="flex items-start gap-2">
-                        <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-lg bg-indigo-100 text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300">
-                          <Bot size={13} />
-                        </span>
-                        <div className="min-w-0 flex-1 space-y-2">
-                          <div className="rounded-2xl rounded-tl-sm border border-slate-200 bg-slate-50/90 px-3 py-2.5 text-xs text-slate-800 dark:border-slate-800 dark:bg-slate-900/90 dark:text-slate-200">
-                            <div className="mb-1 flex items-center justify-between gap-2">
-                              <span className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                                Gia sư dẫn dắt
-                              </span>
-                              {turn.fromCache && (
-                                <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-100/80 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-                                  <Zap size={10} />
-                                  <span>Gợi ý tức thì</span>
-                                </span>
-                              )}
+                      {/* Phản hồi AI toàn chiều ngang, không icon/card thừa */}
+                      <div className="min-w-0 space-y-2.5">
+                        <RichText className="text-[14px] leading-7 text-slate-800 dark:text-slate-200 [&>p:first-child]:mt-0 [&>p:last-child]:mb-0">
+                          {turn.aiReply}
+                        </RichText>
+
+                          {turn.fromCache && (
+                            <div className="flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                              <Zap size={11} className="text-amber-500" />
+                              <span>Gợi ý tức thì</span>
                             </div>
-                            <RichText className="text-xs leading-relaxed [&>p:first-child]:mt-0 [&>p:last-child]:mb-0">
-                              {turn.aiReply}
-                            </RichText>
-                          </div>
+                          )}
 
                           {followUps.length > 0 && (
                             <div
                               aria-label="Gợi ý hỏi tiếp theo ngữ cảnh"
-                              className="rounded-xl border border-indigo-100/90 bg-indigo-50/35 px-2.5 py-2 dark:border-indigo-950/80 dark:bg-indigo-950/20"
+                              className="flex flex-wrap gap-1.5 pt-1"
                             >
-                              <p className="mb-1.5 flex items-center gap-1 text-[10px] font-extrabold text-indigo-700 dark:text-indigo-300">
-                                <svg
-                                  aria-hidden="true"
-                                  viewBox="0 0 24 24"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  strokeWidth="2.25"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  className="size-3 shrink-0"
-                                >
-                                  <polyline points="15 10 20 15 15 20" />
-                                  <path d="M4 4v7a4 4 0 0 0 4 4h12" />
-                                </svg>
-                                <span>Gợi ý hỏi tiếp theo ngữ cảnh:</span>
-                              </p>
-                              <div className="flex flex-wrap gap-1.5">
-                                {followUps.map((followUp) => {
-                                  const alreadyUsed = turns.some((item) => item.presetKey === followUp.key);
-                                  const isPendingThis = asking && pendingPresetKey === followUp.key;
-                                  const disabled = asking || alreadyUsed || effectiveRemaining <= 0;
-                                  return (
-                                    <button
-                                      key={followUp.key}
-                                      type="button"
-                                      title={followUp.prompt}
-                                      disabled={disabled}
-                                      onClick={() => void sendInquiry({ presetKey: followUp.key })}
-                                      className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-left text-[11px] font-semibold transition-all ${
-                                        alreadyUsed
-                                          ? "border-emerald-200 bg-emerald-50/80 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
-                                          : disabled
-                                            ? "border-slate-200 bg-slate-50 text-slate-400 opacity-60 dark:border-slate-800 dark:bg-slate-900"
-                                            : isLatestTurn
-                                              ? "border-indigo-200 bg-white text-indigo-800 shadow-2xs hover:border-indigo-400 hover:bg-indigo-50 dark:border-indigo-800/80 dark:bg-slate-900 dark:text-indigo-200 dark:hover:border-indigo-600 cursor-pointer"
-                                              : "border-slate-200 bg-white/80 text-slate-700 hover:border-indigo-300 hover:text-indigo-800 dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-300 dark:hover:border-indigo-700 cursor-pointer"
-                                      }`}
-                                    >
-                                      {isPendingThis ? (
-                                        <LoaderCircle size={11} className="animate-spin shrink-0 text-indigo-600" />
-                                      ) : alreadyUsed ? (
-                                        <Check size={11} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
-                                      ) : (
-                                        <Sparkles size={11} className="shrink-0 text-indigo-500 dark:text-indigo-400" />
-                                      )}
-                                      <span>{followUp.label}</span>
-                                    </button>
-                                  );
-                                })}
-                              </div>
+                              {followUps.map((followUp) => {
+                                const disabled = asking || effectiveRemaining <= 0;
+                                return (
+                                  <button
+                                    key={followUp.key}
+                                    type="button"
+                                    title={followUp.prompt}
+                                    disabled={disabled}
+                                    onClick={() => void sendInquiry({ presetKey: followUp.key })}
+                                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-left text-xs font-medium transition-colors ${
+                                      disabled
+                                        ? "border-slate-200 bg-slate-50 text-slate-400 opacity-60 dark:border-slate-800 dark:bg-slate-900"
+                                        : "border-slate-200 bg-white text-slate-700 hover:border-sky-400 hover:bg-slate-50 hover:text-sky-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-sky-600 dark:hover:text-sky-300 cursor-pointer"
+                                    }`}
+                                  >
+                                    <span>{followUp.label}</span>
+                                  </button>
+                                );
+                              })}
                             </div>
                           )}
-                        </div>
                       </div>
                     </div>
                   );
                 })}
 
                 {asking && (
-                  <div className="flex items-center gap-2 rounded-xl border border-indigo-100 bg-indigo-50/50 px-3 py-2 text-xs text-indigo-700 dark:border-indigo-900/50 dark:bg-indigo-950/30 dark:text-indigo-300">
-                    <LoaderCircle size={14} className="animate-spin shrink-0" />
-                    <span>Gia sư AI đang phân tích hướng dẫn cho bạn...</span>
+                  <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                    <LoaderCircle size={14} className="animate-spin text-sky-600 dark:text-sky-400" />
+                    <span>Đang phân tích hướng dẫn cho bạn...</span>
                   </div>
                 )}
               </div>
@@ -471,24 +412,27 @@ export function QuestionAiTutorPanel({
           {askError && (
             <div
               role="alert"
-              className="mx-3.5 mb-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] font-semibold text-rose-700 dark:border-rose-900/70 dark:bg-rose-950/40 dark:text-rose-300"
+              className="mb-2 rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 dark:bg-rose-950/40 dark:text-rose-300"
             >
               {askError}
             </div>
           )}
 
-          {/* Vùng nhập câu hỏi hoặc thông báo hết hạn mức */}
-          <div className="border-t border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-900/60">
+          {/* Vùng nhập câu hỏi kiểu Gemini / ChatGPT / Claude */}
+          <div className="pt-2">
             {questionRemaining <= 0 ? (
-              <p className="rounded-xl bg-amber-50 px-3 py-2 text-center text-[11px] font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+              <p className="rounded-lg bg-amber-50 px-3 py-2 text-center text-xs font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
                 Bạn đã dùng hết {maxPerQuestion} lượt hỏi AI cho Câu {questionNumber}. Hãy dựa vào các gợi ý trên để tự hoàn thành câu trả lời.
               </p>
             ) : examRemaining <= 0 ? (
-              <p className="rounded-xl bg-amber-50 px-3 py-2 text-center text-[11px] font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+              <p className="rounded-lg bg-amber-50 px-3 py-2 text-center text-xs font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
                 Bạn đã dùng hết tổng cộng {maxPerExam} lượt hỏi AI của bài làm này.
               </p>
             ) : (
-              <form onSubmit={handleFormSubmit} className="flex items-end gap-2">
+              <form
+                onSubmit={handleFormSubmit}
+                className="flex items-end gap-2 rounded-2xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 transition-colors focus-within:border-sky-500 focus-within:bg-white dark:border-slate-700 dark:bg-slate-900/80 dark:focus-within:border-sky-500 dark:focus-within:bg-slate-950"
+              >
                 <textarea
                   aria-label={`Nhập câu hỏi cho gia sư AI ở câu ${questionNumber}`}
                   rows={2}
@@ -497,17 +441,16 @@ export function QuestionAiTutorPanel({
                   value={currentInput}
                   onChange={(event) => updateQuestionInput(event.target.value)}
                   onKeyDown={handleInputKeyDown}
-                  placeholder="Hỏi cách suy luận hoặc nêu bước làm của bạn để AI góp ý..."
-                  className="min-w-0 flex-1 resize-none rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  placeholder="Hỏi cách suy luận hoặc nêu bước làm của bạn..."
+                  className="min-w-0 flex-1 resize-none border-0 bg-transparent p-0 text-[13.5px] leading-relaxed text-slate-900 placeholder:text-slate-400 outline-none focus:ring-0 disabled:opacity-60 dark:text-slate-100"
                 />
                 <button
                   type="submit"
                   aria-label="Gửi câu hỏi tới gia sư AI"
                   disabled={asking || currentInput.trim().length < 2}
-                  className="inline-flex h-9 shrink-0 items-center justify-center gap-1 rounded-xl bg-indigo-600 px-3 text-xs font-bold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
+                  className="grid size-8 shrink-0 place-items-center rounded-full bg-sky-600 text-white transition-colors hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                 >
-                  <Send size={13} />
-                  <span>Hỏi</span>
+                  <ArrowUp size={16} />
                 </button>
               </form>
             )}

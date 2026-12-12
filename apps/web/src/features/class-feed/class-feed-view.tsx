@@ -741,15 +741,15 @@ function ClassFeedContent({ classItem, teacherName = "Wind Fall" }: ClassFeedVie
     <div className="space-y-4">
       {/* ================= KHUNG ĐĂNG BÀI VIẾT MỚI ================= */}
       {isClassClosed ? (
-        <div className="rounded-2xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 px-4 py-3 text-xs font-semibold text-amber-800 dark:text-amber-300">
+        <div className="rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 px-4 py-3 text-xs font-semibold text-amber-800 dark:text-amber-300">
           Lớp đã lưu trữ và chỉ cho phép đọc.
         </div>
       ) : !canCreatePost ? (
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/70 px-4 py-3 text-xs font-medium text-slate-600 dark:text-slate-300">
+        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/70 px-4 py-3 text-xs font-medium text-slate-600 dark:text-slate-300">
           Giảng viên hiện tắt quyền đăng bài của học sinh trên bảng tin.
         </div>
       ) : (
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-xs space-y-3">
+        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 space-y-3">
           <div className="flex items-start gap-3">
             {renderAvatar(currentUserName, currentUserAvatarUrl, "size-9", "text-xs")}
             <div className="flex-1">
@@ -760,7 +760,7 @@ function ClassFeedContent({ classItem, teacherName = "Wind Fall" }: ClassFeedVie
                 aria-label="Nội dung bài viết bảng tin"
                 rows={2}
                 maxLength={10_000}
-                className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:border-blue-500 resize-none"
+                className="w-full p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:border-blue-500 resize-none"
               />
             </div>
           </div>
@@ -886,7 +886,7 @@ function ClassFeedContent({ classItem, teacherName = "Wind Fall" }: ClassFeedVie
               type="button"
               onClick={() => void handleCreatePost()}
               disabled={(!newPostContent.trim() && pendingFiles.length === 0) || posting}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-colors disabled:opacity-40 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors disabled:opacity-40 cursor-pointer"
             >
               {posting ? <Loader2 size={13} className="animate-spin" /> : null}
               <span>Đăng bài</span>
@@ -918,13 +918,13 @@ function ClassFeedContent({ classItem, teacherName = "Wind Fall" }: ClassFeedVie
       {/* ================= DANH SÁCH BÀI ĐĂNG BẢNG TIN ================= */}
       <div className="space-y-4">
         {loading ? (
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-8 text-center text-xs text-slate-500">
+          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-8 text-center text-xs text-slate-500">
             Đang tải bảng tin...
           </div>
         ) : loadError ? (
           <div
             role="alert"
-            className="rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-slate-900/90 p-6 text-center space-y-2"
+            className="rounded-lg border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-slate-900/90 p-6 text-center space-y-2"
           >
             <p className="text-xs font-semibold text-rose-600">{loadError}</p>
             <button
@@ -936,9 +936,9 @@ function ClassFeedContent({ classItem, teacherName = "Wind Fall" }: ClassFeedVie
             </button>
           </div>
         ) : posts.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-8 text-center text-slate-400">
+          <div className="rounded-lg border border-dashed border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-8 text-center text-slate-400">
             <MessageSquare
-              className="mx-auto mb-2 text-slate-300 dark:text-slate-600"
+              className="mx-auto mb-2 text-slate-300 dark:text-slate-400"
               size={32}
             />
             <p className="text-xs font-semibold">Chưa có bài đăng nào trong lớp học này</p>
@@ -959,7 +959,7 @@ function ClassFeedContent({ classItem, teacherName = "Wind Fall" }: ClassFeedVie
             return (
               <article
                 key={post.id}
-                className={`rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 sm:p-5 shadow-xs space-y-3 ${
+                className={`rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 sm:p-5 space-y-3 ${
                   post.isHidden ? "opacity-75" : ""
                 }`}
               >
@@ -1003,7 +1003,7 @@ function ClassFeedContent({ classItem, teacherName = "Wind Fall" }: ClassFeedVie
 
                     {activePostMenuId === post.id && (
                       <div
-                        className="absolute right-0 top-8 z-30 w-52 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl py-1 text-xs text-slate-700 dark:text-slate-200"
+                        className="absolute right-0 top-8 z-30 w-52 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl py-1 text-xs text-slate-700 dark:text-slate-200"
                         onMouseLeave={() => setActivePostMenuId(null)}
                       >
                         {post.canDelete && !isClassClosed && (
@@ -1073,7 +1073,7 @@ function ClassFeedContent({ classItem, teacherName = "Wind Fall" }: ClassFeedVie
 
                 {/* Nội dung bài viết hoặc khung chỉnh sửa */}
                 {editingPostId === post.id ? (
-                  <div className="space-y-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-blue-400">
+                  <div className="space-y-2 p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-blue-400">
                     <textarea
                       value={editingPostContent}
                       onChange={(event) => setEditingPostContent(event.target.value)}
@@ -1189,7 +1189,7 @@ function ClassFeedContent({ classItem, teacherName = "Wind Fall" }: ClassFeedVie
           aria-label={`Bài viết của ${selectedPost.authorName}`}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-3 sm:p-5"
         >
-          <div className="relative flex flex-col w-full max-w-2xl max-h-[92vh] rounded-2xl bg-[#1c1d22] border border-slate-700 text-slate-100 shadow-2xl overflow-hidden">
+          <div className="relative flex flex-col w-full max-w-2xl max-h-[92vh] rounded-lg bg-[#1c1d22] border border-slate-700 text-slate-100 shadow-2xl overflow-hidden">
             {/* Header Modal */}
             <div className="flex items-center justify-between px-4 py-3 bg-[#26272e] border-b border-slate-700/80 shrink-0">
               <div className="w-8" />
@@ -1250,7 +1250,7 @@ function ClassFeedContent({ classItem, teacherName = "Wind Fall" }: ClassFeedVie
                     .map((image) => (
                       <div
                         key={image.id}
-                        className="rounded-xl overflow-hidden border border-slate-700 bg-black/40"
+                        className="rounded-lg overflow-hidden border border-slate-700 bg-black/40"
                       >
                         <FeedAttachmentImage
                           alt={image.originalName}
@@ -1503,7 +1503,7 @@ function ClassFeedContent({ classItem, teacherName = "Wind Fall" }: ClassFeedVie
                             event.preventDefault();
                             void handleAddReplyComment(cmt.id);
                           }}
-                          className="flex items-center gap-2 p-2 rounded-2xl bg-[#26272e] border border-blue-500/50 shadow-md"
+                          className="flex items-center gap-2 p-2 rounded-lg bg-[#26272e] border border-blue-500/50 shadow-md"
                         >
                           {renderAvatar(
                             currentUserName,
@@ -1615,7 +1615,7 @@ function ClassFeedContent({ classItem, teacherName = "Wind Fall" }: ClassFeedVie
           aria-label="Lịch sử chỉnh sửa"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4"
         >
-          <div className="relative w-full max-w-md rounded-2xl bg-[#1c1d22] border border-slate-700 p-5 shadow-2xl space-y-4 text-white">
+          <div className="relative w-full max-w-md rounded-lg bg-[#1c1d22] border border-slate-700 p-5 shadow-2xl space-y-4 text-white">
             <div className="flex items-center justify-between border-b border-slate-700 pb-3">
               <div className="flex items-center gap-2 font-bold text-sm">
                 <History size={16} className="text-blue-400" />
@@ -1632,7 +1632,7 @@ function ClassFeedContent({ classItem, teacherName = "Wind Fall" }: ClassFeedVie
             </div>
 
             <div className="space-y-3 max-h-72 overflow-y-auto">
-              <div className="p-3 rounded-xl bg-slate-800/80 border border-slate-700 space-y-1">
+              <div className="p-3 rounded-lg bg-slate-800/80 border border-slate-700 space-y-1">
                 <div className="flex items-center justify-between text-[11px] font-bold text-slate-400">
                   <span>Phiên bản hiện tại</span>
                   <span className="text-emerald-400">Đang hiển thị</span>
@@ -1650,7 +1650,7 @@ function ClassFeedContent({ classItem, teacherName = "Wind Fall" }: ClassFeedVie
                 historyModalPost.editHistories.map((history) => (
                   <div
                     key={history.id}
-                    className="p-3 rounded-xl bg-slate-800/40 border border-slate-700 space-y-1"
+                    className="p-3 rounded-lg bg-slate-800/40 border border-slate-700 space-y-1"
                   >
                     <div className="flex items-center justify-between text-[11px] text-slate-400">
                       <span>Phiên bản cũ · {history.editorName}</span>

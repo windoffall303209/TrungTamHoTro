@@ -8,16 +8,14 @@ import {
   Copy,
   FileWarning,
   Loader2,
-  RefreshCw,
   Sparkles,
 } from "lucide-react";
-import { activeLocale } from "@/i18n/runtime";
 import { apiRequest } from "@/lib/api-client";
 import type { Assignment, AssignmentSubmission } from "@/lib/learning-types";
+import { formatFileSize as formatByteSize } from "@/lib/materials";
 import { useApp } from "@/providers/app-provider";
 import { Button, RichText } from "@/shared/ui/ui";
 
-type GradingLanguage = "VI" | "EN" | "BILINGUAL";
 type ApplyIntent =
   | { kind: "ALL" }
   | { kind: "SCORES" }
@@ -60,6 +58,7 @@ type Props = {
   onApplyCriterion?: (criterionId: string, score: number) => void;
   hasExistingDraft?: boolean;
   persistOpenKey?: string;
+  embedded?: boolean;
 };
 
 const OCR_TYPES: Record<string, RegExp> = {
@@ -73,12 +72,7 @@ const DOCX_TYPE =
 const MAX_TXT_BYTES = 80_000;
 const MAX_DOCUMENT_BYTES = 12 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 24 * 1024 * 1024;
-
-const LANGUAGE_OPTIONS: ReadonlyArray<{ value: GradingLanguage; label: string }> = [
-  { value: "VI", label: "Tiếng Việt" },
-  { value: "EN", label: "English" },
-  { value: "BILINGUAL", label: "Song ngữ" },
-];
+const DEFAULT_GRADING_LANGUAGE = "VI" as const;
 
 // Chuẩn hóa tên tiêu chí mặc định cũ sang nhãn phần tự luận thống nhất.
 function formatCriterionTitle(title: string | undefined): string {
@@ -90,10 +84,7 @@ function formatCriterionTitle(title: string | undefined): string {
 
 // Định dạng dung lượng tệp ngắn gọn để báo lỗi vượt ngưỡng dễ hiểu cho giảng viên.
 function formatFileSize(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return formatByteSize(bytes, "0 B");
 }
 
 // Kiểm tra một tệp đính kèm có nằm trong định dạng và dung lượng AI hỗ trợ hay không.
@@ -307,12 +298,10 @@ function GradingPanel({
   onApplyCriterion,
   hasExistingDraft = false,
   persistOpenKey,
+  embedded = false,
 }: Props) {
   const { session } = useApp();
-  const [open, setOpen] = useState(() => readPersistedOpen(persistOpenKey));
-  const [language, setLanguage] = useState<GradingLanguage>(() =>
-    activeLocale() === "en-US" ? "EN" : "VI",
-  );
+  const [open, setOpen] = useState(() => embedded || readPersistedOpen(persistOpenKey));
   const [status, setStatus] = useState<Status | null>(null);
   const [busyMode, setBusyMode] = useState<"IDLE" | "CHECK" | "GENERATE">(
     "IDLE",
@@ -348,17 +337,14 @@ function GradingPanel({
     [],
   );
 
-  // GET đối soát cache hoặc POST tạo gợi ý mới (chỉ từ NOT_REQUESTED); timeout luôn đưa về chế độ đọc lại.
+  // GET đối soát cache hoặc POST tạo gợi ý mới (chỉ từ NOT_REQUESTED); backend tự khớp ngôn ngữ đề & bài làm.
   const load = useCallback(
-    async (
-      generate: boolean,
-      targetLanguage: GradingLanguage = language,
-    ): Promise<void> => {
+    async (generate: boolean): Promise<void> => {
       if (unavailable) return;
       if (generate) {
         if (requestRef.current || status?.state !== "NOT_REQUESTED") return;
       } else if (requestRef.current) {
-        if (busyMode === "CHECK" && targetLanguage === language) return;
+        if (busyMode === "CHECK") return;
         requestRef.current.abort();
         requestRef.current = null;
       }
@@ -386,12 +372,12 @@ function GradingPanel({
                 signal: controller.signal,
                 body: JSON.stringify({
                   expectedSubmissionRevision: submission.revision,
-                  language: targetLanguage,
+                  language: DEFAULT_GRADING_LANGUAGE,
                 }),
               }),
             }
           : await apiRequest<Status>(
-              `${path}?expectedSubmissionRevision=${submission.revision}&language=${targetLanguage}`,
+              `${path}?expectedSubmissionRevision=${submission.revision}&language=${DEFAULT_GRADING_LANGUAGE}`,
               { roleCode: session.roleCode, signal: controller.signal },
             );
         if (requestRef.current !== controller) return;
@@ -409,10 +395,10 @@ function GradingPanel({
         if (requestRef.current === controller) {
           setError(
             controller.signal.aborted
-              ? "Đã hết thời gian chờ. Máy chủ có thể vẫn đang xử lý; hãy bấm Kiểm tra trạng thái, không gửi lại yêu cầu tạo."
+              ? "Đã hết thời gian chờ. Máy chủ có thể vẫn đang xử lý; hãy tải lại sau, không gửi lại yêu cầu tạo."
               : cause instanceof Error
                 ? cause.message
-                : "Không đọc được gợi ý chấm. Hãy kiểm tra lại trạng thái.",
+                : "Không đọc được gợi ý chấm. Hãy thử tải lại.",
           );
         }
       } finally {
@@ -426,7 +412,6 @@ function GradingPanel({
     [
       assignment,
       busyMode,
-      language,
       session.roleCode,
       status?.state,
       submission,
@@ -437,8 +422,8 @@ function GradingPanel({
   // Tự động kiểm tra cache (chỉ GET, không tốn phí AI) ngay khi mở khung AI hoặc chuyển bài lúc đang mở.
   useEffect(() => {
     if (!open || unavailable || status !== null || error || busy) return;
-    void load(false, language);
-  }, [busy, error, language, load, open, status, unavailable]);
+    void load(false);
+  }, [busy, error, load, open, status, unavailable]);
 
   // Đóng/mở khung AI và lưu trạng thái để giữ xuyên suốt khi chấm liên tiếp nhiều học sinh.
   function toggleOpen(): void {
@@ -447,19 +432,6 @@ function GradingPanel({
       writePersistedOpen(persistOpenKey, next);
       return next;
     });
-  }
-
-  // Đổi ngôn ngữ gợi ý; hiệu ứng tự động kiểm tra cache sẽ chạy lại cho ngôn ngữ mới khi khung đang mở.
-  function handleLanguageChange(nextLanguage: GradingLanguage): void {
-    if (nextLanguage === language || busyMode === "GENERATE") return;
-    requestRef.current?.abort();
-    requestRef.current = null;
-    setLanguage(nextLanguage);
-    setStatus(null);
-    setError("");
-    setPendingOverwrite(null);
-    setAppliedNotice("");
-    setBusyMode("IDLE");
   }
 
   // Thực thi điền gợi ý vào biểu mẫu thủ công (toàn bộ, chỉ điểm, chỉ nhận xét hoặc từng tiêu chí).
@@ -555,45 +527,57 @@ function GradingPanel({
   return (
     <section
       aria-label="Gợi ý chấm AI"
-      className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-800/40"
+      className={
+        embedded
+          ? "space-y-3"
+          : "rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-800/40"
+      }
     >
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={toggleOpen}
-        className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 rounded-xl transition cursor-pointer"
-      >
-        <span className="inline-flex items-center gap-2 min-w-0">
-          <Sparkles
+      {!embedded && (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={toggleOpen}
+          className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 rounded-lg transition cursor-pointer"
+        >
+          <span className="inline-flex items-center gap-2 min-w-0">
+            <Sparkles
+              size={15}
+              className="text-sky-600 dark:text-sky-400 shrink-0"
+            />
+            <span className="truncate">Gợi ý chấm AI</span>
+            {busy ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 dark:bg-sky-950/70 px-2 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300">
+                <Loader2 size={10} className="animate-spin" />
+                <span>{busyMode === "GENERATE" ? "Đang chấm" : "Đang kiểm tra"}</span>
+              </span>
+            ) : result && !result.insufficientEvidence && result.suggestedTotal !== null ? (
+              <span className="rounded-full bg-emerald-100 dark:bg-emerald-950/70 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                {result.suggestedTotal}/{assignment.maxScore}đ
+              </span>
+            ) : status?.state === "GENERATING" || status?.state === "UNCERTAIN" ? (
+              <span className="rounded-full bg-amber-100 dark:bg-amber-950/70 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
+                Đang xử lý
+              </span>
+            ) : null}
+          </span>
+          <ChevronDown
             size={15}
-            className="text-sky-600 dark:text-sky-400 shrink-0"
+            className={`text-slate-400 transition-transform duration-150 shrink-0 ${open ? "rotate-180" : ""}`}
           />
-          <span className="truncate">Gợi ý chấm AI</span>
-          {busy ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 dark:bg-sky-950/70 px-2 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300">
-              <Loader2 size={10} className="animate-spin" />
-              <span>{busyMode === "GENERATE" ? "Đang chấm" : "Đang kiểm tra"}</span>
-            </span>
-          ) : result && !result.insufficientEvidence && result.suggestedTotal !== null ? (
-            <span className="rounded-full bg-emerald-100 dark:bg-emerald-950/70 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums">
-              {result.suggestedTotal}/{assignment.maxScore}đ
-            </span>
-          ) : status?.state === "GENERATING" || status?.state === "UNCERTAIN" ? (
-            <span className="rounded-full bg-amber-100 dark:bg-amber-950/70 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
-              Đang xử lý
-            </span>
-          ) : null}
-        </span>
-        <ChevronDown
-          size={15}
-          className={`text-slate-400 transition-transform duration-150 shrink-0 ${open ? "rotate-180" : ""}`}
-        />
-      </button>
+        </button>
+      )}
 
       {open ? (
-        <div className="space-y-3 border-t border-slate-200 dark:border-slate-800 px-3.5 py-3">
+        <div
+          className={
+            embedded
+              ? "space-y-3"
+              : "space-y-3 border-t border-slate-200 dark:border-slate-800 px-3.5 py-3"
+          }
+        >
           {unavailable ? (
-            <div className="rounded-lg border border-amber-200/80 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/25 p-3 space-y-1.5 text-xs leading-5 text-amber-950 dark:text-amber-200">
+            <div className="border-l-2 border-amber-400 bg-amber-50/50 dark:bg-amber-950/20 pl-3 pr-2 py-2 space-y-1.5 text-xs leading-5 text-amber-950 dark:text-amber-200">
               <p className="font-bold inline-flex items-center gap-1.5">
                 <FileWarning size={14} className="shrink-0 text-amber-600 dark:text-amber-400" />
                 <span>Bài nộp cần chấm thủ công</span>
@@ -609,55 +593,11 @@ function GradingPanel({
             </div>
           ) : (
             <>
-              {/* Thanh điều khiển gọn: chọn ngôn ngữ dạng pill + nút làm mới trạng thái */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div
-                  role="group"
-                  aria-label="Ngôn ngữ gợi ý"
-                  className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-0.5"
-                >
-                  {LANGUAGE_OPTIONS.map((option) => {
-                    const active = language === option.value;
-                    return (
-                      <button
-                        key={option.value}
-                        type="button"
-                        aria-pressed={active}
-                        disabled={busyMode === "GENERATE"}
-                        onClick={() => handleLanguageChange(option.value)}
-                        className={`rounded-md px-2 py-1 text-[11px] font-semibold transition cursor-pointer disabled:opacity-50 ${
-                          active
-                            ? "bg-sky-600 text-white"
-                            : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-                        }`}
-                      >
-                        {option.label}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {status !== null || error ? (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void load(false, language)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
-                  >
-                    <RefreshCw
-                      size={12}
-                      className={busyMode === "CHECK" ? "animate-spin" : ""}
-                    />
-                    <span>Kiểm tra trạng thái</span>
-                  </button>
-                ) : null}
-              </div>
-
               {/* Trạng thái đang tải / tạo gợi ý */}
               {busy ? (
                 <div
                   role="status"
-                  className="flex items-start gap-2.5 rounded-lg border border-sky-200/80 dark:border-sky-900/60 bg-sky-50/70 dark:bg-sky-950/30 p-3 text-xs leading-5 text-sky-900 dark:text-sky-200"
+                  className="flex items-start gap-2.5 border-l-2 border-sky-500 bg-sky-50/50 dark:bg-sky-950/20 pl-3 pr-2 py-2 text-xs leading-5 text-sky-900 dark:text-sky-200"
                 >
                   <Loader2
                     size={15}
@@ -680,9 +620,9 @@ function GradingPanel({
 
               {/* Chưa có gợi ý lưu sẵn -> nút 1-chạm Tạo gợi ý chấm AI */}
               {!busy && status?.state === "NOT_REQUESTED" ? (
-                <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/60 p-3 space-y-2.5">
+                <div className="py-2 space-y-2.5">
                   <p className="text-xs leading-5 text-slate-600 dark:text-slate-300">
-                    Chưa có gợi ý AI cho bài làm này ({LANGUAGE_OPTIONS.find((item) => item.value === language)?.label}).
+                    Chưa có gợi ý AI cho bài làm này. AI sẽ tự động trả về nhận xét theo ngôn ngữ của đề bài và bài làm.
                     {hasOcrSource
                       ? " Hệ thống sẽ trích xuất văn bản PDF/ảnh trước khi đối chiếu rubric."
                       : ""}
@@ -690,7 +630,7 @@ function GradingPanel({
                   <Button
                     type="button"
                     disabled={busy}
-                    onClick={() => void load(true, language)}
+                    onClick={() => void load(true)}
                   >
                     <Sparkles size={14} />
                     <span>Tạo gợi ý chấm AI</span>
@@ -698,17 +638,25 @@ function GradingPanel({
                 </div>
               ) : null}
 
-              {/* Đang chạy dở hoặc chưa rõ kết quả -> chỉ cho làm mới trạng thái, cấm gọi trùng */}
+              {/* Đang chạy dở hoặc chưa rõ kết quả -> chỉ cho làm mới, cấm gọi trùng */}
               {!busy &&
               (status?.state === "GENERATING" ||
                 status?.state === "UNCERTAIN") ? (
                 <div
                   role="status"
-                  className="rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/25 p-3 space-y-2 text-xs leading-5 text-amber-950 dark:text-amber-200"
+                  className="border-l-2 border-amber-400 bg-amber-50/50 dark:bg-amber-950/20 pl-3 pr-2 py-2 space-y-2 text-xs leading-5 text-amber-950 dark:text-amber-200"
                 >
                   <p>
-                    Yêu cầu đang xử lý hoặc chưa rõ kết quả. Hệ thống không tự gọi lại AI để tránh trùng chi phí; hãy kiểm tra lại trạng thái sau hoặc liên hệ quản trị viên.
+                    Yêu cầu đang xử lý hoặc chưa rõ kết quả. Hệ thống không tự gọi lại AI để tránh trùng chi phí.
                   </p>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void load(false)}
+                    className="text-xs font-bold text-sky-700 dark:text-sky-300 hover:underline cursor-pointer"
+                  >
+                    Tải lại kết quả
+                  </button>
                 </div>
               ) : null}
 
@@ -716,18 +664,28 @@ function GradingPanel({
               {!busy && error ? (
                 <div
                   role="alert"
-                  className="flex items-start gap-2 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50/80 dark:bg-rose-950/30 p-3 text-xs leading-5 text-rose-700 dark:text-rose-300"
+                  className="border-l-2 border-rose-500 bg-rose-50/50 dark:bg-rose-950/25 pl-3 pr-2 py-2 space-y-1.5 text-xs leading-5 text-rose-700 dark:text-rose-300"
                 >
-                  <AlertCircle size={15} className="mt-0.5 shrink-0" />
-                  <span>{error}</span>
+                  <div className="flex items-start gap-2">
+                    <AlertCircle size={15} className="mt-0.5 shrink-0" />
+                    <span>{error}</span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void load(false)}
+                    className="text-xs font-bold text-rose-700 dark:text-rose-300 underline cursor-pointer"
+                  >
+                    Thử tải lại
+                  </button>
                 </div>
               ) : null}
 
-              {/* Kết quả gợi ý: Tổng điểm + Nút áp dụng ở trên, chi tiết tiêu chí & nhận xét cuộn gọn, nguồn OCR thu gọn ở cuối */}
+              {/* Kết quả gợi ý phẳng gọn: Tổng điểm + Nút áp dụng, chi tiết tiêu chí & nhận xét, nguồn OCR */}
               {result ? (
                 <div className="space-y-3" aria-live="polite">
                   {result.insufficientEvidence ? (
-                    <div className="rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/25 p-3 space-y-1.5">
+                    <div className="border-l-2 border-amber-400 bg-amber-50/50 dark:bg-amber-950/20 pl-3 pr-2 py-2 space-y-1.5">
                       <p className="text-xs font-bold text-amber-900 dark:text-amber-200">
                         Chưa đủ bằng chứng để gợi ý điểm
                       </p>
@@ -740,12 +698,12 @@ function GradingPanel({
                   ) : (
                     <>
                       {/* Thanh tổng điểm + hành động áp dụng 1-chạm */}
-                      <div className="rounded-lg border border-sky-200/90 dark:border-sky-900/70 bg-white dark:bg-slate-900/90 p-3 space-y-2.5">
+                      <div className="border-b border-slate-200/80 dark:border-slate-800 pb-3 space-y-2.5">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                             Tổng điểm đề xuất
                           </span>
-                          <span className="text-sm font-black text-sky-700 dark:text-sky-300 tabular-nums">
+                          <span className="text-base font-extrabold text-sky-700 dark:text-sky-300 tabular-nums">
                             {result.suggestedTotal} / {assignment.maxScore} điểm
                           </span>
                         </div>
@@ -820,16 +778,16 @@ function GradingPanel({
                         {appliedNotice ? (
                           <p
                             role="status"
-                            className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300"
+                            className="text-xs font-semibold text-emerald-700 dark:text-emerald-300"
                           >
                             {appliedNotice}
                           </p>
                         ) : null}
                       </div>
 
-                      {/* Khu vực chi tiết cuộn nội bộ để không đẩy trôi ô nhập điểm và nút Lưu điểm bên dưới */}
-                      <div className="max-h-[380px] overflow-y-auto space-y-3 pr-1">
-                        <ol className="divide-y divide-slate-200/80 dark:divide-slate-800 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/80">
+                      {/* Chi tiết phân tích từng tiêu chí & nhận xét */}
+                      <div className={embedded ? "space-y-4" : "max-h-[380px] overflow-y-auto space-y-3 pr-1"}>
+                        <ol className="divide-y divide-slate-200/80 dark:divide-slate-800">
                           {result.criteria.map((item) => {
                             const matched = assignment.rubric.find(
                               (entry) => entry.id === item.criterionId,
@@ -838,12 +796,12 @@ function GradingPanel({
                             return (
                               <li
                                 key={item.criterionId}
-                                className="space-y-1.5 p-3"
+                                className="space-y-2 py-3 first:pt-0"
                               >
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                   <span
                                     translate="no"
-                                    className="text-xs font-bold text-slate-900 dark:text-slate-100"
+                                    className="text-[13px] font-bold text-slate-900 dark:text-slate-100"
                                   >
                                     {title}
                                   </span>
@@ -861,7 +819,7 @@ function GradingPanel({
                                             score: item.suggestedPoints,
                                           })
                                         }
-                                        className="rounded-md border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/50 px-1.5 py-0.5 text-[10px] font-bold text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60 cursor-pointer"
+                                        className="rounded-md border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/50 px-2 py-0.5 text-[11px] font-bold text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60 cursor-pointer"
                                       >
                                         Áp điểm
                                       </button>
@@ -871,18 +829,18 @@ function GradingPanel({
 
                                 <div
                                   translate="no"
-                                  className="text-xs leading-5 text-slate-700 dark:text-slate-200"
+                                  className="text-[13px] leading-6 text-slate-700 dark:text-slate-200"
                                 >
-                                  <RichText className="prose-xs max-w-none [&>p]:my-1">
+                                  <RichText className="prose-sm max-w-none [&>p]:my-1">
                                     {item.reasoning}
                                   </RichText>
                                 </div>
 
                                 <details className="pt-0.5">
-                                  <summary className="cursor-pointer text-[11px] font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">
+                                  <summary className="cursor-pointer text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">
                                     Đối chiếu trích dẫn bài làm ({item.evidence.length})
                                   </summary>
-                                  <div className="mt-1.5 space-y-2">
+                                  <div className="mt-2 space-y-2">
                                     {item.evidence.map((quote, index) => {
                                       const matchedSource = result.sources?.find(
                                         (source) => source.text.includes(quote),
@@ -890,10 +848,10 @@ function GradingPanel({
                                       return (
                                         <div
                                           key={index}
-                                          className="rounded-md border border-slate-200/80 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/40 p-2 space-y-1"
+                                          className="border-l-2 border-sky-300 dark:border-sky-700 bg-slate-50/80 dark:bg-slate-900/50 pl-3 pr-2 py-2 space-y-1"
                                         >
                                           {result.sources ? (
-                                            <p className="break-words text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                                            <p className="break-words text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                                               <span>Nguồn trích dẫn</span>:{" "}
                                               {matchedSource?.attachmentId ? (
                                                 <span translate="no">
@@ -923,9 +881,9 @@ function GradingPanel({
                         </ol>
 
                         {/* Phản hồi đề xuất kèm hỗ trợ RichText và nút sao chép */}
-                        <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/80 p-3 space-y-1.5">
+                        <div className="border-t border-slate-200/80 dark:border-slate-800 pt-3 space-y-2">
                           <div className="flex items-center justify-between gap-2">
-                            <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                            <h4 className="text-[13px] font-bold text-slate-900 dark:text-slate-100">
                               Phản hồi đề xuất
                             </h4>
                             <button
@@ -933,7 +891,7 @@ function GradingPanel({
                               onClick={() =>
                                 void handleCopyFeedback(result.feedback)
                               }
-                              className="inline-flex items-center gap-1 rounded-md border border-slate-200 dark:border-slate-700 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-md border border-slate-200 dark:border-slate-700 px-2 py-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                             >
                               {copiedFeedback ? (
                                 <Check size={11} className="text-emerald-600" />
@@ -947,9 +905,9 @@ function GradingPanel({
                           </div>
                           <div
                             translate="no"
-                            className="text-xs leading-5 text-slate-700 dark:text-slate-200"
+                            className="text-[13px] leading-6 text-slate-700 dark:text-slate-200"
                           >
-                            <RichText className="prose-xs max-w-none [&>p]:my-1">
+                            <RichText className="prose-sm max-w-none [&>p]:my-1">
                               {result.feedback}
                             </RichText>
                           </div>
@@ -958,9 +916,9 @@ function GradingPanel({
                     </>
                   )}
 
-                  {/* Nguồn dùng để chấm thu gọn gọn gàng ở cuối, giữ nguyên cảnh báo minh bạch OCR/DOCX */}
+                  {/* Nguồn dùng để chấm thu gọn phẳng ở cuối, giữ nguyên cảnh báo minh bạch OCR/DOCX */}
                   {result.sources?.length ? (
-                    <details className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-900/60 px-3 py-2">
+                    <details className="border-t border-slate-200/80 dark:border-slate-800 pt-2.5">
                       <summary className="cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200">
                         Nguồn dùng để chấm ({result.sources.length})
                       </summary>

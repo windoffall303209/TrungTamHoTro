@@ -5,7 +5,6 @@ import {
   Param,
   Patch,
   Post,
-  Put,
   Query,
 } from "@nestjs/common";
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
@@ -15,15 +14,12 @@ import { RequirePermissions } from "../auth/require-permissions.decorator.js";
 import {
   CreateUserDto,
   UserListQueryDto,
-  UpdatePermissionsBodyDto,
-  UpdateRolePermissionsDto,
   UpdateUserDto,
   UserChangeImpactQueryDto,
 } from "./identity.dto.js";
 import { IdentityService } from "./identity.service.js";
 import type {
   IdentityChangeImpact,
-  IdentityRole,
   IdentityUser,
 } from "./identity.types.js";
 
@@ -74,30 +70,4 @@ export class IdentityController {
   ): Promise<IdentityUser> {
     return this.identityService.updateUser(userId, input, session.user.id, session.roleCode, session.permissions);
   }
-
-  @Get("roles")
-  @RequirePermissions("role:view")
-  /** Liệt kê vai trò cùng tập quyền hiện hành. */
-  listRoles(): Promise<IdentityRole[]> {
-    return this.identityService.listRoles();
-  }
-
-  @Put("roles/:roleCode/permissions")
-  @RequirePermissions("role:update")
-  /** Thay thế toàn bộ tập quyền của một vai trò và tăng phiên bản cấu hình. */
-  updateRolePermissions(
-    @Param("roleCode") roleCode: UpdateRolePermissionsDto["roleCode"],
-    @Body() input: UpdatePermissionsBodyDto,
-    @CurrentSession() session: AuthenticatedSession,
-  ): Promise<IdentityRole> {
-    return this.identityService.updateRolePermissions(
-      {
-        roleCode,
-        permissions: input.permissions,
-      },
-      session.user.id,
-      session.roleCode,
-    );
-  }
-
 }

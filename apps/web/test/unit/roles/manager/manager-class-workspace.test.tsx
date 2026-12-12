@@ -8,6 +8,11 @@ const mockApiRequest = vi.hoisted(() => vi.fn());
 const mockDownloadApiFile = vi.hoisted(() => vi.fn());
 const mockPreviewApiFile = vi.hoisted(() => vi.fn());
 const mockLoadClassMaterials = vi.hoisted(() => vi.fn());
+const mockPush = vi.hoisted(() => vi.fn());
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: mockPush }),
+}));
 
 vi.mock("@/lib/api-client", () => ({
   publicApiUrl: (path: string) => path,
@@ -223,7 +228,7 @@ describe("ManagerClassWorkspace visibility controls", () => {
       screen.getByText("Bài giảng đang ở trạng thái đã ẩn nên quản trị viên không thể xem hoặc tải xuống."),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Xem bài giảng" })).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Tổng quan" }));
+    fireEvent.click(screen.getByRole("button", { name: "Bảng tin lớp học" }));
     fireEvent.click(screen.getByRole("button", { name: "Tài liệu" }));
     expect(screen.getByText("Đáp án đang ẩn.pdf")).toBeInTheDocument();
     expect(mockLoadClassMaterials).toHaveBeenCalledTimes(1);
@@ -253,7 +258,7 @@ describe("ManagerClassWorkspace visibility controls", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Xem trước" }));
     expect(screen.getByRole("button", { name: "Quay lại tài liệu" })).toBeInTheDocument();
-    expect(screen.getByText("Thư mục tài liệu")).toBeInTheDocument();
+    expect(screen.getByText("Danh sách tài liệu")).toBeInTheDocument();
     expect(openSpy).not.toHaveBeenCalled();
 
     await waitFor(() => {

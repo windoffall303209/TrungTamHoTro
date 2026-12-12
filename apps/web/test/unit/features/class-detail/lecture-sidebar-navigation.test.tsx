@@ -9,7 +9,7 @@ describe("LectureSidebarNavigation", () => {
     const onSelectTab = vi.fn();
     render(<LectureSidebarNavigation onSelectTab={onSelectTab} />);
     expect(screen.getAllByRole("button")).toHaveLength(6);
-    expect(screen.getByRole("button", { name: "Bài giảng" })).toHaveClass("bg-blue-50");
+    expect(screen.getByRole("button", { name: "Bài giảng" })).toHaveClass("bg-sky-50");
     fireEvent.click(screen.getByRole("button", { name: "Tài liệu" }));
     fireEvent.click(screen.getByRole("button", { name: "Bảng tin" }));
     expect(onSelectTab.mock.calls).toEqual([["materials"], ["feed"]]);

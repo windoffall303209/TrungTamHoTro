@@ -3,14 +3,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ClassFeedView } from "@/features/class-feed/class-feed-view";
-import { ClassAvatar } from "@/shared/ui/class-avatar";
+import { ClassWorkspaceShell } from "@/shared/layout/class-workspace-shell";
 import {
   MaterialViewerPage,
   type MaterialViewerItem,
 } from "@/features/materials/material-viewer-page";
 import { resolveShortMaterialFormat } from "@/shared/ui/resource-source-icon";
 import {
-  ArrowLeft,
   CalendarDays,
   FileText,
   Video,
@@ -37,7 +36,7 @@ import type {
 } from "@/lib/learning-types";
 import { apiRequest, downloadApiFile, previewApiFile } from "@/lib/api-client";
 import { copyTextToClipboard } from "@/lib/clipboard";
-import { isMaterialForClass, loadClassMaterials } from "@/lib/materials";
+import { formatFileSize, isMaterialForClass, loadClassMaterials } from "@/lib/materials";
 import {
   detectLectureLinkPlatform,
   getLectureAttachedExamTitle,
@@ -50,7 +49,7 @@ import { useI18n } from "@/providers/i18n-provider";
 import { UserAvatar } from "@/shared/ui/user-avatar";
 import { ClassGradebookTable, normalizeGradebookResponse } from "@/features/academic/class-gradebook-table";
 import { ExamTakingModal, type ExamTakingData } from "./exam-taking-modal";
-import { filterLearnerAssignments, filterLearnerFiles, getLearnerFolderNames } from "./learner-class-workspace.helpers";
+import { filterLearnerAssignments, filterLearnerFiles } from "./learner-class-workspace.helpers";
 import { detachOpener, safeExternalUrl } from "@/lib/safe-content";
 import type {
   AttemptRecord,
@@ -209,9 +208,7 @@ export function LearnerClassWorkspace({
   // State trang xem chi tiết bài giảng và tài liệu độc lập (khai báo trước useEffect reset theo item.id)
   const [selectedLectureForPage, setSelectedLectureForPage] = useState<LectureItem | null>(null);
   const [lectureRightSidebarTab, setLectureRightSidebarTab] = useState<"playlist" | "ai">("playlist");
-  const [lecturePageFolder, setLecturePageFolder] = useState<string>("__ALL__");
   const [selectedMaterialForPage, setSelectedMaterialForPage] = useState<MaterialItem | null>(null);
-  const [materialPageFolder, setMaterialPageFolder] = useState<string>("__ALL__");
 
   // Xóa dữ liệu theo lớp khi chuyển sang lớp khác để tránh hiển thị dữ liệu cũ giữa hai lớp.
   useEffect(() => {
@@ -356,9 +353,7 @@ export function LearnerClassWorkspace({
   // State cho Bài tập & Kiểm tra
   const [assignmentSearch, setAssignmentSearch] = useState("");
   const [assignmentSort, setAssignmentSort] = useState<"alpha" | "newest" | "due">("newest");
-  const [selectedAssignmentFolder, setSelectedAssignmentFolder] = useState<string>("__ALL__");
   const [selectedAssignmentId, setSelectedAssignmentId] = useState<string | null>(null);
-  const [assignmentFolderExpanded, setAssignmentFolderExpanded] = useState<Record<string, boolean>>({});
   const [isAssignmentDetailExpanded, setIsAssignmentDetailExpanded] = useState<boolean>(true);
   const [activeExamForTaking, setActiveExamForTaking] = useState<ExamTakingData | null>(null);
   const [activeEssayAssignment, setActiveEssayAssignment] = useState<Assignment | null>(null);
@@ -669,9 +664,7 @@ export function LearnerClassWorkspace({
   // State cho Bài giảng
   const [lectureSearch, setLectureSearch] = useState("");
   const [lectureSort, setLectureSort] = useState<"alpha" | "newest" | "type">("newest");
-  const [selectedLectureFolder, setSelectedLectureFolder] = useState<string>("__ALL__");
   const [selectedLectureId, setSelectedLectureId] = useState<string | null>(null);
-  const [lectureFolderExpanded, setLectureFolderExpanded] = useState<Record<string, boolean>>({});
 
   // Danh sách bài giảng: 100% NẠP TỪ CSDL POSTGRESQL (TABLE MATERIAL CỦA LỚP)
   const lecturesList: LectureItem[] = useMemo(() => {
@@ -725,9 +718,7 @@ export function LearnerClassWorkspace({
   // State cho Tài liệu
   const [materialSearch, setMaterialSearch] = useState("");
   const [materialSort, setMaterialSort] = useState<"alpha" | "newest" | "type">("alpha");
-  const [selectedMaterialFolder, setSelectedMaterialFolder] = useState<string>("__ALL__");
   const [selectedMaterialId, setSelectedMaterialId] = useState<string | null>(null);
-  const [materialFolderExpanded, setMaterialFolderExpanded] = useState<Record<string, boolean>>({});
   const [isMaterialDetailExpanded, setIsMaterialDetailExpanded] = useState<boolean>(true);
 
   // Danh sách tài liệu: 100% NẠP TỪ CSDL POSTGRESQL (TABLE MATERIAL CỦA LỚP)
@@ -739,14 +730,13 @@ export function LearnerClassWorkspace({
       return !tags.some((tag) => /lecture|video|bài giảng/i.test(tag)) && !mime.startsWith("video/") && !mime.startsWith("audio/");
     }).map((mat) => {
       const fileType = resolveShortMaterialFormat(mat.name, mat.mimeType);
-      const sizeMb = mat.sizeBytes / (1024 * 1024);
       return {
         id: mat.id,
         title: mat.name,
         fileType,
         mimeType: mat.mimeType,
         sizeBytes: mat.sizeBytes,
-        size: sizeMb >= 1 ? `${sizeMb.toFixed(1)} MB` : `${Math.round(sizeMb * 1024)} KB`,
+        size: formatFileSize(mat.sizeBytes),
         uploadedAt: mat.createdAt,
         folder: mat.folder || undefined,
       };
@@ -776,60 +766,37 @@ export function LearnerClassWorkspace({
     [displayInstructors, item.learnerIds, session.user.id, session.user.name, session.user.email],
   );
 
-  /** Kích hoạt mở Chat Mini Size trực tiếp với một thành viên */
+  /** Chuyển thẳng sang trang Tin nhắn 1-1 với thành viên được chọn. */
   const handleOpenChatWithMember = (member: { id: string; name: string; role: string }) => {
-    window.dispatchEvent(
-      new CustomEvent("open-mini-chat", {
-        detail: {
-          id: member.id,
-          name: member.name,
-          role: member.role === "Giáo viên" ? "INSTRUCTOR" : "LEARNER",
-        },
-      }),
-    );
+    router.push(`/messages?userId=${encodeURIComponent(member.id)}`);
   };
 
-  // Danh sách các thư mục bài tập động
-  const assignmentFolders = useMemo(() => {
-    return getLearnerFolderNames(assignmentsList);
-  }, [assignmentsList]);
-
-  // Lọc và sắp xếp Bài tập theo Thư mục, Tìm kiếm và Sắp xếp
+  // Lọc và sắp xếp Bài tập theo Tìm kiếm và Sắp xếp
   const filteredAssignments = useMemo(() => {
-    return filterLearnerAssignments(assignmentsList, selectedAssignmentFolder, assignmentSearch, assignmentSort);
-  }, [assignmentsList, selectedAssignmentFolder, assignmentSearch, assignmentSort]);
+    return filterLearnerAssignments(assignmentsList, assignmentSearch, assignmentSort);
+  }, [assignmentsList, assignmentSearch, assignmentSort]);
 
-  // Bài tập đang được chọn để hiển thị chi tiết ở Cột 3
+  // Bài tập đang được chọn để hiển thị chi tiết
   const activeAssignment = useMemo(() => {
     if (filteredAssignments.length === 0) return null;
     return filteredAssignments.find((a) => a.id === selectedAssignmentId) || filteredAssignments[0];
   }, [filteredAssignments, selectedAssignmentId]);
 
-  // Danh sách các thư mục bài giảng động
-  const lectureFolders = useMemo(() => {
-    return getLearnerFolderNames(lecturesList);
-  }, [lecturesList]);
-
-  // Lọc và sắp xếp Bài giảng theo Thư mục, Tìm kiếm và Sắp xếp
+  // Lọc và sắp xếp Bài giảng theo Tìm kiếm và Sắp xếp
   const filteredLectures = useMemo(() => {
-    return filterLearnerFiles(lecturesList, selectedLectureFolder, lectureSearch, lectureSort);
-  }, [lecturesList, selectedLectureFolder, lectureSearch, lectureSort]);
+    return filterLearnerFiles(lecturesList, lectureSearch, lectureSort);
+  }, [lecturesList, lectureSearch, lectureSort]);
 
-  // Bài giảng đang được chọn ở Cột 3
+  // Bài giảng đang được chọn
   const activeLectureItem = useMemo(() => {
     if (filteredLectures.length === 0) return null;
     return filteredLectures.find((l) => l.id === selectedLectureId) || filteredLectures[0];
   }, [filteredLectures, selectedLectureId]);
 
-  // Danh sách các thư mục tài liệu động
-  const materialFolders = useMemo(() => {
-    return getLearnerFolderNames(materialsList);
-  }, [materialsList]);
-
-  // Lọc và sắp xếp Tài liệu theo Thư mục, Tìm kiếm và Sắp xếp
+  // Lọc và sắp xếp Tài liệu theo Tìm kiếm và Sắp xếp
   const filteredMaterials = useMemo(() => {
-    return filterLearnerFiles(materialsList, selectedMaterialFolder, materialSearch, materialSort);
-  }, [materialsList, selectedMaterialFolder, materialSearch, materialSort]);
+    return filterLearnerFiles(materialsList, materialSearch, materialSort);
+  }, [materialsList, materialSearch, materialSort]);
 
   // Tài liệu đang được chọn ở Cột 3
   const activeMaterialItem = useMemo(() => {
@@ -884,9 +851,9 @@ export function LearnerClassWorkspace({
       aria-live="polite"
       className="fixed bottom-6 right-6 z-50 animate-in fade-in slide-in-from-bottom-5 duration-200"
     >
-      <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-slate-900/95 dark:bg-slate-800/95 text-white shadow-2xl border border-slate-700/80 backdrop-blur-md max-w-md">
+      <div className="flex items-center gap-3 px-4 py-3 rounded-lg bg-slate-900/95 dark:bg-slate-800/95 text-white shadow-2xl border border-slate-700/80 backdrop-blur-md max-w-md">
         <div
-          className={`size-8 rounded-xl flex items-center justify-center shrink-0 ${
+          className={`size-8 rounded-lg flex items-center justify-center shrink-0 ${
             toast.type === "warning"
               ? "bg-amber-500/20 text-amber-400"
               : toast.type === "success"
@@ -906,7 +873,7 @@ export function LearnerClassWorkspace({
               toast.onAction?.();
               setToast(null);
             }}
-            className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shrink-0 transition-colors cursor-pointer shadow-xs"
+            className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shrink-0 transition-colors cursor-pointer"
           >
             {toast.actionLabel}
           </button>
@@ -933,8 +900,6 @@ export function LearnerClassWorkspace({
         lecturesList={lecturesList}
         assignmentsList={assignmentsList}
         assignmentsLoadedForClass={assignmentsLoadedForClass}
-        lectureFolders={lectureFolders}
-        lecturePageFolder={lecturePageFolder}
         lectureRightSidebarTab={lectureRightSidebarTab}
         examTakingModal={examTakingModal}
         essaySubmissionModal={essaySubmissionModal}
@@ -946,7 +911,6 @@ export function LearnerClassWorkspace({
         }}
         onNotify={(message, tone) => notify(message, tone)}
         onChangeRightSidebarTab={setLectureRightSidebarTab}
-        onSelectLecturePageFolder={setLecturePageFolder}
         onSelectLecture={setSelectedLectureForPage}
         onDownloadMaterial={(materialId) => void downloadClassMaterial(materialId)}
         onOpenAssignment={openAssignment}
@@ -979,16 +943,12 @@ export function LearnerClassWorkspace({
         <MaterialViewerPage
           material={activeViewerMaterial}
           materials={viewerMaterials}
-          folders={materialFolders}
-          selectedFolder={materialPageFolder}
-          onSelectFolder={setMaterialPageFolder}
           onSelectMaterial={(next) => {
             const matched = materialsList.find((entry) => entry.id === next.id);
             if (matched) setSelectedMaterialForPage(matched);
           }}
           onBack={() => setSelectedMaterialForPage(null)}
           backLabel="Quay lại tài liệu"
-          allFolderLabel="Tất cả tài liệu"
           onDownload={(target) => void downloadClassMaterial(target.id)}
           classContext={{
             name: item.name || item.code,
@@ -1016,105 +976,52 @@ export function LearnerClassWorkspace({
   }
 
   return (
-    <div className="w-full px-5 sm:px-6 lg:px-8 py-5">
-      {/* KHUNG BỐ CỤC LỚP HỌC 2 CỘT PHONG CÁCH SHUB (GIẢM 35% CHIỀU NGANG THANH DỌC) */}
-      <div className="flex flex-col lg:flex-row gap-5 items-start">
-        {/* CỘT DỌC BÊN TRÁI: SIDEBAR LỚP HỌC (ĐÃ GIẢM CHIỀU NGANG 35% XUỐNG W-52) */}
-        <aside className="w-full lg:w-52 shrink-0 space-y-4">
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-3.5 shadow-xs">
-            {/* Nút quay lại danh sách lớp */}
-            <button
-              type="button"
-              onClick={onBack || (() => router.push("/courses"))}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-blue-600 transition-colors mb-3"
-            >
-              <ArrowLeft size={14} />
-              <span>Quay lại danh sách lớp</span>
-            </button>
-
-            {/* Thông tin lớp học */}
-            <div className="border-b border-slate-100 dark:border-slate-800 pb-3 mb-3">
-              <div className="flex items-center gap-2.5">
-                <ClassAvatar
-                  avatarUrl={item.avatarUrl}
-                  name={item.name || item.code}
-                  sizeClass="size-10"
-                  iconSize={18}
+    <>
+      <ClassWorkspaceShell
+        classNameTitle={item.name || item.code}
+        classCode={item.code}
+        avatarUrl={item.avatarUrl}
+        metaText={course?.name ? `${course.name}${item.term ? ` · ${item.term}` : ""}` : item.term || undefined}
+        backLabel="Quay lại danh sách lớp"
+        onBack={onBack || (() => router.push("/courses"))}
+        activeTab={activeTab}
+        onSelectTab={handleSelectTab}
+        navItems={[
+          { id: "feed" as const, label: "Bảng tin", icon: MessageSquare },
+          { id: "schedule" as const, label: "Lịch học", icon: CalendarDays },
+          { id: "members" as const, label: "Thành viên", icon: Users },
+          { id: "assignments" as const, label: "Bài tập", icon: FileText },
+          { id: "lectures" as const, label: "Bài giảng", icon: Video },
+          { id: "materials" as const, label: "Tài liệu", icon: Folder },
+          ...(item.allowPeerGradeViewing ? [{ id: "gradebook" as const, label: "Bảng điểm", icon: ClipboardList }] : []),
+        ]}
+        sidebarExtra={
+          <div className="border-t border-slate-200 dark:border-slate-800 pt-3 space-y-2">
+            <span className="px-2 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+              {displayInstructors.length > 1 ? "Giảng viên phụ trách (2)" : "Giáo viên phụ trách"}
+            </span>
+            {displayInstructors.map((teacher) => (
+              <div key={teacher.id} className="flex items-center gap-2 px-2">
+                <UserAvatar
+                  avatarUrl={teacher.avatarUrl}
+                  name={teacher.name}
+                  className="size-7 rounded-full text-[10px] shrink-0"
                 />
                 <div className="min-w-0 flex-1">
-                  <h1 className="text-sm font-bold text-slate-900 dark:text-slate-100 line-clamp-1" title={item.name || item.code}>
-                    {item.name || item.code}
-                  </h1>
-                  <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                    Mã lớp: <strong className="text-blue-600 dark:text-blue-400">{item.code}</strong>
+                  <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate" title={teacher.name}>
+                    {teacher.name}
                   </p>
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400 block leading-tight">
+                    {teacher.role}
+                  </span>
                 </div>
               </div>
-
-              {/* Danh sách giáo viên phụ trách (hỗ trợ hiển thị 2 giáo viên kèm avatar thật) */}
-              <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/60 space-y-2">
-                <span className="text-[9px] uppercase font-bold text-slate-400 block leading-tight">
-                  {displayInstructors.length > 1 ? "Giảng viên phụ trách (2)" : "Giáo viên phụ trách"}
-                </span>
-                {displayInstructors.map((teacher) => (
-                  <div key={teacher.id} className="flex items-center gap-2">
-                    <UserAvatar
-                      avatarUrl={teacher.avatarUrl}
-                      name={teacher.name}
-                      className="size-7 rounded-full text-[10px]"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate" title={teacher.name}>
-                        {teacher.name}
-                      </p>
-                      <span className="text-[10px] text-slate-400 font-medium block leading-tight">
-                        {teacher.role}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Danh mục 6 chức năng con */}
-            <nav className="space-y-1">
-              <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 px-2 py-1">
-                Danh mục
-              </p>
-              {[
-                { id: "feed" as const, label: "Bảng tin", icon: MessageSquare },
-                { id: "schedule" as const, label: "Lịch học", icon: CalendarDays },
-                { id: "members" as const, label: "Thành viên", icon: Users },
-                { id: "assignments" as const, label: "Bài tập", icon: FileText },
-                { id: "lectures" as const, label: "Bài giảng", icon: Video },
-                { id: "materials" as const, label: "Tài liệu", icon: Folder },
-                ...(item.allowPeerGradeViewing ? [{ id: "gradebook" as const, label: "Bảng điểm", icon: ClipboardList }] : []),
-              ].map(({ id, label, icon: Icon }) => {
-                const active = activeTab === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => handleSelectTab(id)}
-                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-bold transition-all text-left ${
-                      active
-                        ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60 shadow-2xs"
-                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/50"
-                    }`}
-                  >
-                    <Icon size={15} className={active ? "text-blue-600 dark:text-blue-400" : "text-slate-400"} />
-                    <span className="truncate">{label}</span>
-                  </button>
-                );
-              })}
-            </nav>
+            ))}
           </div>
-        </aside>
-
-        {/* CỘT NỘI DUNG CHÍNH BÊN PHẢI (THEO TỪNG TAB CON) */}
-        <main className="flex-1 min-w-0 space-y-5">
+        }
+      >
           {dataLoadError && (
-            <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+            <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
               <span>{dataLoadError}</span>
               <button type="button" onClick={() => void loadClassData()} className="rounded-lg border border-current px-3 py-1 font-semibold hover:opacity-80">Tải lại</button>
             </div>
@@ -1128,10 +1035,10 @@ export function LearnerClassWorkspace({
                 </div>
                 <div className="relative">
                   <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input aria-label="Tìm học sinh" type="search" placeholder="Tìm theo tên hoặc email..." value={gradebookSearch} onChange={(event) => setGradebookSearch(event.target.value)} className="w-64 max-w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-xs dark:border-slate-700 dark:bg-slate-900" />
+                  <input aria-label="Tìm học sinh" type="search" placeholder="Tìm theo tên hoặc email..." value={gradebookSearch} onChange={(event) => setGradebookSearch(event.target.value)} className="w-64 max-w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-xs dark:border-slate-700 dark:bg-slate-900" />
                 </div>
               </div>
-              {gradebookError && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700 dark:bg-rose-950/40 dark:text-rose-200">{gradebookError}</p>}
+              {gradebookError && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700 dark:bg-rose-950/40 dark:text-rose-200">{gradebookError}</p>}
               <ClassGradebookTable
                 rows={gradebook.filter((row) =>
                   `${row.learnerName} ${row.learnerEmail}`.toLocaleLowerCase().includes(gradebookSearch.toLocaleLowerCase()),
@@ -1174,17 +1081,12 @@ export function LearnerClassWorkspace({
           {/* ================= TAB 4: BÀI TẬP & ĐỀ KIỂM TRA (3 CỘT MASTER-DETAIL THEO THƯ MỤC) ================= */}
           {activeTab === "assignments" && (
             <LearnerAssignmentsTab
-              assignmentFolders={assignmentFolders}
-              selectedAssignmentFolder={selectedAssignmentFolder}
-              assignmentFolderExpanded={assignmentFolderExpanded}
               assignmentSearch={assignmentSearch}
               assignmentSort={assignmentSort}
               filteredAssignments={filteredAssignments}
               activeAssignment={activeAssignment ?? null}
               classAssignments={classAssignments}
               isAssignmentDetailExpanded={isAssignmentDetailExpanded}
-              onSetSelectedAssignmentFolder={setSelectedAssignmentFolder}
-              onSetAssignmentFolderExpanded={setAssignmentFolderExpanded}
               onSetAssignmentSearch={setAssignmentSearch}
               onSetAssignmentSort={setAssignmentSort}
               onSelectAssignmentId={setSelectedAssignmentId}
@@ -1207,15 +1109,10 @@ export function LearnerClassWorkspace({
           {activeTab === "lectures" && (
             <LearnerLecturesTab
               locale={locale}
-              lectureFolders={lectureFolders}
-              selectedLectureFolder={selectedLectureFolder}
-              lectureFolderExpanded={lectureFolderExpanded}
               lectureSearch={lectureSearch}
               lectureSort={lectureSort}
               filteredLectures={filteredLectures}
               activeLectureItem={activeLectureItem ?? null}
-              onSetSelectedLectureFolder={setSelectedLectureFolder}
-              onSetLectureFolderExpanded={setLectureFolderExpanded}
               onSetLectureSearch={setLectureSearch}
               onSetLectureSort={setLectureSort}
               onSelectLectureId={setSelectedLectureId}
@@ -1227,21 +1124,15 @@ export function LearnerClassWorkspace({
           {activeTab === "materials" && (
             <LearnerMaterialsTab
               locale={locale}
-              materialFolders={materialFolders}
-              selectedMaterialFolder={selectedMaterialFolder}
-              materialFolderExpanded={materialFolderExpanded}
               materialSearch={materialSearch}
               materialSort={materialSort}
               filteredMaterials={filteredMaterials}
               activeMaterialItem={activeMaterialItem ?? null}
               isMaterialDetailExpanded={isMaterialDetailExpanded}
-              onSetSelectedMaterialFolder={setSelectedMaterialFolder}
-              onSetMaterialFolderExpanded={setMaterialFolderExpanded}
               onSetMaterialSearch={setMaterialSearch}
               onSetMaterialSort={setMaterialSort}
               onSelectMaterialId={setSelectedMaterialId}
               onOpenMaterialPage={(mat) => {
-                setMaterialPageFolder(selectedMaterialFolder);
                 setSelectedMaterialForPage(mat);
               }}
               onToggleDetailExpanded={() =>
@@ -1250,8 +1141,7 @@ export function LearnerClassWorkspace({
               onDownloadMaterial={(materialId) => void downloadClassMaterial(materialId)}
             />
           )}
-        </main>
-      </div>
+      </ClassWorkspaceShell>
 
       {/* ================= MODAL LÀM BÀI KIỂM TRA (MODULE 5) ================= */}
       {examTakingModal}
@@ -1270,6 +1160,6 @@ export function LearnerClassWorkspace({
 
       {/* THÔNG BÁO TOAST NỘI BỘ THAY THẾ TOÀN BỘ POPUP NATIVE */}
       {toastNotification}
-    </div>
+    </>
   );
 }

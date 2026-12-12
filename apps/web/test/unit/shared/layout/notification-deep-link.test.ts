@@ -5,7 +5,7 @@ describe("ánh xạ deep-link thông báo theo từng loại thực thể (D07)"
   it.each([
     [{ entityType: "CLASS", entityId: "cls-01", type: "CLASS_ARCHIVED" }, "/courses/classes/cls-01"],
     [{ entityType: "MATERIAL", entityId: "mat-01", type: "MATERIAL_PUBLISHED" }, "/materials?materialId=mat-01"],
-    [{ entityType: "QUESTION", entityId: "q-01", type: "QUESTION_UPDATED" }, "/questions?questionId=q-01"],
+    [{ entityType: "QUESTION", entityId: "q-01", type: "QUESTION_UPDATED" }, "/courses"],
     [{ entityType: "EXAM", entityId: "exam-01", type: "EXAM_PUBLISHED" }, "/exams?examId=exam-01"],
     [{ entityType: "EXAM_ATTEMPT", entityId: "att-01", type: "REGRADE_RESOLVED" }, "/exams?attemptId=att-01"],
     [{ entityType: "ASSIGNMENT", entityId: "asg-01", type: "ASSIGNMENT_GRADED" }, "/academic?assignmentId=asg-01"],

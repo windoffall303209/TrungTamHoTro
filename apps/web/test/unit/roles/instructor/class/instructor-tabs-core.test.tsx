@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DirectoryUser, GradebookRow, LearningClass } from "@/lib/learning-types";
 import { InstructorGradebookTab } from "@/roles/instructor/class/tabs/instructor-gradebook-tab";
 import { InstructorMembersTab } from "@/roles/instructor/class/tabs/instructor-members-tab";
-import { InstructorRolesTab } from "@/roles/instructor/class/tabs/instructor-roles-tab";
 import { InstructorSettingsTab } from "@/roles/instructor/class/tabs/instructor-settings-tab";
 
 vi.mock("next/navigation", () => ({
@@ -122,17 +121,18 @@ describe("C06a Instructor core tabs isolation (members, roles, gradebook, settin
     expect(parentRenders).toBe(1);
   });
 
-  it("hiển thị đúng danh sách đồng giảng viên trong InstructorRolesTab và thông tin lớp trong InstructorSettingsTab", () => {
+  it("hiển thị đúng danh sách đồng giảng viên trong InstructorMembersTab và thông tin lớp trong InstructorSettingsTab", () => {
     render(
       <>
-        <InstructorRolesTab
+        <InstructorMembersTab
           currentUserId="inst-1"
-          currentUserName="GV Chính"
-          currentUserEmail="gv@wind.edu.vn"
+          instructorName="GV Chính"
+          instructorEmail="gv@wind.edu.vn"
           instructors={[
             { instructorId: "inst-1", role: "PRIMARY", displayName: "GV Chính", email: "gv@wind.edu.vn" },
             { instructorId: "inst-2", role: "CO_INSTRUCTOR", displayName: "GV Phụ", email: "gvphu@wind.edu.vn" },
           ]}
+          learners={learners}
         />
         <InstructorSettingsTab item={sampleClass} course={null} />
       </>,

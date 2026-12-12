@@ -450,4 +450,65 @@ describe("ExamTakingModal learner attempt lifecycle", () => {
       vi.useRealTimers();
     }
   });
+
+  it("cập nhật đúng thời lượng làm thử ngay ở lần mở đầu tiên và khi đổi sang đề khác", async () => {
+    mockApiRequest.mockImplementation((path: string) => {
+      if (path.endsWith("/preview")) {
+        return Promise.resolve([
+          {
+            id: "q-trial-1",
+            type: "SINGLE_CHOICE",
+            content: "2 + 3 = ?",
+            options: ["4", "5"],
+            correctAnswer: "5",
+          },
+        ]);
+      }
+      return Promise.resolve({});
+    });
+
+    const onClose = vi.fn();
+    // Mô phỏng modal gắn sẵn ở trạng thái đóng giống InstructorClassWorkspace trước khi bấm Làm thử.
+    const { rerender } = render(
+      <ExamTakingModal open={false} exam={null} isInstructorPreview onClose={onClose} />,
+    );
+
+    // Lần 1: mở đề 5 phút phải hiện 05:00 (hoặc 04:59), không bị kẹt mặc định 15:00.
+    rerender(
+      <ExamTakingModal
+        open
+        exam={{ id: "exam-5m", title: "Đề 5 phút", durationMinutes: 5, totalScore: 10 }}
+        isInstructorPreview
+        onClose={onClose}
+      />,
+    );
+    await screen.findByText(/2 \+ 3 = \?/);
+    expect(screen.getByText(/Thời gian còn:\s*0(5:00|4:5\d)/)).toBeInTheDocument();
+
+    // Đóng rồi mở sang đề 20 phút khác: lần đầu phải hiện 20:00 (không giữ 05:00 của đề trước).
+    rerender(<ExamTakingModal open={false} exam={null} isInstructorPreview onClose={onClose} />);
+    rerender(
+      <ExamTakingModal
+        open
+        exam={{ id: "exam-20m", title: "Đề 20 phút", durationMinutes: 20, totalScore: 10 }}
+        isInstructorPreview
+        onClose={onClose}
+      />,
+    );
+    await screen.findByText(/2 \+ 3 = \?/);
+    expect(screen.getByText(/Thời gian còn:\s*(20:00|19:5\d)/)).toBeInTheDocument();
+
+    // Đóng rồi mở lại cùng đề sau khi sửa thời lượng sang 8 phút: phải nhận ngay 08:00.
+    rerender(<ExamTakingModal open={false} exam={null} isInstructorPreview onClose={onClose} />);
+    rerender(
+      <ExamTakingModal
+        open
+        exam={{ id: "exam-20m", title: "Đề 20 phút", durationMinutes: 8, totalScore: 10 }}
+        isInstructorPreview
+        onClose={onClose}
+      />,
+    );
+    await screen.findByText(/2 \+ 3 = \?/);
+    expect(screen.getByText(/Thời gian còn:\s*0(8:00|7:5\d)/)).toBeInTheDocument();
+  });
 });

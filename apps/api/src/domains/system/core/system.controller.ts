@@ -17,7 +17,6 @@ import {
   type AuditEvent,
   type BackupRun,
   type DataExport,
-  type IntegrationConfig,
   type RestoreRun,
   type StorageCleanupFailure,
   type StorageOverview,
@@ -37,8 +36,6 @@ class ConfigureAiTaskDto {
 }
 
 class UpdateSettingsDto { @IsOptional() @IsString() @MinLength(2) @MaxLength(150) centerName?: string; @IsOptional() @IsString() @MaxLength(64) timezone?: string; @IsOptional() @IsString() @MaxLength(32) locale?: string; @IsOptional() @IsInt() @Min(1) @Max(500) maxFileSizeMb?: number; @IsOptional() @IsInt() @Min(100) @Max(1_000_000) storageQuotaMb?: number; @IsOptional() @IsArray() @IsString({ each: true }) allowedMimeTypes?: string[]; @IsOptional() @IsString() @MaxLength(191) notificationSender?: string; @IsOptional() @IsBoolean() maintenanceMode?: boolean; @IsOptional() @IsBoolean() learnerEmailNotificationsEnabled?: boolean; @IsOptional() @IsInt() @Min(1) @Max(20) aiTutorMaxPerQuestion?: number; @IsOptional() @IsInt() @Min(1) @Max(200) aiTutorMaxPerExam?: number; @IsOptional() @IsInt() @Min(1) @Max(100) aiMaterialQaMaxPerMaterial?: number; @IsOptional() @IsInt() @Min(1) @Max(500) aiMaterialQaMaxPerDay?: number; @IsOptional() @IsInt() @Min(1) @Max(100) aiLectureQaMaxPerLecture?: number; @IsOptional() @IsInt() @Min(1) @Max(500) aiLectureQaMaxPerDay?: number }
-class ToggleIntegrationDto { @IsBoolean() enabled!: boolean }
-class ConfigureIntegrationDto { @IsIn(["GOOGLE_MEET", "ZOOM", "JITSI"]) provider!: IntegrationConfig["provider"]; @IsOptional() @IsString() @MaxLength(150) credentialReference?: string; @IsOptional() @IsString() @MaxLength(2048) webhookUrl?: string }
 class RunBackupDto { @IsIn(["FULL", "INCREMENTAL"]) type!: "FULL" | "INCREMENTAL" }
 class RestoreBackupDto { @IsString() backupId!: string; @IsIn(["DRILL", "OPERATIONAL"]) mode!: "DRILL" | "OPERATIONAL"; @IsOptional() @IsString() @MaxLength(500) reason?: string; @IsOptional() @IsString() @MaxLength(191) targetDatabase?: string }
 class ExportDataDto { @IsString() category!: string; @IsIn(["CSV", "JSON"]) format!: "CSV" | "JSON" }
@@ -87,8 +84,6 @@ export class SystemController {
   @Get("settings") @RequirePermissions("system:configure") getSettings(): Promise<SystemSettings> { return this.system.getSettings(); }
   /** Cập nhật trực tiếp cấu hình hiện hành và ghi audit log. */
   @Patch("settings") @AllowDuringMaintenance() @RequirePermissions("system:configure") updateSettings(@Body() input: UpdateSettingsDto, @CurrentSession() session: AuthenticatedSession): Promise<SystemSettings> { return this.system.updateSettings(input, session.user.id); }
-  /** Liệt kê cấu hình các nhà cung cấp phòng học. */
-  @Get("integrations") @RequirePermissions("system:configure") listIntegrations(): Promise<IntegrationConfig[]> { return this.system.listIntegrations(); }
   /** Trả catalog model/endpoint mặc định của các nhà cung cấp AI. */
   @Get("ai-providers/catalog") @RequirePermissions("system:configure") getAiProviderCatalog(): ReturnType<AiProviderService["getCatalog"]> { return this.aiProviders.getCatalog(); }
   /** Trả phân công provider/model cho các tác vụ AI. */
@@ -105,16 +100,6 @@ export class SystemController {
   @Get("ai-providers/:providerId/models") @RequirePermissions("system:configure") discoverAiProviderModels(@Param("providerId") id: string): ReturnType<AiProviderService["listModels"]> { return this.aiProviders.listModels(id); }
   /** Xóa cấu hình AI và secret liên quan. */
   @Delete("ai-providers/:providerId") @RequirePermissions("system:configure") async removeAiProvider(@Param("providerId") id: string, @CurrentSession() session: AuthenticatedSession): Promise<{ removed: true }> { await this.aiProviders.remove(id, session.user.id); return { removed: true }; }
-  /** Bật hoặc tắt tích hợp phòng học. */
-  @Patch("integrations/:integrationId") @RequirePermissions("system:configure") updateIntegration(@Param("integrationId") id: string, @Body() input: ToggleIntegrationDto, @CurrentSession() session: AuthenticatedSession): Promise<IntegrationConfig> { return this.system.updateIntegration(id, input.enabled, session.user.id); }
-  /** Lưu thông tin provider, tham chiếu credential và webhook tích hợp. */
-  @Post("integrations/configure") @RequirePermissions("system:configure") configureIntegration(@Body() input: ConfigureIntegrationDto, @CurrentSession() session: AuthenticatedSession): Promise<IntegrationConfig> { return this.system.configureIntegration(input, session.user.id); }
-  /** Kiểm tra kết nối tích hợp và cập nhật health state. */
-  @Post("integrations/:integrationId/test") @RequirePermissions("system:configure") testIntegration(@Param("integrationId") id: string, @CurrentSession() session: AuthenticatedSession): Promise<IntegrationConfig> { return this.system.testIntegration(id, session.user.id); }
-  /** Chọn provider phòng học mặc định và bỏ mặc định ở provider còn lại. */
-  @Post("integrations/:integrationId/default") @RequirePermissions("system:configure") setDefaultIntegration(@Param("integrationId") id: string, @CurrentSession() session: AuthenticatedSession): Promise<IntegrationConfig> { return this.system.setDefaultIntegration(id, session.user.id); }
-  /** Tạo phòng thử có thời hạn để xác minh tích hợp cuối-cuối. */
-  @Post("integrations/:integrationId/test-meeting") @RequirePermissions("system:configure") createTestMeeting(@Param("integrationId") id: string, @CurrentSession() session: AuthenticatedSession): Promise<{ provider: string; attendeeUrl: string; expiresAt: string }> { return this.system.createTestMeeting(id, session.user.id); }
   /** Liệt kê các lần sao lưu và trạng thái. */
   @Get("backups") @RequirePermissions("system:configure") listBackups(): Promise<BackupRun[]> { return this.system.listBackups(); }
   /** Khởi chạy sao lưu full hoặc incremental. */

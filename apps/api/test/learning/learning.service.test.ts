@@ -1009,7 +1009,6 @@ describe("LearningService", () => {
 
   it("giữ nguyên kết quả khi phối hợp bộ lọc học liệu trong bộ nhớ", async () => {
     const service = new LearningService();
-    await service.classFolders("class-web-01", "usr-instructor", { kind: "materials", name: "Module Clean Audit" }, "INSTRUCTOR");
     const material = await service.createMaterial("class-web-01", {
       name: "unique-clean-search.pdf",
       mimeType: "application/pdf",
@@ -1024,7 +1023,7 @@ describe("LearningService", () => {
       scope: material.scope,
       visibility: material.visibility,
       mimeType: "application/pdf",
-      folder: "clean audit",
+      folder: "chung",
       tag: "cleansearchtag",
       query: "unique-clean",
       aiOnly: true,
@@ -1060,13 +1059,12 @@ describe("LearningService", () => {
     ).rejects.toThrow(NotFoundException);
 
     await service.assignInstructor(target.id, "usr-instructor", undefined, "usr-manager");
-    await expect(service.updateMaterial(materialId, { classId: target.id }, "usr-instructor", "INSTRUCTOR")).rejects.toThrow(BadRequestException);
     const moved = await service.updateMaterial(
       materialId,
-      { classId: target.id, folder: "Tài liệu chung" },
+      { classId: target.id },
       "usr-instructor", "INSTRUCTOR",
     );
-    expect(moved).toMatchObject({ classId: target.id, courseId: "course-data", scope: "CLASS", version: 2 });
+    expect(moved).toMatchObject({ classId: target.id, courseId: "course-data", folder: "Chung", scope: "CLASS", version: 2 });
     const matching = await service.searchAccessibleMaterials(
       { courseId: "course-data", classId: target.id },
       "usr-instructor",

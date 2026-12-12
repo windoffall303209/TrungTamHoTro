@@ -4,17 +4,13 @@ import {
   Archive,
   ArrowLeftRight,
   Bell,
-  BookOpenCheck,
   CalendarDays,
   Check,
   CheckCheck,
   ChevronDown,
   ChevronLeft,
   ClipboardCheck,
-  Database,
-  FileQuestion,
   GraduationCap,
-  Headphones,
   History,
   LayoutDashboard,
   ListChecks,
@@ -43,7 +39,6 @@ import { UserAvatar } from "@/shared/ui/user-avatar";
 import { ThemeToggle } from "@/shared/layout/theme-toggle";
 import { LanguageSwitcher } from "@/shared/layout/language-switcher";
 import { useI18n } from "@/providers/i18n-provider";
-import { MiniChatWidget } from "@/shared/layout/mini-chat-widget";
 import { BrandLogo } from "@/shared/ui/brand-logo";
 
 interface NavigationItem {
@@ -86,7 +81,7 @@ export function resolveNotificationHref(
   const destinations: Record<string, string> = {
     CLASS: `/courses/classes/${entityId}`,
     MATERIAL: `/materials?materialId=${entityId}`,
-    QUESTION: `/questions?questionId=${entityId}`,
+    QUESTION: classId ? `/courses/classes/${encodeURIComponent(classId)}?tab=questions` : "/courses",
     EXAM: `/exams?examId=${entityId}`,
     EXAM_ATTEMPT: `/exams?attemptId=${entityId}`,
     ASSIGNMENT: `/academic?assignmentId=${entityId}`,
@@ -118,27 +113,6 @@ const allNavItems: NavigationItem[] = [
     label: "Khóa học & lớp",
     icon: GraduationCap,
     permissions: ["course:view", "class:view"],
-    roles: ["SYSTEM_ADMIN", "CENTER_MANAGER", "INSTRUCTOR", "LEARNER"],
-  },
-  {
-    href: "/materials",
-    label: "Kho học liệu",
-    icon: Database,
-    permissions: ["material:view"],
-    roles: ["SYSTEM_ADMIN", "CENTER_MANAGER", "INSTRUCTOR", "LEARNER"],
-  },
-  {
-    href: "/questions",
-    label: "Ngân hàng câu hỏi",
-    icon: FileQuestion,
-    permissions: ["question:view"],
-    roles: ["SYSTEM_ADMIN", "INSTRUCTOR"],
-  },
-  {
-    href: "/exams",
-    label: "Đề & kết quả",
-    icon: BookOpenCheck,
-    permissions: ["exam:view"],
     roles: ["SYSTEM_ADMIN", "CENTER_MANAGER", "INSTRUCTOR", "LEARNER"],
   },
   {
@@ -196,29 +170,11 @@ const allNavItems: NavigationItem[] = [
     roles: ["LEARNER"],
   },
   {
-    href: "/support",
-    label: "Hỗ trợ",
-    icon: Headphones,
-    permissions: ["support:create", "support:manage"],
-  },
-  {
-    href: "/guide",
-    label: "Hướng dẫn sử dụng",
-    icon: BookOpenCheck,
-  },
-  {
     href: "/admin/users",
     label: "Người dùng",
     icon: Users,
     permissions: ["user:view"],
     roles: ["SYSTEM_ADMIN", "CENTER_MANAGER"],
-  },
-  {
-    href: "/admin/roles",
-    label: "Vai trò & quyền",
-    icon: ShieldCheck,
-    permissions: ["role:view"],
-    roles: ["SYSTEM_ADMIN"],
   },
   {
     href: "/admin/settings",
@@ -304,25 +260,9 @@ export function shouldRedirectAfterRoleSwitch(nextRole: RoleCode, pathname: stri
 /** Giữ nguyên cách xác định mục đang mở, kể cả nhóm tuyến đặc biệt của quản trị viên. */
 function isMobileRoleNavActive(roleCode: RoleCode, href: string, pathname: string): boolean {
   if (href === "/dashboard") return pathname === "/dashboard";
-  if (href === "/materials")
-    return (
-      pathname === "/materials" ||
-      pathname.startsWith("/materials/") ||
-      pathname === "/exams" ||
-      pathname.startsWith("/exams/")
-    );
   if (roleCode === "SYSTEM_ADMIN") {
     if (href === "/admin/users") return pathname.startsWith("/admin");
     if (href === "/admin/settings") return pathname.startsWith("/admin");
-    if (href === "/exams")
-      return (
-        pathname === "/exams" ||
-        pathname.startsWith("/exams/") ||
-        pathname === "/materials" ||
-        pathname.startsWith("/materials/")
-      );
-    if (href === "/class-operations")
-      return pathname === "/class-operations" || pathname === "/class-lifecycle";
   }
   return pathname === href || pathname.startsWith(`${href}/`);
 }
@@ -382,14 +322,6 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
         ),
       },
       {
-        id: "exams",
-        title: "Khảo thí & Học liệu",
-        icon: BookOpenCheck,
-        items: availableItems.filter((i) =>
-          ["/exams", "/questions", "/materials"].includes(i.href),
-        ),
-      },
-      {
         id: "community",
         title: "Cộng đồng & Hỗ trợ",
         icon: MessageSquareText,
@@ -407,7 +339,6 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
             "/class-lifecycle",
             "/teaching-operations",
             "/admin/users",
-            "/admin/roles",
             "/admin/settings",
             "/admin/operations",
           ].includes(i.href),
@@ -426,12 +357,10 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
     [],
   );
 
-  // Danh sách điều hướng trung tâm dành riêng cho Giáo viên: Lớp học, Học Liệu, Ngân hàng câu hỏi, Lịch Học, Tin nhắn
+  // Danh sách điều hướng trung tâm dành riêng cho Giáo viên: Lớp học, Lịch Học, Tin nhắn
   const instructorNavItems = useMemo(
     () => [
       { href: "/courses", label: "Lớp học", icon: GraduationCap },
-      { href: "/materials", label: "Học Liệu", icon: Database },
-      { href: "/questions", label: "Ngân hàng câu hỏi", icon: FileQuestion },
       { href: "/live-classes", label: "Lịch Học", icon: CalendarDays },
       { href: "/messages", label: "Tin nhắn", icon: MessageSquareText },
     ],
@@ -442,10 +371,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   const adminNavItems = useMemo(
     () => [
       { href: "/courses", label: "Lớp học", icon: GraduationCap },
-      { href: "/exams", label: "Khảo thí", icon: BookOpenCheck },
-      { href: "/class-operations", label: "Điều hành lớp", icon: ListChecks },
       { href: "/admin/settings", label: "Cấu hình", icon: Settings },
-      { href: "/support", label: "Hỗ trợ", icon: Headphones },
       { href: "/messages", label: "Tin nhắn", icon: MessageSquareText },
     ],
     [],
@@ -455,9 +381,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   const centerManagerNavItems = useMemo(
     () => [
       { href: "/courses", label: "Lớp học", icon: GraduationCap },
-      { href: "/class-operations", label: "Điều hành lớp", icon: ListChecks },
       { href: "/admin/users", label: "Người dùng", icon: Users },
-      { href: "/support", label: "Hỗ trợ", icon: Headphones },
       { href: "/messages", label: "Tin nhắn", icon: MessageSquareText },
     ],
     [],
@@ -690,7 +614,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
           <div className="max-sm:mt-1 sm:absolute sm:right-full sm:top-1/2 sm:-translate-y-1/2 sm:pr-2 z-50">
             <div
               aria-label={t("Chọn vai trò sử dụng")}
-              className="w-full sm:w-56 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1.5 shadow-2xl space-y-0.5"
+              className="w-full sm:w-56 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1.5 shadow-2xl space-y-0.5"
               role="menu"
             >
               <p className="px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500">
@@ -701,7 +625,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                 return (
                   <button
                     aria-checked={isCurrentRole}
-                    className={`flex min-h-8.5 w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`flex min-h-8.5 w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold transition-colors cursor-pointer ${
                       isCurrentRole
                         ? "bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 font-bold"
                         : "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -750,7 +674,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                 : `Thông báo, ${unreadCount} chưa đọc`
               : t("Thông báo")
           }
-          className="relative grid size-[40px] place-items-center rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-sky-500 hover:text-sky-600 dark:hover:text-sky-400 bg-white dark:bg-slate-900/90 transition-colors shadow-2xs active:scale-95"
+          className="relative grid size-9 place-items-center rounded-lg border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700 hover:text-slate-900 dark:hover:text-slate-100 bg-white dark:bg-slate-900 transition-colors cursor-pointer"
           onClick={() => {
             setNotificationOpen((open) => !open);
             closeProfileMenus();
@@ -759,7 +683,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
         >
           <Bell size={18} />
           {unreadCount ? (
-            <span className="absolute -right-1 -top-1 grid min-w-4.5 place-items-center rounded-full bg-sky-700 px-1 text-[11px] font-bold leading-4.5 text-white ring-2 ring-white dark:ring-slate-900 shadow-xs">
+            <span className="absolute -right-1 -top-1 grid min-w-4.5 place-items-center rounded-full bg-sky-700 px-1 text-[11px] font-bold leading-4.5 text-white ring-2 ring-white dark:ring-slate-900">
               {unreadCount > 9 ? "9+" : unreadCount}
             </span>
           ) : null}
@@ -768,7 +692,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
         {notificationOpen ? (
           <section
             aria-label={t("Trung tâm thông báo")}
-            className="absolute right-0 top-12 z-50 w-[min(23rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl dark:shadow-2xl"
+            className="absolute right-0 top-12 z-50 w-[min(23rem,calc(100vw-2rem))] overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl dark:shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-4 py-3 bg-slate-50/50 dark:bg-slate-800/30">
               <div>
@@ -784,7 +708,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                 </p>
               </div>
               <button
-                className="inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-xs font-semibold text-sky-800 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/40 disabled:text-slate-300 dark:disabled:text-slate-700 transition-colors"
+                className="inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-xs font-semibold text-sky-800 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/40 disabled:opacity-40 transition-colors"
                 disabled={!unreadCount}
                 onClick={() => void markAllRead()}
                 type="button"
@@ -895,270 +819,123 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
         onMouseEnter={() => setProfileOpen(true)}
         onMouseLeave={() => closeProfileMenus()}
       >
-        {session.roleCode === "LEARNER" ||
-        session.roleCode === "INSTRUCTOR" ||
-        session.roleCode === "CENTER_MANAGER" ||
-        session.roleCode === "SYSTEM_ADMIN" ? (
-          <button
-            aria-expanded={profileOpen}
-            aria-label={t("Mở menu tài khoản")}
-            className="flex min-h-[38px] items-center gap-2 rounded-full pl-1.5 pr-3 py-1 bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700/80 transition-colors cursor-pointer"
-            onClick={() => {
-              setProfileOpen((open) => {
-                if (open) setRoleMenuOpen(false);
-                return !open;
-              });
-            }}
-            type="button"
-          >
-            <UserAvatar
-              avatarUrl={session.user.avatarUrl}
-              name={session.user.name}
-              priority
-              className="size-8 rounded-full text-[13px]"
-            />
-            <span className="hidden sm:block text-[13px] font-bold text-slate-800 dark:text-slate-200 truncate max-w-[110px] sm:max-w-[140px]">
-              {session.user.name}
-            </span>
-            <ChevronDown
-              className={`hidden sm:block text-slate-500 transition-transform ${
-                profileOpen ? "rotate-180" : ""
-              }`}
-              size={14}
-            />
-          </button>
-        ) : (
-          <button
-            aria-expanded={profileOpen}
-            aria-label={t("Mở menu tài khoản")}
-            className="flex min-h-[40px] items-center gap-2.5 rounded-xl px-2 text-left transition hover:bg-slate-100 dark:hover:bg-slate-800 sm:pr-2.5"
-            onClick={() => {
-              setProfileOpen((open) => {
-                if (open) setRoleMenuOpen(false);
-                return !open;
-              });
-            }}
-            type="button"
-          >
-            <UserAvatar
-              avatarUrl={session.user.avatarUrl}
-              name={session.user.name}
-              priority
-              className="size-8 rounded-full text-[13px]"
-            />
-            <span className="hidden sm:inline-block text-[13px] font-semibold text-slate-700 dark:text-slate-200 truncate max-w-28">
-              {session.user.name}
-            </span>
-            <ChevronDown
-              className={`hidden text-slate-600 dark:text-slate-400 transition-transform sm:block ${
-                profileOpen ? "rotate-180" : ""
-              }`}
-              size={15}
-            />
-          </button>
-        )}
+        <button
+          aria-expanded={profileOpen}
+          aria-label={t("Mở menu tài khoản")}
+          className="flex h-9 items-center gap-2 rounded-lg pl-1.5 pr-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+          onClick={() => {
+            setProfileOpen((open) => {
+              if (open) setRoleMenuOpen(false);
+              return !open;
+            });
+          }}
+          type="button"
+        >
+          <UserAvatar
+            avatarUrl={session.user.avatarUrl}
+            name={session.user.name}
+            priority
+            className="size-7 rounded-full text-xs"
+          />
+          <span className="hidden sm:block text-[13px] font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[120px] sm:max-w-[140px]">
+            {session.user.name}
+          </span>
+          <ChevronDown
+            className={`hidden sm:block text-slate-500 transition-transform ${
+              profileOpen ? "rotate-180" : ""
+            }`}
+            size={14}
+          />
+        </button>
 
         {profileOpen ? (
           <div className="absolute right-0 top-full z-50 pt-1.5">
-            {session.roleCode === "LEARNER" ||
-            session.roleCode === "INSTRUCTOR" ||
-            session.roleCode === "CENTER_MANAGER" ||
-            session.roleCode === "SYSTEM_ADMIN" ? (
-              <section
-                className="w-80 overflow-visible rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2 shadow-2xl"
-                role="menu"
-              >
-                <div className="flex items-center gap-3 p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl mb-1.5">
-                  <UserAvatar
-                    avatarUrl={session.user.avatarUrl}
-                    name={session.user.name}
-                    className="size-11 rounded-full ring-2 ring-indigo-500/20"
-                    priority
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <span
-                        className={`px-1.5 py-0.5 rounded text-white text-[10px] font-bold shrink-0 ${
-                          session.roleCode === "SYSTEM_ADMIN"
-                            ? "bg-rose-600"
-                            : session.roleCode === "CENTER_MANAGER"
-                              ? "bg-indigo-600"
-                              : session.roleCode === "INSTRUCTOR"
-                                ? "bg-blue-600"
-                                : "bg-emerald-600"
-                        }`}
-                      >
-                        {session.roleCode === "SYSTEM_ADMIN"
-                          ? "Quản trị viên"
-                          : session.roleCode === "CENTER_MANAGER"
-                            ? "Quản lý trung tâm"
-                            : session.roleCode === "INSTRUCTOR"
-                              ? "Giáo viên"
-                              : "Học sinh"}
-                      </span>
-                      <strong className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
-                        {session.user.name || "Quản trị viên"}
-                      </strong>
-                    </div>
-                    <p className="text-[11px] text-slate-600 dark:text-slate-400 truncate mt-0.5">
-                      {session.user.email || "manager@wind.edu.vn"}
-                    </p>
+            <section
+              className="w-72 overflow-visible rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1.5 shadow-xl"
+              role="menu"
+            >
+              <div className="flex items-center gap-2.5 px-2.5 py-2 border-b border-slate-100 dark:border-slate-800 mb-1">
+                <UserAvatar
+                  avatarUrl={session.user.avatarUrl}
+                  name={session.user.name}
+                  className="size-9 rounded-full shrink-0"
+                  priority
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <strong className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
+                      {session.user.name || "Quản trị viên"}
+                    </strong>
+                    <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-semibold shrink-0">
+                      {session.roleCode === "SYSTEM_ADMIN"
+                        ? "Quản trị viên"
+                        : session.roleCode === "CENTER_MANAGER"
+                          ? "Quản lý"
+                          : session.roleCode === "INSTRUCTOR"
+                            ? "Giáo viên"
+                            : "Học sinh"}
+                    </span>
                   </div>
-                </div>
-
-                <div className="space-y-0.5">
-                  <Link
-                    aria-label={t("Thông tin")}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
-                    href="/account"
-                    onClick={closeProfileMenus}
-                    role="menuitem"
-                  >
-                    <div className="size-7 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 grid place-items-center shrink-0">
-                      <UserRound size={15} />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                        {t("Thông tin cá nhân")}
-                      </p>
-                      <p className="text-[10px] text-slate-400 truncate">
-                        Hồ sơ, ảnh đại diện và liên hệ
-                      </p>
-                    </div>
-                  </Link>
-
-                  <Link
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
-                    href="/account?tab=security"
-                    onClick={closeProfileMenus}
-                    role="menuitem"
-                  >
-                    <div className="size-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 grid place-items-center shrink-0">
-                      <ShieldCheck size={15} />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                        Bảo mật
-                      </p>
-                      <p className="text-[10px] text-slate-400 truncate">
-                        Mật khẩu, xác thực 2 bước & phiên
-                      </p>
-                    </div>
-                  </Link>
-                  {session.roleCode === "SYSTEM_ADMIN" && (
-                    <Link
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
-                      href="/admin/users"
-                      onClick={closeProfileMenus}
-                      role="menuitem"
-                    >
-                      <div className="size-7 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 grid place-items-center shrink-0">
-                        <Settings size={15} />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                          Quản trị & Cấu hình
-                        </p>
-                        <p className="text-[10px] text-slate-400 truncate">
-                          Người dùng, vai trò & hệ thống
-                        </p>
-                      </div>
-                    </Link>
-                  )}
-                </div>
-
-                <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
-
-                <div className="space-y-0.5">
-                  {renderRoleSubmenu()}
-
-                  <Link
-                    className="flex min-h-8.5 w-full items-center gap-2.5 rounded-lg px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                    href="/guide"
-                    onClick={closeProfileMenus}
-                    role="menuitem"
-                  >
-                    <BookOpenCheck size={15} className="text-slate-500" />
-                    <span>{t("Hướng dẫn sử dụng")}</span>
-                  </Link>
-
-                  <Link
-                    className="flex min-h-8.5 items-center gap-2.5 rounded-lg px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                    href="/support"
-                    onClick={closeProfileMenus}
-                    role="menuitem"
-                  >
-                    <Headphones size={15} className="text-slate-500" />
-                    <span>{t("Hỗ trợ")}</span>
-                  </Link>
-                </div>
-
-                <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
-
-                <button
-                  className="flex min-h-8.5 w-full items-center gap-2.5 rounded-lg px-3 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
-                  onClick={() => void signOut()}
-                  role="menuitem"
-                  type="button"
-                >
-                  <LogOut size={15} />
-                  <span>{t("Đăng xuất")}</span>
-                </button>
-              </section>
-            ) : (
-              <section
-                className="w-56 overflow-visible rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1.5 shadow-xl dark:shadow-2xl"
-                role="menu"
-              >
-                <div className="px-2.5 py-2 border-b border-slate-100 dark:border-slate-800 mb-1">
-                  <p className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
-                    {session.user.name}
-                  </p>
-                  <p className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
-                    {t(session.user.roleName)}
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                    {session.user.email || ""}
                   </p>
                 </div>
+              </div>
+
+              <div className="space-y-0.5">
                 <Link
                   aria-label={t("Thông tin")}
-                  className="flex min-h-8.5 items-center gap-2 rounded-lg px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                  className="flex min-h-8.5 w-full items-center gap-2.5 rounded-lg px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                   href="/account"
                   onClick={closeProfileMenus}
                   role="menuitem"
                 >
-                  <UserRound size={14} className="text-slate-500" />
-                  <span>{t("Thông tin")}</span>
+                  <UserRound size={15} className="text-slate-500 dark:text-slate-400" />
+                  <span>{t("Thông tin cá nhân")}</span>
                 </Link>
+
                 <Link
-                  className="flex min-h-8.5 items-center gap-2 rounded-lg px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                  className="flex min-h-8.5 w-full items-center gap-2.5 rounded-lg px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                   href="/account?tab=security"
                   onClick={closeProfileMenus}
                   role="menuitem"
                 >
-                  <ShieldCheck size={14} className="text-slate-500" />
+                  <ShieldCheck size={15} className="text-slate-500 dark:text-slate-400" />
                   <span>{t("Bảo mật")}</span>
                 </Link>
-                {renderRoleSubmenu()}
-                <Link
-                  className="flex min-h-8.5 items-center gap-2 rounded-lg px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                  href="/guide"
-                  onClick={closeProfileMenus}
-                  role="menuitem"
-                >
-                  <BookOpenCheck size={14} className="text-slate-500" />
-                  <span>{t("Hướng dẫn sử dụng")}</span>
-                </Link>
-                <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
-                <button
-                  className="flex min-h-8.5 w-full items-center gap-2 rounded-lg px-2.5 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
-                  onClick={() => void signOut()}
-                  role="menuitem"
-                  type="button"
-                >
-                  <LogOut size={14} />
-                  <span>{t("Đăng xuất")}</span>
-                </button>
-              </section>
-            )}
+
+                {session.roleCode === "SYSTEM_ADMIN" && (
+                  <Link
+                    className="flex min-h-8.5 w-full items-center gap-2.5 rounded-lg px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                    href="/admin/users"
+                    onClick={closeProfileMenus}
+                    role="menuitem"
+                  >
+                    <Settings size={15} className="text-slate-500 dark:text-slate-400" />
+                    <span>{t("Quản trị & Cấu hình")}</span>
+                  </Link>
+                )}
+              </div>
+
+              <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+
+              {session.availableRoles.length > 1 ? (
+                <>
+                  <div className="space-y-0.5">{renderRoleSubmenu()}</div>
+                  <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                </>
+              ) : null}
+
+              <button
+                className="flex min-h-8.5 w-full items-center gap-2.5 rounded-lg px-2.5 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                onClick={() => void signOut()}
+                role="menuitem"
+                type="button"
+              >
+                <LogOut size={15} />
+                <span>{t("Đăng xuất")}</span>
+              </button>
+            </section>
           </div>
         ) : null}
       </div>
@@ -1167,7 +944,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
       {includeMobileTrigger && (
         <button
           aria-label={t("Mở menu điều hướng")}
-          className="grid size-[40px] shrink-0 place-items-center rounded-xl border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 lg:hidden shadow-2xs"
+          className="grid size-9 shrink-0 place-items-center rounded-lg border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 lg:hidden cursor-pointer"
           onClick={() => setMenuOpen((open) => !open)}
           type="button"
         >
@@ -1179,32 +956,29 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-[var(--canvas)] text-[var(--text-main)] flex flex-col">
-      {/* TẦNG 1: MASTER HEADER ĐIỀU HƯỚNG NGANG (Top Command Bar) */}
-      <header className="sticky top-0 z-40 border-b border-slate-200 dark:border-slate-800/80 bg-white/90 dark:bg-[#070b14]/90 backdrop-blur-md shadow-2xs">
-        <div className="flex h-[70px] w-full items-center justify-between px-3 sm:px-5 lg:px-6 gap-2 sm:gap-4">
-          {/* Logo & Category Navigation */}
-          <div className="flex items-center gap-6 lg:gap-8 shrink-0">
+      {/* MASTER HEADER PHẲNG, TỐI GIẢN */}
+      <header className="sticky top-0 z-40 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#070b14]/95 backdrop-blur-sm">
+        <div className="flex h-14 w-full items-center justify-between px-3 sm:px-5 lg:px-6 gap-2 sm:gap-4">
+          {/* Logo */}
+          <div className="flex items-center gap-4 shrink-0">
             <Link
               aria-label="Wind EDU — về trang lớp học"
               className="flex items-center gap-2.5 shrink-0"
               href="/courses"
             >
-              <BrandLogo className="shadow-sm shadow-sky-600/25" priority size={42} />
-              <div className="hidden sm:block">
-                <span className="font-extrabold text-[17.5px] tracking-tight text-slate-900 dark:text-white">
-                  Wind EDU
-                </span>
-                <span className="block text-[11px] font-semibold text-sky-800 dark:text-sky-300 -mt-0.5"></span>
-              </div>
+              <BrandLogo priority size={34} />
+              <span className="hidden sm:inline font-bold text-base tracking-[-0.02em] text-slate-900 dark:text-white">
+                Wind EDU
+              </span>
             </Link>
           </div>
 
-          {/* Điều hướng trung tâm dành cho Học sinh, Giáo viên, Quản lý trung tâm & Quản trị hệ thống */}
+          {/* Điều hướng trung tâm phẳng */}
           {(session.roleCode === "LEARNER" ||
             session.roleCode === "INSTRUCTOR" ||
             session.roleCode === "CENTER_MANAGER" ||
             session.roleCode === "SYSTEM_ADMIN") && (
-            <div className="hidden md:flex flex-1 items-center justify-center min-w-0 px-1 sm:px-3">
+            <div className="hidden md:flex flex-1 items-center justify-center min-w-0 px-2">
               <nav
                 aria-label={
                   session.roleCode === "INSTRUCTOR"
@@ -1215,7 +989,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                         ? "Điều hướng quản trị hệ thống"
                         : "Điều hướng chính học sinh"
                 }
-                className="flex items-center gap-1 sm:gap-1.5 p-1 rounded-2xl bg-slate-100/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800/80 shadow-2xs backdrop-blur-xs"
+                className="flex items-center gap-1"
               >
                 {(session.roleCode === "INSTRUCTOR"
                   ? instructorNavItems
@@ -1232,27 +1006,14 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                         ? pathname.startsWith("/admin")
                         : href === "/admin/settings"
                           ? pathname.startsWith("/admin")
-                          : href === "/materials"
-                            ? pathname === "/materials" ||
-                              pathname.startsWith("/materials/") ||
-                              pathname === "/exams" ||
-                              pathname.startsWith("/exams/")
-                            : href === "/exams"
-                              ? pathname === "/exams" ||
-                                pathname.startsWith("/exams/") ||
-                                pathname === "/materials" ||
-                                pathname.startsWith("/materials/")
-                              : href === "/class-operations"
-                                ? pathname === "/class-operations" ||
-                                  pathname === "/class-lifecycle"
-                                : pathname === href ||
-                                  pathname.startsWith(`${href}/`);
+                          : pathname === href ||
+                            pathname.startsWith(`${href}/`);
                   return (
                     <Link
-                      className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs sm:text-[13px] font-bold tracking-tight whitespace-nowrap transition-all duration-150 ${
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-semibold whitespace-nowrap transition-colors ${
                         isSelected
-                          ? "bg-white dark:bg-sky-950 text-sky-700 dark:text-sky-300 border border-slate-200/90 dark:border-sky-800/80 shadow-xs"
-                          : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-white/60 dark:hover:bg-slate-800/50"
+                          ? "bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300"
+                          : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800/60"
                       }`}
                       href={href}
                       key={href}
@@ -1260,8 +1021,8 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                       <Icon
                         className={`shrink-0 ${
                           isSelected
-                            ? "text-sky-800 dark:text-sky-300"
-                            : "text-slate-600 dark:text-slate-400"
+                            ? "text-sky-600 dark:text-sky-400"
+                            : "text-slate-500 dark:text-slate-400"
                         }`}
                         size={15}
                       />
@@ -1326,7 +1087,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                     );
                     return (
                       <Link
-                        className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold transition-colors ${
+                        className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-bold transition-colors ${
                           active
                             ? "bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 font-extrabold border border-sky-200/80 dark:border-sky-800/60"
                             : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -1340,20 +1101,6 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                       </Link>
                     );
                   })}
-                  <div className="pt-3 mt-3 border-t border-slate-100 dark:border-slate-800 space-y-1">
-                    <Link
-                      className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold transition-colors ${
-                        pathname === "/guide"
-                          ? "bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 font-extrabold border border-sky-200/80 dark:border-sky-800/60"
-                          : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-                      }`}
-                      href="/guide"
-                      onClick={() => setMenuOpen(false)}
-                    >
-                      <BookOpenCheck size={16} />
-                      <span>{t("Hướng dẫn sử dụng")}</span>
-                    </Link>
-                  </div>
                 </div>
               ) : (
                 sections.map((section) => (
@@ -1404,11 +1151,6 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
           </div>
         )}
       </main>
-
-      {/* Widget Chat Mini nổi góc dưới phải màn hình (ẩn khi vào trang /messages) */}
-      {!pathname.startsWith("/messages") && (
-        <MiniChatWidget key={`${session.user.id}:${session.roleCode}`} />
-      )}
     </div>
   );
 }

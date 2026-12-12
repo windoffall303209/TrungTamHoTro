@@ -33,21 +33,21 @@ export function ClassMaterialRow({
     <div
       onClick={onSelect}
       onDoubleClick={onDoubleClick}
-      className={`flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer ${
+      className={`flex items-center justify-between px-2.5 py-2.5 border-l-2 transition-colors cursor-pointer ${
         selected
-          ? "bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-400 dark:border-emerald-500 shadow-2xs"
-          : "bg-white dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-emerald-800"
+          ? "border-l-sky-500 bg-sky-50/75 dark:bg-sky-950/35"
+          : "border-l-transparent hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
       }`}
     >
-      <div className="flex items-center gap-3 min-w-0 flex-1 pr-3">
+      <div className="flex items-center gap-2.5 min-w-0 flex-1 pr-3">
         <ResourceSourceIcon
           fileName={title}
           fileType={fileType}
           mimeType={mimeType}
           sourceUrl={sourceUrl}
-          sizeClass="size-9"
+          sizeClass="size-8"
         />
-        <div className="min-w-0 flex-1 space-y-1">
+        <div className="min-w-0 flex-1 space-y-0.5">
           {titleBadge ? (
             <div className="flex items-center gap-2 min-w-0">
               <strong

@@ -16,7 +16,7 @@ export function QuestionImage({ alt = "Hình minh họa cho câu hỏi", classNa
   return (
     <Image
       alt={alt}
-      className={`h-auto max-h-[28rem] w-auto max-w-full rounded-xl border border-[var(--rule)] bg-white object-contain ${className}`}
+      className={`h-auto max-h-[28rem] w-auto max-w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white object-contain ${className}`}
       height={900}
       src={source}
       unoptimized

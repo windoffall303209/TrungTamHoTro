@@ -5,6 +5,20 @@ import type { PaginatedResponse } from "@/shared/hooks/use-server-pagination";
 
 const MATERIALS_PAGE_SIZE = 50;
 const MAX_MATERIALS_PAGE = 1_000_000;
+const KB_BYTES = 1024;
+const MB_BYTES = 1024 * 1024;
+const GB_BYTES = 1024 * 1024 * 1024;
+
+/** Quy đổi dung lượng byte sang chuỗi B, KB, MB hoặc GB nhất quán trên toàn giao diện. */
+export function formatFileSize(bytes: number | null | undefined, fallback = "—"): string {
+  if (typeof bytes !== "number" || !Number.isFinite(bytes) || bytes <= 0) return fallback;
+  if (bytes < KB_BYTES) return `${Math.round(bytes)} B`;
+  const kb = bytes / KB_BYTES;
+  if (bytes < MB_BYTES && kb < 1023.95) return `${kb.toFixed(1)} KB`;
+  const mb = bytes / MB_BYTES;
+  if (bytes < GB_BYTES && mb < 1023.95) return `${mb.toFixed(1)} MB`;
+  return `${(bytes / GB_BYTES).toFixed(2)} GB`;
+}
 
 export interface MaterialSummaryBucket {
   classId: string;

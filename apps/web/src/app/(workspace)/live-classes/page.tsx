@@ -11,7 +11,6 @@ import {
   Play,
   Radio,
   Trash2,
-  Video,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -655,14 +654,14 @@ export default function LiveClassesPage() {
       </div>
 
       {/* Thanh công cụ lịch học: Chuyển Tuần/Tháng và Điều hướng thời gian */}
-      <div className="flex flex-wrap items-center justify-between gap-3 p-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs mb-4">
-        <div className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 mb-4 border-b border-slate-200 dark:border-slate-800">
+        <div className="inline-flex p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700">
           <button
             type="button"
             onClick={() => setScheduleView("week")}
-            className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+            className={`px-3.5 py-1.5 rounded-md text-xs font-bold transition-all cursor-pointer ${
               scheduleView === "week"
-                ? "bg-[#0b57d0] text-white shadow-xs"
+                ? "bg-sky-600 text-white"
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
             }`}
           >
@@ -671,9 +670,9 @@ export default function LiveClassesPage() {
           <button
             type="button"
             onClick={() => setScheduleView("month")}
-            className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+            className={`px-3.5 py-1.5 rounded-md text-xs font-bold transition-all cursor-pointer ${
               scheduleView === "month"
-                ? "bg-[#0b57d0] text-white shadow-xs"
+                ? "bg-sky-600 text-white"
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
             }`}
           >
@@ -716,7 +715,7 @@ export default function LiveClassesPage() {
 
       <SectionState loading={loading} empty={false}>
         {scheduleView === "week" ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 border-t border-l border-slate-300 dark:border-slate-700">
             {weekDays.map((colDate, idx) => {
               const daySessions = items
                 .filter((entry) => isSameDay(new Date(entry.startsAt), colDate))
@@ -731,267 +730,310 @@ export default function LiveClassesPage() {
               return (
                 <div
                   key={idx}
-                  className={`p-3 rounded-2xl border flex flex-col justify-between min-h-60 transition-all ${
+                  className={`border-r border-b border-slate-300 dark:border-slate-700 flex flex-col min-h-56 ${
                     isColToday
-                      ? "bg-sky-50/50 dark:bg-sky-950/20 border-sky-300 dark:border-sky-800 shadow-xs"
-                      : "bg-white dark:bg-slate-900/60 border-slate-200 dark:border-slate-800"
+                      ? "bg-sky-50/40 dark:bg-sky-950/20"
+                      : "bg-white dark:bg-slate-950/30"
                   }`}
                 >
-                  <div className="flex-1 flex flex-col">
-                    <div className="border-b border-slate-200/60 dark:border-slate-800 pb-2 mb-2.5">
-                      <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">
-                        {t(dayName)}
-                        {isColToday ? ` - ${t("Hôm nay")}` : ""}
-                      </p>
-                      <p className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
-                        {formatDateDayMonth(colDate)}
-                      </p>
-                    </div>
-
-                    {daySessions.length > 0 ? (
-                      <div className="space-y-2.5 flex-1">
-                        {daySessions.map((sessionItem) => {
-                          const isLive = sessionItem.status === "LIVE";
-                          const joinable =
-                            sessionItem.status === "SCHEDULED" ||
-                            sessionItem.status === "LIVE";
-                          const classInfo = classById.get(sessionItem.classId);
-
-                          return (
-                            <div
-                              key={sessionItem.id}
-                              id={`session-${sessionItem.id}`}
-                              className="p-3 rounded-xl bg-[#0070ba] dark:bg-[#0b57d0] text-white shadow-md space-y-2 hover:shadow-lg transition-shadow"
-                            >
-                              <div className="flex items-center justify-between gap-1">
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-white/20 text-white backdrop-blur-xs">
-                                  <Radio
-                                    size={11}
-                                    className={isLive ? "animate-pulse" : ""}
-                                  />
-                                  <span>
-                                    {t(getSessionDisplayStatus(sessionItem, clock))}
-                                  </span>
-                                </span>
-                                <span className="text-[10px] text-white/80 font-medium">
-                                  {sessionItem.provider.replace("_", " ")}
-                                </span>
-                              </div>
-
-                              <div>
-                                {classInfo ? (
-                                  <p className="text-[10px] font-bold uppercase tracking-wide text-sky-100/90 truncate">
-                                    {classInfo.code} · {classInfo.name}
-                                  </p>
-                                ) : null}
-                                <h3 className="text-xs font-extrabold text-white line-clamp-2 leading-snug">
-                                  {sessionItem.title}
-                                </h3>
-                                <p className="text-[10px] text-white/80 mt-0.5 flex items-center gap-1 font-medium">
-                                  <Clock size={11} className="shrink-0" />
-                                  <span>
-                                    {new Date(
-                                      sessionItem.startsAt,
-                                    ).toLocaleTimeString(activeLocale(), {
-                                      hour: "2-digit",
-                                      minute: "2-digit",
-                                    })}
-                                    {" - "}
-                                    {new Date(
-                                      sessionItem.endsAt,
-                                    ).toLocaleTimeString(activeLocale(), {
-                                      hour: "2-digit",
-                                      minute: "2-digit",
-                                    })}
-                                  </span>
-                                </p>
-                              </div>
-
-                              {instructor || joinable ? (
-                                <div className="pt-2 border-t border-white/20 flex flex-col gap-1.5">
-                                  {instructor ? (
-                                    <>
-                                      {sessionItem.status === "SCHEDULED" && (
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            void transition(sessionItem, "LIVE")
-                                          }
-                                          className="w-full py-1.5 px-2 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-[11px] font-bold transition-colors cursor-pointer flex items-center justify-center gap-1"
-                                        >
-                                          <Play size={12} /> {t("Bắt đầu ca dạy")}
-                                        </button>
-                                      )}
-                                      {sessionItem.status === "LIVE" && (
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            void transition(
-                                              sessionItem,
-                                              "COMPLETED",
-                                            )
-                                          }
-                                          className="w-full py-1.5 px-2 rounded-lg bg-rose-500 hover:bg-rose-600 text-white text-[11px] font-bold transition-colors cursor-pointer"
-                                        >
-                                          {t("Kết thúc ca dạy")}
-                                        </button>
-                                      )}
-                                      {joinable && (
-                                        <button
-                                          type="button"
-                                          onClick={() => void join(sessionItem)}
-                                          className="w-full py-1 px-2 rounded-lg bg-white/20 hover:bg-white/30 text-white text-[10px] font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1"
-                                        >
-                                          {t("Vào phòng")} <ExternalLink size={11} />
-                                        </button>
-                                      )}
-                                    </>
-                                  ) : isLive ? (
-                                    <button
-                                      type="button"
-                                      onClick={() => void join(sessionItem)}
-                                      className="w-full py-1.5 px-2 rounded-lg bg-white text-[#0070ba] hover:bg-white/95 shadow-xs text-[11px] font-bold transition-colors cursor-pointer flex items-center justify-center gap-1"
-                                    >
-                                      {t("Vào phòng")} <ExternalLink size={11} />
-                                    </button>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      disabled
-                                      className="w-full py-1.5 px-2 rounded-lg bg-white/15 text-white/75 text-[11px] font-bold cursor-not-allowed"
-                                    >
-                                      {t("Chưa tới giờ")}
-                                    </button>
-                                  )}
-                                </div>
-                              ) : null}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <div className="flex-1 flex items-center justify-center py-12 text-center text-xs text-slate-400 dark:text-slate-500 font-medium">
-                        {t("Không có lịch học")}
-                      </div>
-                    )}
+                  <div
+                    className={`px-2.5 py-2 border-b border-slate-300 dark:border-slate-700 ${
+                      isColToday
+                        ? "bg-sky-100/60 dark:bg-sky-950/50"
+                        : "bg-slate-50/80 dark:bg-slate-900/60"
+                    }`}
+                  >
+                    <p
+                      className={`text-[11px] font-semibold ${
+                        isColToday
+                          ? "text-sky-700 dark:text-sky-300"
+                          : "text-slate-600 dark:text-slate-400"
+                      }`}
+                    >
+                      {t(dayName)}
+                      {isColToday ? ` · ${t("Hôm nay")}` : ""}
+                    </p>
+                    <p className="text-sm font-extrabold text-slate-900 dark:text-slate-100 tracking-tight tabular-nums">
+                      {formatDateDayMonth(colDate)}
+                    </p>
                   </div>
+
+                  {daySessions.length > 0 ? (
+                    <div className="divide-y divide-slate-200 dark:divide-slate-700 flex-1">
+                      {daySessions.map((sessionItem) => {
+                        const isLive = sessionItem.status === "LIVE";
+                        const joinable =
+                          sessionItem.status === "SCHEDULED" ||
+                          sessionItem.status === "LIVE";
+                        const classInfo = classById.get(sessionItem.classId);
+                        const accentClass = isLive
+                          ? "border-l-rose-500"
+                          : sessionItem.status === "SCHEDULED"
+                            ? "border-l-sky-600"
+                            : "border-l-slate-300 dark:border-l-slate-600";
+
+                        return (
+                          <div
+                            key={sessionItem.id}
+                            id={`session-${sessionItem.id}`}
+                            className={`p-2.5 border-l-2 ${accentClass} space-y-1.5`}
+                          >
+                            <div className="flex items-center justify-between gap-1 flex-wrap">
+                              <span
+                                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-bold ${getMonthStatusBadgeClass(sessionItem.status)}`}
+                              >
+                                <Radio
+                                  size={10}
+                                  className={isLive ? "animate-pulse" : ""}
+                                />
+                                <span>
+                                  {t(getSessionDisplayStatus(sessionItem, clock))}
+                                </span>
+                              </span>
+                              <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">
+                                {sessionItem.provider.replace("_", " ")}
+                              </span>
+                            </div>
+
+                            <div>
+                              {classInfo ? (
+                                <p className="text-[10px] font-semibold text-sky-700 dark:text-sky-400 truncate">
+                                  {classInfo.code} · {classInfo.name}
+                                </p>
+                              ) : null}
+                              <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100 line-clamp-2 leading-snug">
+                                {sessionItem.title}
+                              </h3>
+                              <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1 font-medium tabular-nums">
+                                <Clock size={11} className="shrink-0" />
+                                <span>
+                                  {new Date(
+                                    sessionItem.startsAt,
+                                  ).toLocaleTimeString(activeLocale(), {
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                  })}
+                                  {" - "}
+                                  {new Date(
+                                    sessionItem.endsAt,
+                                  ).toLocaleTimeString(activeLocale(), {
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                  })}
+                                </span>
+                              </p>
+                            </div>
+
+                            {instructor || joinable ? (
+                              <div className="pt-1.5 flex flex-col gap-1">
+                                {instructor ? (
+                                  <>
+                                    {sessionItem.status === "SCHEDULED" && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          void transition(sessionItem, "LIVE")
+                                        }
+                                        className="w-full py-1 px-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition-colors cursor-pointer flex items-center justify-center gap-1"
+                                      >
+                                        <Play size={11} /> {t("Bắt đầu ca dạy")}
+                                      </button>
+                                    )}
+                                    {sessionItem.status === "LIVE" && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          void transition(
+                                            sessionItem,
+                                            "COMPLETED",
+                                          )
+                                        }
+                                        className="w-full py-1 px-2 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition-colors cursor-pointer"
+                                      >
+                                        {t("Kết thúc ca dạy")}
+                                      </button>
+                                    )}
+                                    {joinable && (
+                                      <button
+                                        type="button"
+                                        onClick={() => void join(sessionItem)}
+                                        className="w-full py-1 px-2 rounded-md border border-slate-300 dark:border-slate-700 hover:border-sky-500 text-slate-700 dark:text-slate-200 text-[10px] font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1"
+                                      >
+                                        {t("Vào phòng")} <ExternalLink size={11} />
+                                      </button>
+                                    )}
+                                  </>
+                                ) : isLive ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => void join(sessionItem)}
+                                    className="w-full py-1.5 px-2 rounded-md bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold transition-colors cursor-pointer flex items-center justify-center gap-1"
+                                  >
+                                    {t("Vào phòng")} <ExternalLink size={11} />
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled
+                                    className="w-full py-1.5 px-2 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-[11px] font-semibold cursor-not-allowed"
+                                  >
+                                    {t("Chưa tới giờ")}
+                                  </button>
+                                )}
+                              </div>
+                            ) : null}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="flex-1 flex items-center justify-center py-10 px-2 text-center text-[11px] text-slate-400 dark:text-slate-500 italic">
+                      {t("Không có lịch học")}
+                    </div>
+                  )}
                 </div>
               );
             })}
           </div>
         ) : (
-          <div className="space-y-4">
+          <div>
             {monthSessions.length === 0 ? (
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-12 text-center text-xs font-semibold text-slate-400 dark:text-slate-500">
+              <div className="border-t border-b border-slate-200 dark:border-slate-800 py-10 text-center text-xs font-medium text-slate-400 dark:text-slate-500">
                 {t("Không có lịch học trong tháng này")}
               </div>
             ) : (
-              monthSessions.map((item) => {
-                const classInfo = classById.get(item.classId);
-                const statusLabel = t(getSessionDisplayStatus(item, clock));
+              <div className="divide-y divide-slate-200 dark:divide-slate-800 border-t border-b border-slate-200 dark:border-slate-800">
+                {monthSessions.map((item) => {
+                  const classInfo = classById.get(item.classId);
+                  const statusLabel = t(getSessionDisplayStatus(item, clock));
+                  const startObj = new Date(item.startsAt);
+                  const endObj = new Date(item.endsAt);
 
-                return (
-                  <article
-                    className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 shadow-xs hover:border-sky-300 dark:hover:border-sky-700 transition-all grid gap-5 lg:grid-cols-[auto_1fr_auto] lg:items-center"
-                    id={`session-${item.id}`}
-                    key={item.id}
-                  >
-                    <div
-                      className={`grid size-12 place-items-center rounded-2xl ${
-                        item.status === "LIVE"
-                          ? "bg-rose-100 text-rose-600"
-                          : "bg-sky-50 text-sky-700"
-                      }`}
+                  return (
+                    <article
+                      className="py-3 px-1.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-slate-50/70 dark:hover:bg-slate-900/40 transition-colors"
+                      id={`session-${item.id}`}
+                      key={item.id}
                     >
-                      {item.status === "LIVE" ? (
-                        <Radio className="animate-pulse" />
-                      ) : (
-                        <Video />
-                      )}
-                    </div>
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        {classInfo ? (
-                          <span className="px-2 py-0.5 rounded-md bg-sky-50 dark:bg-sky-950/60 border border-sky-200/80 dark:border-sky-800/60 text-sky-700 dark:text-sky-300 text-xs font-mono font-bold">
-                            {classInfo.code}
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 min-w-0 flex-1">
+                        <div className="flex items-center gap-2 shrink-0 sm:w-40 text-xs tabular-nums">
+                          <span className="font-semibold text-slate-900 dark:text-slate-100">
+                            {formatDateDayMonth(startObj)}
                           </span>
-                        ) : null}
-                        <h2 className="font-heading text-lg font-extrabold">
-                          {item.title}
-                        </h2>
-                        <span
-                          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${getMonthStatusBadgeClass(item.status)}`}
-                        >
-                          {statusLabel}
-                        </span>
+                          <span className="text-slate-400">·</span>
+                          <span className="text-slate-600 dark:text-slate-300">
+                            {startObj.toLocaleTimeString(activeLocale(), {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                            –
+                            {endObj.toLocaleTimeString(activeLocale(), {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </span>
+                        </div>
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {classInfo ? (
+                              <span className="px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 text-[11px] font-mono font-semibold shrink-0">
+                                {classInfo.code}
+                              </span>
+                            ) : null}
+                            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                              {item.title}
+                            </h2>
+                            <span
+                              className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold shrink-0 ${getMonthStatusBadgeClass(item.status)}`}
+                            >
+                              {statusLabel}
+                            </span>
+                          </div>
+                          {classInfo ? (
+                            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 truncate">
+                              {classInfo.name} · {item.provider.replace("_", " ")}
+                            </p>
+                          ) : null}
+                        </div>
                       </div>
-                      <p className="mt-2 text-xs sm:text-sm text-slate-500">
-                        {classInfo ? `${classInfo.name} · ` : ""}
-                        {new Date(item.startsAt).toLocaleString(activeLocale())} —{" "}
-                        {new Date(item.endsAt).toLocaleTimeString(activeLocale(), {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}{" "}
-                        · {item.provider.replace("_", " ")}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {instructor && item.status === "SCHEDULED" ? (
-                        <Button onClick={() => void transition(item, "LIVE")}>
-                          <Play size={15} />
-                          {t("Bắt đầu")}
-                        </Button>
-                      ) : null}
-                      {instructor && item.status === "LIVE" ? (
-                        <Button
-                          onClick={() => void transition(item, "COMPLETED")}
-                          variant="secondary"
-                        >
-                          {t("Kết thúc")}
-                        </Button>
-                      ) : null}
-                      {instructor &&
-                      item.status === "SCHEDULED" &&
-                      new Date(item.startsAt) > new Date() ? (
-                        <>
-                          <Button
-                            onClick={() => openEdit(item)}
-                            variant="secondary"
+
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        {instructor && item.status === "SCHEDULED" ? (
+                          <button
+                            type="button"
+                            onClick={() => void transition(item, "LIVE")}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors cursor-pointer"
                           >
-                            <Pencil size={15} />
-                            {t("Đổi lịch")}
-                          </Button>
-                          <Button
-                            onClick={() => void cancel(item)}
-                            variant="ghost"
+                            <Play size={13} />
+                            <span>{t("Bắt đầu")}</span>
+                          </button>
+                        ) : null}
+                        {instructor && item.status === "LIVE" ? (
+                          <button
+                            type="button"
+                            onClick={() => void transition(item, "COMPLETED")}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors cursor-pointer"
                           >
-                            <Trash2 size={15} />
-                            {t("Hủy")}
-                          </Button>
-                        </>
-                      ) : null}
-                      {instructor ? (
-                        item.status === "SCHEDULED" || item.status === "LIVE" ? (
-                          <Button
+                            <span>{t("Kết thúc")}</span>
+                          </button>
+                        ) : null}
+                        {instructor &&
+                        item.status === "SCHEDULED" &&
+                        new Date(item.startsAt) > new Date() ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => openEdit(item)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold transition-colors cursor-pointer"
+                            >
+                              <Pencil size={12} />
+                              <span>{t("Đổi lịch")}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void cancel(item)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-semibold transition-colors cursor-pointer"
+                            >
+                              <Trash2 size={12} />
+                              <span>{t("Hủy")}</span>
+                            </button>
+                          </>
+                        ) : null}
+                        {instructor ? (
+                          item.status === "SCHEDULED" || item.status === "LIVE" ? (
+                            <button
+                              type="button"
+                              onClick={() => void join(item)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+                            >
+                              <span>{t("Vào phòng")}</span>
+                              <ExternalLink size={12} />
+                            </button>
+                          ) : null
+                        ) : item.status === "LIVE" ? (
+                          <button
+                            type="button"
                             onClick={() => void join(item)}
-                            variant="secondary"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold transition-colors cursor-pointer"
                           >
-                            {t("Vào phòng")} <ExternalLink size={15} />
-                          </Button>
-                        ) : null
-                      ) : item.status === "LIVE" ? (
-                        <Button onClick={() => void join(item)}>
-                          {t("Vào phòng")} <ExternalLink size={15} />
-                        </Button>
-                      ) : item.status === "SCHEDULED" ? (
-                        <Button disabled variant="secondary">
-                          {t("Chưa tới giờ")}
-                        </Button>
-                      ) : null}
-                    </div>
-                  </article>
-                );
-              })
+                            <span>{t("Vào phòng")}</span>
+                            <ExternalLink size={12} />
+                          </button>
+                        ) : item.status === "SCHEDULED" ? (
+                          <button
+                            type="button"
+                            disabled
+                            className="inline-flex items-center px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-semibold cursor-not-allowed"
+                          >
+                            {t("Chưa tới giờ")}
+                          </button>
+                        ) : null}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
             )}
           </div>
         )}

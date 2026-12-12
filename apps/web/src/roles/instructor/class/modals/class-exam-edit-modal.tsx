@@ -381,7 +381,7 @@ export function ClassExamEditModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="class-exam-edit-title"
-        className="flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+        className="flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
       >
         <header className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-800">
           <div>
@@ -397,7 +397,7 @@ export function ClassExamEditModal({
             aria-label="Đóng chỉnh sửa bài tập trắc nghiệm"
             disabled={saving}
             onClick={onClose}
-            className="rounded-xl p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -412,7 +412,7 @@ export function ClassExamEditModal({
           ) : (
             <>
               {hasAttempts && (
-                <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200 flex items-start gap-2.5">
+                <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3.5 text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200 flex items-start gap-2.5">
                   <AlertTriangle size={16} className="shrink-0 mt-0.5" />
                   <p>
                     Đề đã có {attemptsCount} lượt làm bài của học sinh. Câu hỏi, thời lượng và thang điểm được khóa để bảo toàn điểm đã chấm; bạn vẫn có thể chỉnh tiêu đề, thời gian mở/đóng, số lượt làm, xáo trộn và trạng thái ẩn/hiện.
@@ -612,7 +612,7 @@ export function ClassExamEditModal({
                 </div>
 
                 {!hasAttempts && availableBankQuestions.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 dark:bg-slate-800/50 p-3 border border-slate-200/80 dark:border-slate-800">
+                  <div className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 dark:bg-slate-800/50 p-3 border border-slate-200/80 dark:border-slate-800">
                     <select
                       aria-label="Chọn câu hỏi từ ngân hàng lớp"
                       value={selectedBankQuestionId}
@@ -630,7 +630,7 @@ export function ClassExamEditModal({
                       type="button"
                       disabled={!selectedBankQuestionId}
                       onClick={handleAddFromBank}
-                      className="rounded-xl bg-slate-900 px-3 py-2 font-bold text-white disabled:opacity-40 dark:bg-white dark:text-slate-900 cursor-pointer"
+                      className="rounded-lg bg-slate-900 px-3 py-2 font-bold text-white disabled:opacity-40 dark:bg-white dark:text-slate-900 cursor-pointer"
                     >
                       Thêm vào đề
                     </button>
@@ -641,7 +641,7 @@ export function ClassExamEditModal({
                   {questions.map((q, qIdx) => {
                     const isChoice = ["SINGLE_CHOICE", "MULTIPLE_CHOICE", "TRUE_FALSE"].includes(q.type);
                     return (
-                      <div key={q.id} className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-3 bg-white dark:bg-slate-900/60">
+                      <div key={q.id} className="rounded-lg border border-slate-200 dark:border-slate-800 p-4 space-y-3 bg-white dark:bg-slate-900/60">
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-extrabold text-slate-900 dark:text-slate-100">
                             Câu {qIdx + 1} · {QUESTION_TYPE_LABELS[q.type] ?? q.type}
@@ -784,7 +784,7 @@ export function ClassExamEditModal({
             type="button"
             disabled={saving}
             onClick={onClose}
-            className="rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            className="rounded-lg border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
           >
             Hủy
           </button>
@@ -792,7 +792,7 @@ export function ClassExamEditModal({
             type="button"
             disabled={saving || loading}
             onClick={() => void handleSave()}
-            className="rounded-xl bg-blue-600 px-5 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
+            className="rounded-lg bg-blue-600 px-5 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
           >
             {saving ? "Đang lưu..." : "Lưu thay đổi"}
           </button>

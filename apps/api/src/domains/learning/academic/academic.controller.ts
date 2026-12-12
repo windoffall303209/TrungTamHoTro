@@ -18,7 +18,6 @@ import {
   UseInterceptors,
 } from "@nestjs/common";
 import type { Request, Response } from "express";
-import { parseOptionalQueryString, parsePageQuery, type PaginatedResult } from "../../../common/pagination.js";
 import { readFileHead } from "../../../infrastructure/file-streams.js";
 import { fileContentDisposition, normalizeMultipartFileName } from "../../../infrastructure/file-transfer.js";
 import { rethrowWithRangeHeaders, sendRangedStreamableFile } from "../../../infrastructure/http-range-stream.js";
@@ -29,11 +28,10 @@ import {
   RequireAuthentication,
   RequirePermissions,
 } from "../../../auth/require-permissions.decorator.js";
-import { AcademicService, type AcademicCalendarEvent, type AssignmentSubmissionView, type AssignmentView, type AttachmentDocumentPreview, type ClassAnnouncementView, type GradebookResponse, type GradingQueueGroup, type UploadedAssignmentFile } from "./academic.service.js";
+import { AcademicService, type AssignmentSubmissionView, type AssignmentView, type AttachmentDocumentPreview, type GradebookResponse, type UploadedAssignmentFile } from "./academic.service.js";
 import {
   AcademicQueryDto,
   CloseAssignmentDto,
-  CreateAnnouncementDto,
   AssignmentVisibilityDto,
   WorkVersionDto,
   CreateAssignmentDto,
@@ -61,27 +59,6 @@ export class AcademicController {
     @CurrentSession() session: AuthenticatedSession,
   ): Promise<AssignmentView[]> {
     return this.academic.listAssignments(session, query.classId);
-  }
-
-  @Get("academic/assignments/page")
-  @RequireAuthentication()
-  /** Trả danh sách bài tập phân trang từ DB theo lớp, trạng thái và từ khóa. */
-  assignmentsPage(
-    @Query() raw: Record<string, unknown>,
-    @CurrentSession() session: AuthenticatedSession,
-  ): Promise<PaginatedResult<AssignmentView>> {
-    const { page, pageSize } = parsePageQuery(raw, { pageSize: 10, maxPageSize: 100 });
-    const rawStatus = parseOptionalQueryString(raw.status, "status", 64)?.toUpperCase();
-    if (rawStatus && !["DRAFT", "PUBLISHED", "CLOSED"].includes(rawStatus)) {
-      throw new BadRequestException("Tham số status không hợp lệ.");
-    }
-    return this.academic.listAssignmentsPage(session, {
-      classId: parseOptionalQueryString(raw.classId, "classId", 191),
-      status: rawStatus as "DRAFT" | "PUBLISHED" | "CLOSED" | undefined,
-      query: parseOptionalQueryString(raw.query, "query", 255),
-      page,
-      pageSize,
-    });
   }
 
   @Post("instructor/classes/:classId/assignments")
@@ -364,52 +341,6 @@ export class AcademicController {
     @CurrentSession() session: AuthenticatedSession,
   ): Promise<GradebookResponse> {
     return this.academic.gradebook(classId, session);
-  }
-
-  @Get("instructor/grading-queue")
-  @RequirePermissions("exam:manage")
-  /** Gom bài tập và bài thi theo lớp cho một điểm vào chấm duy nhất. */
-  gradingQueue(
-    @Query() query: AcademicQueryDto,
-    @CurrentSession() session: AuthenticatedSession,
-  ): Promise<GradingQueueGroup[]> {
-    return this.academic.gradingQueue(session, query.classId);
-  }
-
-  @Get("academic/calendar")
-  @RequireAuthentication()
-  /** Hợp nhất các mốc học vụ trong phạm vi lớp truy cập được. */
-  calendar(
-    @Query() query: AcademicQueryDto,
-    @CurrentSession() session: AuthenticatedSession,
-  ): Promise<AcademicCalendarEvent[]> {
-    return this.academic.calendar(session, query.classId);
-  }
-
-  @Get("academic/announcements")
-  @RequireAuthentication()
-  /** Liệt kê thông báo theo lớp mà phiên hiện tại được xem. */
-  announcements(
-    @Query() query: AcademicQueryDto,
-    @CurrentSession() session: AuthenticatedSession,
-  ): Promise<ClassAnnouncementView[]> {
-    return this.academic.listAnnouncements(session, query.classId);
-  }
-
-  @Post("academic/classes/:classId/announcements")
-  @RequireAuthentication()
-  /** Đăng thông báo lớp và ghi nhận tác giả từ phiên đăng nhập. */
-  createAnnouncement(
-    @Param("classId") classId: string,
-    @Body() input: CreateAnnouncementDto,
-    @CurrentSession() session: AuthenticatedSession,
-  ): Promise<ClassAnnouncementView> {
-    return this.academic.createAnnouncement(
-      classId,
-      input.title,
-      input.body,
-      session,
-    );
   }
 
   /** Chuẩn hóa tên multipart và chỉ nạp 8 KB đầu khi tệp đã ghi ra đĩa tạm, tránh đệm toàn tệp vào RAM. */

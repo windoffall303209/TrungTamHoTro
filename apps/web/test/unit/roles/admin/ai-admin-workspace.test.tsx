@@ -256,23 +256,17 @@ describe("AiAdminWorkspace 4-icon launcher & multi-API-key detail view", () => {
     );
   });
 
-  it("chỉ hiển thị nút mũi tên quay lại cạnh tên chức năng và ẩn toàn bộ dòng mô tả trên trang Cấu hình", () => {
+  it("hiển thị thanh tab phẳng trực tiếp cho các mục Cấu hình và đồng bộ query section khi chuyển tab", () => {
     currentSearchParams = new URLSearchParams();
-    const { unmount } = render(<SettingsScreen />);
-    expect(screen.getByRole("heading", { level: 1, name: "Cấu hình hệ thống" })).toBeInTheDocument();
-    expect(screen.getByText("AI và quét đề")).toBeInTheDocument();
-    expect(
-      screen.queryByText("Quản lý API key, model và nhà cung cấp dùng để đọc ảnh đề thi."),
-    ).not.toBeInTheDocument();
-    unmount();
-
-    currentSearchParams = new URLSearchParams("section=ai-providers");
     render(<SettingsScreen />);
-    const backBtn = screen.getByRole("button", { name: "Quay lại Cấu hình" });
-    expect(backBtn).toHaveTextContent("");
-    expect(screen.getByRole("heading", { level: 1, name: "AI và quét đề" })).toBeInTheDocument();
-    fireEvent.click(backBtn);
-    expect(push).toHaveBeenCalledWith("/admin/settings");
+    expect(screen.queryByRole("heading", { level: 1, name: "Cấu hình hệ thống" })).not.toBeInTheDocument();
+    const aiTab = screen.getByRole("tab", { name: "AI và quét đề" });
+    const notifTab = screen.getByRole("tab", { name: "Cài đặt thông báo" });
+    expect(screen.queryByRole("tab", { name: "Phân bổ lưu trữ" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Tình trạng dịch vụ" })).not.toBeInTheDocument();
+    expect(aiTab).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(notifTab);
+    expect(push).toHaveBeenCalledWith("/admin/settings?section=notifications");
   });
 
   it("hiển thị đủ 7 tác vụ định tuyến và cho phép cấu hình hạn mức hỏi đáp bài tập, tài liệu và bài giảng", () => {

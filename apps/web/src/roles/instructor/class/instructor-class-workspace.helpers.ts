@@ -1,6 +1,7 @@
 import { translateText } from "@/i18n/catalog";
 import { activeLocale } from "@/i18n/runtime";
 import type { GradebookRow, Material, Question } from "@/lib/learning-types";
+import { formatFileSize } from "@/lib/materials";
 import {
   detectLectureLinkPlatform,
   getLectureAttachedExamTitle,
@@ -103,9 +104,7 @@ type ClassResource = {
   uploadedAt: string;
 };
 
-export { getFolderNames as getClassFolderNames } from "@/features/class-detail/folder-names";
-
-// Lọc, sắp xếp học liệu như giao diện hiện tại; bài giảng giữ nguyên thứ tự khi chọn mới nhất.
+// Lọc, sắp xếp học liệu theo từ khóa và thứ tự.
 export function filterClassResources<T extends ClassResource>(
   items: T[], folder: string, search: string, sort: "alpha" | "newest" | "type", newestByDate: boolean,
 ): T[] {
@@ -185,7 +184,7 @@ export function toMaterialDisplayItem(material: Material): MaterialDisplayItem {
     id: material.id,
     title: material.name,
     fileType: format,
-    size: material.sizeBytes > 0 ? `${(material.sizeBytes / (1024 * 1024)).toFixed(1)} MB` : "—",
+    size: formatFileSize(material.sizeBytes),
     uploadedAt: Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString(activeLocale()),
     folder: material.folder || "Tài liệu chung",
     visibility: material.visibility === "HIDDEN" ? "HIDDEN" : "PUBLISHED",

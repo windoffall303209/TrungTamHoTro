@@ -134,7 +134,7 @@ function ExamCountdown({ deadlineAt, fallbackSeconds, running, onExpire, onNearE
   }, [compute, deadlineAt, onExpire, onNearExpiry, running]);
   return (
     <div
-      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs sm:text-sm font-bold tabular-nums ${
+      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-bold tabular-nums ${
         seconds < 180
           ? "bg-rose-50 border-rose-200 text-rose-600 dark:bg-rose-950/40 dark:border-rose-900 dark:text-rose-400 animate-pulse"
           : "bg-blue-50 border-blue-200 text-blue-700 dark:bg-blue-950/40 dark:border-blue-900 dark:text-blue-300"
@@ -170,7 +170,6 @@ export function ExamTakingModal({
   // Thời điểm hết hạn (theo đồng hồ máy chủ) và cờ hết giờ; số giây còn lại do ExamCountdown tự tính.
   const [deadlineAt, setDeadlineAt] = useState<number | null>(null);
   const [timeUp, setTimeUp] = useState(false);
-  const [initialDurationSeconds, setInitialDurationSeconds] = useState(15 * 60);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [scoreResult, setScoreResult] = useState<{
     score: number | null;
@@ -218,6 +217,12 @@ export function ExamTakingModal({
   const examCloseAt = exam?.closeAt;
   const examTotalScore = exam?.totalScore;
   const examAiTutorEnabled = Boolean(exam?.aiTutorEnabled);
+  const initialDurationSeconds =
+    (typeof examDurationMinutes === "number" &&
+    Number.isFinite(examDurationMinutes) &&
+    examDurationMinutes > 0
+      ? examDurationMinutes
+      : 15) * 60;
 
   // Tải danh sách câu hỏi THẬT từ PostgreSQL Database khi mở bài thi
   useEffect(() => {
@@ -250,7 +255,7 @@ export function ExamTakingModal({
           resumedAnswers = attempt.answers ?? {};
           if (isMounted) {
             const closeAt = examCloseAt ? Date.parse(examCloseAt) : Number.POSITIVE_INFINITY;
-            deadlineRef.current = Math.min(startedAt + (examDurationMinutes || 15) * 60000, Number.isNaN(closeAt) ? Number.POSITIVE_INFINITY : closeAt);
+            deadlineRef.current = Math.min(startedAt + initialDurationSeconds * 1000, Number.isNaN(closeAt) ? Number.POSITIVE_INFINITY : closeAt);
             const serverTime = attempt.serverTime ? Date.parse(attempt.serverTime) : NaN;
             serverOffsetRef.current = Number.isFinite(serverTime) ? serverTime - Date.now() : 0;
             setDeadlineAt(deadlineRef.current - serverOffsetRef.current);
@@ -360,17 +365,21 @@ export function ExamTakingModal({
     return () => {
       isMounted = false;
     };
-  }, [open, examId, examDurationMinutes, examCloseAt, isInstructorPreview, startConfirmed]);
+  }, [open, examId, initialDurationSeconds, examCloseAt, isInstructorPreview, startConfirmed]);
 
-  // Khởi động đồng hồ đếm ngược chỉ khi đã xác nhận bắt đầu và chưa nộp bài
+  // Khởi tạo hoặc đặt lại toàn bộ phiên làm bài khi mở, đóng hoặc đổi đề; khởi chạy đồng hồ làm thử ngay theo đúng thời lượng đề hiện tại.
   useEffect(() => {
-    if (!open || !examId) return;
+    if (!open || !examId) {
+      setDeadlineAt(null);
+      deadlineRef.current = null;
+      serverOffsetRef.current = 0;
+      return;
+    }
 
-    const totalSec = (examDurationMinutes || 15) * 60;
-    setDeadlineAt(null);
+    const previewDeadline = isInstructorPreview ? Date.now() + initialDurationSeconds * 1000 : null;
+    setDeadlineAt(previewDeadline);
     setTimeUp(false);
-    setInitialDurationSeconds(totalSec);
-    deadlineRef.current = null;
+    deadlineRef.current = previewDeadline;
     serverOffsetRef.current = 0;
     setAnswers({});
     answersRef.current = {};
@@ -399,7 +408,7 @@ export function ExamTakingModal({
     setTutorState(null);
     setTutorLoading(false);
     setTutorLoadError(null);
-  }, [open, examId, examDurationMinutes, isInstructorPreview]);
+  }, [open, examId, initialDurationSeconds, isInstructorPreview]);
 
   /** Tải cấu hình gợi ý mẫu, hạn mức và lịch sử hỏi đáp AI của lượt làm bài đang mở hoặc phiên làm thử giảng viên. */
   const loadTutorStateForSession = useCallback(
@@ -461,13 +470,6 @@ export function ExamTakingModal({
       };
     });
   }, []);
-
-  // Đồng hồ học viên dùng thời hạn thật của lượt thi trên máy chủ; bản xem trước của giáo viên bắt đầu khi xác nhận.
-  useEffect(() => {
-    if (!open || !isInstructorPreview || !startConfirmed || deadlineRef.current !== null) return;
-    deadlineRef.current = Date.now() + initialDurationSeconds * 1000;
-    setDeadlineAt(deadlineRef.current);
-  }, [open, isInstructorPreview, startConfirmed, initialDurationSeconds]);
 
   /** Số giây còn lại tính tại thời điểm gọi, không phụ thuộc state render. */
   const remainingNow = useCallback(
@@ -792,7 +794,7 @@ export function ExamTakingModal({
             {/* Header Kết Quả Thi: Không có đồng hồ đếm ngược, hiển thị huy hiệu Đã nộp bài */}
             <header className="flex items-center justify-between px-6 py-4 bg-slate-50 dark:bg-[#1a1b22] border-b border-slate-200 dark:border-slate-800 shrink-0">
               <div className="flex items-center gap-3">
-                <div className="size-9 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 grid place-items-center">
+                <div className="size-9 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 grid place-items-center">
                   <CheckCircle2 size={20} />
                 </div>
                 <div>
@@ -823,7 +825,7 @@ export function ExamTakingModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                  className="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
                   <span>Rời phòng thi</span>
                   <ArrowRight size={15} />
@@ -831,7 +833,7 @@ export function ExamTakingModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                  className="p-2 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                   title="Đóng kết quả"
                 >
                   <X size={20} />
@@ -843,9 +845,9 @@ export function ExamTakingModal({
             {/* Thân Kết Quả Thi: Bảng điểm trung tâm + Thống kê chi tiết + Xem lại từng câu */}
             <div className="flex-1 overflow-y-auto p-5 sm:p-7 space-y-6">
               {/* Thẻ Điểm Số Lớn (Hero Score Card) */}
-              <div className="relative overflow-hidden rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-gradient-to-br from-blue-50/80 via-indigo-50/40 to-white dark:from-blue-950/20 dark:via-indigo-950/10 dark:to-[#16171f] p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6 shadow-xs">
+              <div className="relative overflow-hidden rounded-lg border border-slate-200/80 dark:border-slate-800 bg-gradient-to-br from-blue-50/80 via-indigo-50/40 to-white dark:from-blue-950/20 dark:via-indigo-950/10 dark:to-[#16171f] p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6">
                 <div className="flex items-center gap-5 text-center sm:text-left">
-                  <div className="size-24 rounded-3xl bg-gradient-to-tr from-amber-400 to-amber-500 text-white grid place-items-center shadow-lg shadow-amber-500/20 shrink-0">
+                  <div className="size-24 rounded-lg bg-gradient-to-tr from-amber-400 to-amber-500 text-white grid place-items-center shadow-lg shadow-amber-500/20 shrink-0">
                     <Trophy size={48} />
                   </div>
                   <div className="space-y-1.5">
@@ -891,7 +893,7 @@ export function ExamTakingModal({
 
                 {/* 4 Chỉ số thống kê nhanh */}
                 <div className="grid grid-cols-2 gap-3 w-full sm:w-auto shrink-0">
-                  <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-center min-w-28 shadow-2xs">
+                  <div className="p-3.5 rounded-lg bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-center min-w-28">
                     <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 uppercase">
                       Số câu đúng
                     </span>
@@ -899,7 +901,7 @@ export function ExamTakingModal({
                       {scoreResult.reviewAvailable ? scoreResult.correctCount : "—"}
                     </p>
                   </div>
-                  <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-center min-w-28 shadow-2xs">
+                  <div className="p-3.5 rounded-lg bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-center min-w-28">
                     <span className="text-[11px] font-bold text-rose-600 dark:text-rose-400 uppercase">
                       Số câu sai
                     </span>
@@ -907,7 +909,7 @@ export function ExamTakingModal({
                       {scoreResult.reviewAvailable ? scoreResult.wrongCount : "—"}
                     </p>
                   </div>
-                  <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-center min-w-28 shadow-2xs">
+                  <div className="p-3.5 rounded-lg bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-center min-w-28">
                     <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 uppercase">
                       Bỏ trống
                     </span>
@@ -915,7 +917,7 @@ export function ExamTakingModal({
                       {scoreResult.unansweredCount}
                     </p>
                   </div>
-                  <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-center min-w-28 shadow-2xs">
+                  <div className="p-3.5 rounded-lg bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-center min-w-28">
                     <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400 uppercase">
                       Tổng số câu
                     </span>
@@ -928,7 +930,7 @@ export function ExamTakingModal({
 
               {/* BẢNG ĐỐI SOÁT ĐÁP ÁN VÀ XEM LẠI BÀI LÀM */}
               {!scoreResult.reviewAvailable && !isInstructorPreview && (
-                <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/60 px-5 py-4 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/60 px-5 py-4 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
                   Giáo viên đang tắt chế độ xem đáp án chi tiết sau khi nộp bài để đảm bảo tính công bằng cho các học sinh chưa làm bài.
                 </div>
               )}
@@ -944,13 +946,13 @@ export function ExamTakingModal({
                   </div>
 
                   {/* Bộ lọc xem lại */}
-                  <div className="flex items-center gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold shrink-0">
+                  <div className="flex items-center gap-1.5 p-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold shrink-0">
                     <button
                       type="button"
                       onClick={() => setReviewFilter("all")}
                       className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
                         reviewFilter === "all"
-                          ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-2xs"
+                          ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400"
                           : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
                       }`}
                     >
@@ -961,7 +963,7 @@ export function ExamTakingModal({
                       onClick={() => setReviewFilter("correct")}
                       className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
                         reviewFilter === "correct"
-                          ? "bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-2xs"
+                          ? "bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400"
                           : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
                       }`}
                     >
@@ -972,7 +974,7 @@ export function ExamTakingModal({
                       onClick={() => setReviewFilter("wrong")}
                       className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
                         reviewFilter === "wrong"
-                          ? "bg-white dark:bg-slate-700 text-rose-600 dark:text-rose-400 shadow-2xs"
+                          ? "bg-white dark:bg-slate-700 text-rose-600 dark:text-rose-400"
                           : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
                       }`}
                     >
@@ -1010,7 +1012,7 @@ export function ExamTakingModal({
                       return (
                         <div
                           key={q.id}
-                          className={`p-5 rounded-2xl border transition-all ${
+                          className={`p-5 rounded-lg border transition-all ${
                             isCorrect
                               ? "bg-emerald-50/40 dark:bg-emerald-950/10 border-emerald-200/80 dark:border-emerald-900/60"
                               : isUnanswered || isManual
@@ -1071,7 +1073,7 @@ export function ExamTakingModal({
                                 return (
                                   <div
                                     key={opt.key}
-                                    className={`p-3 rounded-xl border flex items-start gap-2.5 text-xs sm:text-sm ${optStyle}`}
+                                    className={`p-3 rounded-lg border flex items-start gap-2.5 text-xs sm:text-sm ${optStyle}`}
                                   >
                                     <span
                                       className={`size-6 rounded-full grid place-items-center font-bold text-xs shrink-0 ${
@@ -1093,14 +1095,14 @@ export function ExamTakingModal({
                             </div>
                           ) : (
                             <div className="space-y-2 text-xs">
-                              <div className="rounded-xl bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 p-3">
+                              <div className="rounded-lg bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 p-3">
                                 <span className="font-bold text-slate-500">Câu trả lời của bạn: </span>
                                 <span className="text-slate-800 dark:text-slate-200 whitespace-pre-wrap">
                                   {essayTextAnswers[originalIdx]?.trim() || "Chưa nhập"}
                                 </span>
                               </div>
                               {q.correctAnswersList.length > 0 && (
-                                <div className="rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 p-3">
+                                <div className="rounded-lg bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 p-3">
                                   <span className="font-bold text-emerald-700 dark:text-emerald-300">Đáp án tham khảo: </span>
                                   <div className="mt-1 space-y-1 text-emerald-900 dark:text-emerald-200">
                                     {q.correctAnswersList.map((ans, ansIdx) => (
@@ -1132,7 +1134,7 @@ export function ExamTakingModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-xs transition-colors cursor-pointer"
+                className="px-6 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold transition-colors cursor-pointer"
               >
                 Hoàn tất & Thoát phòng thi
               </button>
@@ -1165,7 +1167,7 @@ export function ExamTakingModal({
                 <button
                   type="button"
                   onClick={() => setConfirmSubmitModalOpen(true)}
-                  className="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                  className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
                   <Send size={14} />
                   <span>Nộp bài</span>
@@ -1196,7 +1198,7 @@ export function ExamTakingModal({
             {/* Thân Bài Thi (Bố cục 2 cột chuyên nghiệp) */}
             <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0 overflow-hidden">
               {/* CỘT TRÁI: Nội dung câu hỏi và các đáp án trắc nghiệm */}
-              <div className={`${examAiTutorEnabled ? "lg:col-span-7" : "lg:col-span-8"} flex flex-col min-h-0 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 p-5 sm:p-6 overflow-y-auto`}>
+              <div className={`${examAiTutorEnabled ? "lg:col-span-6" : "lg:col-span-8"} flex flex-col min-h-0 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 p-5 sm:p-6 overflow-y-auto`}>
                 <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
                   <div className="flex items-center gap-2">
                     <span className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
@@ -1208,7 +1210,7 @@ export function ExamTakingModal({
                   <button
                     type="button"
                     onClick={handleToggleFlag}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                       flagged[currentIdx]
                         ? "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700"
                         : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200"
@@ -1220,7 +1222,7 @@ export function ExamTakingModal({
                 </div>
 
                 {/* Đề bài câu hỏi */}
-                <div className="my-5 p-4 rounded-xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800/80">
+                <div className="my-5 p-4 rounded-lg bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800/80">
                   <RichText className="text-sm sm:text-base leading-relaxed font-medium [&>p:first-child]:mt-0 [&>p:last-child]:mb-0">
                     {currentQ.question}
                   </RichText>
@@ -1242,9 +1244,9 @@ export function ExamTakingModal({
                         <div
                           key={opt.key}
                           onClick={() => handleSelectOption(opt.key)}
-                          className={`flex items-start gap-3 p-4 rounded-xl border cursor-pointer transition-all ${
+                          className={`flex items-start gap-3 p-4 rounded-lg border cursor-pointer transition-all ${
                             selected
-                              ? "bg-blue-50/70 dark:bg-blue-950/30 border-blue-500 shadow-2xs"
+                              ? "bg-blue-50/70 dark:bg-blue-950/30 border-blue-500"
                               : "bg-white dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
                           }`}
                         >
@@ -1301,7 +1303,7 @@ export function ExamTakingModal({
                       onBlur={() => saveEssayNow(currentIdx)}
                       rows={8}
                       placeholder="Gõ nội dung câu trả lời hoặc trình bày các bước giải chi tiết tại đây..."
-                      className="w-full p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-500"
                     />
                   </div>
                 )}
@@ -1312,7 +1314,7 @@ export function ExamTakingModal({
                     type="button"
                     disabled={currentIdx === 0}
                     onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 transition-colors cursor-pointer"
                   >
                     <ChevronLeft size={16} />
                     <span>Câu trước</span>
@@ -1326,7 +1328,7 @@ export function ExamTakingModal({
                     type="button"
                     disabled={currentIdx === questions.length - 1}
                     onClick={() => setCurrentIdx((i) => Math.min(questions.length - 1, i + 1))}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors disabled:opacity-40 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors disabled:opacity-40 cursor-pointer"
                   >
                     <span>Câu tiếp theo</span>
                     <ChevronRight size={16} />
@@ -1335,14 +1337,14 @@ export function ExamTakingModal({
               </div>
 
               {/* CỘT PHẢI: Bảng Ô Số Thứ Tự Các Câu Hỏi + Khung Gia Sư AI Dẫn Dắt (khi giảng viên bật) */}
-              <div className={`${examAiTutorEnabled ? "lg:col-span-5" : "lg:col-span-4"} flex flex-col min-h-0 p-4 sm:p-5 bg-slate-50/50 dark:bg-[#16171f] overflow-y-auto space-y-4`}>
-                <div>
-                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <div className={`${examAiTutorEnabled ? "lg:col-span-6 overflow-hidden" : "lg:col-span-4 overflow-y-auto"} flex flex-col min-h-0 p-4 sm:p-5 bg-white dark:bg-[#16171f] space-y-3`}>
+                <div className="flex items-center justify-between gap-2 shrink-0">
+                  <h3 className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                     Danh sách câu hỏi
                   </h3>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    Nhấn vào số câu để chuyển đến câu hỏi tương ứng.
-                  </p>
+                  <span className="text-[11px] text-slate-400 tabular-nums">
+                    {answeredCount}/{questions.length} đã làm
+                  </span>
                 </div>
 
                 {/* CHÚ THÍCH TRẠNG THÁI MÀU SẮC CHO BẢO TOÀN TEST DOM */}
@@ -1353,7 +1355,7 @@ export function ExamTakingModal({
                 </div>
 
                 {/* LƯỚI CÁC Ô SỐ THỨ TỰ CÂU HỎI */}
-                <div className={`grid ${examAiTutorEnabled ? "grid-cols-6 sm:grid-cols-8 lg:grid-cols-6" : "grid-cols-5"} gap-2 pt-1 shrink-0`}>
+                <div className={`grid ${examAiTutorEnabled ? "grid-cols-8 sm:grid-cols-10 gap-1.5 max-h-28 overflow-y-auto pr-0.5" : "grid-cols-5 gap-2"} shrink-0`}>
                   {questions.map((q, idx) => {
                     const hasAnswer = answers[idx] !== undefined;
                     const isFlagged = flagged[idx];
@@ -1370,7 +1372,7 @@ export function ExamTakingModal({
                         "bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-200 border-2 border-amber-500 font-bold";
                     }
                     if (isCurrent) {
-                      bgClass += " ring-2 ring-blue-500 ring-offset-2 dark:ring-offset-[#13141a]";
+                      bgClass += " ring-2 ring-sky-500 ring-offset-1 dark:ring-offset-[#13141a]";
                     }
 
                     return (
@@ -1378,14 +1380,14 @@ export function ExamTakingModal({
                         key={q.id}
                         type="button"
                         onClick={() => setCurrentIdx(idx)}
-                        className={`h-9 rounded-xl border flex items-center justify-center text-xs font-bold transition-all hover:scale-105 cursor-pointer relative ${bgClass}`}
+                        className={`${examAiTutorEnabled ? "h-8 text-[11px]" : "h-9 text-xs"} rounded-lg border flex items-center justify-center font-bold transition-colors cursor-pointer relative ${bgClass}`}
                       >
                         <span>{idx + 1}</span>
                         {isFlagged && (
                           <span className="absolute top-1 right-1 size-1.5 rounded-full bg-amber-500" />
                         )}
                         {hasTutorChat && !isFlagged && (
-                          <span className="absolute top-1 right-1 size-1.5 rounded-full bg-indigo-500" />
+                          <span className="absolute top-1 right-1 size-1.5 rounded-full bg-sky-500" />
                         )}
                       </button>
                     );
@@ -1434,7 +1436,7 @@ export function ExamTakingModal({
       {/* ================= TRẠNG THÁI CHỜ / XÁC NHẬN BẮT ĐẦU LÀM BÀI HOẶC HẾT LƯỢT ================= */}
       {(isInstructorPreview ? isLoadingQuestions || questions.length === 0 : !startConfirmed || isLoadingQuestions || questions.length === 0) && !isSubmitted && (
         <div className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/75 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#1a1b22] border border-slate-200 dark:border-slate-800 p-6 shadow-2xl text-center space-y-4">
+          <div className="w-full max-w-md rounded-lg bg-white dark:bg-[#1a1b22] border border-slate-200 dark:border-slate-800 p-6 shadow-2xl text-center space-y-4">
             {isLoadingQuestions ? (
               <div className="py-8 space-y-4">
                 <div className="size-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto" />
@@ -1464,7 +1466,7 @@ export function ExamTakingModal({
                   <button
                     type="button"
                     onClick={onClose}
-                    className="w-full py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs sm:text-sm font-bold transition-colors cursor-pointer"
+                    className="w-full py-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs sm:text-sm font-bold transition-colors cursor-pointer"
                   >
                     Đóng
                   </button>
@@ -1483,7 +1485,7 @@ export function ExamTakingModal({
                   <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
                     Bạn đã sử dụng hết số lần làm bài quy định cho bài kiểm tra này (còn 0 lần). Hệ thống không cho phép thực hiện thêm lượt làm mới.
                   </p>
-                  <div className="mt-3 p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs font-bold text-rose-800 dark:text-rose-300">
+                  <div className="mt-3 p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs font-bold text-rose-800 dark:text-rose-300">
                     Còn 0 lần làm bài — Không thể bắt đầu lượt làm mới
                   </div>
                 </div>
@@ -1492,7 +1494,7 @@ export function ExamTakingModal({
                   <button
                     type="button"
                     onClick={onClose}
-                    className="w-full py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs sm:text-sm font-bold transition-colors cursor-pointer"
+                    className="w-full py-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs sm:text-sm font-bold transition-colors cursor-pointer"
                   >
                     Đóng
                   </button>
@@ -1515,7 +1517,7 @@ export function ExamTakingModal({
                     exam.remainingAttempts !== undefined &&
                     exam.remainingAttempts !== null &&
                     exam.remainingAttempts > 0 && (
-                      <div className="mt-3 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs font-bold text-amber-800 dark:text-amber-300">
+                      <div className="mt-3 p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs font-bold text-amber-800 dark:text-amber-300">
                         Bài này còn {exam.remainingAttempts} lần làm bài.
                       </div>
                     )}
@@ -1530,14 +1532,14 @@ export function ExamTakingModal({
                   <button
                     type="button"
                     onClick={() => setStartConfirmed(true)}
-                    className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold shadow-xs transition-colors cursor-pointer"
+                    className="flex-1 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold transition-colors cursor-pointer"
                   >
                     Bắt đầu làm bài
                   </button>
                   <button
                     type="button"
                     onClick={onClose}
-                    className="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs sm:text-sm font-bold transition-colors cursor-pointer"
+                    className="px-4 py-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs sm:text-sm font-bold transition-colors cursor-pointer"
                   >
                     Hủy
                   </button>
@@ -1551,7 +1553,7 @@ export function ExamTakingModal({
       {/* ================= MODAL CẢNH BÁO KHI ẤN DẤU X THOÁT BÀI LÀM ================= */}
       {exitConfirmOpen && (
         <div className="fixed inset-0 z-[100001] flex items-center justify-center bg-black/80 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#1a1b22] border border-slate-200 dark:border-slate-800 p-6 shadow-2xl text-center space-y-4">
+          <div className="w-full max-w-md rounded-lg bg-white dark:bg-[#1a1b22] border border-slate-200 dark:border-slate-800 p-6 shadow-2xl text-center space-y-4">
             <div className="size-14 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 grid place-items-center mx-auto">
               <AlertTriangle size={32} />
             </div>
@@ -1572,14 +1574,14 @@ export function ExamTakingModal({
                   setExitConfirmOpen(false);
                   onClose();
                 }}
-                className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-bold shadow-xs transition-colors cursor-pointer"
+                className="flex-1 py-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-bold transition-colors cursor-pointer"
               >
                 Xác nhận thoát
               </button>
               <button
                 type="button"
                 onClick={() => setExitConfirmOpen(false)}
-                className="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs sm:text-sm font-bold transition-colors cursor-pointer"
+                className="flex-1 py-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs sm:text-sm font-bold transition-colors cursor-pointer"
               >
                 Tiếp tục làm bài
               </button>
@@ -1591,7 +1593,7 @@ export function ExamTakingModal({
       {/* ================= MODAL XÁC NHẬN NỘP BÀI THI ================= */}
       {confirmSubmitModalOpen && (
         <div className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/75 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#1a1b22] border border-slate-200 dark:border-slate-800 p-6 shadow-2xl text-center space-y-4">
+          <div className="w-full max-w-md rounded-lg bg-white dark:bg-[#1a1b22] border border-slate-200 dark:border-slate-800 p-6 shadow-2xl text-center space-y-4">
             <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
               Xác nhận nộp bài thi
             </h3>
@@ -1609,14 +1611,14 @@ export function ExamTakingModal({
                 type="button"
                 onClick={handleSubmitExam}
                 disabled={isSubmitting}
-                className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs sm:text-sm font-bold shadow-xs transition-colors cursor-pointer"
+                className="flex-1 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs sm:text-sm font-bold transition-colors cursor-pointer"
               >
                 {isSubmitting ? "Đang nộp bài..." : "Nộp bài ngay"}
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmSubmitModalOpen(false)}
-                className="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 text-xs sm:text-sm font-bold transition-colors cursor-pointer"
+                className="flex-1 py-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 text-xs sm:text-sm font-bold transition-colors cursor-pointer"
               >
                 Kiểm tra lại
               </button>

@@ -33,7 +33,7 @@ import {
 } from "@wind-of-fall/contracts";
 
 const fieldClass =
-  "mt-1.5 min-h-10 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 px-3.5 text-sm text-slate-900 dark:text-slate-100 outline-none transition placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/15 shadow-2xs";
+  "mt-1.5 min-h-10 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 px-3.5 text-sm text-slate-900 dark:text-slate-100 outline-none transition placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/15";
 
 /** Màn hình đăng nhập phong cách Sky Blue hiện đại, tinh gọn và tối ưu trải nghiệm. */
 export function AuthScreen() {
@@ -507,7 +507,7 @@ export function AuthScreen() {
             ) : null}
 
             <button
-              className="mt-2 flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-sky-600 hover:bg-sky-500 active:bg-sky-700 px-4 text-xs sm:text-sm font-semibold text-white shadow-xs shadow-sky-600/20 transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+              className="mt-2 flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-sky-600 hover:bg-sky-500 active:bg-sky-700 px-4 text-xs sm:text-sm font-semibold text-white shadow-sky-600/20 transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
               disabled={submitting || mfaEmailSending}
               type="submit"
             >

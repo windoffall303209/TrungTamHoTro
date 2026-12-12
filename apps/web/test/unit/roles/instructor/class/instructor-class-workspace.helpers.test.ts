@@ -5,7 +5,6 @@ import {
   exportGradebookCsv,
   filterClassQuestions,
   filterClassResources,
-  getClassFolderNames,
   getClassQuestionStats,
   getScoreColorClass,
   getLectureYoutubeId,
@@ -75,7 +74,6 @@ describe("instructor class workspace helpers", () => {
     ];
     const original = [...items];
 
-    expect(getClassFolderNames(items)).toEqual(["Toán", "Văn"]);
     expect(filterClassResources(items, "Toán", "HÌNH", "alpha", true).map((item) => item.title)).toEqual(["Hình học"]);
     expect(filterClassResources(items, "__ALL__", "  ", "alpha", false).map((item) => item.title))
       .toEqual(["Hình học", "Không phân loại", "Số học", "Văn học"]);
@@ -162,11 +160,23 @@ describe("instructor class workspace helpers", () => {
       toMaterialDisplayItem({
         ...material,
         name: "test AI",
+        sizeBytes: 38_058,
         mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       }),
     ).toMatchObject({
       title: "test AI",
       fileType: "docx",
+      size: "37.2 KB",
+    });
+    expect(
+      toMaterialDisplayItem({
+        ...material,
+        name: "short-note.txt",
+        sizeBytes: 420,
+        mimeType: "text/plain",
+      }),
+    ).toMatchObject({
+      size: "420 B",
     });
     expect(
       toMaterialDisplayItem({

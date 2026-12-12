@@ -161,7 +161,7 @@ export function ManualExamFromBankModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 dark:bg-black/80 backdrop-blur-xs overflow-y-auto">
-      <div className="w-full max-w-3xl max-h-[92vh] overflow-hidden rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col animate-in fade-in zoom-in-95 duration-200 my-auto">
+      <div className="w-full max-w-3xl max-h-[92vh] overflow-hidden rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col animate-in fade-in zoom-in-95 duration-200 my-auto">
         <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-indigo-50/30 dark:bg-indigo-950/20">
           <div className="flex items-center gap-2">
             <FileCheck2 size={20} className="text-indigo-600 dark:text-indigo-400" />
@@ -184,7 +184,7 @@ export function ManualExamFromBankModal({
                 type="button"
                 disabled={examSaving}
                 onClick={onReturnToHub}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
               >
                 <ArrowLeft size={14} />
                 <span>Chọn cách tạo khác</span>
@@ -217,7 +217,7 @@ export function ManualExamFromBankModal({
                 value={manualExamTitle}
                 onChange={(e) => onSetTitle(sanitizeSingleLineInput(e.target.value, 255))}
                 className={withInputError(
-                  "w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 font-medium",
+                  "w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 font-medium",
                   manualExamTitle.trim().length > 0 &&
                     validateTextLength(manualExamTitle, 3, 255, "Tiêu đề"),
                 )}
@@ -246,7 +246,7 @@ export function ManualExamFromBankModal({
                     onSetDuration(digits ? Number(digits) : 0);
                   }}
                   className={withInputError(
-                    "w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 font-bold",
+                    "w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 font-bold",
                     validateIntegerRange(manualExamDuration || "", 5, 180, "Thời lượng"),
                   )}
                 />
@@ -267,11 +267,11 @@ export function ManualExamFromBankModal({
                 type="datetime-local"
                 value={manualExamDueAt}
                 onChange={(event) => onSetDueAt(event.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
               />
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 px-3 py-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 px-3 py-2">
               <label htmlFor="manual-exam-target-score" className="text-xs font-bold text-slate-700 dark:text-slate-300">
                 Tổng điểm thang đề:
               </label>
@@ -297,7 +297,7 @@ export function ManualExamFromBankModal({
 
           {bankBuilderAssignmentType === "MULTIPLE_CHOICE" && (
             <div className="space-y-2.5">
-              <label className="flex items-start gap-2.5 rounded-xl border border-indigo-200 dark:border-indigo-900/60 bg-indigo-50/60 dark:bg-indigo-950/30 p-3 cursor-pointer">
+              <label className="flex items-start gap-2.5 rounded-lg border border-indigo-200 dark:border-indigo-900/60 bg-indigo-50/60 dark:bg-indigo-950/30 p-3 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={manualExamTutorEnabled}
@@ -314,7 +314,7 @@ export function ManualExamFromBankModal({
                 </span>
               </label>
 
-              <label className="flex items-start gap-2.5 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/60 dark:bg-emerald-950/30 p-3 cursor-pointer">
+              <label className="flex items-start gap-2.5 rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/60 dark:bg-emerald-950/30 p-3 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={manualExamShowAnswers}
@@ -341,9 +341,9 @@ export function ManualExamFromBankModal({
               <button
                 type="button"
                 onClick={() => onSetExamCreationMode("MANUAL")}
-                className={`p-3 rounded-xl border-2 text-left transition cursor-pointer space-y-1 ${
+                className={`p-3 rounded-lg border-2 text-left transition cursor-pointer space-y-1 ${
                   examCreationMode === "MANUAL"
-                    ? "border-indigo-600 bg-indigo-50/50 dark:bg-indigo-950/40 shadow-xs"
+                    ? "border-indigo-600 bg-indigo-50/50 dark:bg-indigo-950/40"
                     : "border-slate-200 dark:border-slate-800 hover:border-slate-300"
                 }`}
               >
@@ -359,9 +359,9 @@ export function ManualExamFromBankModal({
               <button
                 type="button"
                 onClick={() => onSetExamCreationMode("AI_CRITERIA")}
-                className={`p-3 rounded-xl border-2 text-left transition cursor-pointer space-y-1 ${
+                className={`p-3 rounded-lg border-2 text-left transition cursor-pointer space-y-1 ${
                   examCreationMode === "AI_CRITERIA"
-                    ? "border-indigo-600 bg-indigo-50/50 dark:bg-indigo-950/40 shadow-xs"
+                    ? "border-indigo-600 bg-indigo-50/50 dark:bg-indigo-950/40"
                     : "border-slate-200 dark:border-slate-800 hover:border-slate-300"
                 }`}
               >
@@ -377,9 +377,9 @@ export function ManualExamFromBankModal({
               <button
                 type="button"
                 onClick={() => onSetExamCreationMode("RANDOM")}
-                className={`p-3 rounded-xl border-2 text-left transition cursor-pointer space-y-1 ${
+                className={`p-3 rounded-lg border-2 text-left transition cursor-pointer space-y-1 ${
                   examCreationMode === "RANDOM"
-                    ? "border-indigo-600 bg-indigo-50/50 dark:bg-indigo-950/40 shadow-xs"
+                    ? "border-indigo-600 bg-indigo-50/50 dark:bg-indigo-950/40"
                     : "border-slate-200 dark:border-slate-800 hover:border-slate-300"
                 }`}
               >
@@ -457,7 +457,7 @@ export function ManualExamFromBankModal({
                       <div
                         role="group"
                         aria-label="Lọc mức độ khó câu hỏi"
-                        className="absolute right-0 top-full z-30 mt-1.5 w-56 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-2.5 shadow-xl space-y-1.5"
+                        className="absolute right-0 top-full z-30 mt-1.5 w-56 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-2.5 shadow-xl space-y-1.5"
                       >
                         <div className="flex items-center justify-between px-1 pb-1 border-b border-slate-100 dark:border-slate-800">
                           <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
@@ -546,7 +546,7 @@ export function ManualExamFromBankModal({
               </div>
 
               {manualExamVisibleQuestions.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-slate-200 dark:border-slate-700 p-6 text-center text-xs text-slate-500 space-y-2">
+                <div className="rounded-lg border border-dashed border-slate-200 dark:border-slate-700 p-6 text-center text-xs text-slate-500 space-y-2">
                   <p>
                     {scopedPublishedBankQuestions.length === 0
                       ? bankBuilderAssignmentType === "ESSAY"
@@ -574,7 +574,7 @@ export function ManualExamFromBankModal({
                     return (
                       <div
                         key={q.id}
-                        className={`p-3 rounded-xl border flex items-start justify-between gap-3 transition ${
+                        className={`p-3 rounded-lg border flex items-start justify-between gap-3 transition ${
                           isSelected
                             ? "border-indigo-400 bg-indigo-50/50 dark:bg-indigo-950/30"
                             : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850"
@@ -681,7 +681,7 @@ export function ManualExamFromBankModal({
                     onClearAiCriteriaPreview();
                   }}
                   className={withInputError(
-                    "w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold",
+                    "w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold",
                     validateIntegerRange(
                       aiCriteriaQuestionCount || "",
                       1,
@@ -727,7 +727,7 @@ export function ManualExamFromBankModal({
                       onSetAiRatioVeryHard(20);
                     }
                   }}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold"
                 >
                   <option value="STANDARD">
                     Ma trận chuẩn Bộ GD&ĐT (40% Cơ bản, 30% Thông hiểu, 20% Vận dụng, 10% Vận dụng cao)
@@ -742,7 +742,7 @@ export function ManualExamFromBankModal({
                 </select>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
                 <div>
                   <span className="block text-[11px] font-bold text-slate-600 dark:text-slate-300">
                     Cơ bản (Nhận biết)
@@ -836,7 +836,7 @@ export function ManualExamFromBankModal({
                 <button
                   type="button"
                   onClick={onTriggerAiCriteriaSelection}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Sparkles size={14} />
                   <span>Lọc câu hỏi & Xem trước</span>
@@ -870,7 +870,7 @@ export function ManualExamFromBankModal({
                   {aiCriteriaPreviewList.map((q, idx) => (
                     <div
                       key={q.id || idx}
-                      className="p-3 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/20 dark:bg-emerald-950/20 space-y-1.5"
+                      className="p-3 rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/20 dark:bg-emerald-950/20 space-y-1.5"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
@@ -943,7 +943,7 @@ export function ManualExamFromBankModal({
                     onSetRandomQuestionCount(digits ? Number(digits) : 0);
                   }}
                   className={withInputError(
-                    "w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold",
+                    "w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold",
                     validateIntegerRange(
                       randomQuestionCount || "",
                       1,
@@ -963,7 +963,7 @@ export function ManualExamFromBankModal({
               </div>
 
               {bankBuilderAssignmentType === "MULTIPLE_CHOICE" && (
-                <label className="flex items-center gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                <label className="flex items-center gap-2 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={randomShuffle}
@@ -991,7 +991,7 @@ export function ManualExamFromBankModal({
                 type="button"
                 disabled={examSaving}
                 onClick={onReturnToHub}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
               >
                 <ArrowLeft size={14} />
                 <span>Quay lại chọn cách tạo khác</span>
@@ -1000,7 +1000,7 @@ export function ManualExamFromBankModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
             >
               Hủy
             </button>
@@ -1011,7 +1011,7 @@ export function ManualExamFromBankModal({
               type="button"
               onClick={onCreateManual}
               disabled={examSaving || manualExamSelectedQuestions.length === 0}
-              className="px-5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 shadow-xs cursor-pointer disabled:opacity-40"
+              className="px-5 py-2 rounded-lg bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 cursor-pointer disabled:opacity-40"
             >
               {examSaving
                 ? "Đang phát hành..."
@@ -1026,7 +1026,7 @@ export function ManualExamFromBankModal({
               type="button"
               onClick={onCreateAiCriteria}
               disabled={examSaving || !aiCriteriaPreviewIsCurrent}
-              className="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 shadow-xs cursor-pointer"
+              className="px-5 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer"
             >
               {examSaving
                 ? "Đang phát hành..."
@@ -1041,7 +1041,7 @@ export function ManualExamFromBankModal({
               type="button"
               onClick={onCreateRandom}
               disabled={examSaving}
-              className="px-5 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold hover:bg-amber-700 shadow-xs cursor-pointer"
+              className="px-5 py-2 rounded-lg bg-amber-600 text-white text-xs font-bold hover:bg-amber-700 cursor-pointer"
             >
               {examSaving
                 ? "Đang phát hành..."

@@ -82,7 +82,6 @@ export class LearningRuntimeService {
       get classes() {
         return state.classes;
       },
-      folderRegistry: state.folderRegistry,
       get materials() {
         return state.materials;
       },

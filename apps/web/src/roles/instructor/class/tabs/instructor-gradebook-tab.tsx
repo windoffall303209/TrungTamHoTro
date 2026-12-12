@@ -2,7 +2,7 @@
 
 import { memo, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Download, Loader2, Search, X } from "lucide-react";
+import { ArrowUpDown, CheckCircle2, ChevronDown, Download, Loader2, Search, X } from "lucide-react";
 import {
   ClassGradebookTable,
   type GradebookCellSelection,
@@ -29,7 +29,23 @@ export interface InstructorGradebookTabProps {
   onRefreshGradebook?: () => void;
 }
 
-/** Tab Bảng điểm tổng hợp của giảng viên: nhấn "Chờ chấm" mở chấm bài, nhấn ô có điểm mở chi tiết bài làm. */
+type GradebookSortKey = "name_asc" | "name_desc" | "avg_desc" | "avg_asc" | "pending_desc";
+
+/** Tính điểm trung bình thang 10 cho một dòng bảng điểm để phục vụ sắp xếp. */
+function resolveGradebookRowAverage(row: GradebookRow): number {
+  if (typeof row.averageScore === "number") return row.averageScore;
+  const possible = row.examPossible + row.assignmentPossible;
+  if (possible <= 0) return -1;
+  return Math.round(((row.examEarned + row.assignmentEarned) / possible) * 1000) / 100;
+}
+
+/** Đếm số bài đang chờ chấm của một học sinh để phục vụ sắp xếp ưu tiên chấm. */
+function countPendingGradeCells(row: GradebookRow): number {
+  if (!row.cells) return 0;
+  return Object.values(row.cells).filter((cell) => cell.status === "AWAITING_GRADE").length;
+}
+
+/** Tab Bảng điểm tổng hợp của giảng viên: tìm kiếm, sắp xếp, xuất CSV và mở chấm bài từ ô điểm. */
 export const InstructorGradebookTab = memo(function InstructorGradebookTab({
   classId,
   roleCode = "INSTRUCTOR",
@@ -41,6 +57,7 @@ export const InstructorGradebookTab = memo(function InstructorGradebookTab({
   const router = useRouter();
   const { notify } = useApp();
   const [searchQuery, setSearchQuery] = useState("");
+  const [sortBy, setSortBy] = useState<GradebookSortKey>("name_asc");
   const [examModal, setExamModal] = useState<{
     mode: "GRADE" | "VIEW";
     review: ExamAttemptReview;
@@ -52,11 +69,30 @@ export const InstructorGradebookTab = memo(function InstructorGradebookTab({
 
   const filteredRows = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
-    if (!query) return gradebook;
-    return gradebook.filter((row) =>
-      `${row.learnerName} ${row.learnerEmail ?? ""}`.toLowerCase().includes(query),
-    );
-  }, [gradebook, searchQuery]);
+    const matched = query
+      ? gradebook.filter((row) =>
+          `${row.learnerName} ${row.learnerEmail ?? ""}`.toLowerCase().includes(query),
+        )
+      : [...gradebook];
+
+    matched.sort((a, b) => {
+      if (sortBy === "name_asc") {
+        return a.learnerName.localeCompare(b.learnerName, "vi", { sensitivity: "base" });
+      }
+      if (sortBy === "name_desc") {
+        return b.learnerName.localeCompare(a.learnerName, "vi", { sensitivity: "base" });
+      }
+      if (sortBy === "avg_desc") {
+        return resolveGradebookRowAverage(b) - resolveGradebookRowAverage(a);
+      }
+      if (sortBy === "avg_asc") {
+        return resolveGradebookRowAverage(a) - resolveGradebookRowAverage(b);
+      }
+      return countPendingGradeCells(b) - countPendingGradeCells(a);
+    });
+
+    return matched;
+  }, [gradebook, searchQuery, sortBy]);
 
   /** Mở đúng màn hình chấm bài hoặc xem chi tiết khi giảng viên nhấn vào một ô điểm trên bảng điểm. */
   const handleSelectCell = async ({ assessment, cell }: GradebookCellSelection) => {
@@ -165,37 +201,52 @@ export const InstructorGradebookTab = memo(function InstructorGradebookTab({
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-extrabold text-slate-900 dark:text-slate-100">
-            Bảng điểm tổng hợp ({className})
-          </h2>
-          <p className="text-xs text-slate-500">
-            Nhấn vào ô “Chờ chấm” để chấm bài ngay hoặc nhấn vào điểm số để xem chi tiết bài làm của học sinh.
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          {loadingAttempt && (
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400">
-              <Loader2 size={14} className="animate-spin" />
-              <span>Đang mở bài làm...</span>
-            </span>
-          )}
-          <div className="relative w-64">
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[220px]">
+          <div className="relative flex-1 max-w-xs min-w-[200px]">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
             <input
               type="text"
               placeholder="Tìm theo tên hoặc email..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+              className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-xs text-slate-900 dark:text-slate-100 focus:outline-hidden focus:border-sky-500"
             />
           </div>
+
+          <div className="relative">
+            <ArrowUpDown size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            <select
+              aria-label="Sắp xếp bảng điểm"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as GradebookSortKey)}
+              className="appearance-none py-1.5 pl-8 pr-7 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
+            >
+              <option value="name_asc">Tên A → Z</option>
+              <option value="name_desc">Tên Z → A</option>
+              <option value="avg_desc">Điểm TB cao → thấp</option>
+              <option value="avg_asc">Điểm TB thấp → cao</option>
+              <option value="pending_desc">Chờ chấm nhiều nhất</option>
+            </select>
+            <ChevronDown
+              size={13}
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+            />
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          {loadingAttempt && (
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-600 dark:text-sky-400">
+              <Loader2 size={14} className="animate-spin" />
+              <span>Đang mở bài làm...</span>
+            </span>
+          )}
           <button
             type="button"
-            onClick={() => exportGradebookCsv(gradebook, className, assessments)}
-            className="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5 cursor-pointer shadow-xs"
+            onClick={() => exportGradebookCsv(filteredRows, className, assessments)}
+            className="px-3.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1.5 cursor-pointer"
           >
             <Download size={14} />
             <span>Xuất CSV</span>
@@ -224,7 +275,7 @@ export const InstructorGradebookTab = memo(function InstructorGradebookTab({
                 ? `Chấm bài ${examModal.review.exam.title}`
                 : `Chi tiết bài làm ${examModal.review.exam.title}`
             }
-            className="w-full max-w-3xl max-h-[88dvh] flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+            className="w-full max-w-3xl max-h-[88dvh] flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
           >
             <div className="flex items-start justify-between gap-4 border-b border-slate-100 dark:border-slate-800 px-6 py-4 shrink-0">
               <div>
@@ -271,7 +322,7 @@ export const InstructorGradebookTab = memo(function InstructorGradebookTab({
             >
               <div className="flex-1 overflow-y-auto px-6 py-4 space-y-3">
                 {examModal.mode === "VIEW" && examModal.review.attempt.feedback && (
-                  <div className="rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/70 dark:bg-blue-950/30 p-3 text-xs text-slate-700 dark:text-slate-200">
+                  <div className="rounded-lg border border-blue-200 dark:border-blue-900/60 bg-blue-50/70 dark:bg-blue-950/30 p-3 text-xs text-slate-700 dark:text-slate-200">
                     <span className="font-bold text-blue-700 dark:text-blue-300">Nhận xét giảng viên: </span>
                     <span>{examModal.review.attempt.feedback}</span>
                   </div>
@@ -280,7 +331,7 @@ export const InstructorGradebookTab = memo(function InstructorGradebookTab({
                 {examModal.review.questions.map((question, idx) => (
                   <div
                     key={question.questionId}
-                    className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-2 text-xs"
+                    className="rounded-lg border border-slate-200 dark:border-slate-800 p-4 space-y-2 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2 font-bold">
                       <span>
@@ -372,7 +423,7 @@ export const InstructorGradebookTab = memo(function InstructorGradebookTab({
                       value={feedback}
                       onChange={(event) => setFeedback(event.target.value)}
                       placeholder="Nhập nhận xét gửi tới học sinh..."
-                      className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 p-2.5 text-xs focus:outline-hidden focus:border-blue-500"
+                      className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 p-2.5 text-xs focus:outline-hidden focus:border-blue-500"
                     />
                   </div>
                 )}
@@ -382,7 +433,7 @@ export const InstructorGradebookTab = memo(function InstructorGradebookTab({
                 <button
                   type="button"
                   onClick={() => setExamModal(null)}
-                  className="rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  className="rounded-lg border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                 >
                   Đóng
                 </button>
@@ -390,7 +441,7 @@ export const InstructorGradebookTab = memo(function InstructorGradebookTab({
                   <button
                     type="submit"
                     disabled={savingGrade}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-50 cursor-pointer"
                   >
                     {savingGrade ? (
                       <Loader2 size={14} className="animate-spin" />

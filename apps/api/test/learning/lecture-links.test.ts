@@ -32,9 +32,7 @@ function linkMaterial(url: string): {
 describe("class lecture links", () => {
   it("returns hidden lecture metadata without content URLs to administrators", async () => {
     const service = new LearningService();
-    const data = { ...linkMaterial(links[0]!), visibility: "HIDDEN" as const, folder: "Chương mới" };
-    await expect(service.createMaterial("class-web-01", data, undefined, "usr-instructor", "INSTRUCTOR")).rejects.toThrow(BadRequestException);
-    await service.classFolders("class-web-01", "usr-instructor", { kind: "lectures", name: data.folder }, "INSTRUCTOR");
+    const data = { ...linkMaterial(links[0]!), visibility: "HIDDEN" as const, folder: "Chung" };
     const created = await service.createMaterial("class-web-01", data, undefined, "usr-instructor", "INSTRUCTOR");
     for (const role of ["SYSTEM_ADMIN", "CENTER_MANAGER"]) {
       const list = await service.searchAccessibleMaterials({ materialId: created.id }, role === "SYSTEM_ADMIN" ? "usr-admin" : "usr-manager", role);

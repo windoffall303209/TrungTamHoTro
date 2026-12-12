@@ -11,10 +11,7 @@ export function LectureSidebarNavigation({
   activeTab?: LectureSidebarTab;
 }) {
   return (
-    <nav className="space-y-1 pt-2 border-t border-slate-100 dark:border-slate-800">
-      <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 px-2 py-1">
-        Danh mục
-      </p>
+    <nav className="space-y-0.5 pt-2 border-t border-slate-200 dark:border-slate-800">
       {[
         { id: "feed" as const, label: "Bảng tin", icon: MessageSquare },
         { id: "schedule" as const, label: "Lịch học", icon: CalendarDays },
@@ -26,17 +23,18 @@ export function LectureSidebarNavigation({
         const active = id === activeTab;
         return (
           <button
-          key={id}
-          type="button"
-          onClick={() => onSelectTab(id)}
-          className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
-            active
-              ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60 shadow-2xs"
-              : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/50"
-          }`}
-        >
-          <Icon size={15} className={active ? "text-blue-600 dark:text-blue-400" : "text-slate-400"} />
-          <span className="truncate">{label}</span>
+            key={id}
+            type="button"
+            onClick={() => onSelectTab(id)}
+            aria-current={active ? "page" : undefined}
+            className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] transition-colors text-left cursor-pointer ${
+              active
+                ? "bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 font-semibold"
+                : "text-slate-600 dark:text-slate-400 font-medium hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800/60"
+            }`}
+          >
+            <Icon size={15} className={active ? "text-sky-600 dark:text-sky-400" : "text-slate-400"} />
+            <span className="truncate">{label}</span>
           </button>
         );
       })}

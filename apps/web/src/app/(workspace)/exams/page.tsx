@@ -1,2 +1,6 @@
-/** Điểm vào route; phần triển khai được tổ chức trong tính năng exams. */
-export { default } from "@/features/exams/exams-screen";
+import { redirect } from "next/navigation";
+
+// Đề thi và bài tập được quản lý trực tiếp bên trong từng lớp học.
+export default function ExamsPage() {
+  redirect("/courses");
+}

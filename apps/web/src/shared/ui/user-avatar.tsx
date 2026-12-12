@@ -46,7 +46,7 @@ export function UserAvatar({
 
   return (
     <span
-      className={`relative grid shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 dark:from-blue-600 dark:to-indigo-500 font-extrabold text-white ring-1 ring-blue-400/30 shadow-2xs select-none ${className}`}
+      className={`relative grid shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 dark:from-blue-600 dark:to-indigo-500 font-extrabold text-white ring-1 ring-blue-400/30 select-none ${className}`}
     >
       {/* Lớp chữ cái Initials luôn luôn hiển thị lập tức không bao giờ để vòng tròn trống */}
       <span aria-hidden="true" className="uppercase font-bold tracking-tight select-none">
