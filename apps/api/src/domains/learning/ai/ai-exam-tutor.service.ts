@@ -12,6 +12,7 @@ import { Prisma } from "../../../generated/prisma/client.js";
 import { createAiClaimLease, isAiLeaseExpired } from "../../system/ai/ai-claim-policy.js";
 import {
   AiProviderService,
+  parseChatImageDataUrl,
   type ExamLanguage,
   type RawTutorFollowUpOption,
 } from "../../system/ai/ai-provider.service.js";
@@ -272,6 +273,7 @@ export class AiExamTutorService {
       presetKey?: AiTutorPresetKey;
       message?: string;
       draftAnswer?: string;
+      imageDataUrl?: string;
       language?: ExamLanguage;
       priorTurns?: Array<{ userPrompt: string; aiReply: string }>;
     },
@@ -280,7 +282,9 @@ export class AiExamTutorService {
     if (requestedPresetKey !== undefined && !isValidTutorPresetKey(requestedPresetKey)) {
       throw new BadRequestException("Câu hỏi gợi ý mẫu không hợp lệ.");
     }
-    const customMessage = input.message?.trim() ?? "";
+    const attachedImage = parseChatImageDataUrl(input.imageDataUrl);
+    const rawMessage = input.message?.trim() ?? "";
+    const customMessage = rawMessage || (attachedImage ? "Hãy phân tích hình ảnh này giúp tôi." : "");
     if (!requestedPresetKey && (customMessage.length < 2 || customMessage.length > 1_000)) {
       throw new BadRequestException("Nội dung câu hỏi cần từ 2 đến 1.000 ký tự.");
     }
@@ -312,6 +316,7 @@ export class AiExamTutorService {
             studentDraftAnswer: input.draftAnswer,
             isPresetSharedCache: false,
             language,
+            image: attachedImage,
           })),
           userPrompt: customMessage,
           followUpPresets: [] as AiTutorPresetPrompt[],
@@ -343,6 +348,7 @@ export class AiExamTutorService {
       presetKey?: AiTutorPresetKey;
       message?: string;
       draftAnswer?: string;
+      imageDataUrl?: string;
       language?: ExamLanguage;
     },
   ): Promise<ExamTutorAskResult> {
@@ -350,7 +356,9 @@ export class AiExamTutorService {
     if (requestedPresetKey !== undefined && !isValidTutorPresetKey(requestedPresetKey)) {
       throw new BadRequestException("Câu hỏi gợi ý mẫu không hợp lệ.");
     }
-    const customMessage = input.message?.trim() ?? "";
+    const attachedImage = parseChatImageDataUrl(input.imageDataUrl);
+    const rawMessage = input.message?.trim() ?? "";
+    const customMessage = rawMessage || (attachedImage ? "Hãy phân tích hình ảnh này giúp tôi." : "");
     if (!requestedPresetKey && (customMessage.length < 2 || customMessage.length > 1_000)) {
       throw new BadRequestException("Nội dung câu hỏi cần từ 2 đến 1.000 ký tự.");
     }
@@ -417,6 +425,7 @@ export class AiExamTutorService {
               studentDraftAnswer: input.draftAnswer,
               isPresetSharedCache: false,
               language,
+              image: attachedImage,
             })),
             userPrompt: customMessage,
             followUpPresets: [] as AiTutorPresetPrompt[],

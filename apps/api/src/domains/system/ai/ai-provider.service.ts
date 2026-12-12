@@ -13,6 +13,7 @@ import { stripInvisibleText, untrustedBlock, untrustedDataRule } from "./ai-untr
 import { markAiFailure } from "./ai-claim-policy.js";
 import type {
   AiApiKeySlotInput,
+  AiInlineImage,
   AiModelOption,
   AiProviderConfig,
   AiProviderType,
@@ -78,6 +79,24 @@ export type {
   RawTutorFollowUpOption,
   ScannedQuestionDraft,
 } from "./ai-provider.types.js";
+
+/** Phân tích và kiểm tra hợp lệ ảnh đính kèm dạng Data URL (PNG/JPEG/WebP, tối đa 4 MB sau giải mã). */
+export function parseChatImageDataUrl(raw?: string): AiInlineImage | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  const match = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(trimmed);
+  if (!match) {
+    throw new BadRequestException("Ảnh đính kèm phải là PNG, JPEG hoặc WebP hợp lệ.");
+  }
+  const mimeType = match[1] as AiInlineImage["mimeType"];
+  const base64Data = match[2]!;
+  const decodedBytes = Math.floor((base64Data.length * 3) / 4);
+  if (decodedBytes <= 0 || decodedBytes > 4 * 1024 * 1024) {
+    throw new BadRequestException("Ảnh đính kèm không được vượt quá 4 MB.");
+  }
+  return { mimeType, base64Data };
+}
 
 @Injectable()
 /** Quản lý cấu hình AI đã mã hóa và điều phối scan ảnh qua Gemini, NVIDIA NIM, OpenAI hoặc endpoint custom. */
@@ -207,6 +226,7 @@ export class AiProviderService {
     language?: ExamLanguage;
     task?: "DOCUMENT_QA" | "LECTURE_QA";
     includeFollowUps?: boolean;
+    image?: AiInlineImage;
   }): Promise<{
     answer: string;
     insufficientContext: boolean;
@@ -302,6 +322,7 @@ export class AiProviderService {
       schema,
       targetTask,
       targetTask,
+      input.image,
     );
     const parsed = parseAiJson(output) as {
       answer?: unknown;
@@ -366,6 +387,7 @@ export class AiProviderService {
     language?: ExamLanguage;
     task?: "DOCUMENT_QA" | "LECTURE_QA";
     includeFollowUps?: boolean;
+    image?: AiInlineImage;
   }): Promise<{
     answer: string;
     insufficientContext: boolean;
@@ -540,7 +562,13 @@ export class AiProviderService {
       systemInstruction: { parts: [{ text: instruction }] },
       contents: [
         {
-          parts: [mediaPart, { text: inquiryBlock.block }],
+          parts: [
+            mediaPart,
+            ...(input.image
+              ? [{ inline_data: { mime_type: input.image.mimeType, data: input.image.base64Data } }]
+              : []),
+            { text: inquiryBlock.block },
+          ],
         },
       ],
       generationConfig: {
@@ -722,18 +750,20 @@ export class AiProviderService {
       schema,
       "TUTOR_ASSIST",
       "TUTOR_ASSIST",
+      input.image,
     );
     const sanitized = sanitizeTutorReply(parseAiJson(output), language, includeFollowUps);
     return { reply: sanitized.reply, followUpOptions: sanitized.followUpOptions, model };
   }
 
-  /** Dùng cùng model văn bản do admin chọn, giữ Custom/NIM tương thích và không bật công cụ ngoài. */
+  /** Dùng cùng model văn bản/đa phương thức do admin chọn, hỗ trợ ảnh đính kèm và giữ Custom/NIM tương thích. */
   private async requestDocumentJson(
     instruction: string,
     content: string,
     schema: Record<string, unknown>,
     task: "DOCUMENT_QA" | "LECTURE_QA" | "GRADING_ASSIST" | "TUTOR_ASSIST" = "DOCUMENT_QA",
     metricTask: AiMetricTask = task,
+    image?: AiInlineImage,
   ): Promise<{ output: string; model: string }> {
     return this.measureAiCall(metricTask, async () => {
       const selected =
@@ -751,14 +781,24 @@ export class AiProviderService {
             : "hỏi đáp tài liệu";
       const output = await this.executeWithApiKeys(provider, async (apiKey) => {
         if (provider.provider === "GEMINI") {
+          const geminiParts: Array<Record<string, unknown>> = [{ text: content }];
+          if (image) {
+            geminiParts.push({ inline_data: { mime_type: image.mimeType, data: image.base64Data } });
+          }
           const payload = await this.callGemini({ ...provider, model: selected.model }, apiKey, {
             systemInstruction: { parts: [{ text: instruction }] },
-            contents: [{ parts: [{ text: content }] }],
+            contents: [{ parts: geminiParts }],
             generationConfig: { responseMimeType: "application/json", responseJsonSchema: schema },
           }, operationLabel);
           return extractGeminiOutputText(payload);
         }
-        const response = await fetchProviderEndpoint(provider.baseUrl!, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` }, body: JSON.stringify({ model: selected.model, stream: false, messages: [{ role: "system", content: instruction }, { role: "user", content }] }), signal: AbortSignal.timeout(90000) }).catch(() => { throw new ServiceUnavailableException(task === "TUTOR_ASSIST" ? "Không kết nối được trợ lý AI dẫn dắt bài tập." : "Không kết nối được AI hỏi đáp tài liệu."); });
+        const userContent = image
+          ? [
+              { type: "text", text: content },
+              { type: "image_url", image_url: { url: `data:${image.mimeType};base64,${image.base64Data}` } },
+            ]
+          : content;
+        const response = await fetchProviderEndpoint(provider.baseUrl!, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` }, body: JSON.stringify({ model: selected.model, stream: false, messages: [{ role: "system", content: instruction }, { role: "user", content: userContent }] }), signal: AbortSignal.timeout(90000) }).catch(() => { throw new ServiceUnavailableException(task === "TUTOR_ASSIST" ? "Không kết nối được trợ lý AI dẫn dắt bài tập." : "Không kết nối được AI hỏi đáp tài liệu."); });
         if (!response.ok) throwProviderHttpError(response.status, operationLabel);
         const payload = await response.json().catch(() => undefined) as { choices?: Array<{ message?: { content?: unknown } }> } | undefined;
         const text = payload?.choices?.[0]?.message?.content;

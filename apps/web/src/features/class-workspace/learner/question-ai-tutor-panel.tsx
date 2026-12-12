@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  ArrowUp,
   ChevronRight,
   LoaderCircle,
   Zap,
@@ -16,6 +15,7 @@ import type {
   ExamTutorTurn,
 } from "@/lib/learning-types";
 import { useI18n } from "@/providers/i18n-provider";
+import { AiChatComposer, type AiChatAttachedImage } from "@/shared/ui/ai-chat-composer";
 import { RichText } from "@/shared/ui/ui";
 
 const PREVIEW_PRESETS: readonly AiTutorPresetPrompt[] = [
@@ -73,6 +73,10 @@ export function QuestionAiTutorPanel({
 }: QuestionAiTutorPanelProps) {
   const { locale } = useI18n();
   const [draftByQuestion, setDraftByQuestion] = useState<Record<string, string>>({});
+  const [attachedImageByQuestion, setAttachedImageByQuestion] = useState<
+    Record<string, AiChatAttachedImage | null>
+  >({});
+  const [turnImages, setTurnImages] = useState<Record<string, string>>({});
   const [asking, setAsking] = useState(false);
   const [pendingPresetKey, setPendingPresetKey] = useState<AiTutorPresetKey | null>(null);
   const [askError, setAskError] = useState<string | null>(null);
@@ -89,6 +93,7 @@ export function QuestionAiTutorPanel({
   const examRemaining = tutorState ? tutorState.quota.examRemaining : Math.max(0, maxPerExam - examUsed);
   const effectiveRemaining = Math.min(questionRemaining, examRemaining);
   const currentInput = draftByQuestion[questionId] ?? "";
+  const currentAttachedImage = attachedImageByQuestion[questionId] ?? null;
   const apiLanguage = locale.startsWith("en") ? "EN" : "VI";
 
   // Xóa thông báo lỗi tạm thời khi người dùng chuyển sang câu hỏi khác.
@@ -111,18 +116,22 @@ export function QuestionAiTutorPanel({
     if (askError) setAskError(null);
   };
 
-  // Gửi câu hỏi gợi ý mẫu hoặc câu hỏi tự gõ lên API gia sư AI (tự chọn nhánh học viên hoặc làm thử giảng viên).
-  const sendInquiry = async (options: { presetKey?: AiTutorPresetKey; message?: string }) => {
+  // Gửi câu hỏi gợi ý mẫu hoặc câu hỏi tự gõ (kèm ảnh tùy chọn) lên API gia sư AI.
+  const sendInquiry = async (options: {
+    presetKey?: AiTutorPresetKey;
+    message?: string;
+    imageDataUrl?: string;
+  }) => {
     if (asking) return;
     if (isInstructorPreview ? !examId : !attemptId) return;
 
+    const trimmedMessage = (options.message ?? "").trim();
     if (!options.presetKey) {
-      const trimmed = (options.message ?? "").trim();
-      if (trimmed.length < 2) {
-        setAskError("Vui lòng nhập câu hỏi ít nhất 2 ký tự hoặc bấm chọn một gợi ý mẫu.");
+      if (!options.imageDataUrl && trimmedMessage.length < 2) {
+        setAskError("Vui lòng nhập câu hỏi ít nhất 2 ký tự, đính kèm ảnh hoặc bấm chọn một gợi ý mẫu.");
         return;
       }
-      if (trimmed.length > 1000) {
+      if (trimmedMessage.length > 1000) {
         setAskError("Câu hỏi gửi trợ lý AI tối đa 1.000 ký tự.");
         return;
       }
@@ -162,7 +171,10 @@ export function QuestionAiTutorPanel({
             body: JSON.stringify({
               ...(options.presetKey
                 ? { presetKey: options.presetKey }
-                : { message: options.message?.trim() }),
+                : {
+                    ...(trimmedMessage ? { message: trimmedMessage } : {}),
+                    ...(options.imageDataUrl ? { imageDataUrl: options.imageDataUrl } : {}),
+                  }),
               ...(draftAnswer?.trim() ? { draftAnswer: draftAnswer.trim().slice(0, 1000) } : {}),
               priorTurns: turns.slice(-6).map((turn) => ({
                 userPrompt: turn.userPrompt,
@@ -181,6 +193,10 @@ export function QuestionAiTutorPanel({
 
         if (!options.presetKey) {
           setDraftByQuestion((prev) => ({ ...prev, [questionId]: "" }));
+          setAttachedImageByQuestion((prev) => ({ ...prev, [questionId]: null }));
+        }
+        if (options.imageDataUrl) {
+          setTurnImages((prev) => ({ ...prev, [previewResult.turn.id]: options.imageDataUrl! }));
         }
         onTurnCompleted({
           turn: previewResult.turn,
@@ -201,7 +217,12 @@ export function QuestionAiTutorPanel({
           method: "POST",
           roleCode: "LEARNER",
           body: JSON.stringify({
-            ...(options.presetKey ? { presetKey: options.presetKey } : { message: options.message?.trim() }),
+            ...(options.presetKey
+              ? { presetKey: options.presetKey }
+              : {
+                  ...(trimmedMessage ? { message: trimmedMessage } : {}),
+                  ...(options.imageDataUrl ? { imageDataUrl: options.imageDataUrl } : {}),
+                }),
             ...(draftAnswer?.trim() ? { draftAnswer: draftAnswer.trim().slice(0, 1000) } : {}),
             language: apiLanguage,
           }),
@@ -209,6 +230,10 @@ export function QuestionAiTutorPanel({
       );
       if (!options.presetKey) {
         setDraftByQuestion((prev) => ({ ...prev, [questionId]: "" }));
+        setAttachedImageByQuestion((prev) => ({ ...prev, [questionId]: null }));
+      }
+      if (options.imageDataUrl) {
+        setTurnImages((prev) => ({ ...prev, [result.turn.id]: options.imageDataUrl! }));
       }
       onTurnCompleted(result);
     } catch (error) {
@@ -223,21 +248,13 @@ export function QuestionAiTutorPanel({
     }
   };
 
-  // Xử lý sự kiện submit biểu mẫu hỏi đáp tự do.
-  const handleFormSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  // Xử lý gửi câu hỏi tự do kèm ảnh đính kèm (nếu có) từ thanh chat AI.
+  const handleComposerSubmit = () => {
     if (effectiveRemaining <= 0 || asking) return;
-    void sendInquiry({ message: currentInput });
-  };
-
-  // Hỗ trợ nhấn Enter để gửi nhanh và Shift+Enter để xuống dòng trong ô nhập.
-  const handleInputKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === "Enter" && !event.shiftKey) {
-      event.preventDefault();
-      if (effectiveRemaining > 0 && !asking && currentInput.trim().length >= 2) {
-        void sendInquiry({ message: currentInput });
-      }
-    }
+    void sendInquiry({
+      message: currentInput,
+      imageDataUrl: currentAttachedImage?.dataUrl,
+    });
   };
 
   return (
@@ -350,7 +367,15 @@ export function QuestionAiTutorPanel({
                     <div key={turn.id} className="space-y-4">
                       {/* Tin nhắn người dùng */}
                       <div className="flex justify-end">
-                        <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-slate-100 px-4 py-2.5 text-[13.5px] leading-relaxed text-slate-900 dark:bg-slate-800 dark:text-slate-100">
+                        <div className="max-w-[85%] space-y-2 rounded-2xl rounded-br-sm bg-slate-100 px-4 py-2.5 text-[13.5px] leading-relaxed text-slate-900 dark:bg-slate-800 dark:text-slate-100">
+                          {turnImages[turn.id] ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={turnImages[turn.id]}
+                              alt="Ảnh đính kèm"
+                              className="max-h-48 max-w-full rounded-xl border border-slate-200/80 object-contain dark:border-slate-700"
+                            />
+                          ) : null}
                           <p className="whitespace-pre-wrap">{turn.userPrompt}</p>
                         </div>
                       </div>
@@ -429,30 +454,21 @@ export function QuestionAiTutorPanel({
                 Bạn đã dùng hết tổng cộng {maxPerExam} lượt hỏi AI của bài làm này.
               </p>
             ) : (
-              <form
-                onSubmit={handleFormSubmit}
-                className="flex items-end gap-2 rounded-2xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 transition-colors focus-within:border-sky-500 focus-within:bg-white dark:border-slate-700 dark:bg-slate-900/80 dark:focus-within:border-sky-500 dark:focus-within:bg-slate-950"
-              >
-                <textarea
-                  aria-label={`Nhập câu hỏi cho gia sư AI ở câu ${questionNumber}`}
-                  rows={2}
-                  maxLength={1000}
-                  disabled={asking}
-                  value={currentInput}
-                  onChange={(event) => updateQuestionInput(event.target.value)}
-                  onKeyDown={handleInputKeyDown}
-                  placeholder="Hỏi cách suy luận hoặc nêu bước làm của bạn..."
-                  className="min-w-0 flex-1 resize-none border-0 bg-transparent p-0 text-[13.5px] leading-relaxed text-slate-900 placeholder:text-slate-400 outline-none focus:ring-0 disabled:opacity-60 dark:text-slate-100"
-                />
-                <button
-                  type="submit"
-                  aria-label="Gửi câu hỏi tới gia sư AI"
-                  disabled={asking || currentInput.trim().length < 2}
-                  className="grid size-8 shrink-0 place-items-center rounded-full bg-sky-600 text-white transition-colors hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
-                >
-                  <ArrowUp size={16} />
-                </button>
-              </form>
+              <AiChatComposer
+                value={currentInput}
+                onChange={(next) => updateQuestionInput(next)}
+                attachedImage={currentAttachedImage}
+                onAttachImage={(img) => {
+                  setAttachedImageByQuestion((prev) => ({ ...prev, [questionId]: img }));
+                  if (askError) setAskError(null);
+                }}
+                onImageError={(msg) => setAskError(msg)}
+                onSubmit={handleComposerSubmit}
+                disabled={asking}
+                placeholder="Hỏi cách suy luận hoặc nêu bước làm của bạn..."
+                inputAriaLabel={`Nhập câu hỏi cho gia sư AI ở câu ${questionNumber}`}
+                submitAriaLabel="Gửi câu hỏi tới gia sư AI"
+              />
             )}
           </div>
         </>

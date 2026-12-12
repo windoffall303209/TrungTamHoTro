@@ -13,6 +13,7 @@ import { PrismaService } from "../../../database/prisma.service.js";
 import { Prisma } from "../../../generated/prisma/client.js";
 import { stripHiddenDocxText } from "../../../infrastructure/docx-hidden-text.js";
 import { validateDocxArchive } from "../../../infrastructure/validate-docx-archive.js";
+import type { AiInlineImage } from "../../system/ai/ai-provider.types.js";
 import { createAiClaimLease, isAiLeaseExpired } from "../../system/ai/ai-claim-policy.js";
 import {
   chunkDocument,
@@ -22,6 +23,7 @@ import {
 } from "../../system/ai/ai-document-context.js";
 import {
   AiProviderService,
+  parseChatImageDataUrl,
   type ExamLanguage,
   type RawTutorFollowUpOption,
 } from "../../system/ai/ai-provider.service.js";
@@ -718,6 +720,7 @@ export class AiMaterialTutorService {
     input: {
       presetKey?: MaterialAiPresetKey;
       message?: string;
+      imageDataUrl?: string;
       language?: ExamLanguage;
     },
   ): Promise<MaterialAiTutorAskResult> {
@@ -725,7 +728,9 @@ export class AiMaterialTutorService {
     if (requestedPresetKey !== undefined && !isValidMaterialPresetKey(requestedPresetKey)) {
       throw new BadRequestException("Câu hỏi gợi ý mẫu tài liệu không hợp lệ.");
     }
-    const customMessage = input.message?.trim() ?? "";
+    const attachedImage = parseChatImageDataUrl(input.imageDataUrl);
+    const rawMessage = input.message?.trim() ?? "";
+    const customMessage = rawMessage || (attachedImage ? "Hãy phân tích hình ảnh này giúp tôi." : "");
     if (!requestedPresetKey && (customMessage.length < 2 || customMessage.length > 1_000)) {
       throw new BadRequestException("Nội dung câu hỏi cần từ 2 đến 1.000 ký tự.");
     }
@@ -784,7 +789,7 @@ export class AiMaterialTutorService {
 
     const resolved = requestedPresetKey
       ? await this.resolveOrGeneratePresetAnswer(material, actorId, role, requestedPresetKey, language)
-      : await this.generateCustomAnswer(material, actorId, role, customMessage, existingTurns, language);
+      : await this.generateCustomAnswer(material, actorId, role, customMessage, existingTurns, language, attachedImage);
 
     // Kiểm tra lại quyền xem và phiên bản tài liệu sau khi sinh/đọc cache trước khi ghi lượt hội thoại và trả cho client.
     const latestMaterial = await this.requireAccessibleMaterial(materialId, actorId, role);
@@ -1205,6 +1210,7 @@ export class AiMaterialTutorService {
     customMessage: string,
     existingTurns: MaterialAiTutorTurn[],
     language: ExamLanguage,
+    image?: AiInlineImage,
   ): Promise<{
     userPrompt: string;
     payload: StoredMaterialAnswerPayload;
@@ -1223,6 +1229,7 @@ export class AiMaterialTutorService {
       history,
       language,
       false,
+      image,
     );
     return {
       userPrompt: customMessage,
@@ -1252,6 +1259,7 @@ export class AiMaterialTutorService {
     history: Array<{ userPrompt: string; aiReply: string }>,
     language: ExamLanguage,
     includeFollowUps: boolean,
+    image?: AiInlineImage,
   ): Promise<{
     answer: string;
     insufficientContext: boolean;
@@ -1282,6 +1290,7 @@ export class AiMaterialTutorService {
         language,
         task: targetTask,
         includeFollowUps,
+        image,
       });
     }
 
@@ -1322,6 +1331,7 @@ export class AiMaterialTutorService {
         language,
         task: targetTask,
         includeFollowUps,
+        image,
       });
     }
 
@@ -1347,6 +1357,7 @@ export class AiMaterialTutorService {
         language,
         task: targetTask,
         includeFollowUps,
+        image,
       });
     }
 
@@ -1366,6 +1377,7 @@ export class AiMaterialTutorService {
         language,
         task: targetTask,
         includeFollowUps,
+        image,
       });
     } catch (error) {
       const status =
@@ -1391,6 +1403,7 @@ export class AiMaterialTutorService {
         language,
         task: targetTask,
         includeFollowUps,
+        image,
       });
     }
   }

@@ -16,6 +16,11 @@ export interface RawTutorFollowUpOption {
   prompt: string;
 }
 
+export interface AiInlineImage {
+  mimeType: "image/png" | "image/jpeg" | "image/webp";
+  base64Data: string;
+}
+
 export interface ExamTutorPromptInput {
   questionType: ScannedQuestionDraft["type"];
   questionContent: string;
@@ -25,6 +30,7 @@ export interface ExamTutorPromptInput {
   studentDraftAnswer?: string;
   isPresetSharedCache?: boolean;
   language?: ExamLanguage;
+  image?: AiInlineImage;
 }
 
 export type AiModelOption = { value: string; label: string; description: string };

@@ -266,7 +266,11 @@ export class CreateExamDto {
 export const MATERIAL_AI_PRESET_KEY_PATTERN =
   /^(?:OVERVIEW_SUMMARY|KEY_CONCEPTS|PRACTICAL_TAKEAWAYS|SELF_CHECK_QUESTIONS)(?:\.F[1-3]){0,19}$/;
 
-/** Yêu cầu hỏi đáp hội thoại AI trên tài liệu học tập (hỗ trợ cả câu hỏi mẫu có cache CSDL và câu hỏi tự nhập). */
+/** Biểu thức kiểm tra ảnh đính kèm dạng Data URL (PNG/JPEG/WebP, base64) cho khung chat AI. */
+export const AI_CHAT_IMAGE_DATA_URL_PATTERN =
+  /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+
+/** Yêu cầu hỏi đáp hội thoại AI trên tài liệu học tập (hỗ trợ cả câu hỏi mẫu có cache CSDL và câu hỏi tự nhập kèm ảnh). */
 export class AskMaterialAiTutorDto {
   @IsOptional()
   @IsString()
@@ -281,6 +285,14 @@ export class AskMaterialAiTutorDto {
   @IsString()
   @MaxLength(1_000)
   message?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(6_000_000)
+  @Matches(AI_CHAT_IMAGE_DATA_URL_PATTERN, {
+    message: "Ảnh đính kèm phải là PNG, JPEG hoặc WebP hợp lệ (tối đa 4 MB).",
+  })
+  imageDataUrl?: string;
 
   @IsOptional()
   @IsIn(["VI", "EN", "BILINGUAL"])
@@ -311,6 +323,14 @@ export class AskExamTutorDto {
   @IsString()
   @MaxLength(1_000)
   draftAnswer?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(6_000_000)
+  @Matches(AI_CHAT_IMAGE_DATA_URL_PATTERN, {
+    message: "Ảnh đính kèm phải là PNG, JPEG hoặc WebP hợp lệ (tối đa 4 MB).",
+  })
+  imageDataUrl?: string;
 
   @IsOptional()
   @IsIn(["VI", "EN", "BILINGUAL"])
