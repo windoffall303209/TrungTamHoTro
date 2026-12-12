@@ -149,10 +149,12 @@ export function LearnerScheduleTab({
           })}
         </div>
       ) : (
-        <div className="space-y-3 pt-2">
+        <div className="divide-y divide-slate-200 dark:divide-slate-800 border-t border-b border-slate-200 dark:border-slate-800">
           {[...classSessions]
             .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime())
             .map((entry) => {
+              const startObj = new Date(entry.startsAt);
+              const endObj = new Date(entry.endsAt);
               const statusText =
                 entry.status === "CANCELLED"
                   ? "Đã hủy"
@@ -160,42 +162,50 @@ export function LearnerScheduleTab({
                     ? "Đã kết thúc"
                     : entry.status === "LIVE"
                       ? "Đang diễn ra"
-                      : new Date(entry.startsAt) < new Date()
+                      : startObj < new Date()
                         ? "Đã kết thúc"
                         : "Sắp diễn ra";
               return (
                 <div
                   key={entry.id}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 gap-3"
+                  className="py-2.5 px-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-slate-50/70 dark:hover:bg-slate-900/40 transition-colors"
                 >
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4 min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 shrink-0 sm:w-44 text-xs tabular-nums text-slate-600 dark:text-slate-300">
+                      <span className="font-semibold text-slate-900 dark:text-slate-100">
+                        {startObj.toLocaleDateString(locale)}
+                      </span>
+                      <span className="text-slate-400">·</span>
+                      <span>
+                        {startObj.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}
+                        –
+                        {endObj.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+                      <strong className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                        {entry.title}
+                      </strong>
                       <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
                           entry.status === "LIVE"
                             ? "bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300"
                             : entry.status === "COMPLETED"
                               ? "bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
                               : entry.status === "CANCELLED"
                                 ? "bg-slate-200 text-slate-500 line-through dark:bg-slate-800 dark:text-slate-400"
-                                : "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300"
+                                : "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300"
                         }`}
                       >
                         {statusText}
                       </span>
-                      <strong className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100">
-                        {entry.title}
-                      </strong>
                     </div>
-                    <p className="text-xs text-slate-500">
-                      {new Date(entry.startsAt).toLocaleString(locale)} – {new Date(entry.endsAt).toLocaleString(locale)}
-                    </p>
                   </div>
                   {canLearnerJoinSession(entry) ? (
                     <button
                       type="button"
                       onClick={() => onJoinSession(entry)}
-                      className="rounded-lg bg-blue-600 hover:bg-blue-700 px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+                      className="rounded-lg bg-sky-600 hover:bg-sky-700 px-2.5 py-1 text-xs font-semibold text-white cursor-pointer shrink-0"
                     >
                       Vào phòng
                     </button>
@@ -203,7 +213,7 @@ export function LearnerScheduleTab({
                     <button
                       type="button"
                       disabled
-                      className="rounded-lg bg-slate-200 dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 cursor-not-allowed"
+                      className="rounded-lg bg-slate-100 dark:bg-slate-800 px-2.5 py-1 text-xs font-semibold text-slate-500 dark:text-slate-400 cursor-not-allowed shrink-0"
                     >
                       Chưa tới giờ
                     </button>

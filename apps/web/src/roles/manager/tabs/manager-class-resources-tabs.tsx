@@ -196,9 +196,9 @@ export function ManagerAssignmentsTab({
           )}
         </div>
 
-        <div className="w-full lg:w-80 shrink-0 py-4 lg:pl-4 space-y-4 flex flex-col justify-between">
+        <div className="w-full lg:w-[360px] xl:w-[400px] shrink-0 py-4 lg:pl-5 space-y-5 flex flex-col justify-between min-w-0">
           {activeAsg ? (
-            <div className="space-y-4">
+            <div className="space-y-4 min-w-0">
               <div className="rounded-lg py-2 px-3 bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-900/50 flex items-center justify-between">
                 <span className="text-xs font-bold text-sky-700 dark:text-sky-300">Trạng thái:</span>
                 <span
@@ -558,9 +558,9 @@ export function ManagerLecturesTab({
           </div>
         </div>
 
-        <div className="w-full lg:w-80 shrink-0 py-4 lg:pl-4 space-y-4 flex flex-col justify-between">
+        <div className="w-full lg:w-[360px] xl:w-[400px] shrink-0 py-4 lg:pl-5 space-y-5 flex flex-col justify-between min-w-0">
           {activeLec ? (
-            <div className="space-y-4">
+            <div className="space-y-5 min-w-0">
               <div className="space-y-1">
                 <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug">
                   {activeLec.title}

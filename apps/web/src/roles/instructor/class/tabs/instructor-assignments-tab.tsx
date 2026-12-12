@@ -194,7 +194,7 @@ export function InstructorAssignmentsTab({
               <button
                 type="button"
                 onClick={onOpenCreationHub}
-                className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                className="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
               >
                 <Plus size={14} />
                 <span>Tạo bài tập</span>
@@ -243,8 +243,8 @@ export function InstructorAssignmentsTab({
                           : "flex items-center justify-between gap-3 p-3.5"
                       } ${
                         isSelected
-                          ? "border-blue-400 dark:border-blue-500 bg-blue-50/70 dark:bg-blue-950/40"
-                          : "border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/40 bg-white dark:bg-slate-900"
+                          ? "border-sky-400 dark:border-sky-500 bg-sky-50/80 dark:bg-sky-950/35"
+                          : "border-slate-200 dark:border-slate-800 hover:border-sky-300 dark:hover:border-sky-800 bg-white dark:bg-slate-900"
                       }`}
                     >
                       <div
@@ -252,7 +252,7 @@ export function InstructorAssignmentsTab({
                           assignmentListDisplayMode === "grid" ? "w-full flex-col items-start" : "items-center"
                         }`}
                       >
-                        <div className="size-8 rounded-lg bg-blue-600 text-white font-black text-xs flex items-center justify-center shrink-0">
+                        <div className="size-8 rounded-lg bg-sky-600 text-white font-black text-xs flex items-center justify-center shrink-0">
                           W
                         </div>
                         <div className="min-w-0">
@@ -291,93 +291,99 @@ export function InstructorAssignmentsTab({
           )}
         </div>
 
-        {/* CỘT 3: PANEL XEM NHANH THÔNG TIN BÀI TẬP & CỤM NÚT CHỨC NĂNG */}
-        <div className="w-full lg:w-80 shrink-0 p-5 space-y-5 bg-slate-50/30 dark:bg-slate-950/20 flex flex-col justify-between">
+        {/* CỘT 2: PANEL XEM NHANH THÔNG TIN BÀI TẬP & CỤM NÚT CHỨC NĂNG */}
+        <div className="w-full lg:w-[360px] xl:w-[400px] shrink-0 py-4 lg:pl-5 space-y-5 flex flex-col justify-between min-w-0">
           {selectedWork ? (
-            <div className="space-y-4">
-              <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100">
-                {selectedWork.title}
-              </h3>
-              <dl className="space-y-2 text-xs divide-y divide-slate-100 dark:divide-slate-800/80 pt-1">
+            <div className="space-y-5 min-w-0">
+              <div className="space-y-1.5 min-w-0">
+                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 leading-snug">
+                  {selectedWork.title}
+                </h3>
+              </div>
+
+              <dl className="divide-y divide-slate-100 dark:divide-slate-800/80 border-t border-b border-slate-200/80 dark:border-slate-800 text-[13px]">
                 {workDetails.map(([label, value]) => (
-                  <div key={label} className="flex items-center justify-between gap-3 pt-2">
-                    <dt className="text-slate-500">{label}</dt>
-                    <dd className="text-right font-bold text-slate-900 dark:text-slate-100">{value}</dd>
+                  <div key={label} className="flex items-center justify-between gap-4 py-2.5">
+                    <dt className="text-slate-500 dark:text-slate-400 shrink-0">{label}</dt>
+                    <dd className="text-right font-semibold text-slate-900 dark:text-slate-100">{value}</dd>
                   </div>
                 ))}
               </dl>
-              <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+
+              <div className="space-y-2.5 pt-1">
                 <button
                   type="button"
                   onClick={onOpenWorkPreview}
                   aria-label="Xem bài tập"
                   title="Xem đề bài tập"
-                  className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg border border-blue-200 dark:border-blue-900/60 bg-blue-50/70 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-xs font-bold transition-colors cursor-pointer"
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition-colors cursor-pointer"
                 >
+                  <Eye size={15} className="shrink-0" />
                   <span>Xem bài tập</span>
-                  <Eye size={16} className="shrink-0" />
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => onSetAssignmentViewMode("detail")}
-                  aria-label="Xem chi tiết"
-                  title="Xem bảng điểm cả bài tập"
-                  className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg border border-indigo-200 dark:border-indigo-900/60 bg-indigo-50/60 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-xs font-bold transition-colors cursor-pointer"
-                >
-                  <span>Xem chi tiết</span>
-                  <BarChart3 size={16} className="shrink-0" />
-                </button>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onSetAssignmentViewMode("detail")}
+                    aria-label="Xem chi tiết"
+                    title="Xem bảng điểm cả bài tập"
+                    className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    <BarChart3 size={14} className="shrink-0 text-sky-600 dark:text-sky-400" />
+                    <span>Xem chi tiết</span>
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={onOpenWorkTrial}
-                  aria-label="Làm thử"
-                  title="Làm thử bài tập"
-                  className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/60 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-xs font-bold transition-colors cursor-pointer"
-                >
-                  <span>Làm thử</span>
-                  <Play size={16} className="shrink-0" />
-                </button>
+                  <button
+                    type="button"
+                    onClick={onOpenWorkTrial}
+                    aria-label="Làm thử"
+                    title="Làm thử bài tập"
+                    className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    <Play size={14} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+                    <span>Làm thử</span>
+                  </button>
 
-                <button
-                  type="button"
-                  aria-label="Chỉnh sửa bài tập"
-                  title="Chỉnh sửa bài tập"
-                  onClick={onOpenWorkEdit}
-                  className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold transition-colors cursor-pointer"
-                >
-                  <span>Chỉnh sửa</span>
-                  <Edit2 size={16} className="shrink-0" />
-                </button>
+                  <button
+                    type="button"
+                    aria-label="Chỉnh sửa bài tập"
+                    title="Chỉnh sửa bài tập"
+                    onClick={onOpenWorkEdit}
+                    className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    <Edit2 size={14} className="shrink-0" />
+                    <span>Chỉnh sửa</span>
+                  </button>
 
-                <button
-                  type="button"
-                  disabled={changingWork}
-                  onClick={onToggleVisibility}
-                  className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  <span>{selectedWork.hidden ? "Hiện bài tập" : "Ẩn bài tập"}</span>
-                  {selectedWork.hidden ? (
-                    <Eye size={16} className="shrink-0 text-emerald-600" />
-                  ) : (
-                    <EyeOff size={16} className="shrink-0 text-slate-500" />
-                  )}
-                </button>
+                  <button
+                    type="button"
+                    disabled={changingWork}
+                    onClick={onToggleVisibility}
+                    className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    {selectedWork.hidden ? (
+                      <Eye size={14} className="shrink-0 text-emerald-600" />
+                    ) : (
+                      <EyeOff size={14} className="shrink-0 text-slate-500" />
+                    )}
+                    <span>{selectedWork.hidden ? "Hiện bài tập" : "Ẩn bài tập"}</span>
+                  </button>
+                </div>
 
                 <button
                   type="button"
                   disabled={changingWork}
                   onClick={onDeleteWork}
-                  className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+                  className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50/40 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 hover:bg-rose-100/80 dark:hover:bg-rose-900/50 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                 >
+                  <Trash2 size={14} className="shrink-0" />
                   <span>Xóa bài tập</span>
-                  <Trash2 size={16} className="shrink-0" />
                 </button>
               </div>
             </div>
           ) : (
-            <div className="p-8 text-center text-xs text-slate-400">
+            <div className="py-12 text-center text-xs text-slate-400">
               Chọn một bài tập từ cột bên trái để xem thông tin.
             </div>
           )}

@@ -162,14 +162,14 @@ export const InstructorLecturesTab = memo(function InstructorLecturesTab({
         </div>
 
         {/* CỘT 2: CHI TIẾT BÀI GIẢNG */}
-        <div className="w-full lg:w-80 shrink-0 p-4 space-y-4 bg-slate-50/20 dark:bg-slate-900/20 flex flex-col justify-between min-w-0">
+        <div className="w-full lg:w-[360px] xl:w-[400px] shrink-0 py-4 lg:pl-5 space-y-5 flex flex-col justify-between min-w-0">
           {activeLectureItem ? (
-            <div className="space-y-4 min-w-0">
-              <div className="space-y-1.5 min-w-0">
-                <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug">
+            <div className="space-y-5 min-w-0">
+              <div className="space-y-2 min-w-0">
+                <h4 className="text-base font-bold text-slate-900 dark:text-slate-100 leading-snug">
                   {activeLectureItem.title}
                 </h4>
-                <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                <div className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
                   <ResourceSourceIcon
                     platform={activeLectureItem.platform}
                     sourceUrl={activeLectureItem.sourceUrl}
@@ -194,91 +194,93 @@ export const InstructorLecturesTab = memo(function InstructorLecturesTab({
                 </div>
               </div>
 
-              <div className="space-y-2 text-xs text-slate-600 dark:text-slate-400 py-2.5 border-t border-b border-slate-200/70 dark:border-slate-800/70">
-                <div className="flex items-center justify-between">
-                  <span>Trạng thái</span>
-                  <span
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold ${
-                      activeLectureItem.visibility === "HIDDEN"
-                        ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-                        : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                    }`}
-                  >
-                    {activeLectureItem.visibility === "HIDDEN" ? (
-                      <>
-                        <EyeOff size={12} />
-                        <span>Đã ẩn</span>
-                      </>
-                    ) : (
-                      <>
-                        <Eye size={12} />
-                        <span>Đang hiển thị</span>
-                      </>
-                    )}
-                  </span>
+              <dl className="divide-y divide-slate-100 dark:divide-slate-800/80 border-t border-b border-slate-200/80 dark:border-slate-800 text-[13px]">
+                <div className="flex items-center justify-between gap-4 py-2.5">
+                  <dt className="text-slate-500 dark:text-slate-400">Trạng thái</dt>
+                  <dd>
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                        activeLectureItem.visibility === "HIDDEN"
+                          ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                          : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                      }`}
+                    >
+                      {activeLectureItem.visibility === "HIDDEN" ? (
+                        <>
+                          <EyeOff size={12} />
+                          <span>Đã ẩn</span>
+                        </>
+                      ) : (
+                        <>
+                          <Eye size={12} />
+                          <span>Đang hiển thị</span>
+                        </>
+                      )}
+                    </span>
+                  </dd>
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-1.5">
-                    <Calendar size={13} className="text-slate-400" />
+                <div className="flex items-center justify-between gap-4 py-2.5">
+                  <dt className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+                    <Calendar size={14} className="text-slate-400" />
                     <span>Ngày tạo</span>
-                  </span>
-                  <span className="font-semibold text-slate-900 dark:text-slate-100">
+                  </dt>
+                  <dd className="font-semibold text-slate-900 dark:text-slate-100">
                     {activeLectureItem.uploadedAt}
-                  </span>
+                  </dd>
                 </div>
-              </div>
+              </dl>
 
-              <div className="pt-1 space-y-1.5">
+              <div className="space-y-2.5 pt-1">
                 <button
                   type="button"
                   onClick={() => onOpenLecturePage(activeLectureItem)}
-                  className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition-colors cursor-pointer"
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition-colors cursor-pointer"
                 >
-                  <span>Xem bài giảng</span>
                   <Play size={15} className="shrink-0" />
+                  <span>Xem bài giảng</span>
                 </button>
 
                 {canManageClassContent && (
                   <>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onToggleVisibility(
-                          activeLectureItem.id,
-                          activeLectureItem.visibility,
-                          activeLectureItem.title,
-                        )
-                      }
-                      className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-bold transition-colors cursor-pointer"
-                    >
-                      <span>
-                        {activeLectureItem.visibility === "HIDDEN"
-                          ? "Hiển thị bài giảng"
-                          : "Ẩn bài giảng"}
-                      </span>
-                      {activeLectureItem.visibility === "HIDDEN" ? (
-                        <Eye size={15} className="shrink-0 text-emerald-600" />
-                      ) : (
-                        <EyeOff size={15} className="shrink-0 text-slate-500" />
-                      )}
-                    </button>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onToggleVisibility(
+                            activeLectureItem.id,
+                            activeLectureItem.visibility,
+                            activeLectureItem.title,
+                          )
+                        }
+                        className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+                      >
+                        {activeLectureItem.visibility === "HIDDEN" ? (
+                          <Eye size={14} className="shrink-0 text-emerald-600" />
+                        ) : (
+                          <EyeOff size={14} className="shrink-0 text-slate-500" />
+                        )}
+                        <span>
+                          {activeLectureItem.visibility === "HIDDEN" ? "Hiển thị" : "Ẩn bài giảng"}
+                        </span>
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={() => onEditLecture(activeLectureItem)}
-                      className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-bold transition-colors cursor-pointer"
-                    >
-                      <span>Chỉnh sửa</span>
-                      <Edit3 size={15} className="shrink-0" />
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => onEditLecture(activeLectureItem)}
+                        className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+                      >
+                        <Edit3 size={14} className="shrink-0" />
+                        <span>Chỉnh sửa</span>
+                      </button>
+                    </div>
 
                     <button
                       type="button"
                       onClick={() => onDeleteLecture(activeLectureItem.id, activeLectureItem.title)}
-                      className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-xs font-bold transition-colors cursor-pointer"
+                      className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50/40 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 hover:bg-rose-100/80 dark:hover:bg-rose-900/50 text-xs font-semibold transition-colors cursor-pointer"
                     >
-                      <span>Xóa</span>
-                      <Trash2 size={15} className="shrink-0" />
+                      <Trash2 size={14} className="shrink-0" />
+                      <span>Xóa bài giảng</span>
                     </button>
                   </>
                 )}

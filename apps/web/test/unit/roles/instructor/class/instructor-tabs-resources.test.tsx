@@ -133,7 +133,7 @@ describe("C06b Instructor Lectures & Materials tabs state isolation", () => {
     fireEvent.click(screen.getByRole("button", { name: "Xem tài liệu" }));
     expect(onOpenMaterialPage).toHaveBeenCalledWith(materials[0]);
 
-    fireEvent.click(screen.getByRole("button", { name: "Tải xuống tài liệu" }));
+    fireEvent.click(screen.getByRole("button", { name: "Tải xuống" }));
     expect(onDownloadMaterial).toHaveBeenCalledWith("mat-1");
   });
 

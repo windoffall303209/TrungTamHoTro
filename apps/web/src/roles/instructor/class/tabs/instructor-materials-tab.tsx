@@ -141,10 +141,10 @@ export const InstructorMaterialsTab = memo(function InstructorMaterialsTab({
           </div>
         </div>
 
-        {/* CỘT 3: CHI TIẾT TÀI LIỆU */}
-        <div className="w-full lg:w-80 shrink-0 p-4 space-y-4 bg-slate-50/20 dark:bg-slate-900/20 flex flex-col justify-between min-w-0">
+        {/* CỘT 2: CHI TIẾT TÀI LIỆU */}
+        <div className="w-full lg:w-[360px] xl:w-[400px] shrink-0 py-4 lg:pl-5 space-y-5 flex flex-col justify-between min-w-0">
           {activeMaterialItem ? (
-            <div className="space-y-4 min-w-0">
+            <div className="space-y-5 min-w-0">
               {(() => {
                 const shortFormat = /^[a-z0-9]{1,8}$/i.test(activeMaterialItem.fileType)
                   ? activeMaterialItem.fileType.toUpperCase()
@@ -154,14 +154,14 @@ export const InstructorMaterialsTab = memo(function InstructorMaterialsTab({
                     ).toUpperCase();
                 return (
                   <>
-                    <div className="space-y-1.5 min-w-0">
+                    <div className="space-y-2 min-w-0">
                       <h4
                         title={activeMaterialItem.title}
-                        className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug"
+                        className="text-base font-bold text-slate-900 dark:text-slate-100 leading-snug"
                       >
                         {activeMaterialItem.title}
                       </h4>
-                      <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      <div className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
                         <ResourceSourceIcon
                           fileName={activeMaterialItem.title}
                           fileType={activeMaterialItem.fileType}
@@ -174,115 +174,119 @@ export const InstructorMaterialsTab = memo(function InstructorMaterialsTab({
                       </div>
                     </div>
 
-                    <div className="space-y-2 text-xs text-slate-600 dark:text-slate-400 py-2.5 border-t border-b border-slate-200/70 dark:border-slate-800/70">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="shrink-0">Trạng thái</span>
-                        <span
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${
-                            activeMaterialItem.visibility === "HIDDEN"
-                              ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-                              : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                          }`}
-                        >
-                          {activeMaterialItem.visibility === "HIDDEN" ? (
-                            <>
-                              <EyeOff size={12} />
-                              <span>Đã ẩn</span>
-                            </>
-                          ) : (
-                            <>
-                              <Eye size={12} />
-                              <span>Đang hiển thị</span>
-                            </>
-                          )}
-                        </span>
+                    <dl className="divide-y divide-slate-100 dark:divide-slate-800/80 border-t border-b border-slate-200/80 dark:border-slate-800 text-[13px]">
+                      <div className="flex items-center justify-between gap-4 py-2.5">
+                        <dt className="text-slate-500 dark:text-slate-400 shrink-0">Trạng thái</dt>
+                        <dd>
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${
+                              activeMaterialItem.visibility === "HIDDEN"
+                                ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                                : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                            }`}
+                          >
+                            {activeMaterialItem.visibility === "HIDDEN" ? (
+                              <>
+                                <EyeOff size={12} />
+                                <span>Đã ẩn</span>
+                              </>
+                            ) : (
+                              <>
+                                <Eye size={12} />
+                                <span>Đang hiển thị</span>
+                              </>
+                            )}
+                          </span>
+                        </dd>
                       </div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="shrink-0">Định dạng</span>
-                        <span className="font-semibold text-slate-900 dark:text-slate-100 uppercase truncate">
+                      <div className="flex items-center justify-between gap-4 py-2.5">
+                        <dt className="text-slate-500 dark:text-slate-400 shrink-0">Định dạng</dt>
+                        <dd className="font-semibold text-slate-900 dark:text-slate-100 uppercase truncate">
                           {shortFormat}
-                        </span>
+                        </dd>
                       </div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="shrink-0">Dung lượng</span>
-                        <span className="font-semibold text-slate-900 dark:text-slate-100">
+                      <div className="flex items-center justify-between gap-4 py-2.5">
+                        <dt className="text-slate-500 dark:text-slate-400 shrink-0">Dung lượng</dt>
+                        <dd className="font-semibold text-slate-900 dark:text-slate-100">
                           {activeMaterialItem.size}
-                        </span>
+                        </dd>
                       </div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="shrink-0">Ngày tải lên</span>
-                        <span className="font-semibold text-slate-900 dark:text-slate-100">
+                      <div className="flex items-center justify-between gap-4 py-2.5">
+                        <dt className="text-slate-500 dark:text-slate-400 shrink-0">Ngày tải lên</dt>
+                        <dd className="font-semibold text-slate-900 dark:text-slate-100">
                           {activeMaterialItem.uploadedAt}
-                        </span>
+                        </dd>
                       </div>
-                    </div>
+                    </dl>
                   </>
                 );
               })()}
 
-              <div className="pt-1 space-y-1.5">
+              <div className="space-y-2.5 pt-1">
                 <button
                   type="button"
                   onClick={() => onOpenMaterialPage(activeMaterialItem)}
-                  className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition-colors cursor-pointer"
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition-colors cursor-pointer"
                 >
-                  <span>Xem tài liệu</span>
                   <Eye size={15} className="shrink-0" />
+                  <span>Xem tài liệu</span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => onDownloadMaterial(activeMaterialItem.id)}
-                  className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-bold transition-colors cursor-pointer"
-                >
-                  <span>Tải xuống tài liệu</span>
-                  <Download size={15} className="shrink-0" />
-                </button>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onDownloadMaterial(activeMaterialItem.id)}
+                    className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold transition-colors cursor-pointer ${
+                      canManageClassContent ? "" : "col-span-2"
+                    }`}
+                  >
+                    <Download size={14} className="shrink-0" />
+                    <span>Tải xuống</span>
+                  </button>
 
-                {canManageClassContent && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onToggleVisibility(
-                          activeMaterialItem.id,
-                          activeMaterialItem.visibility,
-                          activeMaterialItem.title,
-                        )
-                      }
-                      className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-bold transition-colors cursor-pointer"
-                    >
-                      <span>
-                        {activeMaterialItem.visibility === "HIDDEN"
-                          ? "Hiển thị tài liệu"
-                          : "Ẩn tài liệu"}
-                      </span>
-                      {activeMaterialItem.visibility === "HIDDEN" ? (
-                        <Eye size={15} className="shrink-0 text-emerald-600" />
-                      ) : (
-                        <EyeOff size={15} className="shrink-0 text-slate-500" />
-                      )}
-                    </button>
+                  {canManageClassContent && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onToggleVisibility(
+                            activeMaterialItem.id,
+                            activeMaterialItem.visibility,
+                            activeMaterialItem.title,
+                          )
+                        }
+                        className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+                      >
+                        {activeMaterialItem.visibility === "HIDDEN" ? (
+                          <Eye size={14} className="shrink-0 text-emerald-600" />
+                        ) : (
+                          <EyeOff size={14} className="shrink-0 text-slate-500" />
+                        )}
+                        <span>
+                          {activeMaterialItem.visibility === "HIDDEN" ? "Hiển thị" : "Ẩn tài liệu"}
+                        </span>
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={() => onEditMaterial(activeMaterialItem)}
-                      className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-bold transition-colors cursor-pointer"
-                    >
-                      <span>Chỉnh sửa</span>
-                      <Edit3 size={15} className="shrink-0" />
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => onEditMaterial(activeMaterialItem)}
+                        className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+                      >
+                        <Edit3 size={14} className="shrink-0" />
+                        <span>Chỉnh sửa</span>
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={() => onDeleteMaterial(activeMaterialItem.id, activeMaterialItem.title)}
-                      className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-xs font-bold transition-colors cursor-pointer"
-                    >
-                      <span>Xóa</span>
-                      <Trash2 size={15} className="shrink-0" />
-                    </button>
-                  </>
-                )}
+                      <button
+                        type="button"
+                        onClick={() => onDeleteMaterial(activeMaterialItem.id, activeMaterialItem.title)}
+                        className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50/40 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 hover:bg-rose-100/80 dark:hover:bg-rose-900/50 text-xs font-semibold transition-colors cursor-pointer"
+                      >
+                        <Trash2 size={14} className="shrink-0" />
+                        <span>Xóa</span>
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
             </div>
           ) : (

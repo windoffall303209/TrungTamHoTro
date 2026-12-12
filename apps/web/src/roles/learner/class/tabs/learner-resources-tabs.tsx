@@ -33,11 +33,11 @@ export interface LearnerAssignmentsTabProps {
   filteredAssignments: LearnerAssignmentItem[];
   activeAssignment: LearnerAssignmentItem | null;
   classAssignments: Assignment[];
-  isAssignmentDetailExpanded: boolean;
+  isAssignmentDetailExpanded?: boolean;
   onSetAssignmentSearch: (search: string) => void;
   onSetAssignmentSort: (sort: "alpha" | "newest" | "due") => void;
   onSelectAssignmentId: (id: string) => void;
-  onToggleDetailExpanded: () => void;
+  onToggleDetailExpanded?: () => void;
   onOpenAssignment: (assignment: LearnerAssignmentItem) => void;
   onReviewAttempt: (payload: {
     examTitle: string;
@@ -54,11 +54,9 @@ export function LearnerAssignmentsTab({
   filteredAssignments,
   activeAssignment,
   classAssignments,
-  isAssignmentDetailExpanded,
   onSetAssignmentSearch,
   onSetAssignmentSort,
   onSelectAssignmentId,
-  onToggleDetailExpanded,
   onOpenAssignment,
   onReviewAttempt,
   onNotifyNoAttempt,
@@ -172,77 +170,90 @@ export function LearnerAssignmentsTab({
           </div>
         </div>
 
-        <div className="w-full lg:w-80 shrink-0 p-4 space-y-4 bg-slate-50/20 dark:bg-slate-900/20 flex flex-col justify-between">
+        <div className="w-full lg:w-[360px] xl:w-[400px] shrink-0 py-4 lg:pl-5 space-y-5 flex flex-col justify-between min-w-0">
           {activeAssignment ? (
-            <div className="space-y-4">
-              <div
-                className={`rounded-lg py-2.5 px-4 flex items-center justify-center transition-all ${
-                  getScoreTheme(activeAssignment.score).badgeBg
-                }`}
-              >
-                <span className="text-sm font-bold tracking-wide">
-                  {activeAssignment.score === undefined && activeAssignment.status === "SUBMITTED"
-                    ? "Đã nộp, chờ chấm"
-                    : getScoreTheme(activeAssignment.score).label}
-                </span>
-              </div>
-
-              <div>
-                <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                  {activeAssignment.title}
-                </h4>
-              </div>
-
-              <div className="space-y-2 text-xs">
-                <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                  <span>Số lần làm bài</span>
-                  <span className="font-semibold text-slate-900 dark:text-slate-100">
-                    {activeAssignment.attemptLimit ?? "Không giới hạn"}
+            <div className="space-y-5 min-w-0">
+              <div className="space-y-2 min-w-0">
+                <div className="flex items-start justify-between gap-2">
+                  <h4 className="text-base font-bold text-slate-900 dark:text-slate-100 leading-snug">
+                    {activeAssignment.title}
+                  </h4>
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                      getScoreTheme(activeAssignment.score).badgeBg
+                    }`}
+                  >
+                    {activeAssignment.score === undefined && activeAssignment.status === "SUBMITTED"
+                      ? "Chờ chấm"
+                      : getScoreTheme(activeAssignment.score).label}
                   </span>
                 </div>
-                <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                  <span>Đã làm</span>
-                  <span className="font-semibold text-slate-900 dark:text-slate-100">
+              </div>
+
+              <dl className="divide-y divide-slate-100 dark:divide-slate-800/80 border-t border-b border-slate-200/80 dark:border-slate-800 text-[13px]">
+                <div className="flex items-center justify-between gap-4 py-2.5">
+                  <dt className="text-slate-500 dark:text-slate-400">Số lần làm bài</dt>
+                  <dd className="font-semibold text-slate-900 dark:text-slate-100">
+                    {activeAssignment.attemptLimit ?? "Không giới hạn"}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-4 py-2.5">
+                  <dt className="text-slate-500 dark:text-slate-400">Đã làm</dt>
+                  <dd className="font-semibold text-slate-900 dark:text-slate-100">
                     {activeAssignment.completedAttempts ?? 0}
                     {activeAssignment.attemptLimit !== undefined ? `/${activeAssignment.attemptLimit}` : ""}
-                  </span>
+                  </dd>
                 </div>
-                <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                  <span>Lấy điểm</span>
-                  <span className="font-semibold text-slate-900 dark:text-slate-100">
+                <div className="flex items-center justify-between gap-4 py-2.5">
+                  <dt className="text-slate-500 dark:text-slate-400">Lấy điểm</dt>
+                  <dd className="font-semibold text-slate-900 dark:text-slate-100">
                     {activeAssignment.scoringMethod || "Chưa có thông tin"}
-                  </span>
+                  </dd>
                 </div>
-                <div className="flex items-start justify-between gap-2 text-slate-600 dark:text-slate-300">
-                  <span className="shrink-0">Loại</span>
-                  <span className="font-semibold text-slate-900 dark:text-slate-100 text-right">
+                <div className="flex items-start justify-between gap-4 py-2.5">
+                  <dt className="text-slate-500 dark:text-slate-400 shrink-0">Loại</dt>
+                  <dd className="font-semibold text-slate-900 dark:text-slate-100 text-right">
                     {activeAssignment.subtypeText || (activeAssignment.type === "EXAM" ? "Trắc nghiệm" : "Tự luận")}
-                  </span>
+                  </dd>
                 </div>
-                <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                  <span>Ngày tạo</span>
-                  <span className="font-semibold text-slate-900 dark:text-slate-100">
+                <div className="flex items-center justify-between gap-4 py-2.5">
+                  <dt className="text-slate-500 dark:text-slate-400">Ngày tạo</dt>
+                  <dd className="font-semibold text-slate-900 dark:text-slate-100">
                     {activeAssignment.createdAt || "Chưa có thông tin"}
-                  </span>
+                  </dd>
                 </div>
-              </div>
+              </dl>
 
-              <div className="flex justify-center pt-1">
-                <button
-                  type="button"
-                  onClick={onToggleDetailExpanded}
-                  className="p-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
-                >
-                  <ChevronDown
-                    size={14}
-                    className={`transition-transform duration-150 ${
-                      isAssignmentDetailExpanded ? "rotate-180" : ""
-                    }`}
-                  />
-                </button>
-              </div>
+              <div className="space-y-2.5 pt-1">
+                {activeAssignment.remainingAttempts === 0 ||
+                (activeAssignment.type === "ESSAY" &&
+                  (classAssignments.find((entry) => entry.id === activeAssignment.id)?.submission?.status === "GRADED" ||
+                    (activeAssignment.dueAt ? new Date(activeAssignment.dueAt).getTime() < Date.now() : false))) ? (
+                  <button
+                    type="button"
+                    disabled
+                    className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-400 text-xs font-bold cursor-not-allowed opacity-80"
+                  >
+                    <Lock size={14} />
+                    <span>{activeAssignment.type === "ESSAY" ? "Đã đóng nộp bài" : "Hết lượt làm"}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => onOpenAssignment(activeAssignment)}
+                    className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    <Play size={14} />
+                    <span>
+                      {activeAssignment.type === "ESSAY"
+                        ? activeAssignment.completedAttempts
+                          ? "Sửa bài nộp"
+                          : "Nộp bài"
+                        : "Làm bài"}
+                    </span>
+                  </button>
+                )}
 
-              <div className="border-t border-slate-200 dark:border-slate-800 pt-3 flex items-center justify-between">
                 <button
                   type="button"
                   onClick={() => {
@@ -261,40 +272,11 @@ export function LearnerAssignmentsTab({
                       onNotifyNoAttempt(activeAssignment);
                     }
                   }}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold transition-colors cursor-pointer"
                 >
                   <span>Chi tiết</span>
                   <ArrowRight size={14} />
                 </button>
-
-                {activeAssignment.remainingAttempts === 0 ||
-                (activeAssignment.type === "ESSAY" &&
-                  (classAssignments.find((entry) => entry.id === activeAssignment.id)?.submission?.status === "GRADED" ||
-                    (activeAssignment.dueAt ? new Date(activeAssignment.dueAt).getTime() < Date.now() : false))) ? (
-                  <button
-                    type="button"
-                    disabled
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-400 text-xs font-bold cursor-not-allowed opacity-80"
-                  >
-                    <Lock size={13} />
-                    <span>{activeAssignment.type === "ESSAY" ? "Đã đóng nộp bài" : "Hết lượt làm"}</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => onOpenAssignment(activeAssignment)}
-                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors cursor-pointer"
-                  >
-                    <Play size={13} />
-                    <span>
-                      {activeAssignment.type === "ESSAY"
-                        ? activeAssignment.completedAttempts
-                          ? "Sửa bài nộp"
-                          : "Nộp bài"
-                        : "Làm bài"}
-                    </span>
-                  </button>
-                )}
               </div>
             </div>
           ) : (
@@ -415,14 +397,14 @@ export function LearnerLecturesTab({
           </div>
         </div>
 
-        <div className="w-full lg:w-80 shrink-0 p-4 space-y-4 bg-slate-50/20 dark:bg-slate-900/20 flex flex-col justify-between min-w-0">
+        <div className="w-full lg:w-[360px] xl:w-[400px] shrink-0 py-4 lg:pl-5 space-y-5 flex flex-col justify-between min-w-0">
           {activeLectureItem ? (
-            <div className="space-y-4 min-w-0">
-              <div className="space-y-1.5 min-w-0">
-                <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug">
+            <div className="space-y-5 min-w-0">
+              <div className="space-y-2 min-w-0">
+                <h4 className="text-base font-bold text-slate-900 dark:text-slate-100 leading-snug">
                   {activeLectureItem.title}
                 </h4>
-                <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                <div className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
                   <ResourceSourceIcon
                     platform={activeLectureItem.platform}
                     sourceUrl={activeLectureItem.sourceUrl}
@@ -447,15 +429,17 @@ export function LearnerLecturesTab({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 py-2.5 border-t border-b border-slate-200/70 dark:border-slate-800/70">
-                <span className="flex items-center gap-1.5">
-                  <Calendar size={13} className="text-slate-400" />
-                  <span>Ngày tạo</span>
-                </span>
-                <span className="font-semibold text-slate-900 dark:text-slate-100">
-                  {new Date(activeLectureItem.uploadedAt).toLocaleDateString(locale)}
-                </span>
-              </div>
+              <dl className="divide-y divide-slate-100 dark:divide-slate-800/80 border-t border-b border-slate-200/80 dark:border-slate-800 text-[13px]">
+                <div className="flex items-center justify-between gap-4 py-2.5">
+                  <dt className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+                    <Calendar size={14} className="text-slate-400" />
+                    <span>Ngày tạo</span>
+                  </dt>
+                  <dd className="font-semibold text-slate-900 dark:text-slate-100">
+                    {new Date(activeLectureItem.uploadedAt).toLocaleDateString(locale)}
+                  </dd>
+                </div>
+              </dl>
 
               <div className="pt-1">
                 <button
@@ -463,7 +447,7 @@ export function LearnerLecturesTab({
                   onClick={() => onOpenLecturePage(activeLectureItem)}
                   className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition-colors cursor-pointer"
                 >
-                  <Play size={14} />
+                  <Play size={15} />
                   <span>Xem bài giảng</span>
                 </button>
               </div>
@@ -577,17 +561,17 @@ export function LearnerMaterialsTab({
           </div>
         </div>
 
-        <div className="w-full lg:w-80 shrink-0 p-4 space-y-4 bg-slate-50/20 dark:bg-slate-900/20 flex flex-col justify-between min-w-0">
+        <div className="w-full lg:w-[360px] xl:w-[400px] shrink-0 py-4 lg:pl-5 space-y-5 flex flex-col justify-between min-w-0">
           {activeMaterialItem ? (
-            <div className="space-y-4 min-w-0">
-              <div className="space-y-1.5 min-w-0">
+            <div className="space-y-5 min-w-0">
+              <div className="space-y-2 min-w-0">
                 <h4
                   title={activeMaterialItem.title}
-                  className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug"
+                  className="text-base font-bold text-slate-900 dark:text-slate-100 leading-snug"
                 >
                   {activeMaterialItem.title}
                 </h4>
-                <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                <div className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
                   <ResourceSourceIcon
                     fileName={activeMaterialItem.title}
                     fileType={activeMaterialItem.fileType}
@@ -599,49 +583,49 @@ export function LearnerMaterialsTab({
                 </div>
               </div>
 
-              <div className="space-y-2 text-xs text-slate-600 dark:text-slate-400 py-2.5 border-t border-b border-slate-200/70 dark:border-slate-800/70">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="shrink-0">Định dạng</span>
-                  <span className="font-semibold text-slate-900 dark:text-slate-100 uppercase truncate">
+              <dl className="divide-y divide-slate-100 dark:divide-slate-800/80 border-t border-b border-slate-200/80 dark:border-slate-800 text-[13px]">
+                <div className="flex items-center justify-between gap-4 py-2.5">
+                  <dt className="text-slate-500 dark:text-slate-400 shrink-0">Định dạng</dt>
+                  <dd className="font-semibold text-slate-900 dark:text-slate-100 uppercase truncate">
                     {activeMaterialItem.fileType}
-                  </span>
+                  </dd>
                 </div>
-                <div className="flex items-center justify-between">
-                  <span>Dung lượng</span>
-                  <span className="font-semibold text-slate-900 dark:text-slate-100">
+                <div className="flex items-center justify-between gap-4 py-2.5">
+                  <dt className="text-slate-500 dark:text-slate-400">Dung lượng</dt>
+                  <dd className="font-semibold text-slate-900 dark:text-slate-100">
                     {activeMaterialItem.size}
-                  </span>
+                  </dd>
                 </div>
                 {activeMaterialItem.pageCount !== undefined && (
-                  <div className="flex items-center justify-between">
-                    <span>Số trang</span>
-                    <span className="font-semibold text-slate-900 dark:text-slate-100">
+                  <div className="flex items-center justify-between gap-4 py-2.5">
+                    <dt className="text-slate-500 dark:text-slate-400">Số trang</dt>
+                    <dd className="font-semibold text-slate-900 dark:text-slate-100">
                       {activeMaterialItem.pageCount} trang
-                    </span>
+                    </dd>
                   </div>
                 )}
-                <div className="flex items-center justify-between">
-                  <span>Ngày tải lên</span>
-                  <span className="font-semibold text-slate-900 dark:text-slate-100">
+                <div className="flex items-center justify-between gap-4 py-2.5">
+                  <dt className="text-slate-500 dark:text-slate-400">Ngày tải lên</dt>
+                  <dd className="font-semibold text-slate-900 dark:text-slate-100">
                     {new Date(activeMaterialItem.uploadedAt).toLocaleDateString(locale)}
-                  </span>
+                  </dd>
                 </div>
-              </div>
+              </dl>
 
-              <div className="pt-1 space-y-1.5">
+              <div className="space-y-2.5 pt-1">
                 <button
                   type="button"
                   onClick={() => onOpenMaterialPage(activeMaterialItem)}
                   className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition-colors cursor-pointer"
                 >
-                  <Eye size={14} />
+                  <Eye size={15} />
                   <span>Xem trước</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => onDownloadMaterial(activeMaterialItem.id)}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-bold transition-colors cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold transition-colors cursor-pointer"
                 >
                   <Download size={14} />
                   <span>Tải xuống</span>

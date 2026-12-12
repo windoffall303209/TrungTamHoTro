@@ -3,9 +3,7 @@
 import { FormEvent, Suspense, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import QRCode from "qrcode";
-import { RefreshCw, ShieldCheck, UserRound } from "lucide-react";
-import { PageHeader } from "@/shared/ui/page-header";
-import { Button } from "@/shared/ui/ui";
+import { ShieldCheck, UserRound } from "lucide-react";
 import { ApiError, apiRequest } from "@/lib/api-client";
 import type { AccountProfile, AccountSession } from "@/lib/app-types";
 import { useApp } from "@/providers/app-provider";
@@ -941,23 +939,7 @@ function AccountContent() {
         : !/^\d{6}$/.test(mfaDisableCode));
 
   return (
-    <div className="workspace-enter mx-auto max-w-5xl px-4 py-5 sm:px-6 lg:px-8 space-y-6">
-      {/* Tiêu đề trang tài khoản */}
-      <PageHeader
-        title={activeTab === "profile" ? "Thông tin cá nhân" : "Bảo mật tài khoản"}
-        description={
-          activeTab === "profile"
-            ? "Quản lý ảnh đại diện, họ tên và thông tin liên hệ hiển thị trong hệ thống."
-            : "Quản lý phương thức xác thực hai bước (2FA), thiết bị đăng nhập và mật khẩu."
-        }
-        actions={
-          <Button loading={loading} onClick={() => void load()} variant="secondary">
-            <RefreshCw size={15} />
-            Làm mới dữ liệu
-          </Button>
-        }
-      />
-
+    <div className="workspace-enter mx-auto max-w-5xl px-4 py-5 sm:px-6 lg:px-8 space-y-5">
       {/* THANH CHUYỂN ĐỔI 2 PHÂN HỆ: THÔNG TIN CÁ NHÂN VÀ BẢO MẬT */}
       <div className="flex border-b border-slate-200 dark:border-slate-800 gap-2">
         <button
@@ -965,7 +947,7 @@ function AccountContent() {
           onClick={() => switchTab("profile")}
           className={`flex items-center gap-2 px-4 py-2.5 text-sm font-bold border-b-2 transition-all cursor-pointer ${
             activeTab === "profile"
-              ? "border-blue-600 text-blue-600 dark:text-blue-400"
+              ? "border-sky-600 text-sky-600 dark:text-sky-400"
               : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
           }`}
         >
@@ -978,7 +960,7 @@ function AccountContent() {
           onClick={() => switchTab("security")}
           className={`flex items-center gap-2 px-4 py-2.5 text-sm font-bold border-b-2 transition-all cursor-pointer ${
             activeTab === "security"
-              ? "border-blue-600 text-blue-600 dark:text-blue-400"
+              ? "border-sky-600 text-sky-600 dark:text-sky-400"
               : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
           }`}
         >
