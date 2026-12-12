@@ -1,5 +1,4 @@
 import { Test, type TestingModule } from "@nestjs/testing";
-import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "../../../src/app.module.js";
 import { PrismaService } from "../../../src/core/database/prisma.service.js";
@@ -19,7 +18,6 @@ suite("Business concurrency on dedicated test database", () => {
   let objectStorage: ObjectStorageService;
   const classId = `class-race-${process.pid}-${Date.now()}`;
   const notificationId = `notification-outbox-${process.pid}-${Date.now()}`;
-  const ticketRequestId = randomUUID();
   let exportJobId: string | undefined;
 
   // Khởi tạo service thật trên database có hậu tố _test và tạo lớp sức chứa một chỗ.
@@ -60,7 +58,6 @@ suite("Business concurrency on dedicated test database", () => {
     await prisma.notification.deleteMany({ where: { entityType: "CLASS", entityId: classId } });
     await prisma.notification.deleteMany({ where: { id: notificationId } });
     await prisma.outboxDelivery.deleteMany({ where: { id: `delivery:email:${notificationId}` } });
-    await prisma.supportTicket.deleteMany({ where: { clientRequestId: ticketRequestId } });
     await prisma.learningClass.deleteMany({ where: { id: classId } });
     await moduleRef.close();
   });

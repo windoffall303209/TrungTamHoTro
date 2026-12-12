@@ -10,7 +10,7 @@ import {
 import {
   SystemService,
 } from "../../modules/system/system.service.js";
-import { AttemptWithAnswers, ClassWithMembers, ExamWithQuestions, MaterialAccessAction, MaterialSearchResult, MaterialSummaryBucket, MemoryQuestionImage, SupportTicketWithAttachments, UploadedMaterialFile } from "./learning.shared.js";
+import { AttemptWithAnswers, ClassWithMembers, ExamWithQuestions, MaterialAccessAction, MaterialSearchResult, MaterialSummaryBucket, MemoryQuestionImage, UploadedMaterialFile } from "./learning.shared.js";
 import type { ClassClosureReadiness, CourseVersionSnapshot, ExamAttempt, ForumPost, ForumTopic, InstructorRole, LearnerExamSummary, LearnerResult, LearningClass, LearningCourse, LearningExam, LearningMaterial, LearningNotification, LearningQuestion, LiveSession, RegradeRequest, SupportTicket, TicketComment } from "../../shared/types/learning.types.js";
 
 /** Hợp đồng nội bộ của các nhóm nghiệp vụ; trạng thái vẫn thuộc một phiên bản service duy nhất. */
@@ -196,11 +196,6 @@ export interface LearningServiceContext {
   mapSession(
     row: Prisma.LiveSessionGetPayload<Record<string, never>>,
   ): LiveSession;
-  mapTicket(
-    row:
-      | Prisma.SupportTicketGetPayload<Record<string, never>>
-      | SupportTicketWithAttachments,
-  ): SupportTicket;
   isLiveProvider(value: string): value is LiveSession["provider"];
   buildClassClosureReadiness(
     status: LearningClass["status"],

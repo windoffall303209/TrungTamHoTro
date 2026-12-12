@@ -234,7 +234,6 @@ export class LearningRuntimeService {
           templateVariables,
         ),
       mapSession: (row) => session_mapping_ops.mapSession(ctx, row),
-      mapTicket: (row) => session_mapping_ops.mapTicket(row),
       isLiveProvider: (value) => providers_ops.isLiveProvider(value),
       buildClassClosureReadiness: (status, endAt, counts) =>
         class_rules_ops.buildClassClosureReadiness(status, endAt, counts),

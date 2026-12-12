@@ -5,7 +5,8 @@ import { BadRequestException, NotFoundException } from "@nestjs/common";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "../../../src/app.module.js";
 import { PrismaService } from "../../../src/core/database/prisma.service.js";
-import { LearningService } from "../../../src/modules/learning.service.js";
+import { LearningRuntimeModule } from "../../../src/core/learning/learning-runtime.module.js";
+import { LearningService } from "../../fixtures/learning.service.js";
 
 const suffix = `${process.pid}-${Date.now().toString(36)}`;
 const migrationSqlPath = resolve(
@@ -30,7 +31,8 @@ describe("material governance and folder integration", () => {
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
-      imports: [AppModule],
+      imports: [AppModule, LearningRuntimeModule],
+      providers: [LearningService],
     }).compile();
     prisma = moduleRef.get(PrismaService);
     learning = moduleRef.get(LearningService);
@@ -64,7 +66,6 @@ describe("material governance and folder integration", () => {
       await prisma.material.deleteMany({ where: { id: materialId } });
     }
     for (const classId of createdClassIds) {
-      await prisma.classFolder.deleteMany({ where: { classId } });
       await prisma.classInstructor.deleteMany({ where: { classId } });
       await prisma.learningClass.deleteMany({ where: { id: classId } });
     }

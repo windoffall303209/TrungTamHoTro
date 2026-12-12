@@ -566,11 +566,8 @@ export class UserService {
           where: { assignedToId: userId, status: { in: ["OPEN", "IN_REVIEW"] } },
         })
       : 0;
-    const supportTickets = losesOperationalAccess
-      ? await transaction.supportTicket.count({
-          where: { assigneeId: userId, status: { in: ["OPEN", "IN_PROGRESS"] } },
-        })
-      : 0;
+    const supportTickets = 0;
+    void losesOperationalAccess;
     const upcomingSessions = losesTeachingAccess
       ? await transaction.liveSession.count({
           where: { hostId: userId, status: { in: ["SCHEDULED", "LIVE"] } },
@@ -693,15 +690,6 @@ export class UserService {
       await transaction.liveSession.updateMany({
         where: { hostId: fromUserId, status: { in: ["SCHEDULED", "LIVE"] } },
         data: { hostId: toUserId },
-      });
-    }
-    if (impact.openWork.supportTickets > 0) {
-      await transaction.supportTicket.updateMany({
-        where: {
-          assigneeId: fromUserId,
-          status: { in: ["OPEN", "IN_PROGRESS"] },
-        },
-        data: { assigneeId: toUserId },
       });
     }
   }
