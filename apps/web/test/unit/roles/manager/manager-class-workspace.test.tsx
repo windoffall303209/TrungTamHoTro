@@ -8,6 +8,11 @@ const mockApiRequest = vi.hoisted(() => vi.fn());
 const mockDownloadApiFile = vi.hoisted(() => vi.fn());
 const mockPreviewApiFile = vi.hoisted(() => vi.fn());
 const mockLoadClassMaterials = vi.hoisted(() => vi.fn());
+const mockPush = vi.hoisted(() => vi.fn());
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: mockPush }),
+}));
 
 vi.mock("@/lib/api-client", () => ({
   publicApiUrl: (path: string) => path,

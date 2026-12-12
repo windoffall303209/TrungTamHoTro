@@ -312,8 +312,8 @@ describe("LearnerClassWorkspace", () => {
     expect(screen.getByText("Chưa được phép tham gia.")).toBeInTheDocument();
   });
 
-  it("tab Thành viên hiển thị danh sách kèm nút Nhắn tin phát sự kiện open-mini-chat", () => {
-    const dispatchSpy = vi.spyOn(window, "dispatchEvent");
+  it("tab Thành viên hiển thị danh sách kèm nút Nhắn tin điều hướng sang /messages?userId=...", () => {
+    mockRouterPush.mockClear();
     renderWorkspace();
 
     fireEvent.click(screen.getByText("Thành viên"));
@@ -322,10 +322,7 @@ describe("LearnerClassWorkspace", () => {
 
     // Bấm nút Nhắn tin với giáo viên
     fireEvent.click(chatButtons[0]!);
-    expect(dispatchSpy).toHaveBeenCalled();
-    const eventArg = dispatchSpy.mock.calls[0]?.[0] as CustomEvent;
-    expect(eventArg.type).toBe("open-mini-chat");
-    dispatchSpy.mockRestore();
+    expect(mockRouterPush).toHaveBeenCalledWith(expect.stringMatching(/^\/messages\?userId=/));
   });
 
   it("tab Bài tập cho phép tìm kiếm và mở ExamTakingModal với Question Palette 3 màu", async () => {

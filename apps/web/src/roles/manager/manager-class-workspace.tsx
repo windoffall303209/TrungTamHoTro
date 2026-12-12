@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   CalendarDays,
   CheckCircle2,
@@ -135,6 +136,7 @@ export function ManagerClassWorkspace({
   removeMember,
   activate,
 }: ManagerClassWorkspaceProps) {
+  const router = useRouter();
   const { notify, session } = useApp();
   const { t, locale } = useI18n();
   const notifyRef = useRef(notify);
@@ -399,17 +401,9 @@ export function ManagerClassWorkspace({
     : "";
   const classSubject = currentClass.subject ?? course?.subject;
 
-  /** Kích hoạt mở Chat Mini Size trực tiếp với một thành viên */
+  /** Chuyển thẳng sang trang Tin nhắn 1-1 với thành viên được chọn. */
   const handleOpenChatWithMember = (member: { id: string; name: string; role: "LEARNER" | "INSTRUCTOR" }) => {
-    window.dispatchEvent(
-      new CustomEvent("open-mini-chat", {
-        detail: {
-          id: member.id,
-          name: member.name,
-          role: member.role,
-        },
-      }),
-    );
+    router.push(`/messages?userId=${encodeURIComponent(member.id)}`);
   };
 
   /** Sao chép liên kết lớp học vào bộ nhớ tạm */

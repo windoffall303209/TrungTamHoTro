@@ -766,17 +766,9 @@ export function LearnerClassWorkspace({
     [displayInstructors, item.learnerIds, session.user.id, session.user.name, session.user.email],
   );
 
-  /** Kích hoạt mở Chat Mini Size trực tiếp với một thành viên */
+  /** Chuyển thẳng sang trang Tin nhắn 1-1 với thành viên được chọn. */
   const handleOpenChatWithMember = (member: { id: string; name: string; role: string }) => {
-    window.dispatchEvent(
-      new CustomEvent("open-mini-chat", {
-        detail: {
-          id: member.id,
-          name: member.name,
-          role: member.role === "Giáo viên" ? "INSTRUCTOR" : "LEARNER",
-        },
-      }),
-    );
+    router.push(`/messages?userId=${encodeURIComponent(member.id)}`);
   };
 
   // Lọc và sắp xếp Bài tập theo Tìm kiếm và Sắp xếp
