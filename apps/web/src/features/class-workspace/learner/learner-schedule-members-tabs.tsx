@@ -1,8 +1,11 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import { canLearnerJoinSession } from "@/features/class-workspace/shared/live-session-utils";
 import type { LiveSession } from "@/lib/learning-types";
-import { LayoutGrid, List, MessageCircle } from "lucide-react";
+import { UserAvatar } from "@/shared/ui/user-avatar";
+import { inputClass } from "@/shared/ui/ui";
+import { ChevronLeft, ChevronRight, LayoutGrid, List, MessageCircle, Search } from "lucide-react";
 
 export interface LearnerScheduleTabProps {
   classTitle?: string;
@@ -13,7 +16,15 @@ export interface LearnerScheduleTabProps {
   onJoinSession: (session: LiveSession) => void;
 }
 
-/** Hiển thị lịch học trực tuyến dạng tuần (lưới) hoặc dạng tháng (danh sách) cho học viên. */
+/** Tính ngày thứ Hai đầu tuần chứa mốc ngày đầu vào. */
+function getMondayOfWeek(source: Date): Date {
+  const date = new Date(source);
+  date.setHours(0, 0, 0, 0);
+  date.setDate(date.getDate() - ((date.getDay() + 6) % 7));
+  return date;
+}
+
+/** Hiển thị lịch học trực tuyến dạng tuần (lưới phẳng) hoặc dạng tháng (danh sách) đồng bộ với giao diện giảng viên. */
 export function LearnerScheduleTab({
   locale,
   scheduleView,
@@ -21,20 +32,58 @@ export function LearnerScheduleTab({
   onSetScheduleView,
   onJoinSession,
 }: LearnerScheduleTabProps) {
+  const [currentDate, setCurrentDate] = useState<Date>(() => new Date());
+
+  const currentMonday = useMemo(() => getMondayOfWeek(currentDate), [currentDate]);
+  const weekDays = useMemo(
+    () =>
+      Array.from({ length: 7 }, (_, index) => {
+        const day = new Date(currentMonday);
+        day.setDate(currentMonday.getDate() + index);
+        return day;
+      }),
+    [currentMonday],
+  );
+
+  const periodLabel = useMemo(() => {
+    if (scheduleView === "week") {
+      const sunday = weekDays[6] ?? currentMonday;
+      const fmt = (d: Date) =>
+        `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
+      return `Tuần ${fmt(currentMonday)} - ${fmt(sunday)}, ${currentMonday.getFullYear()}`;
+    }
+    return `Tháng ${currentDate.getMonth() + 1}, ${currentDate.getFullYear()}`;
+  }, [currentDate, currentMonday, scheduleView, weekDays]);
+
+  const shiftPeriod = (direction: -1 | 1) => {
+    setCurrentDate((prev) => {
+      const next = new Date(prev);
+      if (scheduleView === "week") {
+        next.setDate(next.getDate() + direction * 7);
+      } else {
+        next.setMonth(next.getMonth() + direction);
+      }
+      return next;
+    });
+  };
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200 dark:border-slate-800 pb-3">
         <div className="inline-flex p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
           <button
             type="button"
             onClick={() => onSetScheduleView("week")}
             className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
               scheduleView === "week"
-                ? "bg-white dark:bg-slate-900 text-sky-600 dark:text-sky-400"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+                ? "bg-sky-600 text-white"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
             }`}
           >
-            <LayoutGrid size={14} />
+            <LayoutGrid size={13} />
             <span>Tuần</span>
           </button>
           <button
@@ -42,12 +91,41 @@ export function LearnerScheduleTab({
             onClick={() => onSetScheduleView("month")}
             className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
               scheduleView === "month"
-                ? "bg-white dark:bg-slate-900 text-sky-600 dark:text-sky-400"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+                ? "bg-sky-600 text-white"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
             }`}
           >
-            <List size={14} />
+            <List size={13} />
             <span>Tháng</span>
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => shiftPeriod(-1)}
+            aria-label="Thời gian trước"
+            className="size-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 cursor-pointer"
+          >
+            <ChevronLeft size={14} />
+          </button>
+          <span className="text-xs font-bold text-slate-800 dark:text-slate-200 px-2 min-w-36 text-center tabular-nums">
+            {periodLabel}
+          </span>
+          <button
+            type="button"
+            onClick={() => shiftPeriod(1)}
+            aria-label="Thời gian sau"
+            className="size-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 cursor-pointer"
+          >
+            <ChevronRight size={14} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setCurrentDate(new Date())}
+            className="px-2.5 py-1 text-xs font-bold rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
+          >
+            Hôm nay
           </button>
         </div>
       </div>
@@ -56,11 +134,7 @@ export function LearnerScheduleTab({
         <p className="py-8 text-center text-sm text-slate-500">Lớp chưa có buổi học trực tuyến nào.</p>
       ) : scheduleView === "week" ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 border-t border-l border-slate-300 dark:border-slate-700">
-          {Array.from({ length: 7 }, (_, index) => {
-            const today = new Date();
-            today.setHours(0, 0, 0, 0);
-            const day = new Date(today);
-            day.setDate(day.getDate() - ((day.getDay() + 6) % 7) + index);
+          {weekDays.map((day) => {
             const isToday = day.toDateString() === today.toDateString();
             const daySessions = classSessions.filter(
               (entry) => new Date(entry.startsAt).toDateString() === day.toDateString(),
@@ -68,7 +142,7 @@ export function LearnerScheduleTab({
             return (
               <div
                 key={day.toISOString()}
-                className={`border-r border-b border-slate-300 dark:border-slate-700 flex flex-col min-h-40 ${
+                className={`border-r border-b border-slate-300 dark:border-slate-700 flex flex-col min-h-44 ${
                   isToday
                     ? "bg-sky-50/40 dark:bg-sky-950/20"
                     : "bg-white dark:bg-slate-950/30"
@@ -96,7 +170,7 @@ export function LearnerScheduleTab({
                 </div>
                 {daySessions.length === 0 ? (
                   <p className="text-[11px] text-slate-400 dark:text-slate-500 italic text-center py-8 px-2">
-                    Không có lịch
+                    Không có lịch học
                   </p>
                 ) : (
                   <div className="divide-y divide-slate-200 dark:divide-slate-700">
@@ -258,68 +332,105 @@ export interface LearnerMembersTabProps {
   onOpenChat: (member: { id: string; name: string; role: string }) => void;
 }
 
-/** Hiển thị danh sách giảng viên và học viên trong lớp kèm nút nhắn tin trực tiếp 1-1. */
+/** Hiển thị danh sách thành viên lớp dạng bảng phẳng đồng bộ 100% với giao diện giảng viên. */
 export function LearnerMembersTab({
   membersList,
   onOpenChat,
 }: LearnerMembersTabProps) {
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const filteredMembers = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return membersList;
+    return membersList.filter(
+      (member) =>
+        member.name.toLowerCase().includes(query) ||
+        (member.email ?? "").toLowerCase().includes(query),
+    );
+  }, [membersList, searchQuery]);
+
   return (
-    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 space-y-4">
-      <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
-        <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-          Thành viên lớp ({membersList.length})
-        </h3>
-        <p className="text-xs text-slate-500">
-          Danh sách giáo viên phụ trách và học sinh trong lớp. Nhấn nút Nhắn tin để trò chuyện trực tiếp.
-        </p>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+        <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
+          Thành viên lớp học ({membersList.length})
+        </h2>
+        <div className="relative w-64 max-w-full">
+          <Search
+            size={14}
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+          />
+          <input
+            type="text"
+            placeholder="Tìm thành viên theo tên/email..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className={`${inputClass} pl-9 pr-3 text-xs`}
+          />
+        </div>
       </div>
 
-      <div className="divide-y divide-slate-100 dark:divide-slate-800">
-        {membersList.map((member) => (
-          <div
-            key={member.id}
-            className="flex items-center justify-between py-3.5 first:pt-0 last:pb-0"
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <div
-                className={`size-10 rounded-full grid place-items-center text-xs font-bold text-white shrink-0 ${
-                  member.isTeacher
-                    ? "bg-gradient-to-tr from-purple-600 to-indigo-600"
-                    : "bg-gradient-to-tr from-blue-600 to-cyan-500"
-                }`}
-              >
-                {member.name.slice(0, 2).toUpperCase()}
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <strong className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
-                    {member.name}
-                  </strong>
-                  <span
-                    className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                      member.isTeacher
-                        ? "bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300"
-                        : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
-                    }`}
-                  >
-                    {member.role}
-                  </span>
-                </div>
-                <p className="text-xs text-slate-400 truncate">{member.email}</p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => onOpenChat(member)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-600 dark:text-blue-400 text-xs font-bold transition-colors cursor-pointer shrink-0"
-              title={`Nhắn tin với ${member.name}`}
-            >
-              <MessageCircle size={14} />
-              <span className="hidden sm:inline">Nhắn tin</span>
-            </button>
-          </div>
-        ))}
+      <div className="overflow-x-auto border-b border-slate-200 dark:border-slate-800">
+        <table className="w-full text-left text-xs">
+          <thead className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 uppercase font-bold text-[11px]">
+            <tr>
+              <th className="px-3 py-2.5">Họ và tên</th>
+              <th className="px-3 py-2.5">Email</th>
+              <th className="px-3 py-2.5">Vai trò</th>
+              <th className="px-3 py-2.5 text-right">Liên hệ</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+            {filteredMembers.length === 0 ? (
+              <tr>
+                <td colSpan={4} className="px-3 py-8 text-center text-slate-500 dark:text-slate-400">
+                  Không tìm thấy thành viên nào phù hợp.
+                </td>
+              </tr>
+            ) : (
+              filteredMembers.map((member) => (
+                <tr
+                  key={member.id}
+                  className={
+                    member.isTeacher
+                      ? "bg-sky-50/40 dark:bg-sky-950/20"
+                      : "hover:bg-slate-50 dark:hover:bg-slate-900/40"
+                  }
+                >
+                  <td className="px-3 py-3 font-semibold flex items-center gap-2 text-slate-900 dark:text-slate-100">
+                    <UserAvatar name={member.name} className="size-6 text-[10px]" />
+                    <span>{member.name}</span>
+                  </td>
+                  <td className="px-3 py-3 text-slate-500 dark:text-slate-400">
+                    {member.email || "—"}
+                  </td>
+                  <td className="px-3 py-3">
+                    <span
+                      className={`rounded px-2 py-0.5 font-semibold text-[11px] ${
+                        member.isTeacher
+                          ? "bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300"
+                          : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+                      }`}
+                    >
+                      {member.role}
+                    </span>
+                  </td>
+                  <td className="px-3 py-3 text-right">
+                    <button
+                      type="button"
+                      onClick={() => onOpenChat(member)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-sky-700 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-950/40 text-xs font-semibold transition-colors cursor-pointer"
+                      title={`Nhắn tin với ${member.name}`}
+                    >
+                      <MessageCircle size={13} />
+                      <span className="hidden sm:inline">Nhắn tin</span>
+                    </button>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
       </div>
     </div>
   );

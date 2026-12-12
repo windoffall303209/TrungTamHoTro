@@ -1028,15 +1028,12 @@ export function LearnerClassWorkspace({
           )}
           {activeTab === "gradebook" && item.allowPeerGradeViewing && (
             <section className="space-y-4" aria-label="Bảng điểm lớp học">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-xl font-extrabold text-slate-900 dark:text-slate-100">Bảng điểm tổng hợp ({item.name})</h2>
-                  <p className="text-xs text-slate-500">Điểm thi, điểm bài tập và trạng thái chấm bài của lớp. Chế độ chỉ xem.</p>
-                </div>
-                <div className="relative">
+              <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-slate-200 dark:border-slate-800">
+                <div className="relative flex-1 min-w-[200px] max-w-sm">
                   <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input aria-label="Tìm học sinh" type="search" placeholder="Tìm theo tên hoặc email..." value={gradebookSearch} onChange={(event) => setGradebookSearch(event.target.value)} className="w-64 max-w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-xs dark:border-slate-700 dark:bg-slate-900" />
+                  <input aria-label="Tìm học sinh" type="search" placeholder="Tìm theo tên hoặc email..." value={gradebookSearch} onChange={(event) => setGradebookSearch(event.target.value)} className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-9 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:border-sky-500 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100" />
                 </div>
+                <span className="text-xs text-slate-500 dark:text-slate-400">Chế độ chỉ xem</span>
               </div>
               {gradebookError && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700 dark:bg-rose-950/40 dark:text-rose-200">{gradebookError}</p>}
               <ClassGradebookTable

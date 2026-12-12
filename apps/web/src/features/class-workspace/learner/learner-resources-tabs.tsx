@@ -164,7 +164,7 @@ export function LearnerAssignmentsTab({
           </div>
         </div>
 
-        <div className="w-full lg:w-[360px] xl:w-[400px] shrink-0 py-4 lg:pl-5 space-y-5 flex flex-col justify-between min-w-0">
+        <div className="w-full lg:w-[360px] xl:w-[400px] shrink-0 pt-4 lg:pt-0 pb-4 lg:pl-5 space-y-5 flex flex-col justify-between min-w-0">
           {activeAssignment ? (
             <div className="space-y-5 min-w-0">
               <div className="space-y-2 min-w-0">
@@ -391,7 +391,7 @@ export function LearnerLecturesTab({
           </div>
         </div>
 
-        <div className="w-full lg:w-[360px] xl:w-[400px] shrink-0 py-4 lg:pl-5 space-y-5 flex flex-col justify-between min-w-0">
+        <div className="w-full lg:w-[360px] xl:w-[400px] shrink-0 pt-4 lg:pt-0 pb-4 lg:pl-5 space-y-5 flex flex-col justify-between min-w-0">
           {activeLectureItem ? (
             <div className="space-y-5 min-w-0">
               <div className="space-y-2 min-w-0">
@@ -555,7 +555,7 @@ export function LearnerMaterialsTab({
           </div>
         </div>
 
-        <div className="w-full lg:w-[360px] xl:w-[400px] shrink-0 py-4 lg:pl-5 space-y-5 flex flex-col justify-between min-w-0">
+        <div className="w-full lg:w-[360px] xl:w-[400px] shrink-0 pt-4 lg:pt-0 pb-4 lg:pl-5 space-y-5 flex flex-col justify-between min-w-0">
           {activeMaterialItem ? (
             <div className="space-y-5 min-w-0">
               <div className="space-y-2 min-w-0">
