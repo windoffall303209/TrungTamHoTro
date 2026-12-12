@@ -1,6 +1,5 @@
 import { BadRequestException, HttpException, ServiceUnavailableException } from "@nestjs/common";
 import { assertSafeProviderUrl } from "../../../infrastructure/http/safe-provider-fetch.js";
-import { markAiFailure } from "../operations/claim.policy.js";
 import type {
   AiModelOption,
   AiProviderConfig,
@@ -292,46 +291,28 @@ export function isInvalidApiKeyPayload(payload?: Record<string, unknown>): boole
   );
 }
 
-/** Chuyển mã lỗi upstream thành trạng thái API rõ nguyên nhân và gắn phân loại rủi ro tính phí. */
+/** Chuyển mã lỗi upstream thành trạng thái API rõ nguyên nhân. */
 export function throwProviderHttpError(
   status: number,
   operation: string,
   payload?: Record<string, unknown>,
 ): never {
   if (status === 401 || status === 403 || (status === 400 && isInvalidApiKeyPayload(payload))) {
-    throw markAiFailure(
-      new BadRequestException(`Provider từ chối API key hoặc quyền truy cập khi ${operation} (${status}).`),
-      "PROVIDER_REJECTED_UNBILLED",
-    );
+    throw new BadRequestException(`Provider từ chối API key hoặc quyền truy cập khi ${operation} (${status}).`);
   }
   if (status === 400) {
-    throw markAiFailure(
-      new BadRequestException(`Provider từ chối dữ liệu khi ${operation} (400). Kiểm tra model và định dạng request.`),
-      "PROVIDER_REJECTED_UNBILLED",
-    );
+    throw new BadRequestException(`Provider từ chối dữ liệu khi ${operation} (400). Kiểm tra model và định dạng request.`);
   }
   if (status === 404) {
-    throw markAiFailure(
-      new BadRequestException(`Không tìm thấy endpoint hoặc model khi ${operation} (404).`),
-      "PROVIDER_REJECTED_UNBILLED",
-    );
+    throw new BadRequestException(`Không tìm thấy endpoint hoặc model khi ${operation} (404).`);
   }
   if (status === 410) {
-    throw markAiFailure(
-      new BadRequestException(`Model đã ngừng phục vụ khi ${operation} (410). Hãy tải lại danh sách model từ nhà cung cấp và chọn model khác.`),
-      "PROVIDER_REJECTED_UNBILLED",
-    );
+    throw new BadRequestException(`Model đã ngừng phục vụ khi ${operation} (410). Hãy tải lại danh sách model từ nhà cung cấp và chọn model khác.`);
   }
   if (status === 429) {
-    throw markAiFailure(
-      new HttpException(`Provider đã hết hạn mức khi ${operation} (429). Hãy thử lại sau hoặc đổi model.`, 429),
-      "PROVIDER_REJECTED_UNBILLED",
-    );
+    throw new HttpException(`Provider đã hết hạn mức khi ${operation} (429). Hãy thử lại sau hoặc đổi model.`, 429);
   }
-  throw markAiFailure(
-    new ServiceUnavailableException(`Provider tạm thời không phục vụ khi ${operation} (${status}).`),
-    "REQUIRES_RECONCILIATION",
-  );
+  throw new ServiceUnavailableException(`Provider tạm thời không phục vụ khi ${operation} (${status}).`);
 }
 
 /** Kiểm tra lỗi có thể chuyển dự phòng sang API key tiếp theo của cùng nhà cung cấp hay không. */

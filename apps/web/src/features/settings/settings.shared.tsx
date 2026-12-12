@@ -1,7 +1,6 @@
 import {
   Bell,
   Bot,
-  ShieldCheck,
 } from "lucide-react";
 
 export interface Settings {
@@ -78,7 +77,7 @@ export type ModelCatalog = Record<
   ModelOption[]
 >;
 
-export type SettingsSection = "ai-providers" | "ai-reconciliation" | "notifications";
+export type SettingsSection = "ai-providers" | "notifications";
 
 export const settingsSections: Array<{
   id: SettingsSection;
@@ -92,13 +91,6 @@ export const settingsSections: Array<{
     description:
       "Quản lý API key, model và nhà cung cấp dùng để đọc ảnh đề thi.",
     icon: Bot,
-  },
-  {
-    id: "ai-reconciliation",
-    title: "Đối soát AI",
-    description:
-      "Theo dõi và đối soát hàng đợi chấm bài, sinh đề và hỏi đáp AI.",
-    icon: ShieldCheck,
   },
   {
     id: "notifications",

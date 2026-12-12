@@ -14,7 +14,7 @@ import { Prisma } from "../../../generated/prisma/client.js";
 import { stripHiddenDocxText } from "../../../shared/utils/docx-hidden-text.js";
 import { validateDocxArchive } from "../../../shared/validation/validate-docx-archive.js";
 import type { AiInlineImage } from "../providers/ai-provider.types.js";
-import { createAiClaimLease, isAiLeaseExpired } from "../operations/claim.policy.js";
+import { createAiClaimLease, isAiLeaseExpired } from "../ai-claim.policy.js";
 import {
   chunkDocument,
   retrieveDocumentContext,

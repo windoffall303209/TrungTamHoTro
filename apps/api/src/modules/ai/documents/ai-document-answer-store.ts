@@ -4,14 +4,13 @@ import { z } from "zod";
 import type { PrismaService } from "../../../core/database/prisma.service.js";
 import { Prisma } from "../../../generated/prisma/client.js";
 import {
-  canReopenAiClaimAfterFailure,
   createAiClaimLease,
   currentAiClaimTime,
   isAiLeaseExpired,
   type AiClaimState,
   normalizeAiClaimState,
   type AiClaimLeaseOptions,
-} from "../operations/claim.policy.js";
+} from "../ai-claim.policy.js";
 import type { ContextChunk } from "./ai-document-context.js";
 
 export type SavedDocumentAnswer = {
@@ -237,11 +236,10 @@ export class AiDocumentAnswerStore {
       if (saved.count !== 1) throw new ConflictException("Không xác nhận được việc lưu câu trả lời AI. Không gửi yêu cầu mới.");
       return result;
     } catch (error) {
-      const nextState = canReopenAiClaimAfterFailure(error) ? "RETRY_AUTHORIZED" : "UNCERTAIN";
       await db.aiDocumentAnswer.updateMany({
         where: { id, version: row.version, state: "GENERATING", leaseToken: lease.leaseToken },
         data: {
-          state: nextState,
+          state: "RETRY_AUTHORIZED",
           result: Prisma.JsonNull,
           leaseToken: null,
           leaseExpiresAt: null,
