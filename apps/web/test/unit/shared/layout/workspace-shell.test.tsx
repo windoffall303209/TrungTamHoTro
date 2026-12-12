@@ -157,7 +157,6 @@ describe("WorkspaceShell", () => {
     expect(screen.getAllByRole("link", { name: /Người dùng/i })).not.toHaveLength(0);
     expect(screen.getAllByRole("link", { name: /Vai trò & quyền/i })).not.toHaveLength(0);
     expect(screen.getAllByRole("link", { name: /Khóa học & lớp/i })).not.toHaveLength(0);
-    expect(screen.getAllByRole("link", { name: /Kho học liệu/i })).not.toHaveLength(0);
     expect(screen.getAllByRole("link", { name: /Điều hành lớp/i })).not.toHaveLength(0);
     expect(screen.getAllByRole("link", { name: /Cấu hình/i })).not.toHaveLength(0);
     expect(screen.queryAllByRole("link", { name: /Nghiệp vụ giảng dạy/i })).toHaveLength(0);

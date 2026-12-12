@@ -11,7 +11,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ClipboardCheck,
-  Database,
   GraduationCap,
   Headphones,
   History,
@@ -116,20 +115,6 @@ const allNavItems: NavigationItem[] = [
     label: "Khóa học & lớp",
     icon: GraduationCap,
     permissions: ["course:view", "class:view"],
-    roles: ["SYSTEM_ADMIN", "CENTER_MANAGER", "INSTRUCTOR", "LEARNER"],
-  },
-  {
-    href: "/materials",
-    label: "Kho học liệu",
-    icon: Database,
-    permissions: ["material:view"],
-    roles: ["SYSTEM_ADMIN", "CENTER_MANAGER", "INSTRUCTOR", "LEARNER"],
-  },
-  {
-    href: "/exams",
-    label: "Đề & kết quả",
-    icon: BookOpenCheck,
-    permissions: ["exam:view"],
     roles: ["SYSTEM_ADMIN", "CENTER_MANAGER", "INSTRUCTOR", "LEARNER"],
   },
   {
@@ -295,25 +280,9 @@ export function shouldRedirectAfterRoleSwitch(nextRole: RoleCode, pathname: stri
 /** Giữ nguyên cách xác định mục đang mở, kể cả nhóm tuyến đặc biệt của quản trị viên. */
 function isMobileRoleNavActive(roleCode: RoleCode, href: string, pathname: string): boolean {
   if (href === "/dashboard") return pathname === "/dashboard";
-  if (href === "/materials")
-    return (
-      pathname === "/materials" ||
-      pathname.startsWith("/materials/") ||
-      pathname === "/exams" ||
-      pathname.startsWith("/exams/")
-    );
   if (roleCode === "SYSTEM_ADMIN") {
     if (href === "/admin/users") return pathname.startsWith("/admin");
     if (href === "/admin/settings") return pathname.startsWith("/admin");
-    if (href === "/exams")
-      return (
-        pathname === "/exams" ||
-        pathname.startsWith("/exams/") ||
-        pathname === "/materials" ||
-        pathname.startsWith("/materials/")
-      );
-    if (href === "/class-operations")
-      return pathname === "/class-operations" || pathname === "/class-lifecycle";
   }
   return pathname === href || pathname.startsWith(`${href}/`);
 }
@@ -417,11 +386,10 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
     [],
   );
 
-  // Danh sách điều hướng trung tâm dành riêng cho Giáo viên: Lớp học, Học Liệu, Lịch Học, Tin nhắn
+  // Danh sách điều hướng trung tâm dành riêng cho Giáo viên: Lớp học, Lịch Học, Tin nhắn
   const instructorNavItems = useMemo(
     () => [
       { href: "/courses", label: "Lớp học", icon: GraduationCap },
-      { href: "/materials", label: "Học Liệu", icon: Database },
       { href: "/live-classes", label: "Lịch Học", icon: CalendarDays },
       { href: "/messages", label: "Tin nhắn", icon: MessageSquareText },
     ],
@@ -432,7 +400,6 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   const adminNavItems = useMemo(
     () => [
       { href: "/courses", label: "Lớp học", icon: GraduationCap },
-      { href: "/exams", label: "Khảo thí", icon: BookOpenCheck },
       { href: "/admin/settings", label: "Cấu hình", icon: Settings },
       { href: "/support", label: "Hỗ trợ", icon: Headphones },
       { href: "/messages", label: "Tin nhắn", icon: MessageSquareText },
@@ -1089,18 +1056,8 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                         ? pathname.startsWith("/admin")
                         : href === "/admin/settings"
                           ? pathname.startsWith("/admin")
-                          : href === "/materials"
-                            ? pathname === "/materials" ||
-                              pathname.startsWith("/materials/") ||
-                              pathname === "/exams" ||
-                              pathname.startsWith("/exams/")
-                            : href === "/exams"
-                              ? pathname === "/exams" ||
-                                pathname.startsWith("/exams/") ||
-                                pathname === "/materials" ||
-                                pathname.startsWith("/materials/")
-                              : pathname === href ||
-                                pathname.startsWith(`${href}/`);
+                          : pathname === href ||
+                            pathname.startsWith(`${href}/`);
                   return (
                     <Link
                       className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-semibold whitespace-nowrap transition-colors ${
