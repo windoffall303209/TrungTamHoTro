@@ -3,11 +3,11 @@ import type { ConfigService } from "@nestjs/config";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Environment } from "../../src/config/environment.js";
 import type { PrismaService } from "../../src/database/prisma.service.js";
-import { AiDocumentAnswerStore, type SavedDocumentAnswer } from "../../src/domains/learning/ai/ai-document-answer-store.js";
-import { AiDocumentExtractionStore } from "../../src/domains/learning/ai/ai-document-extraction-store.js";
-import { AiGenerationRequestService } from "../../src/domains/learning/ai/ai-generation-request.service.js";
-import type { SavedGradingSuggestion } from "../../src/domains/learning/ai/ai-grading-store.service.js";
-import type { AiGeneratedExamResult } from "../../src/domains/learning/core/learning.types.js";
+import { AiDocumentAnswerStore, type SavedDocumentAnswer } from "../../src/domains/ai/ai-document-answer-store.js";
+import { AiDocumentExtractionStore } from "../../src/domains/ai/ai-document-extraction-store.js";
+import { AiGenerationRequestService } from "../../src/domains/ai/ai-generation-request.service.js";
+import type { SavedGradingSuggestion } from "../../src/domains/ai/ai-grading-store.service.js";
+import type { AiGeneratedExamResult } from "../../src/domains/learning-core/learning.types.js";
 import {
   canReopenAiClaimAfterFailure,
   classifyAiFailure,
@@ -15,8 +15,8 @@ import {
   hasValidJsonLease,
   isAiLeaseExpired,
   markAiFailure,
-} from "../../src/domains/system/ai/ai-claim-policy.js";
-import { AiProviderService, type GeneratedExamDraft } from "../../src/domains/system/ai/ai-provider.service.js";
+} from "../../src/domains/ai/ai-claim-policy.js";
+import { AiProviderService, type GeneratedExamDraft } from "../../src/domains/ai/ai-provider.service.js";
 import { extractionDatabase } from "./ai-document-extraction.fixture.js";
 import { testGradingStore } from "./ai-grading-store.fixture.js";
 

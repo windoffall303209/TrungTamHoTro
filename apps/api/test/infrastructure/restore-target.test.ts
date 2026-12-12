@@ -1,7 +1,7 @@
 import { BadRequestException } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
-import type { SystemServiceContext } from "../../src/domains/system/core/system.context.js";
-import { requestRestore } from "../../src/domains/system/operations/system-backups.js";
+import type { SystemServiceContext } from "../../src/domains/system/system.context.js";
+import { requestRestore } from "../../src/domains/system/system-backups.js";
 
 /** Ngữ cảnh tối thiểu: database đang vận hành tên wind_edu, không cần kết nối DB thật cho bước kiểm tra tên đích. */
 const context = {

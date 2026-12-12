@@ -2,9 +2,9 @@ import mammoth from "mammoth";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ConfigService } from "@nestjs/config";
 import type { Environment } from "../../src/config/environment.js";
-import { AiProviderService } from "../../src/domains/system/ai/ai-provider.service.js";
-import { stripInvisibleText, untrustedBlock } from "../../src/domains/system/ai/ai-untrusted-content.js";
-import { answerKeyPairs, parseQuestionDocument } from "../../src/domains/system/ai/question-document-parser.js";
+import { AiProviderService } from "../../src/domains/ai/ai-provider.service.js";
+import { stripInvisibleText, untrustedBlock } from "../../src/domains/ai/ai-untrusted-content.js";
+import { answerKeyPairs, parseQuestionDocument } from "../../src/domains/ai/question-document-parser.js";
 import { removeHiddenRuns, stripHiddenDocxText } from "../../src/infrastructure/docx-hidden-text.js";
 import { docxFixture } from "./docx.fixture.js";
 

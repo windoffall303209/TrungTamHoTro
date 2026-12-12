@@ -1,6 +1,6 @@
 import { BadRequestException, NotFoundException } from "@nestjs/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LearningService } from "../../src/domains/learning/core/learning.service.js";
+import { LearningService } from "../../src/domains/learning-core/learning.service.js";
 
 describe("Toàn vẹn lượt làm bài: hậu kiểm ghi danh, biên nhận HMAC và kiểm tra điểm", () => {
   beforeEach(() => {

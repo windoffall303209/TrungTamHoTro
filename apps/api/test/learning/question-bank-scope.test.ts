@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LearningService } from "../../src/domains/learning/core/learning.service.js";
+import { LearningService } from "../../src/domains/learning-core/learning.service.js";
 
 const manager = { actorId: "usr-manager", actorRole: "CENTER_MANAGER" };
 const instructor = { actorId: "usr-instructor", actorRole: "INSTRUCTOR" };

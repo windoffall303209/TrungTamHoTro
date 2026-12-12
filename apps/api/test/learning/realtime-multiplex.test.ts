@@ -4,10 +4,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Environment } from "../../src/config/environment.js";
 import type { AuthenticatedSession } from "../../src/auth/auth.service.js";
 import { DatabaseEventsService, type DatabaseEvent } from "../../src/database/database-events.service.js";
-import type { ChatService } from "../../src/domains/learning/chat/chat.service.js";
-import type { ChatMessageView, ChatStreamEvent } from "../../src/domains/learning/chat/chat.types.js";
-import type { EngagementSupportService } from "../../src/domains/learning/engagement/engagement-support.service.js";
-import { RealtimeController, parseRealtimeConversations, type RealtimeFrame } from "../../src/domains/learning/engagement/realtime.controller.js";
+import type { ChatService } from "../../src/domains/chat/chat.service.js";
+import type { ChatMessageView, ChatStreamEvent } from "../../src/domains/chat/chat.types.js";
+import type { EngagementSupportService } from "../../src/domains/engagement/engagement-support.service.js";
+import { RealtimeController, parseRealtimeConversations, type RealtimeFrame } from "../../src/domains/engagement/realtime.controller.js";
 
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 

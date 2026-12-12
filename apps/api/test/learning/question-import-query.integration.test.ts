@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AppModule } from "../../src/app.module.js";
 import { PrismaService } from "../../src/database/prisma.service.js";
-import { LearningService } from "../../src/domains/learning/core/learning.service.js";
-import type { LearningQuestion } from "../../src/domains/learning/core/learning.types.js";
+import { LearningService } from "../../src/domains/learning-core/learning.service.js";
+import type { LearningQuestion } from "../../src/domains/learning-core/learning.types.js";
 
 describe.skipIf(!(process.env.DB_NAME ?? "").endsWith("_test"))("question import consolidated reads", () => {
   let moduleRef: TestingModule;

@@ -6,14 +6,14 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Environment } from "../../src/config/environment.js";
 import type { PrismaService } from "../../src/database/prisma.service.js";
-import type { SystemServiceContext } from "../../src/domains/system/core/system.context.js";
-import { downloadExportStream } from "../../src/domains/system/operations/system-export-download.js";
+import type { SystemServiceContext } from "../../src/domains/system/system.context.js";
+import { downloadExportStream } from "../../src/domains/system/system-export-download.js";
 import {
   EXPORT_CSV_COLUMNS,
   streamExportToFile,
   writeExportBatchesToFile,
-} from "../../src/domains/system/operations/system-export-format.js";
-import { processQueuedExport } from "../../src/domains/system/operations/system-worker.js";
+} from "../../src/domains/system/system-export-format.js";
+import { processQueuedExport } from "../../src/domains/system/system-worker.js";
 import { ObjectStorageService } from "../../src/infrastructure/object-storage.service.js";
 
 /** Tạo ObjectStorageService cục bộ trên thư mục tạm cho kiểm thử streaming export. */

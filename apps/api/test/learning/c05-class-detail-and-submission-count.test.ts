@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { NotFoundException } from "@nestjs/common";
 import type { AuthenticatedSession } from "../../src/auth/auth.service.js";
-import type { AcademicServiceContext } from "../../src/domains/learning/academic/academic.context.js";
-import { mapAssignment } from "../../src/domains/learning/operations/academic-mapping.js";
-import { listAssignments } from "../../src/domains/learning/operations/academic-assignments.js";
-import { getClassById } from "../../src/domains/learning/operations/learning-classes.js";
-import type { LearningServiceContext } from "../../src/domains/learning/core/learning.context.js";
-import type { LearningClass } from "../../src/domains/learning/core/learning.types.js";
+import type { AcademicServiceContext } from "../../src/domains/academic/academic.context.js";
+import { mapAssignment } from "../../src/domains/academic/academic-mapping.js";
+import { listAssignments } from "../../src/domains/academic/academic-assignments.js";
+import { getClassById } from "../../src/domains/courses/learning-classes.js";
+import type { LearningServiceContext } from "../../src/domains/learning-core/learning.context.js";
+import type { LearningClass } from "../../src/domains/learning-core/learning.types.js";
 
 /** Tạo phiên kiểm thử gọn theo vai trò và mã người dùng. */
 function makeSession(roleCode: AuthenticatedSession["roleCode"], userId: string): AuthenticatedSession {

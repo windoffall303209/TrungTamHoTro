@@ -7,19 +7,19 @@ import {
 import JSZip from "jszip";
 import { describe, expect, it, vi } from "vitest";
 import type { PrismaService } from "../../src/database/prisma.service.js";
-import { AiDocumentAnswerStore } from "../../src/domains/learning/ai/ai-document-answer-store.js";
-import { AiDocumentExtractionStore } from "../../src/domains/learning/ai/ai-document-extraction-store.js";
+import { AiDocumentAnswerStore } from "../../src/domains/ai/ai-document-answer-store.js";
+import { AiDocumentExtractionStore } from "../../src/domains/ai/ai-document-extraction-store.js";
 import {
   AiMaterialTutorService,
   SHARED_MATERIAL_PRESET_OWNER,
   estimatePdfPageCount,
   extractCanonicalYoutubeWatchUrl,
   extractPptxSlides,
-} from "../../src/domains/learning/ai/ai-material-tutor.service.js";
-import type { ContentMaterialService } from "../../src/domains/learning/content/content-material.service.js";
-import type { LearningMaterial } from "../../src/domains/learning/core/learning.types.js";
-import type { AiProviderService } from "../../src/domains/system/ai/ai-provider.service.js";
-import { SystemService } from "../../src/domains/system/core/system.service.js";
+} from "../../src/domains/ai/ai-material-tutor.service.js";
+import type { ContentMaterialService } from "../../src/domains/content/content-material.service.js";
+import type { LearningMaterial } from "../../src/domains/learning-core/learning.types.js";
+import type { AiProviderService } from "../../src/domains/ai/ai-provider.service.js";
+import { SystemService } from "../../src/domains/system/system.service.js";
 
 interface SimulatedAnswerRow {
   id: string;

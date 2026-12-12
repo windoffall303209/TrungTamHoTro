@@ -4,7 +4,7 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "../../src/app.module.js";
 import { PrismaService } from "../../src/database/prisma.service.js";
-import { ExamAssessmentService } from "../../src/domains/learning/exams/exam-assessment.service.js";
+import { ExamAssessmentService } from "../../src/domains/exams/exam-assessment.service.js";
 
 /** Đếm số câu SQL vật lý gửi qua pg.Client.prototype.query trong suốt một thao tác bất đồng bộ. */
 async function countRealSql<T>(task: () => Promise<T>): Promise<{ result: T; queries: number }> {

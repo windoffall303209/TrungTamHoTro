@@ -1,7 +1,7 @@
 import { BadRequestException } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
-import { LearningService } from "../../src/domains/learning/core/learning.service.js";
-import { SystemService } from "../../src/domains/system/core/system.service.js";
+import { LearningService } from "../../src/domains/learning-core/learning.service.js";
+import { SystemService } from "../../src/domains/system/system.service.js";
 import { assertPublicHttpsUrl } from "../../src/infrastructure/safe-provider-fetch.js";
 
 describe("Không lộ link phòng học, bản ghi và chặn SSRF ở URL cấu hình", () => {

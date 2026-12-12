@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { ContentMaterialService } from "../../src/domains/learning/content/content-material.service.js";
-import { createLearningTestRuntime } from "../../src/domains/learning/core/learning-runtime.service.js";
-import { ExamAssessmentService } from "../../src/domains/learning/exams/exam-assessment.service.js";
+import { ContentMaterialService } from "../../src/domains/content/content-material.service.js";
+import { createLearningTestRuntime } from "../../src/domains/learning-core/learning-runtime.service.js";
+import { ExamAssessmentService } from "../../src/domains/exams/exam-assessment.service.js";
 
 describe("F02b ContentMaterialService & ExamAssessmentService slices", () => {
   it("ContentMaterialService quản lý chính sách tải lên và tìm kiếm học liệu độc lập", async () => {

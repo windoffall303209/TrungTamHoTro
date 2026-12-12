@@ -7,9 +7,9 @@ import { PrismaService } from "../../src/database/prisma.service.js";
 import {
   CreateSessionDto,
   UpdateSessionDto,
-} from "../../src/domains/learning/core/learning.dto.js";
-import { LearningService } from "../../src/domains/learning/core/learning.service.js";
-import { SystemService } from "../../src/domains/system/core/system.service.js";
+} from "../../src/domains/learning-core/learning.dto.js";
+import { LearningService } from "../../src/domains/learning-core/learning.service.js";
+import { SystemService } from "../../src/domains/system/system.service.js";
 
 const suffix = `${process.pid}-${Date.now().toString(36)}`;
 

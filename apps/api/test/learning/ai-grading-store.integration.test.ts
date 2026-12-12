@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AppModule } from "../../src/app.module.js";
 import { PrismaService } from "../../src/database/prisma.service.js";
-import { AiGradingStoreService, type SavedGradingSuggestion } from "../../src/domains/learning/ai/ai-grading-store.service.js";
-import { AiGradingOperationsService } from "../../src/domains/learning/ai/ai-grading-operations.js";
+import { AiGradingStoreService, type SavedGradingSuggestion } from "../../src/domains/ai/ai-grading-store.service.js";
+import { AiGradingOperationsService } from "../../src/domains/ai/ai-grading-operations.js";
 import type { AuthenticatedSession } from "../../src/auth/auth.service.js";
 import { deleteTestAuditLogs } from "../support/audit-maintenance.js";
 

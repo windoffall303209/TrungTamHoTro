@@ -6,7 +6,7 @@ import { AppModule } from "../../src/app.module.js";
 import { REQUIRED_PERMISSIONS_KEY } from "../../src/auth/require-permissions.decorator.js";
 import { DatabaseEventsService } from "../../src/database/database-events.service.js";
 import { PrismaService } from "../../src/database/prisma.service.js";
-import { SystemController } from "../../src/domains/system/core/system.controller.js";
+import { SystemController } from "../../src/domains/system/system.controller.js";
 
 describe.skipIf(!(process.env.DB_NAME ?? "").endsWith("_test"))("operational job refresh events", () => {
   let moduleRef: TestingModule;

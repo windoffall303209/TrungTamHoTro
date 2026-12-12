@@ -3,12 +3,12 @@ import type { ConfigService } from "@nestjs/config";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Environment } from "../../src/config/environment.js";
 import type { PrismaService } from "../../src/database/prisma.service.js";
-import { AiExamTutorService } from "../../src/domains/learning/ai/ai-exam-tutor.service.js";
-import { ContentController } from "../../src/domains/learning/content/content.controller.js";
-import { createLearningTestRuntime } from "../../src/domains/learning/core/learning-runtime.service.js";
-import { ExamAssessmentService } from "../../src/domains/learning/exams/exam-assessment.service.js";
-import { AiProviderService } from "../../src/domains/system/ai/ai-provider.service.js";
-import { SystemService } from "../../src/domains/system/core/system.service.js";
+import { AiExamTutorService } from "../../src/domains/ai/ai-exam-tutor.service.js";
+import { ContentController } from "../../src/domains/content/content.controller.js";
+import { createLearningTestRuntime } from "../../src/domains/learning-core/learning-runtime.service.js";
+import { ExamAssessmentService } from "../../src/domains/exams/exam-assessment.service.js";
+import { AiProviderService } from "../../src/domains/ai/ai-provider.service.js";
+import { SystemService } from "../../src/domains/system/system.service.js";
 
 const encryptionSecret = "test-tutor-encryption-secret-at-least-32-chars";
 const providerConfig = {

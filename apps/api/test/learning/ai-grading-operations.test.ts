@@ -6,7 +6,7 @@ import { AuthService, type AuthenticatedSession } from "../../src/auth/auth.serv
 import { PermissionGuard } from "../../src/auth/permission.guard.js";
 import { PrismaService } from "../../src/database/prisma.service.js";
 import type { Prisma } from "../../src/generated/prisma/client.js";
-import { AiGradingOperationsController, AiGradingOperationsService } from "../../src/domains/learning/ai/ai-grading-operations.js";
+import { AiGradingOperationsController, AiGradingOperationsService } from "../../src/domains/ai/ai-grading-operations.js";
 
 const admin = { roleCode: "SYSTEM_ADMIN", permissions: ["system:configure"], user: { id: "admin" } } as AuthenticatedSession;
 describe("AI grading operations with HTTP validation and real authorization service", () => {

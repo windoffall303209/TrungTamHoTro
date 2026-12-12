@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { LearningServiceContext } from "../../src/domains/learning/core/learning.context.js";
-import type { AttemptWithAnswers } from "../../src/domains/learning/core/learning.shared.js";
-import { latestDate } from "../../src/domains/learning/operations/learning-report-rules.js";
-import { mapAttempt } from "../../src/domains/learning/operations/learning-result-mapping.js";
+import type { LearningServiceContext } from "../../src/domains/learning-core/learning.context.js";
+import type { AttemptWithAnswers } from "../../src/domains/learning-core/learning.shared.js";
+import { latestDate } from "../../src/domains/learning-core/learning-report-rules.js";
+import { mapAttempt } from "../../src/domains/exams/learning-result-mapping.js";
 
 describe("learning date mapping", () => {
   it("finds the latest date in a large list without exceeding argument limits", () => {
