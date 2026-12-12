@@ -433,7 +433,6 @@ export default function CoursesPage() {
                   const metaParts = [
                     item.grade ? formatGradeLabel(item.grade) : null,
                     item.subject || null,
-                    item.term || null,
                   ].filter(Boolean);
                   return (
                     <div

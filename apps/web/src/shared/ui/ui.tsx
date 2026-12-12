@@ -648,7 +648,7 @@ export function StatusBadge({ status }: { status: string }) {
     PENDING_REVIEW: "Chờ phê duyệt",
     ACTIVE: "Đang hoạt động",
     PUBLISHED: "Đã phát hành",
-    DRAFT: "Bản nháp",
+    DRAFT: "Chưa kích hoạt",
     LOCKED: "Đã khóa",
     REJECTED: "Đã từ chối",
     COMPLETED: "Đã hoàn tất",
