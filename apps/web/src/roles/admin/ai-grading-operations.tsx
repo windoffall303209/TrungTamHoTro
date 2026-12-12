@@ -92,30 +92,22 @@ export function AiGradingOperations() {
   }
 
   return (
-    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90">
-      <div className="border-b border-slate-100 dark:border-slate-800 px-5 py-5 md:px-6">
-        <div className="max-w-md">
-          <Field label="Loại tác vụ đối soát">
-            <select
-              className={inputClass}
-              value={domain}
-              onChange={(event) => setDomain(event.target.value as Domain)}
-            >
-              <option value="grading">Gợi ý chấm bài</option>
-              <option value="exams">Sinh đề thi</option>
-              <option value="document-answers">Hỏi đáp tài liệu</option>
-              <option value="extractions">Trích xuất tài liệu OCR</option>
-            </select>
-          </Field>
-        </div>
-      </div>
-      <OperationsPanel key={`${session.user.id}:${domain}`} domain={domain} />
-    </div>
+    <OperationsPanel
+      key={`${session.user.id}:${domain}`}
+      domain={domain}
+      onDomainChange={setDomain}
+    />
   );
 }
 
 /** Hiển thị danh sách metadata chỉ đọc và quy trình đối soát mở khóa bằng bằng chứng nhật ký. */
-function OperationsPanel({ domain }: { domain: Domain }) {
+function OperationsPanel({
+  domain,
+  onDomainChange,
+}: {
+  domain: Domain;
+  onDomainChange: (next: Domain) => void;
+}) {
   const { session } = useApp();
   const [state, setState] = useState<State | "">("");
   const [scope, setScope] = useState<ExamScope>("canonical");
@@ -288,63 +280,48 @@ function OperationsPanel({ domain }: { domain: Domain }) {
 
   return (
     <>
-      <section aria-label={title} className="space-y-5 px-5 py-6 md:px-6">
-        <div className="space-y-3">
-          <h3 className="font-heading text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
-            {title}
-          </h3>
-          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/40 p-4 space-y-1.5 text-xs sm:text-sm leading-6 text-slate-600 dark:text-slate-300">
-            <div className="flex items-start gap-2.5">
-              <ShieldAlert
-                aria-hidden="true"
-                size={17}
-                className="mt-1 shrink-0 text-sky-700 dark:text-sky-400"
-              />
-              <div className="space-y-1.5">
-                <p>
-                  Chỉ xem trạng thái và mã tác vụ, không xem bài làm, điểm hoặc nội dung riêng. Tác vụ đã bắt đầu có thể vẫn chạy hoặc bị gián đoạn; thời gian chờ lâu không chứng minh AI chưa xử lý.
-                </p>
-                <p>
-                  Không tự gọi lại hoặc xóa khóa. Giữ mã tác vụ để đối chiếu nhật ký trước khi quyết định bước tiếp theo.
-                </p>
-                {domain === "exams" ? <p>{scopeHelp[scope]}</p> : null}
-                {domain === "document-answers" ? (
-                  <p>
-                    Hàng đợi không hiển thị câu hỏi, câu trả lời hoặc trích dẫn riêng. Đã lưu chỉ phản ánh trạng thái lưu trữ, không xác nhận nội dung đúng. Phiên bản tác vụ không phải phiên bản tài liệu.
-                  </p>
-                ) : null}
-                {domain === "extractions" ? (
-                  <p>
-                    Hàng đợi không hiển thị nội dung trang OCR. Đã lưu bao gồm cache cũ, không xác nhận trích xuất đầy đủ hoặc chính xác. Phiên bản tác vụ không phải phiên bản tài liệu.
-                  </p>
-                ) : null}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end">
-          {domain === "exams" ? (
-            <Field label="Phạm vi đối soát sinh đề">
+      <section aria-label={title} className="space-y-4">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="w-full sm:w-52 shrink-0">
+            <Field label="Loại tác vụ đối soát">
               <select
                 className={inputClass}
-                value={scope}
-                disabled={busy}
-                onChange={(event) => {
-                  setScope(event.target.value as ExamScope);
-                  setData(null);
-                  setHistory([""]);
-                  setError("");
-                }}
+                value={domain}
+                onChange={(event) =>
+                  onDomainChange(event.target.value as Domain)
+                }
               >
-                <option value="canonical">Yêu cầu gốc đã liên kết</option>
-                <option value="unlinked">Khóa thiếu liên kết</option>
-                <option value="broken">Liên kết hỏng</option>
+                <option value="grading">Gợi ý chấm bài</option>
+                <option value="exams">Sinh đề thi</option>
+                <option value="document-answers">Hỏi đáp tài liệu</option>
+                <option value="extractions">Trích xuất tài liệu OCR</option>
               </select>
             </Field>
+          </div>
+
+          {domain === "exams" ? (
+            <div className="w-full sm:w-52 shrink-0">
+              <Field label="Phạm vi đối soát sinh đề">
+                <select
+                  className={inputClass}
+                  value={scope}
+                  disabled={busy}
+                  onChange={(event) => {
+                    setScope(event.target.value as ExamScope);
+                    setData(null);
+                    setHistory([""]);
+                    setError("");
+                  }}
+                >
+                  <option value="canonical">Yêu cầu gốc đã liên kết</option>
+                  <option value="unlinked">Khóa thiếu liên kết</option>
+                  <option value="broken">Liên kết hỏng</option>
+                </select>
+              </Field>
+            </div>
           ) : null}
 
-          <div className={domain === "exams" ? "min-w-0" : "min-w-0 sm:col-span-2 lg:col-span-2"}>
+          <div className="min-w-[200px] flex-1">
             <Field label="Trạng thái tác vụ AI">
               <select
                 className={inputClass}
@@ -394,6 +371,30 @@ function OperationsPanel({ domain }: { domain: Domain }) {
           </Button>
         </div>
 
+        <div className="border-l-2 border-l-sky-500 pl-3 py-0.5 space-y-1 text-xs leading-5 text-slate-600 dark:text-slate-400">
+          <p className="flex items-start gap-1.5">
+            <ShieldAlert
+              aria-hidden="true"
+              size={14}
+              className="mt-0.5 shrink-0 text-sky-600 dark:text-sky-400"
+            />
+            <span>
+              Chỉ xem trạng thái và mã tác vụ, không xem bài làm, điểm hoặc nội dung riêng. Tác vụ đã bắt đầu có thể vẫn chạy hoặc bị gián đoạn; thời gian chờ lâu không chứng minh AI chưa xử lý. Không tự gọi lại hoặc xóa khóa.
+            </span>
+          </p>
+          {domain === "exams" ? <p>{scopeHelp[scope]}</p> : null}
+          {domain === "document-answers" ? (
+            <p>
+              Hàng đợi không hiển thị câu hỏi, câu trả lời hoặc trích dẫn riêng. Đã lưu chỉ phản ánh trạng thái lưu trữ, không xác nhận nội dung đúng. Phiên bản tác vụ không phải phiên bản tài liệu.
+            </p>
+          ) : null}
+          {domain === "extractions" ? (
+            <p>
+              Hàng đợi không hiển thị nội dung trang OCR. Đã lưu bao gồm cache cũ, không xác nhận trích xuất đầy đủ hoặc chính xác. Phiên bản tác vụ không phải phiên bản tài liệu.
+            </p>
+          ) : null}
+        </div>
+
         {busy ? (
           <p role="status" className="text-sm text-slate-500 dark:text-slate-400">
             Đang đọc hàng đợi AI…
@@ -416,9 +417,9 @@ function OperationsPanel({ domain }: { domain: Domain }) {
           </p>
         ) : null}
         {!data && !busy && !error ? (
-          <div className="rounded-lg border border-dashed border-slate-200 dark:border-slate-800 p-6 text-center text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+          <p className="border-y border-slate-200 dark:border-slate-800 py-8 text-center text-xs sm:text-sm text-slate-500 dark:text-slate-400">
             Chọn trạng thái rồi tải danh sách để bắt đầu đối soát.
-          </div>
+          </p>
         ) : null}
 
         {data ? (
@@ -426,45 +427,45 @@ function OperationsPanel({ domain }: { domain: Domain }) {
             {!data.items.length ? (
               <p
                 role="status"
-                className="rounded-lg border border-dashed border-slate-200 dark:border-slate-800 p-6 text-center text-sm text-slate-500 dark:text-slate-400"
+                className="border-y border-slate-200 dark:border-slate-800 py-8 text-center text-sm text-slate-500 dark:text-slate-400"
               >
                 Không có tác vụ AI trong trang và bộ lọc này.
               </p>
             ) : (
               <ul className="divide-y divide-slate-200 dark:divide-slate-800 border-y border-slate-200 dark:border-slate-800">
                 {data.items.map((row) => (
-                  <li key={row.id} className="space-y-3 py-4">
+                  <li key={row.id} className="space-y-2.5 py-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <span
                           aria-hidden="true"
                           className={`size-2 rounded-full ${stateDotClass(row.state)}`}
                         />
-                        <p className="font-semibold text-slate-900 dark:text-slate-100">
+                        <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                           {row.state === "READY" ? readyLabel : labels[row.state]}
                         </p>
                       </div>
                       {"language" in row ? (
                         <span
                           translate="no"
-                          className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 font-mono text-xs font-semibold text-slate-600 dark:text-slate-300"
+                          className="font-mono text-xs font-semibold text-slate-500 dark:text-slate-400"
                         >
                           {row.language}
                         </span>
                       ) : (
-                        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 tabular-nums">
+                        <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                           <span>Phiên bản tác vụ</span>: {row.version}
                         </p>
                       )}
                     </div>
 
                     <dl
-                      className={`grid gap-3 text-xs sm:text-sm ${
+                      className={`grid gap-x-6 gap-y-2 text-xs ${
                         domain === "grading" ? "md:grid-cols-3" : "md:grid-cols-2"
                       }`}
                     >
-                      <div className="min-w-0 rounded-lg bg-slate-50 dark:bg-slate-800/50 px-3 py-2">
-                        <dt className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      <div className="min-w-0">
+                        <dt className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                           Mã tác vụ
                         </dt>
                         <dd
@@ -474,8 +475,8 @@ function OperationsPanel({ domain }: { domain: Domain }) {
                           {row.id}
                         </dd>
                       </div>
-                      <div className="min-w-0 rounded-lg bg-slate-50 dark:bg-slate-800/50 px-3 py-2">
-                        <dt className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      <div className="min-w-0">
+                        <dt className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                           Mã người tạo
                         </dt>
                         {row.ownerId ? (
@@ -492,8 +493,8 @@ function OperationsPanel({ domain }: { domain: Domain }) {
                         )}
                       </div>
                       {"submissionId" in row ? (
-                        <div className="min-w-0 rounded-lg bg-slate-50 dark:bg-slate-800/50 px-3 py-2">
-                          <dt className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        <div className="min-w-0">
+                          <dt className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                             Mã bài nộp
                           </dt>
                           <dd

@@ -23,7 +23,6 @@ export function OperationsNavigation({
 }) {
   return (
     <Tabs
-      className="mb-5"
       items={sections}
       label="Nhóm công việc vận hành"
       onChange={onChange}

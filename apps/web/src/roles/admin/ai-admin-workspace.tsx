@@ -432,7 +432,7 @@ export function AiAdminWorkspace({
       ) : null}
 
       {activeTab === "quota" ? (
-        <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 md:p-6 space-y-6">
+        <section className="space-y-6">
           {settings ? (
             <div className="space-y-8">
               {/* 1. Hạn mức hỏi đáp AI khi làm bài */}

@@ -256,23 +256,15 @@ describe("AiAdminWorkspace 4-icon launcher & multi-API-key detail view", () => {
     );
   });
 
-  it("chỉ hiển thị nút mũi tên quay lại cạnh tên chức năng và ẩn toàn bộ dòng mô tả trên trang Cấu hình", () => {
+  it("hiển thị thanh tab phẳng trực tiếp cho các mục Cấu hình và đồng bộ query section khi chuyển tab", () => {
     currentSearchParams = new URLSearchParams();
-    const { unmount } = render(<SettingsScreen />);
-    expect(screen.getByRole("heading", { level: 1, name: "Cấu hình hệ thống" })).toBeInTheDocument();
-    expect(screen.getByText("AI và quét đề")).toBeInTheDocument();
-    expect(
-      screen.queryByText("Quản lý API key, model và nhà cung cấp dùng để đọc ảnh đề thi."),
-    ).not.toBeInTheDocument();
-    unmount();
-
-    currentSearchParams = new URLSearchParams("section=ai-providers");
     render(<SettingsScreen />);
-    const backBtn = screen.getByRole("button", { name: "Quay lại Cấu hình" });
-    expect(backBtn).toHaveTextContent("");
-    expect(screen.getByRole("heading", { level: 1, name: "AI và quét đề" })).toBeInTheDocument();
-    fireEvent.click(backBtn);
-    expect(push).toHaveBeenCalledWith("/admin/settings");
+    expect(screen.queryByRole("heading", { level: 1, name: "Cấu hình hệ thống" })).not.toBeInTheDocument();
+    const aiTab = screen.getByRole("tab", { name: "AI và quét đề" });
+    const storageTab = screen.getByRole("tab", { name: "Phân bổ lưu trữ" });
+    expect(aiTab).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(storageTab);
+    expect(push).toHaveBeenCalledWith("/admin/settings?section=storage");
   });
 
   it("hiển thị đủ 7 tác vụ định tuyến và cho phép cấu hình hạn mức hỏi đáp bài tập, tài liệu và bài giảng", () => {
