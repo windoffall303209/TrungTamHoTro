@@ -5,15 +5,15 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AppModule } from "../../src/app.module.js";
 import type { AuthenticatedSession } from "../../src/auth/auth.service.js";
 import { PrismaService } from "../../src/database/prisma.service.js";
-import { AcademicController } from "../../src/domains/learning/academic/academic.controller.js";
-import { AcademicService } from "../../src/domains/learning/academic/academic.service.js";
+import { AcademicController } from "../../src/domains/academic/academic.controller.js";
+import { AcademicService } from "../../src/domains/academic/academic.service.js";
 import { AntivirusService } from "../../src/infrastructure/antivirus.service.js";
 import { ObjectStorageService } from "../../src/infrastructure/object-storage.service.js";
 import {
   buildDocumentPreview,
   extractLegacyDocText,
   sanitizePreviewHtml,
-} from "../../src/domains/learning/operations/academic/academic-document-preview.js";
+} from "../../src/domains/academic/academic-document-preview.js";
 
 /** Tạo một tệp DOCX tối thiểu hợp lệ trong bộ nhớ để kiểm thử trình trích xuất xem trước. */
 async function createMinimalDocxBuffer(paragraphText: string, styleMap?: string): Promise<Buffer> {

@@ -8,17 +8,17 @@ import {
   parseOptionalQueryString,
   parsePageQuery,
 } from "../../src/common/pagination.js";
-import { AcademicService } from "../../src/domains/learning/academic/academic.service.js";
-import { ContentMaterialService } from "../../src/domains/learning/content/content-material.service.js";
-import { ContentController } from "../../src/domains/learning/content/content.controller.js";
-import { LearningService } from "../../src/domains/learning/core/learning.service.js";
-import { CourseClassService } from "../../src/domains/learning/courses/course-class.service.js";
-import { CourseController } from "../../src/domains/learning/courses/course.controller.js";
-import { EngagementSupportService } from "../../src/domains/learning/engagement/engagement-support.service.js";
-import { EngagementController } from "../../src/domains/learning/engagement/engagement.controller.js";
-import { ExamAssessmentService } from "../../src/domains/learning/exams/exam-assessment.service.js";
-import { SystemController } from "../../src/domains/system/core/system.controller.js";
-import { SystemService } from "../../src/domains/system/core/system.service.js";
+import { AcademicService } from "../../src/domains/academic/academic.service.js";
+import { ContentMaterialService } from "../../src/domains/content/content-material.service.js";
+import { ContentController } from "../../src/domains/content/content.controller.js";
+import { LearningService } from "../../src/domains/learning-core/learning.service.js";
+import { CourseClassService } from "../../src/domains/courses/course-class.service.js";
+import { CourseController } from "../../src/domains/courses/course.controller.js";
+import { EngagementSupportService } from "../../src/domains/engagement/engagement-support.service.js";
+import { EngagementController } from "../../src/domains/engagement/engagement.controller.js";
+import { ExamAssessmentService } from "../../src/domains/exams/exam-assessment.service.js";
+import { SystemController } from "../../src/domains/system/system.controller.js";
+import { SystemService } from "../../src/domains/system/system.service.js";
 
 describe("Hàm chuẩn hóa phân trang dùng chung", () => {
   it("parsePageQuery nhận giá trị hợp lệ và áp dụng mặc định", () => {

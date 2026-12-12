@@ -8,7 +8,7 @@ import { CurrentSession } from "./current-session.decorator.js";
 import { RequireAuthentication } from "./require-permissions.decorator.js";
 import { AccountSetupOtpDto, ChangePasswordDto, ChangeVerificationEmailDto, CompleteAccountSetupDto, ConfirmEmailChangeDto, DisableMfaDto, DisableMfaEmailOtpDto, DisableMfaPasswordDto, EmailChangeOtpDto, ForgotPasswordDto, LoginDto, MfaCodeDto, MfaEmailRequestDto, MfaEmailVerifyDto, MfaLoginDto, MfaRecoveryLoginDto, RegenerateRecoveryCodesDto, ResendVerificationDto, ResetPasswordDto, UpdateProfileDto, VerificationStatusDto, VerifyCurrentPasswordDto, VerifyEmailCodeDto, VerifyEmailDto, VerifyPendingEmailPasswordDto } from "./auth.dto.js";
 import { USER_FILE_CSP } from "../infrastructure/file-signature.js";
-import { AllowDuringMaintenance } from "../domains/system/operations/allow-during-maintenance.decorator.js";
+import { AllowDuringMaintenance } from "../domains/system/allow-during-maintenance.decorator.js";
 
 @ApiTags("Authentication")
 @Controller("auth")

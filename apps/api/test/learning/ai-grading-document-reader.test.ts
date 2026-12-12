@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import { AiGradingDocumentReader } from "../../src/domains/learning/ai/ai-grading-document-reader.js";
-import { AiDocumentExtractionStore } from "../../src/domains/learning/ai/ai-document-extraction-store.js";
-import { GRADING_DOCX_MIME, type VerifiedGradingAttachment } from "../../src/domains/learning/ai/ai-grading-source.js";
+import { AiGradingDocumentReader } from "../../src/domains/ai/ai-grading-document-reader.js";
+import { AiDocumentExtractionStore } from "../../src/domains/ai/ai-document-extraction-store.js";
+import { GRADING_DOCX_MIME, type VerifiedGradingAttachment } from "../../src/domains/ai/ai-grading-source.js";
 import { validateDocxArchive } from "../../src/infrastructure/validate-docx-archive.js";
-import type { AiProviderService } from "../../src/domains/system/ai/ai-provider.service.js";
+import type { AiProviderService } from "../../src/domains/ai/ai-provider.service.js";
 import { extractionDatabase } from "./ai-document-extraction.fixture.js";
 import { docxFixture } from "./docx.fixture.js";
 

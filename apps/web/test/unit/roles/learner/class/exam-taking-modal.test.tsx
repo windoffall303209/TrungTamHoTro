@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ExamTakingModal } from "../../../../../src/roles/learner/class/exam-taking-modal";
+import { ExamTakingModal } from "../../../../../src/features/class-workspace/learner/exam-taking-modal";
 
 const mockApiRequest = vi.hoisted(() => vi.fn());
 

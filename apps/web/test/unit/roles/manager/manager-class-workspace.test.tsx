@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ManagerClassWorkspace } from "../../../../src/roles/manager/manager-class-workspace";
+import { ManagerClassWorkspace } from "../../../../src/features/class-workspace/manager/manager-class-workspace";
 import type { Course, LearningClass, Material } from "@/lib/learning-types";
 import { usePagination } from "@/shared/ui/ui";
 

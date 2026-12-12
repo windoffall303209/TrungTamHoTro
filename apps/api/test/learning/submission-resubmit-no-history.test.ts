@@ -5,10 +5,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AppModule } from "../../src/app.module.js";
 import type { AuthenticatedSession } from "../../src/auth/auth.service.js";
 import { PrismaService } from "../../src/database/prisma.service.js";
-import { SubmitAssignmentDto } from "../../src/domains/learning/academic/academic.dto.js";
-import { AcademicService } from "../../src/domains/learning/academic/academic.service.js";
-import { AiGradingAssistService } from "../../src/domains/learning/ai/ai-grading-assist.service.js";
-import { AiProviderService } from "../../src/domains/system/ai/ai-provider.service.js";
+import { SubmitAssignmentDto } from "../../src/domains/academic/academic.dto.js";
+import { AcademicService } from "../../src/domains/academic/academic.service.js";
+import { AiGradingAssistService } from "../../src/domains/ai/ai-grading-assist.service.js";
+import { AiProviderService } from "../../src/domains/ai/ai-provider.service.js";
 import { AntivirusService } from "../../src/infrastructure/antivirus.service.js";
 import { ObjectStorageService } from "../../src/infrastructure/object-storage.service.js";
 

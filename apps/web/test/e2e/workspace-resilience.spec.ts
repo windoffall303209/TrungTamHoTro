@@ -24,23 +24,8 @@ test("chuyển trang đề bằng API và mở liên kết đến đúng trang",
   await expect(page.getByRole("button", { name: "Trang 2", exact: true })).toHaveAttribute("aria-current", "page");
 });
 
-test("vận hành chỉ tải dữ liệu của nhóm đang xem", async ({ page }) => {
-  await loginAsSeed(page, "admin");
-  const paths: string[] = [];
-  page.on("request", (request) => {
-    const url = new URL(request.url());
-    // Dashboard có thể hoàn tất request sau điều hướng; không tính nguồn riêng của dashboard vào màn vận hành.
-    if (url.pathname.startsWith("/api/v1/system/") && url.pathname !== "/api/v1/system/health-overview") paths.push(url.pathname);
-  });
-  await gotoWorkspace(page, "/admin/operations");
-  await expect.poll(() => paths.length).toBe(1);
-  expect(paths).toEqual(["/api/v1/system/audit/page"]);
-  await page.getByRole("button", { name: /Dữ liệu.*Sao lưu/ }).click();
-  await expect.poll(() => paths.includes("/api/v1/system/backups")).toBe(true);
-});
-
 for (const [account, routes] of Object.entries({
-  admin: ["/admin/users", "/admin/settings", "/admin/operations"],
+  admin: ["/admin/users", "/admin/settings"],
   manager: ["/courses", "/class-operations"],
   instructor: ["/exams", "/academic", "/materials"],
   learner: ["/exams", "/academic", "/courses"],

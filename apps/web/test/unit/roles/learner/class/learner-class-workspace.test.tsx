@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LearnerClassWorkspace } from "../../../../../src/roles/learner/class/learner-class-workspace";
+import { LearnerClassWorkspace } from "../../../../../src/features/class-workspace/learner/learner-class-workspace";
 import type { LearningClass, Course, LearnerExamSummary, LearnerResult, LiveSession, Material } from "@/lib/learning-types";
 const mockRouterPush = vi.fn();
 const mockApiRequest = vi.hoisted(() => vi.fn());

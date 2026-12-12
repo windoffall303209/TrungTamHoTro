@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { Mock } from "vitest";
 import type { AuthenticatedSession } from "../../src/auth/auth.service.js";
 import { PrismaService } from "../../src/database/prisma.service.js";
-import { ChatService } from "../../src/domains/learning/chat/chat.service.js";
-import type { ChatMessageView } from "../../src/domains/learning/chat/chat.types.js";
+import { ChatService } from "../../src/domains/chat/chat.service.js";
+import type { ChatMessageView } from "../../src/domains/chat/chat.types.js";
 import { AntivirusService } from "../../src/infrastructure/antivirus.service.js";
 import { ObjectStorageService } from "../../src/infrastructure/object-storage.service.js";
 

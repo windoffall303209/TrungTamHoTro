@@ -6,9 +6,9 @@ import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AppModule } from "../../src/app.module.js";
 import { PrismaService } from "../../src/database/prisma.service.js";
-import { AiDocumentAnswerStore } from "../../src/domains/learning/ai/ai-document-answer-store.js";
-import { AiDocumentExtractionStore } from "../../src/domains/learning/ai/ai-document-extraction-store.js";
-import { AiGenerationRequestService } from "../../src/domains/learning/ai/ai-generation-request.service.js";
+import { AiDocumentAnswerStore } from "../../src/domains/ai/ai-document-answer-store.js";
+import { AiDocumentExtractionStore } from "../../src/domains/ai/ai-document-extraction-store.js";
+import { AiGenerationRequestService } from "../../src/domains/ai/ai-generation-request.service.js";
 
 const execFileAsync = promisify(execFile);
 const enabled = (process.env.DB_NAME ?? "").endsWith("_test") && process.env.DATABASE_CONNECT_ON_START === "true";

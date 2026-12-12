@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PrismaService } from "../../src/database/prisma.service.js";
-import { createLearningTestRuntime } from "../../src/domains/learning/core/learning-runtime.service.js";
-import { CourseClassService } from "../../src/domains/learning/courses/course-class.service.js";
+import { createLearningTestRuntime } from "../../src/domains/learning-core/learning-runtime.service.js";
+import { CourseClassService } from "../../src/domains/courses/course-class.service.js";
 
 describe("F02a CourseClassService & LearningRuntimeService boundary", () => {
   it("cô lập hoàn toàn trạng thái in-memory giữa hai phiên bản runtime kiểm thử", async () => {

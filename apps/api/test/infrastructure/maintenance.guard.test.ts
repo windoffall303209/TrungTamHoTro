@@ -1,9 +1,9 @@
 import { ServiceUnavailableException, type ExecutionContext } from "@nestjs/common";
 import { describe, expect, it, vi } from "vitest";
 import { SessionController } from "../../src/auth/session.controller.js";
-import { SystemController } from "../../src/domains/system/core/system.controller.js";
-import { MaintenanceGuard } from "../../src/domains/system/operations/maintenance.guard.js";
-import { SystemService } from "../../src/domains/system/core/system.service.js";
+import { SystemController } from "../../src/domains/system/system.controller.js";
+import { MaintenanceGuard } from "../../src/domains/system/maintenance.guard.js";
+import { SystemService } from "../../src/domains/system/system.service.js";
 
 /** Handler giả không gắn @AllowDuringMaintenance(), đại diện cho route nghiệp vụ thông thường. */
 class BusinessController {

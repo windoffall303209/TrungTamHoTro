@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "../../src/app.module.js";
 import type { AuthenticatedSession } from "../../src/auth/auth.service.js";
 import { PrismaService } from "../../src/database/prisma.service.js";
-import { ClassFeedService } from "../../src/domains/learning/class-feed/class-feed.service.js";
+import { ClassFeedService } from "../../src/domains/class-feed/class-feed.service.js";
 import { ObjectStorageService } from "../../src/infrastructure/object-storage.service.js";
 
 /** Đọc toàn bộ luồng byte thành Buffer để kiểm tra nội dung tải về và HTTP Range. */

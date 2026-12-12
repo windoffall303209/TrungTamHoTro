@@ -5,9 +5,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AppModule } from "../../src/app.module.js";
 import { DatabaseEventsService } from "../../src/database/database-events.service.js";
 import { PrismaService } from "../../src/database/prisma.service.js";
-import { EngagementController } from "../../src/domains/learning/engagement/engagement.controller.js";
-import { EngagementSupportService } from "../../src/domains/learning/engagement/engagement-support.service.js";
-import type { LearningNotification } from "../../src/domains/learning/core/learning.types.js";
+import { EngagementController } from "../../src/domains/engagement/engagement.controller.js";
+import { EngagementSupportService } from "../../src/domains/engagement/engagement-support.service.js";
+import type { LearningNotification } from "../../src/domains/learning-core/learning.types.js";
 import type { AuthenticatedSession } from "../../src/auth/auth.service.js";
 
 describe.skipIf(!(process.env.DB_NAME ?? "").endsWith("_test"))("notification events after commit", () => {

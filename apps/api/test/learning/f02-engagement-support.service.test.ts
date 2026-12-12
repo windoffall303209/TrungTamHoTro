@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createLearningTestRuntime } from "../../src/domains/learning/core/learning-runtime.service.js";
-import { EngagementSupportService } from "../../src/domains/learning/engagement/engagement-support.service.js";
+import { createLearningTestRuntime } from "../../src/domains/learning-core/learning-runtime.service.js";
+import { EngagementSupportService } from "../../src/domains/engagement/engagement-support.service.js";
 
 describe("F02c EngagementSupportService slice", () => {
   it("vận hành trọn vòng đời diễn đàn và phiếu hỗ trợ độc lập với LearningService", async () => {

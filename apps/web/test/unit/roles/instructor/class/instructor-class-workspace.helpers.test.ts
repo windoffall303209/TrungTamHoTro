@@ -12,7 +12,7 @@ import {
   toClassQuestion,
   toLectureItem,
   toMaterialDisplayItem,
-} from "../../../../../src/roles/instructor/class/instructor-class-workspace.helpers";
+} from "../../../../../src/features/class-workspace/instructor/instructor-class-workspace.helpers";
 
 const material = {
   id: "material-1",

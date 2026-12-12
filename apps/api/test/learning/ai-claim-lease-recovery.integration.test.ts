@@ -4,11 +4,11 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AppModule } from "../../src/app.module.js";
 import type { AuthenticatedSession } from "../../src/auth/auth.service.js";
 import { PrismaService } from "../../src/database/prisma.service.js";
-import { AiDocumentAnswerStore } from "../../src/domains/learning/ai/ai-document-answer-store.js";
-import { AiDocumentExtractionStore } from "../../src/domains/learning/ai/ai-document-extraction-store.js";
-import { AiGenerationRequestService } from "../../src/domains/learning/ai/ai-generation-request.service.js";
-import { AiGradingOperationsService } from "../../src/domains/learning/ai/ai-grading-operations.js";
-import { AiGradingStoreService, type SavedGradingSuggestion } from "../../src/domains/learning/ai/ai-grading-store.service.js";
+import { AiDocumentAnswerStore } from "../../src/domains/ai/ai-document-answer-store.js";
+import { AiDocumentExtractionStore } from "../../src/domains/ai/ai-document-extraction-store.js";
+import { AiGenerationRequestService } from "../../src/domains/ai/ai-generation-request.service.js";
+import { AiGradingOperationsService } from "../../src/domains/ai/ai-grading-operations.js";
+import { AiGradingStoreService, type SavedGradingSuggestion } from "../../src/domains/ai/ai-grading-store.service.js";
 import { deleteTestAuditLogs } from "../support/audit-maintenance.js";
 
 const enabled = (process.env.DB_NAME ?? "").endsWith("_test") && process.env.DATABASE_CONNECT_ON_START === "true";

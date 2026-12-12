@@ -1,7 +1,7 @@
 import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
-import { AiProviderService, type QuestionScanResult } from "../../src/domains/system/ai/ai-provider.service.js";
-import { parseQuestionDocument } from "../../src/domains/system/ai/question-document-parser.js";
+import { AiProviderService, type QuestionScanResult } from "../../src/domains/ai/ai-provider.service.js";
+import { parseQuestionDocument } from "../../src/domains/ai/question-document-parser.js";
 
 const first = "Câu 1. Hai cộng hai bằng mấy?\nA. Ba\nB. Bốn";
 const second = "Câu 2. Ba cộng hai bằng mấy?\nA. Năm\nB. Sáu";

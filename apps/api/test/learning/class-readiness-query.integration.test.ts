@@ -2,7 +2,7 @@ import { Test, type TestingModule } from "@nestjs/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "../../src/app.module.js";
 import { PrismaService } from "../../src/database/prisma.service.js";
-import { LearningService } from "../../src/domains/learning/core/learning.service.js";
+import { LearningService } from "../../src/domains/learning-core/learning.service.js";
 
 describe.skipIf(!(process.env.DB_NAME ?? "").endsWith("_test"))("class readiness consolidated query", () => {
   let moduleRef: TestingModule;

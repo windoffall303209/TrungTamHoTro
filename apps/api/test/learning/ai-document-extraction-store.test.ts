@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { AiDocumentExtractionStore } from "../../src/domains/learning/ai/ai-document-extraction-store.js";
-import type { DocumentPage } from "../../src/domains/system/ai/ai-document-context.js";
+import { AiDocumentExtractionStore } from "../../src/domains/ai/ai-document-extraction-store.js";
+import type { DocumentPage } from "../../src/domains/ai/ai-document-context.js";
 import { extractionDatabase } from "./ai-document-extraction.fixture.js";
 
 const id = "a".repeat(64);

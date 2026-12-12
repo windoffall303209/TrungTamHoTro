@@ -17,7 +17,7 @@ import { useRouter } from "next/navigation";
 import { AccessDenied } from "@/shared/auth/access-denied";
 import { ClassAvatar } from "@/shared/ui/class-avatar";
 import { SectionState } from "@/shared/ui/section-state";
-import { useServerPagination, type PaginatedResponse } from "@/shared/hooks/use-server-pagination";
+import { useServerPagination, type PaginatedResponse } from "@/shared/use-server-pagination";
 import { Button, Field, inputClass, Modal, Pagination, StatusBadge, withInputError } from "@/shared/ui/ui";
 import {
   sanitizeIntegerInput,

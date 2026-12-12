@@ -1,6 +1,6 @@
 import { BadRequestException, NotFoundException } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
-import { LearningService } from "../../src/domains/learning/core/learning.service.js";
+import { LearningService } from "../../src/domains/learning-core/learning.service.js";
 
 const links = [
   "https://www.youtube.com/watch?v=dQw4w9WgXcQ",

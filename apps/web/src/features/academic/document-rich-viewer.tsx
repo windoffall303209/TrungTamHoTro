@@ -89,6 +89,7 @@ interface DocumentRichViewerProps {
   attachment?: AssignmentSubmission["attachments"][number];
   material?: { id: string; name: string; mimeType: string; sizeBytes?: number };
   heightClass?: string;
+  hideToolbarDownload?: boolean;
 }
 
 /** Trình xem trước đa định dạng (Ảnh, PDF, DOCX, DOC, TXT) kèm zoom, xoay, tìm từ khóa và toàn màn hình. */
@@ -107,6 +108,7 @@ function DocumentRichViewerContent({
   attachment,
   material,
   heightClass = "h-[78dvh] min-h-[640px]",
+  hideToolbarDownload = false,
   resourceId,
 }: DocumentRichViewerProps & { resourceId: string }) {
   const { session, notify } = useApp();
@@ -401,14 +403,16 @@ function DocumentRichViewerContent({
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={() => void handleDownload()}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 cursor-pointer"
-          >
-            <Download size={13} />
-            <span>Tải xuống</span>
-          </button>
+          {!hideToolbarDownload && (
+            <button
+              type="button"
+              onClick={() => void handleDownload()}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 cursor-pointer"
+            >
+              <Download size={13} />
+              <span>Tải xuống</span>
+            </button>
+          )}
 
           {previewType !== "unsupported" && (
             <button

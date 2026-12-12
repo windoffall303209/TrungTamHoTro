@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "../../src/app.module.js";
 import { PrismaService } from "../../src/database/prisma.service.js";
-import { LearningService } from "../../src/domains/learning/core/learning.service.js";
+import { LearningService } from "../../src/domains/learning-core/learning.service.js";
 import { deleteTestAuditLogs } from "../support/audit-maintenance.js";
 
 describe.skipIf(!(process.env.DB_NAME ?? "").endsWith("_test"))("manual grade bulk upsert on PostgreSQL", () => {

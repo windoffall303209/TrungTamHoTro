@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "../../src/app.module.js";
 import type { AuthenticatedSession } from "../../src/auth/auth.service.js";
 import { PrismaService } from "../../src/database/prisma.service.js";
-import { ChatService } from "../../src/domains/learning/chat/chat.service.js";
+import { ChatService } from "../../src/domains/chat/chat.service.js";
 
 /** Đếm số truy vấn SQL thật gửi qua pg.Client.prototype.query trong suốt một thao tác bất đồng bộ. */
 async function countRealSql<T>(task: () => Promise<T>): Promise<{ result: T; queries: number }> {

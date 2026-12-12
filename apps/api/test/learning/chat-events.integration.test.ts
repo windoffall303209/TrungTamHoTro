@@ -5,7 +5,7 @@ import { filter, firstValueFrom, timeout, type Subscription } from "rxjs";
 import { AppModule } from "../../src/app.module.js";
 import { PrismaService } from "../../src/database/prisma.service.js";
 import { DatabaseEventsService } from "../../src/database/database-events.service.js";
-import { ChatService } from "../../src/domains/learning/chat/chat.service.js";
+import { ChatService } from "../../src/domains/chat/chat.service.js";
 import type { AuthenticatedSession } from "../../src/auth/auth.service.js";
 
 describe.skipIf(!(process.env.DB_NAME ?? "").endsWith("_test"))("chat events after commit", () => {

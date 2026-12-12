@@ -10,9 +10,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AppModule } from "../../src/app.module.js";
 import type { AuthenticatedSession } from "../../src/auth/auth.service.js";
 import { PrismaService } from "../../src/database/prisma.service.js";
-import { AcademicService } from "../../src/domains/learning/academic/academic.service.js";
-import { ClassFeedService } from "../../src/domains/learning/class-feed/class-feed.service.js";
-import { CourseClassService } from "../../src/domains/learning/courses/course-class.service.js";
+import { AcademicService } from "../../src/domains/academic/academic.service.js";
+import { ClassFeedService } from "../../src/domains/class-feed/class-feed.service.js";
+import { CourseClassService } from "../../src/domains/courses/course-class.service.js";
 import { ObjectStorageService } from "../../src/infrastructure/object-storage.service.js";
 
 const VALID_PNG_BYTES = Buffer.from([

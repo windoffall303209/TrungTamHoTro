@@ -4,7 +4,7 @@ import { parseEssayQuestions } from "../../../../src/features/academic/assignmen
 import { ClassGradebookTable } from "../../../../src/features/academic/class-gradebook-table";
 import { DocumentRichViewer } from "../../../../src/features/academic/document-rich-viewer";
 import type { Assignment, AssignmentSubmission, GradebookRow, LearningClass } from "../../../../src/lib/learning-types";
-import { AssignmentSubmissionReviewScreen } from "../../../../src/roles/instructor/class/assignment-submission-review-screen";
+import { AssignmentSubmissionReviewScreen } from "../../../../src/features/class-workspace/instructor/assignment-submission-review-screen";
 
 const mocks = vi.hoisted(() => ({
   apiRequest: vi.fn(),

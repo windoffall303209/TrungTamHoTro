@@ -1,6 +1,6 @@
 import { NotFoundException } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
-import { LearningService } from "../../src/domains/learning/core/learning.service.js";
+import { LearningService } from "../../src/domains/learning-core/learning.service.js";
 
 describe("Giảng viên tham gia thảo luận trong lớp mình dạy", () => {
   it("giảng viên được phân công tạo, sửa và xóa phản hồi trong chủ đề của lớp", async () => {

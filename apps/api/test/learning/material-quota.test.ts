@@ -2,8 +2,8 @@ import "reflect-metadata";
 import { plainToInstance } from "class-transformer";
 import { validate } from "class-validator";
 import { describe, expect, it } from "vitest";
-import { CreateMaterialDto } from "../../src/domains/learning/core/learning.dto.js";
-import { LearningService } from "../../src/domains/learning/core/learning.service.js";
+import { CreateMaterialDto } from "../../src/domains/learning-core/learning.dto.js";
+import { LearningService } from "../../src/domains/learning-core/learning.service.js";
 
 describe("Quota lưu trữ không tin sizeBytes do client gửi", () => {
   it("route JSON chỉ nhận bài giảng dạng liên kết", async () => {

@@ -6,17 +6,17 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Environment } from "../../src/config/environment.js";
 import type { PrismaService } from "../../src/database/prisma.service.js";
-import type { SystemServiceContext } from "../../src/domains/system/core/system.context.js";
+import type { SystemServiceContext } from "../../src/domains/system/system.context.js";
 import {
   getLatestSnapshotAssetAudit,
   queueStorageAudit,
   runPaginatedStorageAudit,
-} from "../../src/domains/system/operations/storage/system-storage-audit.js";
+} from "../../src/domains/system/system-storage-audit.js";
 import {
   drainOperationalJobs,
   processQueuedStorageAudit,
   retryStorageAuditJob,
-} from "../../src/domains/system/operations/workers/system-worker.js";
+} from "../../src/domains/system/system-worker.js";
 import { ObjectStorageService } from "../../src/infrastructure/object-storage.service.js";
 
 /** Tạo ObjectStorageService cục bộ trên thư mục tạm cho bài test storage audit phân trang. */

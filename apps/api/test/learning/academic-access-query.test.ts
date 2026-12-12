@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AuthenticatedSession } from "../../src/auth/auth.service.js";
-import type { AcademicServiceContext } from "../../src/domains/learning/academic/academic.context.js";
-import { requireTeachingAccess } from "../../src/domains/learning/operations/academic/academic-access.js";
+import type { AcademicServiceContext } from "../../src/domains/academic/academic.context.js";
+import { requireTeachingAccess } from "../../src/domains/academic/academic-access.js";
 
 /** Tạo biên database để kiểm tra phạm vi truy vấn và số lượt đọc quyền lớp. */
 function fixture(status: string | null = "ACTIVE"): {

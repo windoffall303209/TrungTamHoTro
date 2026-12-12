@@ -3,9 +3,9 @@ import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
 import type { PrismaService } from "../../src/database/prisma.service.js";
-import type { SystemServiceContext } from "../../src/domains/system/core/system.context.js";
-import { snapshotAssetAudit } from "../../src/domains/system/operations/storage/system-storage-audit.js";
-import { processQueuedExport } from "../../src/domains/system/operations/workers/system-worker.js";
+import type { SystemServiceContext } from "../../src/domains/system/system.context.js";
+import { snapshotAssetAudit } from "../../src/domains/system/system-storage-audit.js";
+import { processQueuedExport } from "../../src/domains/system/system-worker.js";
 
 type SnapshotDatabase = Record<
   "learningClass" | "courseVersion" | "material" |

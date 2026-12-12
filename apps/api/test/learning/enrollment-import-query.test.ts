@@ -1,7 +1,7 @@
 import { ConflictException } from "@nestjs/common";
 import { describe, expect, it, vi } from "vitest";
-import type { LearningServiceContext } from "../../src/domains/learning/core/learning.context.js";
-import { importEnrollments } from "../../src/domains/learning/operations/classes/learning-class-enrollments.js";
+import type { LearningServiceContext } from "../../src/domains/learning-core/learning.context.js";
+import { importEnrollments } from "../../src/domains/courses/learning-class-enrollments.js";
 
 /** Tạo biên tra cứu và ghi danh để đo số lần đọc, giữ kết quả từng dòng. */
 function fixture(): { context: LearningServiceContext; findMany: ReturnType<typeof vi.fn>; enrollLearner: ReturnType<typeof vi.fn> } {

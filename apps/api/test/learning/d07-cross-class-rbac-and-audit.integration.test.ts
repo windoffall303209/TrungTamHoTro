@@ -4,8 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "../../src/app.module.js";
 import type { AuthenticatedSession } from "../../src/auth/auth.service.js";
 import { PrismaService } from "../../src/database/prisma.service.js";
-import { AcademicService } from "../../src/domains/learning/academic/academic.service.js";
-import { LearningService } from "../../src/domains/learning/core/learning.service.js";
+import { AcademicService } from "../../src/domains/academic/academic.service.js";
+import { LearningService } from "../../src/domains/learning-core/learning.service.js";
 import { deleteTestAuditLogs } from "../support/audit-maintenance.js";
 
 /** Tạo phiên xác thực đầy đủ vai trò và quyền để chạy ma trận phân quyền liên lớp trên service thật. */

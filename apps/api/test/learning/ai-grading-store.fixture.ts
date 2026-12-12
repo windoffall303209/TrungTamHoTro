@@ -1,6 +1,6 @@
-import { AiGradingStoreService, type SavedGradingSuggestion } from "../../src/domains/learning/ai/ai-grading-store.service.js";
+import { AiGradingStoreService, type SavedGradingSuggestion } from "../../src/domains/ai/ai-grading-store.service.js";
 import type { PrismaService } from "../../src/database/prisma.service.js";
-import type { AiClaimLeaseOptions } from "../../src/domains/system/ai/ai-claim-policy.js";
+import type { AiClaimLeaseOptions } from "../../src/domains/ai/ai-claim-policy.js";
 
 /** Mô phỏng ràng buộc cơ sở dữ liệu cho kiểm thử đơn vị, không thêm đường dự phòng RAM vào sản phẩm. */
 export function testGradingStore(leaseOptions: AiClaimLeaseOptions = {}): AiGradingStoreService {

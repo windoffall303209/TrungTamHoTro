@@ -3,11 +3,11 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AppModule } from "../../src/app.module.js";
 import { PrismaService } from "../../src/database/prisma.service.js";
-import { AiGenerationRequestService } from "../../src/domains/learning/ai/ai-generation-request.service.js";
-import { AiGradingOperationsService } from "../../src/domains/learning/ai/ai-grading-operations.js";
+import { AiGenerationRequestService } from "../../src/domains/ai/ai-generation-request.service.js";
+import { AiGradingOperationsService } from "../../src/domains/ai/ai-grading-operations.js";
 import type { AuthenticatedSession } from "../../src/auth/auth.service.js";
-import type { GeneratedExamDraft } from "../../src/domains/system/ai/ai-provider.service.js";
-import type { AiGeneratedExamResult } from "../../src/domains/learning/core/learning.types.js";
+import type { GeneratedExamDraft } from "../../src/domains/ai/ai-provider.service.js";
+import type { AiGeneratedExamResult } from "../../src/domains/learning-core/learning.types.js";
 import { deleteTestAuditLogs } from "../support/audit-maintenance.js";
 
 const enabled = (process.env.DB_NAME ?? "").endsWith("_test") && process.env.DATABASE_CONNECT_ON_START === "true";

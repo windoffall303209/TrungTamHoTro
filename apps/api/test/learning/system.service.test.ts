@@ -1,6 +1,6 @@
 import { BadRequestException } from "@nestjs/common";
 import { describe, expect, it, vi } from "vitest";
-import { SystemService } from "../../src/domains/system/core/system.service.js";
+import { SystemService } from "../../src/domains/system/system.service.js";
 
 describe("SystemService", () => {
   it("gộp 100 lượt kiểm tra bảo trì đồng thời thành một lượt đọc cấu hình", async () => {

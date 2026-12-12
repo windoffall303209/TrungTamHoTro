@@ -6,8 +6,8 @@ import type { AuthenticatedSession } from "../../src/auth/auth.service.js";
 import { ResponseInterceptor } from "../../src/common/response.interceptor.js";
 import { DatabaseEventsService, type DatabaseEvent } from "../../src/database/database-events.service.js";
 import type { PrismaService } from "../../src/database/prisma.service.js";
-import { ChatService } from "../../src/domains/learning/chat/chat.service.js";
-import type { ChatMessageView, ChatStreamEvent } from "../../src/domains/learning/chat/chat.types.js";
+import { ChatService } from "../../src/domains/chat/chat.service.js";
+import type { ChatMessageView, ChatStreamEvent } from "../../src/domains/chat/chat.types.js";
 import type { AntivirusService } from "../../src/infrastructure/antivirus.service.js";
 import type { ObjectStorageService } from "../../src/infrastructure/object-storage.service.js";
 
