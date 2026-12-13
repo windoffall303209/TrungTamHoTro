@@ -260,10 +260,10 @@ export function QuestionAiTutorPanel({
   return (
     <section
       aria-label={`Gia sư AI dẫn dắt câu ${questionNumber}`}
-      className="flex flex-1 min-h-[380px] flex-col overflow-hidden border-t border-slate-200 pt-3 dark:border-slate-800"
+      className="flex flex-1 min-h-0 flex-col overflow-hidden"
     >
       {/* Thanh tiêu đề tối giản và bộ đếm quota */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200/80 dark:border-slate-800">
+      <div className="flex flex-wrap items-center justify-between gap-2 py-2.5 border-b border-slate-200/80 dark:border-slate-800">
         <div className="flex items-center gap-2 min-w-0">
           <h4 className="truncate text-[13px] font-semibold text-slate-900 dark:text-slate-100">
             Gia sư AI dẫn dắt · Câu {questionNumber}

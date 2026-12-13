@@ -1152,7 +1152,7 @@ export function ExamTakingModal({
                   <span>Chưa làm ({unansweredCount})</span>
                   <span>Cần xem lại ({flaggedCount})</span>
                 </div>
-                <div className="flex items-center gap-1.5 overflow-x-auto py-0.5 pr-1 min-w-0">
+                <div className="flex items-center gap-1.5 overflow-x-auto px-1 py-1 min-w-0">
                   {questions.map((q, idx) => {
                     const hasAnswer = answers[idx] !== undefined;
                     const isFlagged = flagged[idx];
@@ -1379,7 +1379,7 @@ export function ExamTakingModal({
 
               {/* CỘT PHẢI: Dành trọn không gian cho Khung Gia Sư AI Dẫn Dắt (khi giảng viên bật) */}
               {examAiTutorEnabled && (
-                <div className="lg:col-span-6 overflow-hidden flex flex-col min-h-0 p-4 sm:p-5 bg-white dark:bg-[#16171f]">
+                <div className="lg:col-span-6 overflow-hidden flex flex-col min-h-0 px-4 sm:px-5 pt-0 pb-4 bg-white dark:bg-[#16171f]">
                   <QuestionAiTutorPanel
                     examId={examId}
                     attemptId={attemptId}
