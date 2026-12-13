@@ -83,6 +83,7 @@ export class LectureVideoController {
               },
             }
           : {}),
+        ...(slide.htmlContent?.trim() ? { htmlContent: slide.htmlContent.trim() } : {}),
       })),
       voice: input.voice ?? "vi-VN-HoaiMyNeural",
       theme: input.theme ?? "dark",

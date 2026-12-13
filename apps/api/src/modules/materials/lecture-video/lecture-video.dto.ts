@@ -83,6 +83,11 @@ export class LectureVideoSlideDto {
   @ValidateNested()
   @Type(() => LectureVideoVisualDto)
   visual?: LectureVideoVisualDto;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(16000)
+  htmlContent?: string;
 }
 
 export class RenderLectureVideoDto {

@@ -38,6 +38,7 @@ export interface AiLectureVideoSlide {
   bullets: string[];
   narration: string;
   visual?: AiLectureVideoVisual;
+  htmlContent?: string;
 }
 
 interface GenerateScriptResponse {
@@ -263,6 +264,7 @@ export function AiLectureVideoPanel({
               bullets: s.bullets.map((b) => b.trim()).filter(Boolean),
               narration: s.narration.trim(),
               ...(s.visual ? { visual: s.visual } : {}),
+              ...(s.htmlContent?.trim() ? { htmlContent: s.htmlContent.trim() } : {}),
             })),
             voice,
             theme,
@@ -433,6 +435,11 @@ export function AiLectureVideoPanel({
                     <span className="text-[11px] font-extrabold uppercase tracking-wider text-sky-600 dark:text-sky-400">
                       Slide {index + 1}
                     </span>
+                    {slide.htmlContent && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                        HTML5 Hoạt ảnh
+                      </span>
+                    )}
                     {slide.visual && slide.visual.type !== "NONE" && slide.visual.items.length > 0 && (
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
                         {slide.visual.type === "FLOW"

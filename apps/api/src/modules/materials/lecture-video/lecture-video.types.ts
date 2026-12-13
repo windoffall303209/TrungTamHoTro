@@ -29,6 +29,7 @@ export interface LectureVideoSlide {
   bullets: string[];
   narration: string;
   visual?: LectureVideoVisual;
+  htmlContent?: string;
 }
 
 export interface LectureVideoScriptResult {

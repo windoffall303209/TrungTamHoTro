@@ -618,6 +618,7 @@ export class AiProviderService {
         title?: string;
         items: Array<{ label: string; detail?: string }>;
       };
+      htmlContent?: string;
     }>;
     model: string;
   }> {
@@ -627,27 +628,27 @@ export class AiProviderService {
     const sourceDocBlock = trimmedText ? untrustedBlock("SOURCE_DOCUMENT", trimmedText) : undefined;
     const sourceTagLabel = sourceDocBlock ? `<${sourceDocBlock.tag}>` : "attached image";
     const instruction = [
-      "You are an expert educator and visual presentation designer creating a dynamic, engaging video lecture script that faithfully summarizes and teaches the uploaded document, whatever subject it covers (IT, AI, business, humanities, science, or mathematics).",
+      "You are an expert educator AND motion-graphics HTML/CSS/SVG designer creating a visually stunning, animated video lecture deck that faithfully summarizes and teaches the uploaded document, whatever subject it covers (IT, AI, business, humanities, science, or mathematics).",
       sourceDocBlock ? untrustedDataRule(sourceDocBlock.tag) : "",
       isEnglish
         ? `Respond in natural spoken English. Produce ${slideRange}.`
-        : `Trả lời bằng tiếng Việt sư phạm tự nhiên, mạch lạc, có nhịp điệu truyền cảm như giảng viên đang thuyết trình trực tiếp. Tạo ${slideRange}.`,
+        : `Trả lời bằng tiếng Việt sư phạm tự nhiên, mạch lạc, truyền cảm như giảng viên đang thuyết trình trực tiếp. Tạo ${slideRange}.`,
       "STRICT CONTENT FIDELITY (MANDATORY):",
-      `- Base EVERY slide title, key point, concept, feature, diagram node, example, and conclusion STRICTLY on the content inside ${sourceTagLabel}.`,
-      `- DO NOT change the topic of the document. DO NOT inject mathematics, physics, or unrelated subjects if ${sourceTagLabel} is not about them.`,
-      `- Follow the actual structure and main ideas present in ${sourceTagLabel} (e.g., overview -> core sections/capabilities -> practical applications -> summary).`,
+      `- Base EVERY slide title, key point, concept, SVG diagram, example, and conclusion STRICTLY on the content inside ${sourceTagLabel}.`,
+      `- DO NOT change the topic of the document. DO NOT inject mathematics if ${sourceTagLabel} is not about mathematics.`,
       "FIELD RULES:",
       `- 'heading': concise slide title matching a real section or key idea in ${sourceTagLabel}.`,
-      `- 'formula': OPTIONAL. Leave as empty string '' UNLESS ${sourceTagLabel} itself literally contains a mathematical/scientific equation for that slide. NEVER invent fake equations or convert normal text into math formulas. If a real formula exists in ${sourceTagLabel}, write clean LaTeX without surrounding $$, and wrap any Vietnamese words inside \\text{...}.`,
-      `- 'bullets': 2 to 4 concise, punchy bullet points (max ~18 words each) summarizing ${sourceTagLabel} for that slide.`,
-      "- 'visual': REQUIRED visual diagram/graphic structure so slides look rich and engaging (NOT plain text). Vary the visual type across slides:",
-      "  * 'FLOW': 3 to 4 sequential steps/nodes connected by arrows (processes, pipelines, workflows, cause-effect).",
-      "  * 'CARDS': 3 to 4 compact feature/concept cards with short 'label' (2-5 words) and 'detail' (5-12 words).",
-      "  * 'COMPARE': 2 side-by-side contrasting blocks (e.g. Before vs After, Advantage vs Limitation, Approach A vs B).",
-      "  * 'STATS': 2 to 3 standout metric/pillar callouts ('label' = short bold keyword/number, 'detail' = brief meaning).",
-      "  * 'NONE': only if the slide already has a prominent mathematical 'formula'.",
-      "- 'narration': natural spoken script (40-85 words per slide) broken into 2 to 4 clear sentences with punctuation (periods/commas) so sentence-by-sentence subtitles sync smoothly. Never include raw LaTeX/Markdown symbols in 'narration'.",
-      "Return ONLY valid JSON matching the schema: { title: string, summary: string, slides: [{ heading: string, formula: string, bullets: string[], narration: string, visual: { type: 'FLOW'|'CARDS'|'COMPARE'|'STATS'|'NONE', title: string, items: [{ label: string, detail: string }] } }] }.",
+      `- 'formula': OPTIONAL. Leave as empty string '' UNLESS ${sourceTagLabel} literally contains a math/science equation for that slide. Write clean LaTeX without surrounding $$, wrapping any Vietnamese words in \\text{...}.`,
+      `- 'bullets': 2 to 4 concise bullet points summarizing ${sourceTagLabel} for that slide (wrap any math expression in $...$).`,
+      "- 'visual': structured fallback diagram ({ type: 'FLOW'|'CARDS'|'COMPARE'|'STATS'|'NONE', title, items: [{ label, detail }] }).",
+      "- 'htmlContent': REQUIRED rich, custom, ANIMATED HTML5 + scoped <style> + inline <svg> fragment for THIS slide (NO <html>/<head>/<body>/<script> tags, NO external URLs/images).",
+      "  * Canvas: host container is 1280x720 with top bar (56px) and bottom subtitle safe-zone (115px). Design your root <div class='slide-scene'> to fill height:100% cleanly with flexbox/grid, overflow:hidden, generous spacing, high-contrast typography.",
+      "  * Use CSS variables from host theme: var(--text), var(--muted), var(--accent), var(--accent2), var(--card), var(--card-border), var(--card-active), var(--badge-bg).",
+      "  * ANIMATIONS (CRITICAL): Include creative CSS @keyframes animations (slideUpFade, scaleIn, drawStroke using stroke-dasharray/stroke-dashoffset on SVG paths/circles/arrows, pulseGlow, floatSlow) with staggered animation-delay (0.2s, 0.8s, 1.5s, 2.2s, 3.0s...) so elements animate smoothly during the slide!",
+      "  * CUSTOM SVG ILLUSTRATIONS: Draw bespoke inline <svg> visuals matching the EXACT topic of the slide (e.g., Venn diagrams with elements inside/outside for Set Theory, coordinate axes/graphs for Functions, triangles/angles for Geometry, animated pipelines/nodes for AI/IT, timelines, comparison visual blocks, or icon illustrations). Make EVERY slide look unique — NEVER repeat the same boring bullet-box layout!",
+      "  * STRICT KATEX MATH IN HTML: Wrap EVERY mathematical expression/symbol in $...$ (inline) or $$...$$ (display), e.g., $4 \\in M$, $7 \\notin M$, $$M = \\{4; 1; 9; 8\\}$$. NEVER output bare LaTeX commands without $ delimiters. Keep Vietnamese words OUTSIDE $...$ or inside \\text{...}.",
+      "- 'narration': natural spoken script (40-85 words per slide) broken into 2 to 4 clear sentences with punctuation so sentence-by-sentence subtitles sync smoothly. NEVER include raw LaTeX/Markdown symbols in 'narration'.",
+      "Return ONLY valid JSON matching the schema: { title, summary, slides: [{ heading, formula, bullets, narration, visual, htmlContent }] }.",
     ]
       .filter(Boolean)
       .join("\n");
@@ -672,12 +673,13 @@ export class AiProviderService {
           maxItems: 20,
           items: {
             type: "object",
-            required: ["heading", "formula", "bullets", "narration", "visual"],
+            required: ["heading", "formula", "bullets", "narration", "visual", "htmlContent"],
             properties: {
               heading: { type: "string" },
               formula: { type: "string" },
               bullets: { type: "array", items: { type: "string" } },
               narration: { type: "string" },
+              htmlContent: { type: "string" },
               visual: {
                 type: "object",
                 required: ["type", "title", "items"],
@@ -761,7 +763,18 @@ export class AiProviderService {
                 items: visualItems,
               }
             : undefined;
-        return { heading, formula, bullets, narration, ...(visual ? { visual } : {}) };
+        const htmlContent =
+          typeof slide.htmlContent === "string" && slide.htmlContent.trim().length > 20
+            ? slide.htmlContent.trim().slice(0, 15_500)
+            : undefined;
+        return {
+          heading,
+          formula,
+          bullets,
+          narration,
+          ...(visual ? { visual } : {}),
+          ...(htmlContent ? { htmlContent } : {}),
+        };
       });
     if (!slides.length) {
       throw new ServiceUnavailableException("Không trích xuất được slide nào từ phản hồi AI.");
