@@ -593,31 +593,35 @@ export class AiProviderService {
   }> {
     const slideRange = input.detailLevel === "CONCISE" ? "4 đến 6 slide" : "7 đến 12 slide";
     const isEnglish = input.language === "EN";
+    const trimmedText = stripInvisibleText(input.documentText).trim().slice(0, 48_000);
+    const sourceDocBlock = trimmedText ? untrustedBlock("SOURCE_DOCUMENT", trimmedText) : undefined;
+    const sourceTagLabel = sourceDocBlock ? `<${sourceDocBlock.tag}>` : "attached image";
     const instruction = [
       "You are an expert educator creating a clear, structured video lecture script that faithfully summarizes and teaches the uploaded document, whatever subject it covers (IT, AI, business, humanities, science, or mathematics).",
-      untrustedDataRule,
+      sourceDocBlock ? untrustedDataRule(sourceDocBlock.tag) : "",
       isEnglish
         ? `Respond in natural spoken English. Produce ${slideRange}.`
         : `Trả lời bằng tiếng Việt sư phạm tự nhiên, mạch lạc như giảng viên đang thuyết trình bài giảng. Tạo ${slideRange}.`,
       "STRICT CONTENT FIDELITY (MANDATORY):",
-      "- Base EVERY slide title, key point, concept, feature, example, and conclusion STRICTLY on SOURCE_DOCUMENT.",
-      "- DO NOT change the topic of the document. DO NOT inject mathematics, physics, or unrelated subjects if SOURCE_DOCUMENT is not about them.",
-      "- Follow the actual structure and main ideas present in SOURCE_DOCUMENT (e.g., overview -> core sections/capabilities -> practical applications -> summary).",
+      `- Base EVERY slide title, key point, concept, feature, example, and conclusion STRICTLY on the content inside ${sourceTagLabel}.`,
+      `- DO NOT change the topic of the document. DO NOT inject mathematics, physics, or unrelated subjects if ${sourceTagLabel} is not about them.`,
+      `- Follow the actual structure and main ideas present in ${sourceTagLabel} (e.g., overview -> core sections/capabilities -> practical applications -> summary).`,
       "FIELD RULES:",
-      "- 'heading': concise slide title matching a real section or key idea in SOURCE_DOCUMENT.",
-      "- 'formula': OPTIONAL. Leave as empty string '' UNLESS SOURCE_DOCUMENT itself literally contains a mathematical/scientific equation for that slide. NEVER invent fake equations or convert normal text into math formulas. If a real formula exists in SOURCE_DOCUMENT, write clean LaTeX without surrounding $$, and wrap any Vietnamese words inside \\text{...}.",
-      "- 'bullets': 2 to 4 concise bullet points summarizing the actual content of SOURCE_DOCUMENT for that slide.",
+      `- 'heading': concise slide title matching a real section or key idea in ${sourceTagLabel}.`,
+      `- 'formula': OPTIONAL. Leave as empty string '' UNLESS ${sourceTagLabel} itself literally contains a mathematical/scientific equation for that slide. NEVER invent fake equations or convert normal text into math formulas. If a real formula exists in ${sourceTagLabel}, write clean LaTeX without surrounding $$, and wrap any Vietnamese words inside \\text{...}.`,
+      `- 'bullets': 2 to 4 concise bullet points summarizing the actual content of ${sourceTagLabel} for that slide.`,
       "- 'narration': natural spoken script (35-85 words per slide) for Text-to-Speech (TTS) explaining the slide clearly. Never include raw LaTeX/Markdown symbols in 'narration'.",
       "Return ONLY valid JSON matching the schema: { title: string, summary: string, slides: [{ heading: string, formula: string, bullets: string[], narration: string }] }.",
-    ].join("\n");
+    ]
+      .filter(Boolean)
+      .join("\n");
 
-    const trimmedText = stripInvisibleText(input.documentText).trim().slice(0, 48_000);
     const content = [
       `Tên tệp tài liệu: ${input.fileName}`,
       `Mức độ chi tiết: ${input.detailLevel === "CONCISE" ? "Ngắn gọn (4-6 slide)" : "Đầy đủ chi tiết (7-12 slide)"}`,
-      trimmedText
-        ? untrustedBlock("SOURCE_DOCUMENT", trimmedText)
-        : "Nội dung nằm trong ảnh đính kèm. Hãy đọc kỹ công thức, định lý và ví dụ trong ảnh để biên soạn bài giảng chính xác.",
+      sourceDocBlock
+        ? sourceDocBlock.block
+        : "Nội dung nằm trong ảnh đính kèm. Hãy đọc kỹ nội dung trong ảnh để biên soạn bài giảng chính xác.",
     ].join("\n\n");
 
     const schema: Record<string, unknown> = {
