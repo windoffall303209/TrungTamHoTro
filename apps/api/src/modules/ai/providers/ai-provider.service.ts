@@ -134,12 +134,16 @@ export class AiProviderService {
     return selected;
   }
 
-  /** Đọc và kiểm tra cấu hình AI cho tác vụ; hỗ trợ kế thừa DOCUMENT_QA cho LECTURE_QA/TUTOR_ASSIST và provider mặc định cho TUTOR_ASSIST. */
+  /** Đọc và kiểm tra cấu hình AI cho tác vụ; hỗ trợ kế thừa DOCUMENT_QA cho LECTURE_QA/LECTURE_VIDEO/TUTOR_ASSIST và provider mặc định. */
   async resolveTask(task: AiTask): Promise<AiTaskConfig> {
     const configs = await this.getTaskConfigs();
     const selected =
       configs[task] ??
-      (task === "LECTURE_QA" || task === "TUTOR_ASSIST" ? configs.DOCUMENT_QA : undefined);
+      (task === "LECTURE_VIDEO"
+        ? configs.LECTURE_QA ?? configs.DOCUMENT_QA
+        : task === "LECTURE_QA" || task === "TUTOR_ASSIST"
+          ? configs.DOCUMENT_QA
+          : undefined);
 
     if (selected) {
       const provider = await this.requireReady(selected.providerId, true);
@@ -150,14 +154,18 @@ export class AiProviderService {
       return selected;
     }
 
-    if (task === "TUTOR_ASSIST") {
+    if (task === "TUTOR_ASSIST" || task === "LECTURE_VIDEO") {
       const active = (await this.readAll()).filter((item) => item.enabled && Boolean(item.encryptedApiKey));
       const fallback = active.find((item) => item.isDefault) ?? active[0];
       if (fallback) {
         assertModelIdentifier(fallback.provider, fallback.model);
         return { providerId: fallback.id, model: fallback.model };
       }
-      throw new BadRequestException("Quản trị viên chưa cấu hình nhà cung cấp AI cho tính năng hỏi đáp dẫn dắt.");
+      throw new BadRequestException(
+        task === "LECTURE_VIDEO"
+          ? "Quản trị viên chưa cấu hình nhà cung cấp AI cho tính năng tạo video bài giảng."
+          : "Quản trị viên chưa cấu hình nhà cung cấp AI cho tính năng hỏi đáp dẫn dắt.",
+      );
     }
 
     throw new BadRequestException("Quản trị viên chưa cấu hình AI cho tác vụ này trong Cấu hình hệ thống.");
@@ -528,7 +536,7 @@ export class AiProviderService {
     instruction: string,
     content: string,
     schema: Record<string, unknown>,
-    task: "DOCUMENT_QA" | "LECTURE_QA" | "GRADING_ASSIST" | "TUTOR_ASSIST" = "DOCUMENT_QA",
+    task: "DOCUMENT_QA" | "LECTURE_QA" | "LECTURE_VIDEO" | "GRADING_ASSIST" | "TUTOR_ASSIST" = "DOCUMENT_QA",
     image?: AiInlineImage,
   ): Promise<{ output: string; model: string }> {
     const selected = await this.resolveTask(task);
@@ -536,9 +544,11 @@ export class AiProviderService {
     const operationLabel =
       task === "TUTOR_ASSIST"
         ? "hỏi đáp dẫn dắt bài tập"
-        : task === "LECTURE_QA"
-          ? "hỏi đáp bài giảng"
-          : "hỏi đáp tài liệu";
+        : task === "LECTURE_VIDEO"
+          ? "tạo kịch bản video bài giảng"
+          : task === "LECTURE_QA"
+            ? "hỏi đáp bài giảng"
+            : "hỏi đáp tài liệu";
     const output = await this.executeWithApiKeys(provider, async (apiKey) => {
       if (provider.provider === "GEMINI") {
         const geminiParts: Array<Record<string, unknown>> = [{ text: content }];
@@ -566,6 +576,114 @@ export class AiProviderService {
       return text;
     });
     return { output, model: selected.model };
+  }
+
+  /** Sinh kịch bản video bài giảng (tối ưu cho Toán học: tách công thức LaTeX và lời đọc tự nhiên). */
+  async generateLectureVideoScript(input: {
+    fileName: string;
+    documentText: string;
+    detailLevel: "CONCISE" | "DETAILED";
+    language: "VI" | "EN";
+    image?: AiInlineImage;
+  }): Promise<{
+    title: string;
+    summary: string;
+    slides: Array<{ heading: string; formula: string; bullets: string[]; narration: string }>;
+    model: string;
+  }> {
+    const slideRange = input.detailLevel === "CONCISE" ? "4 đến 6 slide" : "7 đến 12 slide";
+    const isEnglish = input.language === "EN";
+    const instruction = [
+      "You are an expert mathematics & STEM lecturer designing a structured video lecture script from an uploaded learning document.",
+      untrustedDataRule,
+      isEnglish
+        ? `Respond in natural spoken English. Produce ${slideRange}.`
+        : `Trả lời bằng tiếng Việt sư phạm tự nhiên, dễ hiểu như giáo viên đang giảng bài trên lớp. Tạo ${slideRange}.`,
+      "Structure the lecture logically: (1) Title & learning objectives, (2) Core definitions & theorems, (3) Key formulas, (4) Step-by-step worked examples from the document if present, (5) Common pitfalls & summary.",
+      "CRITICAL RULES FOR MATH FORMULAS vs SPOKEN NARRATION:",
+      "- In 'formula': provide ONE clean display LaTeX expression (without surrounding $$) if the slide has a key equation, theorem, or derivation step; otherwise return empty string ''.",
+      "- In 'bullets': 2 to 4 concise bullet points; inline math may use $...$ LaTeX.",
+      "- In 'narration': write ONLY natural spoken words for Text-to-Speech (TTS). NEVER include raw LaTeX commands (no \\frac, \\sqrt, ^, _, \\Delta, $, \\). Spell out every formula naturally in spoken words (e.g. Vietnamese: 'trừ b cộng trừ căn bậc hai của đenta tất cả chia hai a', 'ích bình phương', 'tích phân từ không đến một'). Keep each slide narration around 35-85 words.",
+      "Return ONLY valid JSON matching the schema: { title: string, summary: string, slides: [{ heading: string, formula: string, bullets: string[], narration: string }] }.",
+    ].join("\n");
+
+    const trimmedText = stripInvisibleText(input.documentText).trim().slice(0, 48_000);
+    const content = [
+      `Tên tệp tài liệu: ${input.fileName}`,
+      `Mức độ chi tiết: ${input.detailLevel === "CONCISE" ? "Ngắn gọn (4-6 slide)" : "Đầy đủ chi tiết (7-12 slide)"}`,
+      trimmedText
+        ? untrustedBlock("SOURCE_DOCUMENT", trimmedText)
+        : "Nội dung nằm trong ảnh đính kèm. Hãy đọc kỹ công thức, định lý và ví dụ trong ảnh để biên soạn bài giảng chính xác.",
+    ].join("\n\n");
+
+    const schema: Record<string, unknown> = {
+      type: "object",
+      required: ["title", "summary", "slides"],
+      properties: {
+        title: { type: "string" },
+        summary: { type: "string" },
+        slides: {
+          type: "array",
+          minItems: 1,
+          maxItems: 20,
+          items: {
+            type: "object",
+            required: ["heading", "formula", "bullets", "narration"],
+            properties: {
+              heading: { type: "string" },
+              formula: { type: "string" },
+              bullets: { type: "array", items: { type: "string" } },
+              narration: { type: "string" },
+            },
+          },
+        },
+      },
+    };
+
+    const { output, model } = await this.requestDocumentJson(
+      instruction,
+      content,
+      schema,
+      "LECTURE_VIDEO",
+      input.image,
+    );
+    const parsed = parseAiJson(output) as {
+      title?: unknown;
+      summary?: unknown;
+      slides?: unknown;
+    };
+    if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.slides) || !parsed.slides.length) {
+      throw new ServiceUnavailableException("AI không trả về kịch bản slide bài giảng hợp lệ. Hãy thử lại.");
+    }
+    const slides = parsed.slides
+      .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object")
+      .slice(0, 20)
+      .map((slide, index) => {
+        const heading = typeof slide.heading === "string" && slide.heading.trim()
+          ? slide.heading.trim().slice(0, 180)
+          : `Phần ${index + 1}`;
+        const formula = typeof slide.formula === "string" ? slide.formula.trim().slice(0, 600) : "";
+        const bullets = Array.isArray(slide.bullets)
+          ? slide.bullets
+              .filter((bullet): bullet is string => typeof bullet === "string" && bullet.trim().length > 0)
+              .map((bullet) => bullet.trim().slice(0, 320))
+              .slice(0, 6)
+          : [];
+        const narration = typeof slide.narration === "string" && slide.narration.trim()
+          ? slide.narration.trim().slice(0, 1500)
+          : `${heading}. ${bullets.join(". ")}`.slice(0, 1500);
+        return { heading, formula, bullets, narration };
+      });
+    if (!slides.length) {
+      throw new ServiceUnavailableException("Không trích xuất được slide nào từ phản hồi AI.");
+    }
+    const fallbackTitle = input.fileName.replace(/\.[^.]+$/, "").trim() || "Bài giảng video AI";
+    return {
+      title: typeof parsed.title === "string" && parsed.title.trim() ? parsed.title.trim().slice(0, 180) : fallbackTitle,
+      summary: typeof parsed.summary === "string" ? parsed.summary.trim().slice(0, 500) : "",
+      slides,
+      model,
+    };
   }
 
   /** Đọc PDF/ảnh thành từng trang bằng model do admin phân công, không tạo kiến thức mới. */
@@ -612,11 +730,7 @@ export class AiProviderService {
     return resolved.map((item) => toPublicProviderView(item));
   }
 
-  /**
-   * Validate model/URL, mã hóa API key mới, xử lý default duy nhất rồi lưu cấu hình và audit.
-   * Không cho đổi loại provider của cấu hình đã lưu và bắt nhập lại key khi đổi máy chủ endpoint,
-   * nếu không key đã mã hóa sẽ bị gửi tới máy chủ mới ở lần gọi kiểm tra/đọc model kế tiếp.
-   */
+  //Lưu cấu hình provider
   async configure(
     input: {
       id?: string;
@@ -797,7 +911,7 @@ export class AiProviderService {
     return [...models.values()].sort((left, right) => left.label.localeCompare(right.label, "en"));
   }
 
-  /** Trả các model có thể chọn cho một provider sẵn sàng mà không làm lộ API key. */
+  /** Trả các model có thể chọn cho một provider */
   async listModels(id: string): Promise<AiModelOption[]> { return this.discoverModels(id); }
 
   /** Chọn provider sẵn sàng, gửi ảnh hoặc tài liệu và chuẩn hóa JSON trả về thành bản nháp câu hỏi. */

@@ -260,7 +260,7 @@ export function InstructorClassWorkspace({
 
   // Modal tạo & chỉnh sửa Bài giảng 2 vùng (Two-Pane Creator)
   const [editingLecture, setEditingLecture] = useState<LectureItem | null>(null);
-  const [lectureMethod, setLectureMethod] = useState<"LINK" | "FILE">("FILE");
+  const [lectureMethod, setLectureMethod] = useState<"LINK" | "FILE" | "AI_VIDEO">("FILE");
   const [lectureInputUrl, setLectureInputUrl] = useState("");
   const [lectureUrlError, setLectureUrlError] = useState("");
   const [lectureDetectedPlatform, setLectureDetectedPlatform] = useState<
@@ -2370,6 +2370,8 @@ export function InstructorClassWorkspace({
 
       <AddLectureModal
         open={addLectureModalOpen}
+        classId={item.id}
+        roleCode={session.roleCode}
         className={item.name}
         lectureMethod={lectureMethod}
         lectureInputUrl={lectureInputUrl}
@@ -2396,6 +2398,18 @@ export function InstructorClassWorkspace({
           setAddAssignmentModalOpen(true);
         }}
         onSaveLecture={() => void handleSaveLecture()}
+        onNotify={notify}
+        onVideoLectureCreated={(created) => {
+          void loadClassData().then(() => {
+            setSelectedLectureId(created.id);
+            setAddLectureModalOpen(false);
+            setLectureFormTitle("");
+            setLectureFormVisibility("PUBLISHED");
+            setLectureInputUrl("");
+            setLectureFileObj(null);
+            setLectureAttachedAssignments([]);
+          });
+        }}
       />
 
       {addAssignmentModalOpen && (

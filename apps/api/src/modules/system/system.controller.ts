@@ -1,44 +1,22 @@
-import { Body, Controller, Delete, Get, Header, Headers, Optional, Param, Patch, Post, Query, Req, Res, Sse, StreamableFile } from "@nestjs/common";
-import type { Request, Response } from "express";
-import { rethrowWithRangeHeaders, sendRangedStreamableFile } from "../../infrastructure/storage/http-range-stream.js";
-import type { Observable } from "rxjs";
-import { defer, finalize } from "rxjs";
-import { DatabaseEventsService, type SnapshotStreamEvent } from "../../core/database/database-events.service.js";
-import { MetricsService } from "../../infrastructure/monitoring/metrics.service.js";
+import { Body, Controller, Delete, Get, Param, Patch, Post } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateNested } from "class-validator";
-import { parseOptionalQueryString, parsePageQuery, type PaginatedResult } from "../../shared/pagination/pagination.js";
-import { AuthService, type AuthenticatedSession } from "../auth/auth.service.js";
+import type { AuthenticatedSession } from "../auth/auth.service.js";
 import { CurrentSession } from "../../core/decorators/current-session.decorator.js";
 import { RequirePermissions } from "../../core/decorators/require-permissions.decorator.js";
-import {
-  SystemService,
-  type AuditEvent,
-  type BackupRun,
-  type DataExport,
-  type RestoreRun,
-  type StorageCleanupFailure,
-  type StorageOverview,
-  type SystemSettings,
-} from "./system.service.js";
+import { SystemService, type SystemSettings } from "./system.service.js";
 import { AiProviderService, type AiProviderConfig, type AiProviderType } from "../ai/providers/ai-provider.service.js";
-import { OutboxDeliveryService } from "../../infrastructure/outbox/outbox-delivery.service.js";
-import { USER_FILE_CSP } from "../../shared/validation/file-signature.js";
-import { fileContentDisposition } from "../../infrastructure/storage/file-transfer.js";
 import { AllowDuringMaintenance } from "../../core/decorators/allow-during-maintenance.decorator.js";
 
 class ConfigureAiTaskDto {
   @IsOptional() @IsString() @MaxLength(200) contextProviderId?: string;
-  @IsIn(["SCAN_IMAGE", "GENERATE_EXAM", "DOCUMENT_CONTEXT", "DOCUMENT_QA", "LECTURE_QA", "GRADING_ASSIST", "TUTOR_ASSIST"]) task!: "SCAN_IMAGE" | "GENERATE_EXAM" | "DOCUMENT_CONTEXT" | "DOCUMENT_QA" | "LECTURE_QA" | "GRADING_ASSIST" | "TUTOR_ASSIST";
+  @IsIn(["SCAN_IMAGE", "GENERATE_EXAM", "DOCUMENT_CONTEXT", "DOCUMENT_QA", "LECTURE_QA", "LECTURE_VIDEO", "GRADING_ASSIST", "TUTOR_ASSIST"]) task!: "SCAN_IMAGE" | "GENERATE_EXAM" | "DOCUMENT_CONTEXT" | "DOCUMENT_QA" | "LECTURE_QA" | "LECTURE_VIDEO" | "GRADING_ASSIST" | "TUTOR_ASSIST";
   @IsString() @MinLength(1) @MaxLength(200) providerId!: string;
   @IsString() @MinLength(1) @MaxLength(200) model!: string;
 }
 
 class UpdateSettingsDto { @IsOptional() @IsString() @MinLength(2) @MaxLength(150) centerName?: string; @IsOptional() @IsString() @MaxLength(64) timezone?: string; @IsOptional() @IsString() @MaxLength(32) locale?: string; @IsOptional() @IsInt() @Min(1) @Max(500) maxFileSizeMb?: number; @IsOptional() @IsInt() @Min(100) @Max(1_000_000) storageQuotaMb?: number; @IsOptional() @IsArray() @IsString({ each: true }) allowedMimeTypes?: string[]; @IsOptional() @IsString() @MaxLength(191) notificationSender?: string; @IsOptional() @IsBoolean() maintenanceMode?: boolean; @IsOptional() @IsBoolean() learnerEmailNotificationsEnabled?: boolean; @IsOptional() @IsInt() @Min(1) @Max(20) aiTutorMaxPerQuestion?: number; @IsOptional() @IsInt() @Min(1) @Max(200) aiTutorMaxPerExam?: number; @IsOptional() @IsInt() @Min(1) @Max(100) aiMaterialQaMaxPerMaterial?: number; @IsOptional() @IsInt() @Min(1) @Max(500) aiMaterialQaMaxPerDay?: number; @IsOptional() @IsInt() @Min(1) @Max(100) aiLectureQaMaxPerLecture?: number; @IsOptional() @IsInt() @Min(1) @Max(500) aiLectureQaMaxPerDay?: number }
-class RunBackupDto { @IsIn(["FULL", "INCREMENTAL"]) type!: "FULL" | "INCREMENTAL" }
-class RestoreBackupDto { @IsString() backupId!: string; @IsIn(["DRILL", "OPERATIONAL"]) mode!: "DRILL" | "OPERATIONAL"; @IsOptional() @IsString() @MaxLength(500) reason?: string; @IsOptional() @IsString() @MaxLength(191) targetDatabase?: string }
-class ExportDataDto { @IsString() category!: string; @IsIn(["CSV", "JSON"]) format!: "CSV" | "JSON" }
 class AiApiKeySlotInputDto {
   @IsOptional() @IsString() @MaxLength(100) id?: string;
   @IsOptional() @IsString() @MaxLength(80) label?: string;
@@ -57,29 +35,12 @@ class ConfigureAiProviderDto {
 }
 
 @ApiTags("System") @Controller("system")
-/** API quản trị tập trung cho cấu hình, AI, tích hợp, sao lưu, xuất dữ liệu và giám sát. */
+/** Quản lý cài đặt hệ thống, nhà cung cấp và phân công tác vụ AI. */
 export class SystemController {
   constructor(
     private readonly system: SystemService,
     private readonly aiProviders: AiProviderService,
-    private readonly outbox: OutboxDeliveryService,
-    @Optional() private readonly databaseEvents?: DatabaseEventsService,
-    @Optional() private readonly metrics?: MetricsService,
-    @Optional() private readonly auth?: AuthService,
   ) {}
-  /** Chỉ báo dữ liệu vận hành thay đổi; client đọc lại qua các endpoint kiểm quyền hiện hành. */
-  @Sse("operations/events") @RequirePermissions("system:configure")
-  watchOperations(@CurrentSession() session?: AuthenticatedSession): Observable<SnapshotStreamEvent<{ revision: number }>> {
-    if (!this.databaseEvents) throw new Error("Database event listener is unavailable.");
-    const events = this.databaseEvents;
-    return defer(() => {
-      const release = this.metrics?.trackSseConnection("operations");
-      let revision = 0;
-      const stream$ = events.watchSnapshot("job", "operations", () => Promise.resolve({ revision: ++revision }));
-      const guarded$ = this.auth && session ? this.auth.guardSseStream(session, stream$) : stream$;
-      return guarded$.pipe(finalize(() => release?.()));
-    });
-  }
   /** Đọc cấu hình hệ thống hiện hành. */
   @Get("settings") @RequirePermissions("system:configure") getSettings(): Promise<SystemSettings> { return this.system.getSettings(); }
   /** Cập nhật trực tiếp cấu hình hiện hành và ghi audit log. */
@@ -100,68 +61,4 @@ export class SystemController {
   @Get("ai-providers/:providerId/models") @RequirePermissions("system:configure") discoverAiProviderModels(@Param("providerId") id: string): ReturnType<AiProviderService["listModels"]> { return this.aiProviders.listModels(id); }
   /** Xóa cấu hình AI và secret liên quan. */
   @Delete("ai-providers/:providerId") @RequirePermissions("system:configure") async removeAiProvider(@Param("providerId") id: string, @CurrentSession() session: AuthenticatedSession): Promise<{ removed: true }> { await this.aiProviders.remove(id, session.user.id); return { removed: true }; }
-  /** Liệt kê các lần sao lưu và trạng thái. */
-  @Get("backups") @RequirePermissions("system:configure") listBackups(): Promise<BackupRun[]> { return this.system.listBackups(); }
-  /** Khởi chạy sao lưu full hoặc incremental. */
-  @Post("backups") @AllowDuringMaintenance() @RequirePermissions("system:configure") runBackup(@Body() input: RunBackupDto, @CurrentSession() session: AuthenticatedSession): Promise<BackupRun> { return this.system.runBackup(input.type, session.user.id); }
-  /** Liệt kê lịch sử phục hồi dữ liệu. */
-  @Get("restores") @RequirePermissions("system:configure") listRestores(): Promise<RestoreRun[]> { return this.system.listRestores(); }
-  /** Tạo yêu cầu phục hồi chờ một quản trị viên khác phê duyệt. */
-  @Post("restores") @AllowDuringMaintenance() @RequirePermissions("system:configure") requestRestore(@Body() input: RestoreBackupDto, @CurrentSession() session: AuthenticatedSession): Promise<RestoreRun> { return this.system.requestRestore(input, session.user.id); }
-  /** Phê duyệt và thực thi yêu cầu phục hồi bằng danh tính phiên hiện tại. */
-  @Post("restores/:restoreId/approve") @AllowDuringMaintenance() @RequirePermissions("system:configure") approveRestore(@Param("restoreId") restoreId: string, @CurrentSession() session: AuthenticatedSession): Promise<RestoreRun> { return this.system.approveRestore(restoreId, session.user.id); }
-  /** Liệt kê các job xuất dữ liệu hệ thống. */
-  @Get("exports") @RequirePermissions("system:configure") listExports(): Promise<DataExport[]> { return this.system.listExports(); }
-  /** Chạy xuất dữ liệu theo danh mục và định dạng. */
-  @Post("exports") @RequirePermissions("system:configure") runExport(@Body() input: ExportDataDto, @CurrentSession() session: AuthenticatedSession): Promise<DataExport> { return this.system.runExport(input.category, input.format, session.user.id); }
-  /** Stream tệp export còn hạn có hỗ trợ HTTP Range sau khi xác minh checksum tại thời điểm tải. */
-  @Get("exports/:exportId/download") @RequirePermissions("system:configure") @Header("Content-Security-Policy", USER_FILE_CSP) async downloadExport(
-    @Param("exportId") exportId: string,
-    @Headers("range") rangeHeader: string | undefined,
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
-    @CurrentSession() session: AuthenticatedSession,
-  ): Promise<StreamableFile> {
-    try {
-      const file = await this.system.downloadExportStream(exportId, session.user.id, rangeHeader);
-      return sendRangedStreamableFile(req, res, {
-        stream: file.stream,
-        totalSize: file.totalSize,
-        range: file.range,
-        fileName: file.filename,
-        mimeType: file.mimeType,
-        disposition: fileContentDisposition("attachment", file.filename),
-      });
-    } catch (error) {
-      rethrowWithRangeHeaders(res, error);
-    }
-  }
-  /** Tìm audit theo từ khóa, actor, action, target và khoảng thời gian. */
-  @Get("audit") @RequirePermissions("system:configure") listAudit(@Query("query") query?: string, @Query("actor") actor?: string, @Query("action") action?: string, @Query("target") target?: string, @Query("from") from?: string, @Query("to") to?: string): Promise<AuditEvent[]> { return this.system.listAudit({ query, actor, action, target, from, to }); }
-
-  /** Trả danh sách nhật ký audit phân trang từ DB kèm bộ lọc thời gian và từ khóa. */
-  @Get("audit/page") @RequirePermissions("system:configure")
-  listAuditPage(@Query() raw: Record<string, unknown>): Promise<PaginatedResult<AuditEvent>> {
-    const { page, pageSize } = parsePageQuery(raw, { pageSize: 20, maxPageSize: 100 });
-    return this.system.listAuditPage({
-      query: parseOptionalQueryString(raw.query, "query", 255),
-      actor: parseOptionalQueryString(raw.actor, "actor", 191),
-      action: parseOptionalQueryString(raw.action, "action", 191),
-      target: parseOptionalQueryString(raw.target, "target", 191),
-      from: parseOptionalQueryString(raw.from, "from", 64),
-      to: parseOptionalQueryString(raw.to, "to", 64),
-      page,
-      pageSize,
-    });
-  }
-  /** Tổng hợp sức khỏe DB, storage và hàng đợi operational_jobs. */
-  @Get("health-overview") @RequirePermissions("system:configure") healthOverview(): Promise<object> { return this.system.healthOverview(); }
-  /** Trả số email outbox theo trạng thái để giám sát backlog và lỗi retry. */
-  @Get("outbox/stats") @RequirePermissions("system:configure") outboxStats(): Promise<Record<string, number>> { return this.outbox.stats(); }
-  /** Tính dung lượng đã dùng, quota và phân bố theo loại tệp. */
-  @Get("storage-overview") @RequirePermissions("system:configure") storageOverview(): Promise<StorageOverview> { return this.system.getStorageOverview(); }
-  /** Liệt kê các object đã xóa mềm nhưng storage cleanup chưa thành công. */
-  @Get("storage-cleanup-failures") @RequirePermissions("system:configure") storageCleanupFailures(): Promise<StorageCleanupFailure[]> { return this.system.listStorageCleanupFailures(); }
-  /** Thử lại một object cleanup thất bại bằng actor của phiên quản trị. */
-  @Post("storage-cleanup-failures/:attachmentId/retry") @RequirePermissions("system:configure") retryStorageCleanup(@Param("attachmentId") attachmentId: string, @CurrentSession() session: AuthenticatedSession): Promise<{ cleaned: true }> { return this.system.retryStorageCleanup(attachmentId, session.user.id); }
 }

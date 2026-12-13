@@ -28,6 +28,7 @@ type Task =
   | "DOCUMENT_CONTEXT"
   | "DOCUMENT_QA"
   | "LECTURE_QA"
+  | "LECTURE_VIDEO"
   | "GRADING_ASSIST"
   | "TUTOR_ASSIST";
 
@@ -127,6 +128,14 @@ const DOCUMENT_AND_GRADING_TASKS: ReadonlyArray<TaskDefinition> = [
     icon: LectureQaIcon,
   },
   {
+    task: "LECTURE_VIDEO",
+    label: "Tạo video bài giảng AI",
+    scopeBadge: "Tài liệu → Video MP4",
+    description:
+      "Phân tích tài liệu Toán học/PDF/DOCX/Ảnh để sinh kịch bản slide KaTeX và lời giảng tự nhiên cho bộ kết xuất video bài giảng MP4. Nếu để trống sẽ kế thừa Hỏi đáp bài giảng, Hỏi đáp tài liệu hoặc provider mặc định.",
+    icon: Sparkles,
+  },
+  {
     task: "GRADING_ASSIST",
     label: "Gợi ý chấm bài",
     scopeBadge: "Chấm theo Rubric",
@@ -147,6 +156,7 @@ function filterEligibleProviders(providers: Provider[], task: Task): Provider[] 
         : task === "SCAN_IMAGE" ||
           task === "DOCUMENT_QA" ||
           task === "LECTURE_QA" ||
+          task === "LECTURE_VIDEO" ||
           task === "GRADING_ASSIST" ||
           task === "TUTOR_ASSIST" ||
           ["GEMINI", "OPENAI", "CUSTOM"].includes(item.provider)),

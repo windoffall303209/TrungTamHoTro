@@ -7,6 +7,7 @@ export type AiTask =
   | "DOCUMENT_CONTEXT"
   | "DOCUMENT_QA"
   | "LECTURE_QA"
+  | "LECTURE_VIDEO"
   | "GRADING_ASSIST"
   | "TUTOR_ASSIST";
 export type AiTaskConfig = { providerId: string; model: string; contextProviderId?: string };

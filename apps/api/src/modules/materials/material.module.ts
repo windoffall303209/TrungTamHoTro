@@ -4,12 +4,14 @@ import { SystemModule } from "../system/system.module.js";
 import { MaterialController } from "./material.controller.js";
 import { MaterialService } from "./material.service.js";
 import { AiMaterialTutorService } from "../ai/tutors/ai-material-tutor.service.js";
+import { LectureVideoController } from "./lecture-video/lecture-video.controller.js";
+import { LectureVideoService } from "./lecture-video/lecture-video.service.js";
 
-/** Quản lý học liệu và trợ giảng theo tài liệu. */
+/** Quản lý học liệu, tạo video bài giảng AI và trợ giảng theo tài liệu. */
 @Module({
   imports: [LearningRuntimeModule, SystemModule],
-  controllers: [MaterialController],
-  providers: [MaterialService, AiMaterialTutorService],
-  exports: [MaterialService, AiMaterialTutorService],
+  controllers: [MaterialController, LectureVideoController],
+  providers: [MaterialService, AiMaterialTutorService, LectureVideoService],
+  exports: [MaterialService, AiMaterialTutorService, LectureVideoService],
 })
 export class MaterialModule {}

@@ -1,13 +1,15 @@
 "use client";
 
-import { Link as LinkIcon, UploadCloud, X } from "lucide-react";
-import type { ChangeEvent } from "react";
-import { sanitizeSingleLineInput, sanitizeUrlInput } from "@wind-of-fall/contracts";
+import { Link as LinkIcon, Sparkles, UploadCloud, X } from "lucide-react";
+import { useState, type ChangeEvent } from "react";
+import { sanitizeSingleLineInput, sanitizeUrlInput, type RoleCode } from "@wind-of-fall/contracts";
 import {
   getLectureYoutubeId,
   type AttachableClassWork,
   type LectureItem,
 } from "@/features/class-workspace/instructor/instructor-class-workspace.helpers";
+import { AiLectureVideoPanel } from "@/features/class-workspace/instructor/lectures/ai-lecture-video-panel";
+import type { Material } from "@/lib/learning-types";
 
 interface LectureAttachedWorksPickerProps {
   attachableWorks: AttachableClassWork[];
@@ -92,8 +94,10 @@ function LectureAttachedWorksPicker({
 
 export interface AddLectureModalProps {
   open: boolean;
+  classId: string;
+  roleCode: RoleCode;
   className: string;
-  lectureMethod: "LINK" | "FILE";
+  lectureMethod: "LINK" | "FILE" | "AI_VIDEO";
   lectureInputUrl: string;
   lectureUrlError: string;
   lectureDetectedPlatform: "YOUTUBE" | "FACEBOOK" | "DRIVE" | "INVALID";
@@ -104,7 +108,7 @@ export interface AddLectureModalProps {
   loadingAttachableWorks?: boolean;
   lectureAttachedAssignments: string[];
   onClose: () => void;
-  onSetLectureMethod: (method: "LINK" | "FILE") => void;
+  onSetLectureMethod: (method: "LINK" | "FILE" | "AI_VIDEO") => void;
   onLinkChange: (value: string) => void;
   onFileSelect: (event: ChangeEvent<HTMLInputElement>) => void;
   onSetLectureFormTitle: (title: string) => void;
@@ -112,11 +116,15 @@ export interface AddLectureModalProps {
   onSetLectureAttachedAssignments: (ids: string[]) => void;
   onOpenCreateAssignmentNow: () => void;
   onSaveLecture: () => void;
+  onNotify: (message: string, type?: "success" | "error" | "info") => void;
+  onVideoLectureCreated: (material: Material) => void;
 }
 
-/** Hộp thoại hai vùng thêm bài giảng mới (liên kết video hoặc tệp tải lên). */
+/** Hộp thoại hai vùng thêm bài giảng mới (liên kết video, tệp tải lên, hoặc tạo video AI từ tài liệu). */
 export function AddLectureModal({
   open,
+  classId,
+  roleCode,
   className,
   lectureMethod,
   lectureInputUrl,
@@ -137,12 +145,20 @@ export function AddLectureModal({
   onSetLectureAttachedAssignments,
   onOpenCreateAssignmentNow,
   onSaveLecture,
+  onNotify,
+  onVideoLectureCreated,
 }: AddLectureModalProps) {
+  const [aiVideoBusy, setAiVideoBusy] = useState(false);
+
   if (!open) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/80 backdrop-blur-xs">
-      <div className="w-full max-w-4xl max-h-[90vh] overflow-hidden rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col animate-in fade-in zoom-in-95 duration-200">
+      <div
+        className={`w-full ${
+          lectureMethod === "AI_VIDEO" ? "max-w-5xl" : "max-w-4xl"
+        } max-h-[90vh] overflow-hidden rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col animate-in fade-in zoom-in-95 duration-200`}
+      >
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800">
           <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100">
             Thêm bài giảng mới vào lớp {className}
@@ -150,23 +166,29 @@ export function AddLectureModal({
           <button
             type="button"
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 p-1 rounded-lg"
+            disabled={aiVideoBusy}
+            className="text-slate-400 hover:text-slate-600 disabled:opacity-40 p-1 rounded-lg"
           >
             <X size={18} />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6 grid md:grid-cols-2 gap-6">
+        <div
+          className={`flex-1 overflow-y-auto p-6 grid gap-6 ${
+            lectureMethod === "AI_VIDEO" ? "md:grid-cols-[1.45fr_1fr]" : "md:grid-cols-2"
+          }`}
+        >
           <div className="space-y-4 border-r border-slate-100 dark:border-slate-800 pr-0 md:pr-6">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-sky-600 block">
               Bước 1: Chọn cách thêm bài giảng
             </span>
 
-            <div className="flex gap-2">
+            <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
+                disabled={aiVideoBusy}
                 onClick={() => onSetLectureMethod("LINK")}
-                className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                className={`py-2 px-2.5 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 ${
                   lectureMethod === "LINK"
                     ? "bg-sky-50 dark:bg-sky-950 text-sky-700 dark:text-sky-300 border border-sky-300 dark:border-sky-700"
                     : "border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400"
@@ -177,8 +199,9 @@ export function AddLectureModal({
               </button>
               <button
                 type="button"
+                disabled={aiVideoBusy}
                 onClick={() => onSetLectureMethod("FILE")}
-                className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                className={`py-2 px-2.5 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 ${
                   lectureMethod === "FILE"
                     ? "bg-sky-50 dark:bg-sky-950 text-sky-700 dark:text-sky-300 border border-sky-300 dark:border-sky-700"
                     : "border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400"
@@ -186,6 +209,19 @@ export function AddLectureModal({
               >
                 <UploadCloud size={14} />
                 <span>Tải tệp từ máy</span>
+              </button>
+              <button
+                type="button"
+                disabled={aiVideoBusy}
+                onClick={() => onSetLectureMethod("AI_VIDEO")}
+                className={`py-2 px-2.5 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 ${
+                  lectureMethod === "AI_VIDEO"
+                    ? "bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700"
+                    : "border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400"
+                }`}
+              >
+                <Sparkles size={14} />
+                <span>Tạo video AI</span>
               </button>
             </div>
 
@@ -239,11 +275,24 @@ export function AddLectureModal({
                 )}
               </div>
             )}
+            {lectureMethod === "AI_VIDEO" && (
+              <AiLectureVideoPanel
+                classId={classId}
+                roleCode={roleCode}
+                lectureTitle={lectureFormTitle}
+                visibility={lectureFormVisibility}
+                attachedAssignmentIds={lectureAttachedAssignments}
+                onSuggestTitle={onSetLectureFormTitle}
+                onNotify={onNotify}
+                onVideoLectureCreated={onVideoLectureCreated}
+                onBusyChange={setAiVideoBusy}
+              />
+            )}
           </div>
 
           <div
             className={`space-y-4 transition-all duration-280 ${
-              lectureMethod === "LINK" || lectureFileObj !== null
+              lectureMethod === "LINK" || lectureMethod === "AI_VIDEO" || lectureFileObj !== null
                 ? "opacity-100 translate-x-0"
                 : "opacity-40 pointer-events-none translate-x-4"
             }`}
@@ -288,15 +337,25 @@ export function AddLectureModal({
               onOpenCreateAssignmentNow={onOpenCreateAssignmentNow}
             />
 
-            <div className="pt-2 flex justify-end">
-              <button
-                type="button"
-                onClick={onSaveLecture}
-                className="px-5 py-2.5 rounded-lg bg-sky-600 text-white text-xs font-bold hover:bg-sky-700 transition"
-              >
-                Lưu bài giảng
-              </button>
-            </div>
+            {lectureMethod !== "AI_VIDEO" ? (
+              <div className="pt-2 flex justify-end">
+                <button
+                  type="button"
+                  onClick={onSaveLecture}
+                  className="px-5 py-2.5 rounded-lg bg-sky-600 text-white text-xs font-bold hover:bg-sky-700 transition"
+                >
+                  Lưu bài giảng
+                </button>
+              </div>
+            ) : (
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/70 rounded-lg p-2.5 border border-slate-200 dark:border-slate-700">
+                Điền tên bài giảng, chọn chế độ hiển thị hoặc bài tập đi kèm ở đây, sau đó bấm{" "}
+                <strong className="text-emerald-600 dark:text-emerald-400">
+                  Tạo video MP4 &amp; Lưu thành bài giảng
+                </strong>{" "}
+                ở cột bên trái.
+              </p>
+            )}
           </div>
         </div>
       </div>
