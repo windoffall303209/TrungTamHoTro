@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.request
 import wave
@@ -254,7 +255,77 @@ def synthesize_gtts(text: str, voice: str, out_mp3_path: Path) -> None:
     tts.save(str(out_mp3_path))
 
 
-# Sinh toàn bộ file âm thanh TTS theo chuỗi ưu tiên: Gemini Native TTS -> edge-tts -> gTTS.
+# Đọc danh sách API key Gemini từ biến môi trường để xoay vòng tránh giới hạn 429 RPM.
+def load_gemini_tts_keys() -> list[str]:
+    keys: list[str] = []
+    raw_list = os.environ.get("GEMINI_TTS_API_KEYS", "").strip()
+    if raw_list:
+        try:
+            parsed = json.loads(raw_list)
+            if isinstance(parsed, list):
+                for item in parsed:
+                    val = str(item or "").strip()
+                    if val and val not in keys:
+                        keys.append(val)
+        except Exception:
+            pass
+    single = os.environ.get("GEMINI_TTS_API_KEY", "").strip()
+    if single and single not in keys:
+        keys.append(single)
+    return keys
+
+
+# Gọi Gemini TTS có xoay vòng API key và tự chờ khi gặp HTTP 429 để giữ đồng nhất 1 giọng đọc xuyên suốt video.
+def synthesize_gemini_tts_with_retry(
+    text: str,
+    voice: str,
+    keys: list[str],
+    slide_idx: int,
+    total_slides: int,
+    pct: int,
+    out_wav_path: Path,
+    logger: logging.Logger,
+) -> None:
+    max_rounds = 3
+    last_exc: Exception | None = None
+    for round_idx in range(max_rounds):
+        hit_rate_limit = False
+        for offset in range(len(keys)):
+            key_index = (slide_idx - 1 + offset) % len(keys)
+            api_key = keys[key_index]
+            try:
+                synthesize_gemini_tts(text, voice, api_key, out_wav_path)
+                return
+            except urllib.error.HTTPError as exc:
+                last_exc = exc
+                if exc.code == 429 or exc.code == 503:
+                    hit_rate_limit = True
+                    logger.warning("Gemini TTS key #%d hit HTTP %d on slide %d", key_index + 1, exc.code, slide_idx)
+                    continue
+                raise
+            except Exception as exc:
+                last_exc = exc
+                logger.warning("Gemini TTS key #%d error on slide %d: %s", key_index + 1, slide_idx, exc)
+                continue
+
+        if not hit_rate_limit or round_idx == max_rounds - 1:
+            break
+        wait_sec = 22 if round_idx == 0 else 30
+        emit_event(
+            "progress",
+            stage="tts",
+            percent=pct,
+            message=f"Đang chờ nhịp API ({wait_sec}s) để giữ đồng nhất giọng đọc tự nhiên slide {slide_idx}/{total_slides}...",
+        )
+        logger.info("All Gemini TTS keys rate-limited on slide %d; waiting %ds before retry...", slide_idx, wait_sec)
+        time.sleep(wait_sec)
+
+    if last_exc is not None:
+        raise last_exc
+    raise RuntimeError("Không thể tổng hợp giọng đọc bằng Gemini TTS.")
+
+
+# Sinh toàn bộ file âm thanh TTS theo chuỗi ưu tiên: Gemini Native TTS (giữ đồng nhất giọng) -> edge-tts -> gTTS.
 async def synthesize_all_audio(
     slides: list[dict[str, Any]],
     voice: str,
@@ -264,18 +335,18 @@ async def synthesize_all_audio(
 ) -> tuple[list[Path], str]:
     audio_paths: list[Path] = []
     total = len(slides)
-    gemini_key = os.environ.get("GEMINI_TTS_API_KEY", "").strip()
+    gemini_keys = load_gemini_tts_keys()
 
     if tts_engine == "gtts":
         active_engine = "gtts"
     elif tts_engine == "edge":
         active_engine = "edge"
     elif tts_engine == "gemini":
-        if not gemini_key:
+        if not gemini_keys:
             raise RuntimeError("Yêu cầu GEMINI_TTS_API_KEY cho chế độ --tts-engine gemini.")
         active_engine = "gemini"
     else:
-        active_engine = "gemini" if gemini_key else "edge"
+        active_engine = "gemini" if gemini_keys else "edge"
 
     for idx, slide in enumerate(slides, start=1):
         pct = 8 + int((idx / max(1, total)) * 28)
@@ -290,8 +361,10 @@ async def synthesize_all_audio(
         if active_engine == "gemini":
             wav_path = work_dir / f"slide_{idx:02d}.wav"
             try:
-                logger.info("Synthesizing Gemini TTS for slide %d", idx)
-                synthesize_gemini_tts(slide["narration"], voice, gemini_key, wav_path)
+                logger.info("Synthesizing Gemini TTS for slide %d (available keys: %d)", idx, len(gemini_keys))
+                synthesize_gemini_tts_with_retry(
+                    slide["narration"], voice, gemini_keys, idx, total, pct, wav_path, logger
+                )
                 out_path = wav_path
             except Exception as exc:
                 if tts_engine == "gemini":

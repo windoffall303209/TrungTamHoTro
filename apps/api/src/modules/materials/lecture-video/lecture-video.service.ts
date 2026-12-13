@@ -362,13 +362,13 @@ export class LectureVideoService {
       );
 
       const rendererScript = resolveApiScriptPath("render_lecture_video.py");
-      const geminiTtsApiKey = await this.ai.resolveGeminiTtsApiKey();
+      const geminiTtsApiKeys = await this.ai.resolveGeminiTtsApiKeys();
       const renderResult = await this.spawnRendererProcess(rendererScript, {
         scriptJsonPath,
         outputMp4Path,
         voice: input.voice,
         theme: input.theme,
-        geminiTtsApiKey,
+        geminiTtsApiKeys,
         onProgress: (stage, percent, message) => {
           this.updateJob(job, { status: "RENDERING", stage, percent: Math.min(95, percent), message });
         },
@@ -443,15 +443,21 @@ export class LectureVideoService {
       outputMp4Path: string;
       voice: LectureVideoVoice;
       theme: LectureVideoTheme;
-      geminiTtsApiKey?: string;
+      geminiTtsApiKeys?: string[];
       onProgress: (stage: string, percent: number, message: string) => void;
     },
   ): Promise<{ durationSec?: number }> {
     return new Promise((resolvePromise, rejectPromise) => {
+      const hasGeminiKeys = Boolean(options.geminiTtsApiKeys?.length);
       const childEnv: NodeJS.ProcessEnv = {
         ...process.env,
         PYTHONIOENCODING: "utf-8",
-        ...(options.geminiTtsApiKey ? { GEMINI_TTS_API_KEY: options.geminiTtsApiKey } : {}),
+        ...(hasGeminiKeys
+          ? {
+              GEMINI_TTS_API_KEY: options.geminiTtsApiKeys![0],
+              GEMINI_TTS_API_KEYS: JSON.stringify(options.geminiTtsApiKeys),
+            }
+          : {}),
       };
       const child = spawn(
         "python",

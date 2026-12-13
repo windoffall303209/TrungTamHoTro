@@ -578,23 +578,24 @@ export class AiProviderService {
     return { output, model: selected.model };
   }
 
-  /** Lấy API key Gemini đang hoạt động (đã giải mã) phục vụ Gemini Native TTS; không ghi log và trả undefined nếu chưa cấu hình. */
-  async resolveGeminiTtsApiKey(): Promise<string | undefined> {
+  /** Lấy toàn bộ API key Gemini đang hoạt động (đã giải mã) phục vụ xoay vòng Gemini Native TTS; không ghi log. */
+  async resolveGeminiTtsApiKeys(): Promise<string[]> {
     const providers = await this.readAll();
     const gemini = providers.find((item) => item.provider === "GEMINI" && item.enabled && Boolean(item.encryptedApiKey));
-    if (!gemini) return undefined;
+    if (!gemini) return [];
     const slots = resolveStoredApiKeySlots(gemini);
+    const keys: string[] = [];
     for (const slot of slots) {
       if (slot.encryptedKey) {
         try {
           const decrypted = (await decryptSecret(slot.encryptedKey, this.encryptionSecret())).trim();
-          if (decrypted) return decrypted;
+          if (decrypted && !keys.includes(decrypted)) keys.push(decrypted);
         } catch {
           // Bỏ qua slot lỗi giải mã và thử slot tiếp theo.
         }
       }
     }
-    return undefined;
+    return keys;
   }
 
   /** Sinh kịch bản video bài giảng bám sát nội dung tài liệu nguồn (hỗ trợ mọi môn học, tự sinh sơ đồ trực quan và KaTeX khi có công thức). */
