@@ -19,6 +19,12 @@ import type {
 
 export class GenerateLectureVideoScriptDto {
   @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(120)
+  materialId?: string;
+
+  @IsOptional()
   @IsIn(["CONCISE", "DETAILED"])
   detailLevel?: LectureVideoDetailLevel;
 

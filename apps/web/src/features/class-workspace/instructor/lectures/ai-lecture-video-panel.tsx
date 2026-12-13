@@ -4,7 +4,9 @@ import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import {
   AlertCircle,
   CheckCircle2,
+  FileText,
   Film,
+  FolderOpen,
   Loader2,
   Plus,
   RefreshCw,
@@ -14,6 +16,7 @@ import {
 } from "lucide-react";
 import { apiRequest } from "@/lib/api-client";
 import type { Material } from "@/lib/learning-types";
+import { formatFileSize, searchMaterialsPage } from "@/lib/materials";
 import { RichText } from "@/shared/ui/rich-text";
 import type { RoleCode } from "@wind-of-fall/contracts";
 
@@ -76,7 +79,23 @@ export interface AiLectureVideoPanelProps {
 
 const ACCEPTED_DOCUMENT_EXTENSIONS = ".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp";
 
-/** Bảng tạo video bài giảng Toán học từ tài liệu tải lên (Sinh kịch bản -> Duyệt/Sửa có KaTeX -> Render MP4). */
+/** Kiểm tra tài liệu trong kho lớp có đúng định dạng hỗ trợ trích xuất kịch bản video AI không. */
+function isSupportedLectureSourceMaterial(material: Material): boolean {
+  const name = (material.name ?? "").toLowerCase();
+  const mime = (material.mimeType ?? "").toLowerCase();
+  return (
+    mime === "application/pdf" ||
+    mime === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+    mime === "text/plain" ||
+    mime === "text/markdown" ||
+    mime === "image/png" ||
+    mime === "image/jpeg" ||
+    mime === "image/webp" ||
+    /\.(pdf|docx|txt|md|png|jpe?g|webp)$/.test(name)
+  );
+}
+
+/** Bảng tạo video bài giảng từ tệp tải lên hoặc tài liệu có sẵn trong lớp (Sinh kịch bản -> Duyệt/Sửa có KaTeX -> Render MP4). */
 export function AiLectureVideoPanel({
   classId,
   roleCode,
@@ -88,7 +107,11 @@ export function AiLectureVideoPanel({
   onVideoLectureCreated,
   onBusyChange,
 }: AiLectureVideoPanelProps) {
+  const [sourceMode, setSourceMode] = useState<"UPLOAD" | "EXISTING">("UPLOAD");
   const [sourceFile, setSourceFile] = useState<File | null>(null);
+  const [classMaterials, setClassMaterials] = useState<Material[]>([]);
+  const [loadingMaterials, setLoadingMaterials] = useState(false);
+  const [selectedMaterialId, setSelectedMaterialId] = useState("");
   const [voice, setVoice] = useState<AiLectureVideoVoice>("vi-VN-HoaiMyNeural");
   const [theme, setTheme] = useState<AiLectureVideoTheme>("chalkboard");
   const [detailLevel, setDetailLevel] = useState<AiLectureVideoDetailLevel>("CONCISE");
@@ -120,6 +143,31 @@ export function AiLectureVideoPanel({
     onBusyChange?.(generatingScript || isRendering);
   }, [generatingScript, isRendering, onBusyChange]);
 
+  useEffect(() => {
+    if (!classId) return;
+    const controller = new AbortController();
+    setLoadingMaterials(true);
+    void searchMaterialsPage(
+      { classId, kind: "materials", page: 1, pageSize: 50 },
+      { roleCode, signal: controller.signal },
+    )
+      .then((res) => {
+        if (!mountedRef.current) return;
+        const supported = res.items.filter(isSupportedLectureSourceMaterial);
+        setClassMaterials(supported);
+      })
+      .catch(() => {
+        // Không làm gián đoạn luồng tải tệp từ máy nếu nạp danh sách tài liệu lớp thất bại.
+      })
+      .finally(() => {
+        if (mountedRef.current) setLoadingMaterials(false);
+      });
+    return () => controller.abort();
+  }, [classId, roleCode]);
+
+  const hasSelectedSource =
+    sourceMode === "EXISTING" ? Boolean(selectedMaterialId) : Boolean(sourceFile);
+
   /** Chọn tệp tài liệu nguồn và kiểm tra dung lượng hợp lệ trước khi gửi lên AI. */
   const handleDocumentChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0] ?? null;
@@ -130,12 +178,18 @@ export function AiLectureVideoPanel({
     }
     setErrorMessage("");
     setSourceFile(file);
+    setSelectedMaterialId("");
   };
 
-  /** Gọi API trích xuất tài liệu và sinh kịch bản slide Toán học kèm lời đọc tự nhiên. */
+  /** Gọi API trích xuất tài liệu (tải lên hoặc tài liệu có sẵn trong lớp) và sinh kịch bản slide kèm lời đọc tự nhiên. */
   const handleGenerateScript = async () => {
-    if (!sourceFile) {
-      setErrorMessage("Vui lòng chọn một tệp tài liệu Toán học (PDF, DOCX, TXT hoặc Ảnh).");
+    if (sourceMode === "EXISTING") {
+      if (!selectedMaterialId) {
+        setErrorMessage("Vui lòng chọn một tài liệu có sẵn trong lớp.");
+        return;
+      }
+    } else if (!sourceFile) {
+      setErrorMessage("Vui lòng chọn một tệp tài liệu (PDF, DOCX, TXT, Markdown hoặc Ảnh).");
       return;
     }
     setGeneratingScript(true);
@@ -143,7 +197,11 @@ export function AiLectureVideoPanel({
     setRenderJob(null);
     try {
       const form = new FormData();
-      form.append("file", sourceFile);
+      if (sourceMode === "EXISTING") {
+        form.append("materialId", selectedMaterialId);
+      } else if (sourceFile) {
+        form.append("file", sourceFile);
+      }
       form.append("detailLevel", detailLevel);
       form.append("language", voice.startsWith("en-") ? "EN" : "VI");
 
@@ -288,25 +346,124 @@ export function AiLectureVideoPanel({
     <div className="space-y-4">
       {/* Bước 1A: Chọn tài liệu và cấu hình giọng đọc / giao diện */}
       <div className="space-y-3">
-        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-          Tài liệu nguồn (PDF, DOCX, TXT, Markdown hoặc Ảnh):
-        </label>
-        <label className="border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-lg p-4 block text-center cursor-pointer hover:border-sky-500 transition">
-          <input
-            type="file"
-            accept={ACCEPTED_DOCUMENT_EXTENSIONS}
-            onChange={handleDocumentChange}
-            disabled={generatingScript || isRendering}
-            className="hidden"
-          />
-          <UploadCloud size={24} className="mx-auto text-sky-500 mb-1" />
-          <span className="block text-xs font-bold text-slate-800 dark:text-slate-200">
-            {sourceFile ? sourceFile.name : "Bấm để chọn tệp tài liệu bài giảng từ máy"}
-          </span>
-          <span className="block text-[10px] text-slate-400 mt-0.5">
-            Hỗ trợ PDF, DOCX, TXT, Markdown, PNG/JPG (tối đa 15 MB)
-          </span>
-        </label>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+            Tài liệu nguồn (PDF, DOCX, TXT, Markdown hoặc Ảnh):
+          </label>
+          <div className="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 text-[11px] font-bold">
+            <button
+              type="button"
+              disabled={generatingScript || isRendering}
+              onClick={() => {
+                setSourceMode("UPLOAD");
+                setErrorMessage("");
+              }}
+              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 transition cursor-pointer ${
+                sourceMode === "UPLOAD"
+                  ? "bg-white dark:bg-slate-900 text-sky-700 dark:text-sky-300"
+                  : "text-slate-600 dark:text-slate-300"
+              }`}
+            >
+              <UploadCloud size={12} />
+              <span>Tải từ máy</span>
+            </button>
+            <button
+              type="button"
+              disabled={generatingScript || isRendering}
+              onClick={() => {
+                setSourceMode("EXISTING");
+                setErrorMessage("");
+              }}
+              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 transition cursor-pointer ${
+                sourceMode === "EXISTING"
+                  ? "bg-white dark:bg-slate-900 text-sky-700 dark:text-sky-300"
+                  : "text-slate-600 dark:text-slate-300"
+              }`}
+            >
+              <FolderOpen size={12} />
+              <span>Tài liệu có sẵn ({classMaterials.length})</span>
+            </button>
+          </div>
+        </div>
+
+        {sourceMode === "UPLOAD" ? (
+          <label className="border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-lg p-4 block text-center cursor-pointer hover:border-sky-500 transition">
+            <input
+              type="file"
+              accept={ACCEPTED_DOCUMENT_EXTENSIONS}
+              onChange={handleDocumentChange}
+              disabled={generatingScript || isRendering}
+              className="hidden"
+            />
+            <UploadCloud size={24} className="mx-auto text-sky-500 mb-1" />
+            <span className="block text-xs font-bold text-slate-800 dark:text-slate-200">
+              {sourceFile ? sourceFile.name : "Bấm để chọn tệp tài liệu bài giảng từ máy"}
+            </span>
+            <span className="block text-[10px] text-slate-400 mt-0.5">
+              Hỗ trợ PDF, DOCX, TXT, Markdown, PNG/JPG (tối đa 15 MB)
+            </span>
+          </label>
+        ) : loadingMaterials ? (
+          <div className="rounded-lg border border-slate-200 dark:border-slate-700 p-4 flex items-center justify-center gap-2 text-xs text-slate-500">
+            <Loader2 size={14} className="animate-spin text-sky-600" />
+            <span>Đang tải danh sách tài liệu của lớp...</span>
+          </div>
+        ) : classMaterials.length === 0 ? (
+          <div className="rounded-lg border border-dashed border-slate-200 dark:border-slate-700 p-4 text-center space-y-1.5">
+            <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+              Lớp chưa có tệp tài liệu hỗ trợ (PDF, DOCX, TXT, Ảnh).
+            </p>
+            <button
+              type="button"
+              onClick={() => setSourceMode("UPLOAD")}
+              className="text-xs font-bold text-sky-600 hover:underline cursor-pointer"
+            >
+              Chuyển sang tải tệp từ máy
+            </button>
+          </div>
+        ) : (
+          <div className="max-h-40 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-700 divide-y divide-slate-100 dark:divide-slate-800">
+            {classMaterials.map((material) => {
+              const isSelected = selectedMaterialId === material.id;
+              return (
+                <button
+                  key={material.id}
+                  type="button"
+                  disabled={generatingScript || isRendering}
+                  onClick={() => {
+                    setSelectedMaterialId(material.id);
+                    setSourceFile(null);
+                    setErrorMessage("");
+                    if (!lectureTitle.trim()) {
+                      onSuggestTitle(material.name.replace(/\.[^.]+$/, ""));
+                    }
+                  }}
+                  className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 text-left transition cursor-pointer ${
+                    isSelected
+                      ? "bg-sky-50 dark:bg-sky-950/50 text-sky-900 dark:text-sky-100"
+                      : "hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-700 dark:text-slate-200"
+                  }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <FileText
+                      size={14}
+                      className={isSelected ? "text-sky-600 shrink-0" : "text-slate-400 shrink-0"}
+                    />
+                    <div className="min-w-0">
+                      <span className="block text-xs font-semibold truncate">{material.name}</span>
+                      <span className="block text-[10px] text-slate-400 truncate">
+                        {material.folder || "Tài liệu lớp"} · {formatFileSize(material.sizeBytes)}
+                      </span>
+                    </div>
+                  </div>
+                  {isSelected && (
+                    <CheckCircle2 size={15} className="text-sky-600 dark:text-sky-400 shrink-0" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <div>
@@ -361,7 +518,7 @@ export function AiLectureVideoPanel({
         <button
           type="button"
           onClick={() => void handleGenerateScript()}
-          disabled={!sourceFile || generatingScript || isRendering}
+          disabled={!hasSelectedSource || generatingScript || isRendering}
           className="w-full py-2 px-3 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer"
         >
           {generatingScript ? (

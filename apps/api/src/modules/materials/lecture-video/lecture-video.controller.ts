@@ -28,7 +28,7 @@ export class LectureVideoController {
   @Post("script")
   @RequirePermissions("material:manage")
   @UseInterceptors(MaterialUploadInterceptor)
-  /** Tải lên tài liệu (PDF/DOCX/TXT/Ảnh) để AI trích xuất và sinh kịch bản slide bài giảng Toán học. */
+  /** Tải lên tài liệu mới hoặc chọn tài liệu có sẵn trong lớp để AI trích xuất và sinh kịch bản slide. */
   async generateScript(
     @Param("classId") classId: string,
     @Body() input: GenerateLectureVideoScriptDto,
@@ -36,17 +36,30 @@ export class LectureVideoController {
     @UploadedFile() file?: { originalname: string; mimetype: string; size: number; path: string },
   ): Promise<LectureVideoScriptResult> {
     assertInstructorMutation(session);
-    if (!file) {
-      throw new BadRequestException("Cần chọn một tệp tài liệu để tạo kịch bản video bài giảng.");
+    const existingMaterialId = input.materialId?.trim();
+    if (!file && !existingMaterialId) {
+      throw new BadRequestException(
+        "Cần tải lên một tệp tài liệu hoặc chọn tài liệu có sẵn trong lớp để tạo kịch bản video bài giảng.",
+      );
+    }
+    if (existingMaterialId && !file) {
+      return this.lectureVideos.generateScriptFromExistingMaterial({
+        classId,
+        actorId: session.user.id,
+        roleCode: session.roleCode,
+        materialId: existingMaterialId,
+        detailLevel: input.detailLevel ?? "CONCISE",
+        language: input.language ?? "VI",
+      });
     }
     return this.lectureVideos.generateScriptFromDocument({
       classId,
       actorId: session.user.id,
       file: {
-        originalName: normalizeMultipartFileName(file.originalname),
-        mimeType: file.mimetype,
-        size: file.size,
-        path: file.path,
+        originalName: normalizeMultipartFileName(file!.originalname),
+        mimeType: file!.mimetype,
+        size: file!.size,
+        path: file!.path,
       },
       detailLevel: input.detailLevel ?? "CONCISE",
       language: input.language ?? "VI",

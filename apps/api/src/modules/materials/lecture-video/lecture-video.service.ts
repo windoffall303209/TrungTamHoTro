@@ -170,6 +170,71 @@ export class LectureVideoService {
     }
   }
 
+  /** Đọc tài liệu có sẵn trong kho lớp học (đã kiểm tra quyền & checksum) rồi sinh kịch bản video bài giảng. */
+  async generateScriptFromExistingMaterial(input: {
+    classId: string;
+    actorId: string;
+    roleCode: string;
+    materialId: string;
+    detailLevel: LectureVideoDetailLevel;
+    language: LectureVideoLanguage;
+  }): Promise<LectureVideoScriptResult> {
+    await this.assertInstructorClassAccess(input.classId, input.actorId);
+    const matched = await this.materials.listMaterials(
+      input.roleCode,
+      undefined,
+      input.actorId,
+      1,
+      input.materialId,
+    );
+    const target = matched.find((item) => item.id === input.materialId);
+    if (!target) {
+      throw new NotFoundException("Không tìm thấy tài liệu đã chọn hoặc bạn không có quyền truy cập.");
+    }
+    if (target.classId && target.classId !== input.classId) {
+      throw new BadRequestException("Tài liệu đã chọn không thuộc lớp học hiện tại.");
+    }
+    const access = await this.materials.createMaterialAccess(
+      target.id,
+      input.roleCode,
+      "DOWNLOAD",
+      input.actorId,
+    );
+    const parsedUrl = new URL(access.url, "http://localhost");
+    const expires = Number(parsedUrl.searchParams.get("expires") ?? "0");
+    const signature = parsedUrl.searchParams.get("signature") ?? "";
+    const downloaded = await this.materials.readMaterialDownload(
+      target.id,
+      expires,
+      signature,
+      input.roleCode,
+      "DOWNLOAD",
+      input.actorId,
+    );
+    const tempDir = await mkdtemp(join(tmpdir(), "lecture-video-src-"));
+    const safeFileName = (downloaded.fileName || target.name || "document.bin")
+      .replace(/[\\/:*?"<>|]+/g, "_")
+      .slice(0, 120);
+    const tempPath = join(tempDir, safeFileName);
+    try {
+      await writeFile(tempPath, downloaded.buffer);
+      return await this.generateScriptFromDocument({
+        classId: input.classId,
+        actorId: input.actorId,
+        file: {
+          originalName: downloaded.fileName || target.name,
+          mimeType: downloaded.mimeType || target.mimeType || "application/octet-stream",
+          size: downloaded.buffer.length,
+          path: tempPath,
+        },
+        detailLevel: input.detailLevel,
+        language: input.language,
+      });
+    } finally {
+      await rm(tempDir, { recursive: true, force: true }).catch(() => undefined);
+    }
+  }
+
   /** Trích xuất văn bản hoặc ảnh đính kèm từ tệp tài liệu tải lên rồi gọi AI sinh kịch bản slide Toán học. */
   async generateScriptFromDocument(input: {
     classId: string;
