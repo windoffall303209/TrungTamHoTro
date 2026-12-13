@@ -10,11 +10,25 @@ export type LectureVideoDetailLevel = "CONCISE" | "DETAILED";
 export type LectureVideoLanguage = "VI" | "EN";
 export type LectureVideoJobStatus = "QUEUED" | "RENDERING" | "SAVING" | "COMPLETED" | "FAILED";
 
+export type LectureVideoVisualType = "FLOW" | "CARDS" | "COMPARE" | "STATS" | "NONE";
+
+export interface LectureVideoVisualItem {
+  label: string;
+  detail?: string;
+}
+
+export interface LectureVideoVisual {
+  type: LectureVideoVisualType;
+  title?: string;
+  items: LectureVideoVisualItem[];
+}
+
 export interface LectureVideoSlide {
   heading: string;
   formula: string;
   bullets: string[];
   narration: string;
+  visual?: LectureVideoVisual;
 }
 
 export interface LectureVideoScriptResult {

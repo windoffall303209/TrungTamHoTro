@@ -27,6 +27,35 @@ export class GenerateLectureVideoScriptDto {
   language?: LectureVideoLanguage;
 }
 
+export class LectureVideoVisualItemDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(120)
+  label!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  detail?: string;
+}
+
+export class LectureVideoVisualDto {
+  @IsIn(["FLOW", "CARDS", "COMPARE", "STATS", "NONE"])
+  type!: "FLOW" | "CARDS" | "COMPARE" | "STATS" | "NONE";
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  title?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(6)
+  @ValidateNested({ each: true })
+  @Type(() => LectureVideoVisualItemDto)
+  items?: LectureVideoVisualItemDto[];
+}
+
 export class LectureVideoSlideDto {
   @IsString()
   @MinLength(1)
@@ -49,6 +78,11 @@ export class LectureVideoSlideDto {
   @MinLength(1)
   @MaxLength(1600)
   narration!: string;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => LectureVideoVisualDto)
+  visual?: LectureVideoVisualDto;
 }
 
 export class RenderLectureVideoDto {

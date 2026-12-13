@@ -72,6 +72,17 @@ export class LectureVideoController {
         formula: (slide.formula ?? "").trim(),
         bullets: (slide.bullets ?? []).map((item) => item.trim()).filter(Boolean),
         narration: slide.narration.trim(),
+        ...(slide.visual && slide.visual.type !== "NONE" && (slide.visual.items?.length ?? 0) > 0
+          ? {
+              visual: {
+                type: slide.visual.type,
+                title: (slide.visual.title ?? "").trim(),
+                items: (slide.visual.items ?? [])
+                  .map((item) => ({ label: item.label.trim(), detail: (item.detail ?? "").trim() }))
+                  .filter((item) => item.label.length > 0),
+              },
+            }
+          : {}),
       })),
       voice: input.voice ?? "vi-VN-HoaiMyNeural",
       theme: input.theme ?? "dark",

@@ -26,11 +26,18 @@ export type AiLectureVideoVoice =
 export type AiLectureVideoTheme = "dark" | "chalkboard" | "light";
 export type AiLectureVideoDetailLevel = "CONCISE" | "DETAILED";
 
+export interface AiLectureVideoVisual {
+  type: "FLOW" | "CARDS" | "COMPARE" | "STATS" | "NONE";
+  title?: string;
+  items: Array<{ label: string; detail?: string }>;
+}
+
 export interface AiLectureVideoSlide {
   heading: string;
   formula: string;
   bullets: string[];
   narration: string;
+  visual?: AiLectureVideoVisual;
 }
 
 interface GenerateScriptResponse {
@@ -255,6 +262,7 @@ export function AiLectureVideoPanel({
               formula: s.formula.trim(),
               bullets: s.bullets.map((b) => b.trim()).filter(Boolean),
               narration: s.narration.trim(),
+              ...(s.visual ? { visual: s.visual } : {}),
             })),
             voice,
             theme,
@@ -421,9 +429,23 @@ export function AiLectureVideoPanel({
                 className="rounded-lg border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/50 p-3 space-y-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-sky-600 dark:text-sky-400">
-                    Slide {index + 1}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-sky-600 dark:text-sky-400">
+                      Slide {index + 1}
+                    </span>
+                    {slide.visual && slide.visual.type !== "NONE" && slide.visual.items.length > 0 && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                        {slide.visual.type === "FLOW"
+                          ? "Sơ đồ luồng"
+                          : slide.visual.type === "COMPARE"
+                            ? "So sánh 2 cột"
+                            : slide.visual.type === "STATS"
+                              ? "Điểm nhấn số liệu"
+                              : "Thẻ trực quan"}{" "}
+                        • {slide.visual.items.length} mục
+                      </span>
+                    )}
+                  </div>
                   {slides.length > 1 && (
                     <button
                       type="button"

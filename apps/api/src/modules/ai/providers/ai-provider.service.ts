@@ -578,7 +578,26 @@ export class AiProviderService {
     return { output, model: selected.model };
   }
 
-  /** Sinh kịch bản video bài giảng bám sát nội dung tài liệu nguồn (hỗ trợ mọi môn học; tự động dùng KaTeX khi tài liệu có công thức). */
+  /** Lấy API key Gemini đang hoạt động (đã giải mã) phục vụ Gemini Native TTS; không ghi log và trả undefined nếu chưa cấu hình. */
+  async resolveGeminiTtsApiKey(): Promise<string | undefined> {
+    const providers = await this.readAll();
+    const gemini = providers.find((item) => item.provider === "GEMINI" && item.enabled && Boolean(item.encryptedApiKey));
+    if (!gemini) return undefined;
+    const slots = resolveStoredApiKeySlots(gemini);
+    for (const slot of slots) {
+      if (slot.encryptedKey) {
+        try {
+          const decrypted = (await decryptSecret(slot.encryptedKey, this.encryptionSecret())).trim();
+          if (decrypted) return decrypted;
+        } catch {
+          // Bỏ qua slot lỗi giải mã và thử slot tiếp theo.
+        }
+      }
+    }
+    return undefined;
+  }
+
+  /** Sinh kịch bản video bài giảng bám sát nội dung tài liệu nguồn (hỗ trợ mọi môn học, tự sinh sơ đồ trực quan và KaTeX khi có công thức). */
   async generateLectureVideoScript(input: {
     fileName: string;
     documentText: string;
@@ -588,7 +607,17 @@ export class AiProviderService {
   }): Promise<{
     title: string;
     summary: string;
-    slides: Array<{ heading: string; formula: string; bullets: string[]; narration: string }>;
+    slides: Array<{
+      heading: string;
+      formula: string;
+      bullets: string[];
+      narration: string;
+      visual?: {
+        type: "FLOW" | "CARDS" | "COMPARE" | "STATS" | "NONE";
+        title?: string;
+        items: Array<{ label: string; detail?: string }>;
+      };
+    }>;
     model: string;
   }> {
     const slideRange = input.detailLevel === "CONCISE" ? "4 đến 6 slide" : "7 đến 12 slide";
@@ -597,21 +626,27 @@ export class AiProviderService {
     const sourceDocBlock = trimmedText ? untrustedBlock("SOURCE_DOCUMENT", trimmedText) : undefined;
     const sourceTagLabel = sourceDocBlock ? `<${sourceDocBlock.tag}>` : "attached image";
     const instruction = [
-      "You are an expert educator creating a clear, structured video lecture script that faithfully summarizes and teaches the uploaded document, whatever subject it covers (IT, AI, business, humanities, science, or mathematics).",
+      "You are an expert educator and visual presentation designer creating a dynamic, engaging video lecture script that faithfully summarizes and teaches the uploaded document, whatever subject it covers (IT, AI, business, humanities, science, or mathematics).",
       sourceDocBlock ? untrustedDataRule(sourceDocBlock.tag) : "",
       isEnglish
         ? `Respond in natural spoken English. Produce ${slideRange}.`
-        : `Trả lời bằng tiếng Việt sư phạm tự nhiên, mạch lạc như giảng viên đang thuyết trình bài giảng. Tạo ${slideRange}.`,
+        : `Trả lời bằng tiếng Việt sư phạm tự nhiên, mạch lạc, có nhịp điệu truyền cảm như giảng viên đang thuyết trình trực tiếp. Tạo ${slideRange}.`,
       "STRICT CONTENT FIDELITY (MANDATORY):",
-      `- Base EVERY slide title, key point, concept, feature, example, and conclusion STRICTLY on the content inside ${sourceTagLabel}.`,
+      `- Base EVERY slide title, key point, concept, feature, diagram node, example, and conclusion STRICTLY on the content inside ${sourceTagLabel}.`,
       `- DO NOT change the topic of the document. DO NOT inject mathematics, physics, or unrelated subjects if ${sourceTagLabel} is not about them.`,
       `- Follow the actual structure and main ideas present in ${sourceTagLabel} (e.g., overview -> core sections/capabilities -> practical applications -> summary).`,
       "FIELD RULES:",
       `- 'heading': concise slide title matching a real section or key idea in ${sourceTagLabel}.`,
       `- 'formula': OPTIONAL. Leave as empty string '' UNLESS ${sourceTagLabel} itself literally contains a mathematical/scientific equation for that slide. NEVER invent fake equations or convert normal text into math formulas. If a real formula exists in ${sourceTagLabel}, write clean LaTeX without surrounding $$, and wrap any Vietnamese words inside \\text{...}.`,
-      `- 'bullets': 2 to 4 concise bullet points summarizing the actual content of ${sourceTagLabel} for that slide.`,
-      "- 'narration': natural spoken script (35-85 words per slide) for Text-to-Speech (TTS) explaining the slide clearly. Never include raw LaTeX/Markdown symbols in 'narration'.",
-      "Return ONLY valid JSON matching the schema: { title: string, summary: string, slides: [{ heading: string, formula: string, bullets: string[], narration: string }] }.",
+      `- 'bullets': 2 to 4 concise, punchy bullet points (max ~18 words each) summarizing ${sourceTagLabel} for that slide.`,
+      "- 'visual': REQUIRED visual diagram/graphic structure so slides look rich and engaging (NOT plain text). Vary the visual type across slides:",
+      "  * 'FLOW': 3 to 4 sequential steps/nodes connected by arrows (processes, pipelines, workflows, cause-effect).",
+      "  * 'CARDS': 3 to 4 compact feature/concept cards with short 'label' (2-5 words) and 'detail' (5-12 words).",
+      "  * 'COMPARE': 2 side-by-side contrasting blocks (e.g. Before vs After, Advantage vs Limitation, Approach A vs B).",
+      "  * 'STATS': 2 to 3 standout metric/pillar callouts ('label' = short bold keyword/number, 'detail' = brief meaning).",
+      "  * 'NONE': only if the slide already has a prominent mathematical 'formula'.",
+      "- 'narration': natural spoken script (40-85 words per slide) broken into 2 to 4 clear sentences with punctuation (periods/commas) so sentence-by-sentence subtitles sync smoothly. Never include raw LaTeX/Markdown symbols in 'narration'.",
+      "Return ONLY valid JSON matching the schema: { title: string, summary: string, slides: [{ heading: string, formula: string, bullets: string[], narration: string, visual: { type: 'FLOW'|'CARDS'|'COMPARE'|'STATS'|'NONE', title: string, items: [{ label: string, detail: string }] } }] }.",
     ]
       .filter(Boolean)
       .join("\n");
@@ -636,12 +671,31 @@ export class AiProviderService {
           maxItems: 20,
           items: {
             type: "object",
-            required: ["heading", "formula", "bullets", "narration"],
+            required: ["heading", "formula", "bullets", "narration", "visual"],
             properties: {
               heading: { type: "string" },
               formula: { type: "string" },
               bullets: { type: "array", items: { type: "string" } },
               narration: { type: "string" },
+              visual: {
+                type: "object",
+                required: ["type", "title", "items"],
+                properties: {
+                  type: { type: "string", enum: ["FLOW", "CARDS", "COMPARE", "STATS", "NONE"] },
+                  title: { type: "string" },
+                  items: {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      required: ["label", "detail"],
+                      properties: {
+                        label: { type: "string" },
+                        detail: { type: "string" },
+                      },
+                    },
+                  },
+                },
+              },
             },
           },
         },
@@ -680,7 +734,33 @@ export class AiProviderService {
         const narration = typeof slide.narration === "string" && slide.narration.trim()
           ? slide.narration.trim().slice(0, 1500)
           : `${heading}. ${bullets.join(". ")}`.slice(0, 1500);
-        return { heading, formula, bullets, narration };
+        const rawVisual = slide.visual && typeof slide.visual === "object"
+          ? (slide.visual as Record<string, unknown>)
+          : undefined;
+        const allowedVisualTypes = new Set(["FLOW", "CARDS", "COMPARE", "STATS", "NONE"]);
+        const visualType =
+          typeof rawVisual?.type === "string" && allowedVisualTypes.has(rawVisual.type.toUpperCase())
+            ? (rawVisual.type.toUpperCase() as "FLOW" | "CARDS" | "COMPARE" | "STATS" | "NONE")
+            : "NONE";
+        const visualItems = Array.isArray(rawVisual?.items)
+          ? rawVisual.items
+              .filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === "object")
+              .map((entry) => ({
+                label: typeof entry.label === "string" ? entry.label.trim().slice(0, 120) : "",
+                detail: typeof entry.detail === "string" ? entry.detail.trim().slice(0, 200) : "",
+              }))
+              .filter((entry) => entry.label.length > 0)
+              .slice(0, 6)
+          : [];
+        const visual =
+          visualType !== "NONE" && visualItems.length > 0
+            ? {
+                type: visualType,
+                title: typeof rawVisual?.title === "string" ? rawVisual.title.trim().slice(0, 120) : "",
+                items: visualItems,
+              }
+            : undefined;
+        return { heading, formula, bullets, narration, ...(visual ? { visual } : {}) };
       });
     if (!slides.length) {
       throw new ServiceUnavailableException("Không trích xuất được slide nào từ phản hồi AI.");
