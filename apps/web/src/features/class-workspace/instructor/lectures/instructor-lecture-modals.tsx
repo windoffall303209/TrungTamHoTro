@@ -153,11 +153,11 @@ export function AddLectureModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/80 backdrop-blur-xs">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-3 bg-slate-900/60 dark:bg-black/80 backdrop-blur-xs">
       <div
         className={`w-full ${
-          lectureMethod === "AI_VIDEO" ? "max-w-5xl" : "max-w-4xl"
-        } max-h-[90vh] overflow-hidden rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col animate-in fade-in zoom-in-95 duration-200`}
+          lectureMethod === "AI_VIDEO" ? "max-w-6xl h-[94vh] max-h-[94vh]" : "max-w-4xl max-h-[92vh]"
+        } overflow-hidden rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col animate-in fade-in zoom-in-95 duration-200`}
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800">
           <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100">

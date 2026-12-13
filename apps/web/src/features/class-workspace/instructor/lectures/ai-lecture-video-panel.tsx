@@ -422,7 +422,7 @@ export function AiLectureVideoPanel({
             </button>
           </div>
 
-          <div className="max-h-[340px] overflow-y-auto space-y-3 pr-1">
+          <div className="max-h-[56vh] overflow-y-auto space-y-3 pr-1">
             {slides.map((slide, index) => (
               <div
                 key={index}
@@ -496,7 +496,7 @@ export function AiLectureVideoPanel({
                     Ý chính hiển thị trên slide (mỗi dòng 1 ý, hỗ trợ $LaTeX$):
                   </label>
                   <textarea
-                    rows={2}
+                    rows={3}
                     value={slide.bullets.join("\n")}
                     onChange={(e) =>
                       updateSlide(index, {
@@ -513,7 +513,7 @@ export function AiLectureVideoPanel({
                     Lời giảng đọc thành tiếng (viết bằng chữ tự nhiên, không dùng ký hiệu LaTeX):
                   </label>
                   <textarea
-                    rows={2}
+                    rows={3}
                     value={slide.narration}
                     onChange={(e) => updateSlide(index, { narration: e.target.value })}
                     disabled={isRendering}
