@@ -1085,7 +1085,12 @@ export class AiProviderService {
         }).catch(() => { throw new ServiceUnavailableException("Không thể kết nối ElevenLabs để tải danh sách model TTS."); });
         if (!response.ok) {
           const errorPayload = await response.json().catch(() => undefined) as Record<string, unknown> | undefined;
-          throwProviderHttpError(response.status, "tải danh sách model ElevenLabs", errorPayload);
+          const detail = this.extractElevenLabsErrorDetail(errorPayload);
+          // Key giới hạn quyền (chỉ bật Text to Speech, không bật models_read) vẫn dùng được danh mục model TTS chuẩn.
+          if ((response.status === 401 || response.status === 403) && detail.isMissingPermissions) {
+            return [];
+          }
+          this.throwElevenLabsHttpError(response.status, "tải danh sách model ElevenLabs", errorPayload);
         }
         return response.json().catch(() => []) as Promise<Array<{ model_id?: string; name?: string; description?: string; can_do_text_to_speech?: boolean }>>;
       });
@@ -1421,19 +1426,42 @@ export class AiProviderService {
     }
   }
 
-  /** Kiểm tra xác thực, endpoint và model bằng tin nhắn text-only (hoặc /user với ElevenLabs). */
+  /** Kiểm tra xác thực, endpoint và model bằng tin nhắn text-only (hoặc /models + fallback TTS với ElevenLabs). */
   private async probeConnection(provider: StoredAiProvider): Promise<void> {
     if (provider.provider === "ELEVENLABS") {
+      const baseUrl = provider.baseUrl!.replace(/\/$/, "");
+      const modelId = provider.model?.trim() || "eleven_multilingual_v2";
       await this.executeWithApiKeys(provider, async (apiKey) => {
-        const response = await fetchProviderEndpoint(`${provider.baseUrl!.replace(/\/$/, "")}/models`, {
+        const response = await fetchProviderEndpoint(`${baseUrl}/models`, {
           method: "GET",
           headers: { accept: "application/json", "xi-api-key": apiKey },
           signal: AbortSignal.timeout(20_000),
         }).catch(() => { throw new ServiceUnavailableException("Không thể kết nối ElevenLabs để kiểm tra."); });
-        if (!response.ok) {
-          const errorPayload = await response.json().catch(() => undefined) as Record<string, unknown> | undefined;
-          throwProviderHttpError(response.status, "kiểm tra kết nối ElevenLabs", errorPayload);
+        if (response.ok) return;
+
+        const errorPayload = await response.json().catch(() => undefined) as Record<string, unknown> | undefined;
+        const detail = this.extractElevenLabsErrorDetail(errorPayload);
+        // Nếu API key bị giới hạn chỉ cấp quyền Text to Speech (thiếu models_read), thử gọi trực tiếp TTS tối thiểu 1 ký tự.
+        if ((response.status === 401 || response.status === 403) && detail.isMissingPermissions) {
+          const ttsResponse = await fetchProviderEndpoint(`${baseUrl}/text-to-speech/EXAVITQu4vr4xnSDxMaL`, {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              accept: "audio/mpeg",
+              "xi-api-key": apiKey,
+            },
+            body: JSON.stringify({ text: ".", model_id: modelId }),
+            signal: AbortSignal.timeout(20_000),
+          }).catch(() => { throw new ServiceUnavailableException("Không thể kết nối endpoint TTS của ElevenLabs để kiểm tra."); });
+          if (ttsResponse.ok) {
+            await ttsResponse.body?.cancel().catch(() => undefined);
+            return;
+          }
+          const ttsErrorPayload = await ttsResponse.json().catch(() => undefined) as Record<string, unknown> | undefined;
+          this.throwElevenLabsHttpError(ttsResponse.status, "kiểm tra kết nối TTS ElevenLabs", ttsErrorPayload);
         }
+
+        this.throwElevenLabsHttpError(response.status, "kiểm tra kết nối ElevenLabs", errorPayload);
       });
       return;
     }
@@ -1540,6 +1568,69 @@ export class AiProviderService {
       }
     }
     throw lastError;
+  }
+
+  /** Trích mã trạng thái lỗi an toàn (không chứa secret) từ phản hồi JSON của ElevenLabs. */
+  private extractElevenLabsErrorDetail(payload?: Record<string, unknown>): {
+    statusCode: string;
+    message: string;
+    isMissingPermissions: boolean;
+  } {
+    const rawDetail = payload?.detail;
+    let statusCode = "";
+    let message = "";
+    if (rawDetail && typeof rawDetail === "object" && !Array.isArray(rawDetail)) {
+      const record = rawDetail as Record<string, unknown>;
+      if (typeof record.status === "string") statusCode = record.status.trim();
+      if (typeof record.message === "string") message = record.message.trim();
+    } else if (typeof rawDetail === "string") {
+      message = rawDetail.trim();
+    }
+    const isMissingPermissions =
+      statusCode === "missing_permissions" ||
+      /missing[_ ]permissions|models_read|permission/i.test(message);
+    return { statusCode, message, isMissingPermissions };
+  }
+
+  /** Chuyển mã lỗi HTTP từ ElevenLabs thành thông báo tiếng Việt rõ nguyên nhân (không rò rỉ API key). */
+  private throwElevenLabsHttpError(
+    status: number,
+    operation: string,
+    payload?: Record<string, unknown>,
+  ): never {
+    const { statusCode, message } = this.extractElevenLabsErrorDetail(payload);
+    Logger.warn(
+      `ElevenLabs HTTP ${status} khi ${operation} (status=${statusCode || "unknown"})`,
+      AiProviderService.name,
+    );
+    if (status === 401 || status === 403) {
+      if (statusCode === "invalid_api_key" || /invalid api key/i.test(message)) {
+        throw new BadRequestException(
+          `API key ElevenLabs không hợp lệ hoặc đã bị thu hồi khi ${operation} (${status}). Hãy kiểm tra lại khóa (thường bắt đầu bằng sk_) trong ElevenLabs Dashboard.`,
+        );
+      }
+      if (statusCode === "detected_unusual_activity") {
+        throw new BadRequestException(
+          `ElevenLabs tạm chặn gói Free trên IP/mạng hiện tại (detected_unusual_activity, ${status}). Hãy tắt VPN/Proxy hoặc dùng tài khoản trả phí.`,
+        );
+      }
+      if (statusCode === "quota_exceeded") {
+        throw new HttpException(
+          `API key ElevenLabs đã hết hạn mức ký tự (quota_exceeded, ${status}).`,
+          429,
+        );
+      }
+      if (statusCode === "missing_permissions" || /missing[_ ]permissions|permission/i.test(message)) {
+        throw new BadRequestException(
+          `API key ElevenLabs thiếu quyền truy cập (missing_permissions, ${status}). Hãy bật quyền Text to Speech (và Models: Read nếu muốn tải danh sách model) trong mục API Keys của ElevenLabs.`,
+        );
+      }
+      const safeCode = /^[A-Za-z0-9_.-]{1,64}$/.test(statusCode) ? ` [${statusCode}]` : "";
+      throw new BadRequestException(
+        `ElevenLabs từ chối API key hoặc quyền truy cập khi ${operation} (${status})${safeCode}.`,
+      );
+    }
+    throwProviderHttpError(status, operation, payload);
   }
 
   /** Tạo khóa namespace ổn định cho SecretVault. */
