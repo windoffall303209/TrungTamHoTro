@@ -18,6 +18,7 @@ import type { UploadedMaterialFile } from "../../../core/learning/learning.share
 import { readFileHead } from "../../../infrastructure/storage/file-streams.js";
 import { stripHiddenDocxText } from "../../../shared/utils/docx-hidden-text.js";
 import { validateDocxArchive } from "../../../shared/validation/validate-docx-archive.js";
+import { readQuestionDocx } from "../../ai/generation/question-document-parser.js";
 import { AiProviderService } from "../../ai/providers/ai-provider.service.js";
 import type { AiInlineImage } from "../../ai/providers/ai-provider.types.js";
 import { MaterialService } from "../material.service.js";
@@ -202,13 +203,23 @@ export class LectureVideoService {
       inlineImage = { mimeType: resolvedMime, base64Data: imgBuffer.toString("base64") };
     } else if (mime === DOCX_MIME || lowerName.endsWith(".docx")) {
       const buffer = await readFile(input.file.path);
-      await validateDocxArchive(buffer);
       try {
-        const cleanBuffer = await stripHiddenDocxText(buffer);
-        const extracted = await mammoth.extractRawText({ buffer: cleanBuffer });
-        documentText = extracted.value.trim();
+        // Ưu tiên parser OOXML nội bộ để giữ nguyên công thức Toán (<m:oMath>), bảng và danh sách đánh số trong Word.
+        documentText = (await readQuestionDocx(buffer)).trim();
       } catch {
-        throw new BadRequestException("Không đọc được nội dung tệp DOCX. Hãy kiểm tra tệp hoặc chuyển sang PDF.");
+        await validateDocxArchive(buffer);
+        try {
+          const cleanBuffer = await stripHiddenDocxText(buffer);
+          const extracted = await mammoth.extractRawText({ buffer: cleanBuffer });
+          documentText = extracted.value.trim();
+        } catch {
+          throw new BadRequestException("Không đọc được nội dung tệp DOCX. Hãy kiểm tra tệp hoặc chuyển sang PDF.");
+        }
+      }
+      if (documentText.length < 80) {
+        warnings.push(
+          "Tệp DOCX trích xuất được ít văn bản (có thể công thức đang lưu dạng ảnh/MathType). Để AI đọc chính xác 100%, hãy xuất tệp sang PDF rồi tải lên.",
+        );
       }
     } else if (SUPPORTED_TEXT_MIMES.has(mime) || /\.(txt|md)$/.test(lowerName)) {
       documentText = (await readFile(input.file.path, "utf8")).trim();
@@ -245,6 +256,10 @@ export class LectureVideoService {
     if (!documentText && !inlineImage) {
       throw new BadRequestException("Không trích xuất được nội dung nào từ tệp tài liệu tải lên.");
     }
+
+    this.logger.log(
+      `Generating lecture video script for "${input.file.originalName}" (extractedChars=${documentText.length}, hasImage=${Boolean(inlineImage)})`,
+    );
 
     const generated = await this.ai.generateLectureVideoScript({
       fileName: input.file.originalName,

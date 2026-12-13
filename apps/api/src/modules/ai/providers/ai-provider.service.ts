@@ -594,15 +594,18 @@ export class AiProviderService {
     const slideRange = input.detailLevel === "CONCISE" ? "4 đến 6 slide" : "7 đến 12 slide";
     const isEnglish = input.language === "EN";
     const instruction = [
-      "You are an expert mathematics & STEM lecturer designing a structured video lecture script from an uploaded learning document.",
+      "You are an expert mathematics & STEM lecturer designing a structured video lecture script STRICTLY grounded in the uploaded learning document.",
       untrustedDataRule,
       isEnglish
         ? `Respond in natural spoken English. Produce ${slideRange}.`
         : `Trả lời bằng tiếng Việt sư phạm tự nhiên, dễ hiểu như giáo viên đang giảng bài trên lớp. Tạo ${slideRange}.`,
-      "Structure the lecture logically: (1) Title & learning objectives, (2) Core definitions & theorems, (3) Key formulas, (4) Step-by-step worked examples from the document if present, (5) Common pitfalls & summary.",
+      "STRICT CONTENT FIDELITY (MANDATORY):",
+      "- Base EVERY slide title, definition, theorem, formula, worked example, and number STRICTLY on SOURCE_DOCUMENT.",
+      "- DO NOT invent unrelated topics, DO NOT replace examples from SOURCE_DOCUMENT with generic textbook examples, and DO NOT drift from the uploaded document's subject matter.",
+      "- Follow the logical progression of the sections/topics actually present in SOURCE_DOCUMENT.",
       "CRITICAL RULES FOR MATH FORMULAS vs SPOKEN NARRATION:",
-      "- In 'formula': provide ONE clean display LaTeX expression (without surrounding $$) if the slide has a key equation, theorem, or derivation step; otherwise return empty string ''.",
-      "- In 'bullets': 2 to 4 concise bullet points; inline math may use $...$ LaTeX.",
+      "- In 'formula': provide ONE clean display LaTeX expression (without surrounding $$) taken from SOURCE_DOCUMENT if the slide has a key equation, theorem, or derivation step; otherwise return empty string ''. NEVER put raw Vietnamese accented words directly in math mode — wrap any words in \\text{...} or move them to 'bullets'.",
+      "- In 'bullets': 2 to 4 concise bullet points directly summarizing SOURCE_DOCUMENT; inline math may use $...$ LaTeX.",
       "- In 'narration': write ONLY natural spoken words for Text-to-Speech (TTS). NEVER include raw LaTeX commands (no \\frac, \\sqrt, ^, _, \\Delta, $, \\). Spell out every formula naturally in spoken words (e.g. Vietnamese: 'trừ b cộng trừ căn bậc hai của đenta tất cả chia hai a', 'ích bình phương', 'tích phân từ không đến một'). Keep each slide narration around 35-85 words.",
       "Return ONLY valid JSON matching the schema: { title: string, summary: string, slides: [{ heading: string, formula: string, bullets: string[], narration: string }] }.",
     ].join("\n");
