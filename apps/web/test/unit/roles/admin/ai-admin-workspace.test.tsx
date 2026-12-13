@@ -135,6 +135,13 @@ const sampleCatalog: ModelCatalog = {
       description: "Nhanh và tiết kiệm.",
     },
   ],
+  ELEVENLABS: [
+    {
+      value: "eleven_multilingual_v2",
+      label: "Eleven Multilingual v2",
+      description: "Giọng đọc tiếng Việt tự nhiên.",
+    },
+  ],
 };
 
 describe("AI model & provider visual recognition", () => {
@@ -191,6 +198,7 @@ describe("AiAdminWorkspace 4-icon launcher & multi-API-key detail view", () => {
     expect(screen.getByRole("button", { name: "Google Gemini" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "NVIDIA" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "OpenAI" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "ElevenLabs" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Custom" })).toBeInTheDocument();
     expect(screen.queryByText(/Danh sách API key/)).not.toBeInTheDocument();
 
@@ -285,7 +293,7 @@ describe("AiAdminWorkspace 4-icon launcher & multi-API-key detail view", () => {
       />,
     );
 
-    expect(screen.getByRole("tab", { name: /Phân công tác vụ & Quét đề/ })).toHaveTextContent("7");
+    expect(screen.getByRole("tab", { name: /Phân công tác vụ & Quét đề/ })).toHaveTextContent("9");
     fireEvent.click(screen.getByRole("tab", { name: "Hạn mức hỏi đáp AI" }));
 
     expect(screen.getByRole("heading", { name: "Hạn mức hỏi đáp AI khi làm bài" })).toBeInTheDocument();

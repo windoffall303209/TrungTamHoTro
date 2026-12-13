@@ -67,6 +67,15 @@ export function resolveAiProviderVisual(provider: AiProviderType | string): AiPr
         containerClass:
           "bg-white border-slate-200/90 dark:bg-slate-900 dark:border-slate-800",
       };
+    case "ELEVENLABS":
+      return {
+        provider: "ELEVENLABS",
+        shortLabel: "ElevenLabs",
+        vendorLabel: "ElevenLabs",
+        protocolLabel: "Text-to-Speech Neural API",
+        containerClass:
+          "bg-white border-slate-200/90 dark:bg-slate-900 dark:border-slate-800",
+      };
     default:
       return {
         provider: "CUSTOM",
@@ -286,6 +295,19 @@ export function resolveAiModelVisual(
     };
   }
 
+  if (provider === "ELEVENLABS") {
+    return {
+      kind: "custom-node",
+      familyLabel: "ElevenLabs TTS",
+      tierBadge: "TTS · Voice",
+      capabilityLabel: "Tổng hợp giọng đọc tự nhiên đa ngôn ngữ cho video bài giảng",
+      containerClass:
+        "bg-violet-50 text-violet-700 border-violet-200/80 dark:bg-violet-950/60 dark:text-violet-300 dark:border-violet-800/70",
+      badgeClass:
+        "bg-violet-50 text-violet-800 dark:bg-violet-950/70 dark:text-violet-300",
+    };
+  }
+
   return {
     kind: "custom-node",
     familyLabel: "Custom Model",
@@ -350,6 +372,21 @@ export function AiOfficialProviderLogo({
         fill="none"
       >
         <path d={NVIDIA_OFFICIAL_PATH} fill="#76B900" />
+      </svg>
+    );
+  }
+
+  if (provider === "ELEVENLABS") {
+    return (
+      <svg
+        aria-hidden="true"
+        width={pixelSize}
+        height={pixelSize}
+        viewBox="0 0 64 64"
+        fill="none"
+      >
+        <rect x="19" y="12" width="9" height="40" rx="2.5" className="fill-slate-900 dark:fill-white" />
+        <rect x="36" y="12" width="9" height="40" rx="2.5" className="fill-slate-900 dark:fill-white" />
       </svg>
     );
   }

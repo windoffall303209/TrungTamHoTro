@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { formatVietnamDateTime } from "@/lib/date-time";
 import { ResourceSourceIcon } from "@/shared/ui/resource-source-icon";
 
 interface ClassMaterialRowProps {
@@ -67,7 +68,7 @@ export function ClassMaterialRow({
             </strong>
           )}
           <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-            {size ? `${size} · ` : ""}Tải lên {uploadedAt}
+            {size ? `${size} · ` : ""}Tải lên {formatVietnamDateTime(uploadedAt)}
           </p>
         </div>
       </div>

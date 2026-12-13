@@ -103,19 +103,6 @@ async function seed() {
   }
   await prisma.classInstructor.upsert({ where: { classId_instructorId: { classId: learningClass.id, instructorId: "usr-instructor" } }, update: {}, create: { classId: learningClass.id, instructorId: "usr-instructor" } });
   await prisma.classEnrollment.upsert({ where: { classId_learnerId: { classId: learningClass.id, learnerId: "usr-learner" } }, update: { status: "ACTIVE" }, create: { classId: learningClass.id, learnerId: "usr-learner", status: "ACTIVE" } });
-  const defaultClassFolders = [
-    { kind: "materials", name: "Tài liệu chung" },
-    { kind: "materials", name: "Tài liệu" },
-    { kind: "materials", name: "Bài tập tự luận" },
-    { kind: "materials", name: "Tuần 1" },
-    { kind: "materials", name: "Tuần 2" },
-    { kind: "lectures", name: "Bài giảng chung" },
-    { kind: "lectures", name: "Bài giảng" },
-  ];
-  await prisma.classFolder.createMany({
-    data: defaultClassFolders.map((folder) => ({ classId: learningClass.id, ...folder })),
-    skipDuplicates: true,
-  });
   const seededMaterials = [
     await prisma.material.upsert({ where: { objectKey: "seed/web/architecture.pdf" }, update: { scope: "CLASS" }, create: { id: "mat-web-intro", classId: learningClass.id, courseId: learningClass.courseId, ownerId: "usr-instructor", name: "01 — Tổng quan kiến trúc Web.pdf", objectKey: "seed/web/architecture.pdf", mimeType: "application/pdf", sizeBytes: 2420000n, checksum: "sha256:seed-architecture", folder: "Tuần 1", tags: ["kiến trúc", "bắt đầu"], visibility: "PUBLISHED", scope: "CLASS" } }),
     await prisma.material.upsert({ where: { objectKey: "seed/web/rest-api.pdf" }, update: { scope: "CLASS" }, create: { id: "mat-api-guide", classId: learningClass.id, courseId: learningClass.courseId, ownerId: "usr-instructor", name: "02 — Thiết kế REST API.pdf", objectKey: "seed/web/rest-api.pdf", mimeType: "application/pdf", sizeBytes: 3180000n, checksum: "sha256:seed-rest-api", folder: "Tuần 2", tags: ["api", "backend"], visibility: "PUBLISHED", scope: "CLASS", version: 2 } }),
@@ -125,8 +112,6 @@ async function seed() {
   const questionTwo = await prisma.question.upsert({ where: { id: "q-db-01" }, update: {}, create: { id: "q-db-01", familyId: "q-db-01", contentHash: questionHash("Khóa ngoại giúp duy trì tính toàn vẹn tham chiếu."), courseId: course.id, authorId: "usr-instructor", type: "TRUE_FALSE", content: "Khóa ngoại giúp duy trì tính toàn vẹn tham chiếu.", options: ["Đúng", "Sai"], correctAnswers: ["Đúng"], difficulty: 1, tags: ["database"], status: "PUBLISHED" } });
   const exam = await prisma.exam.upsert({ where: { id: "exam-mid-web" }, update: {}, create: { id: "exam-mid-web", classId: learningClass.id, title: "Kiểm tra giữa kỳ Web Full-stack", durationMinutes: 45, totalScore: 10, openAt: new Date("2026-08-20T00:00:00.000Z"), closeAt: new Date("2026-12-30T23:59:00.000Z"), attemptLimit: 2, status: "PUBLISHED" } });
   for (const [position, question] of [questionOne, questionTwo].entries()) await prisma.examQuestion.upsert({ where: { examId_questionId: { examId: exam.id, questionId: question.id } }, update: { position: position + 1 }, create: { examId: exam.id, questionId: question.id, position: position + 1, score: 5 } });
-  const topic = await prisma.forumTopic.upsert({ where: { id: "topic-rest" }, update: {}, create: { id: "topic-rest", classId: learningClass.id, authorId: "usr-instructor", title: "Thảo luận: REST hay GraphQL?", body: "Chia sẻ trường hợp bạn sẽ chọn REST hoặc GraphQL và lý do.", tags: ["api", "thảo luận"], isPinned: true } });
-  await prisma.forumPost.upsert({ where: { id: "post-rest-01" }, update: {}, create: { id: "post-rest-01", topicId: topic.id, authorId: "usr-learner", body: "Em chọn REST cho hệ thống CRUD vì dễ cache và theo dõi.", status: "PUBLISHED" } });
   await prisma.liveSession.upsert({ where: { id: "session-web-01" }, update: {}, create: { id: "session-web-01", classId: learningClass.id, hostId: "usr-instructor", title: "Thiết kế API có version", startsAt: new Date("2026-08-26T02:00:00.000Z"), endsAt: new Date("2026-08-26T03:30:00.000Z"), provider: "JITSI", requestedProvider: "JITSI", hostUrl: "https://meet.jit.si/wind-web-01-host", attendeeUrl: "https://meet.jit.si/wind-web-01", status: "SCHEDULED" } });
   await prisma.systemSetting.upsert({ where: { key: "platform" }, update: {}, create: { key: "platform", value: { centerName: "Trung tâm hỗ trợ giảng dạy Wind EDU", timezone: "Asia/Bangkok", locale: "vi-VN", maxFileSizeMb: 50, storageQuotaMb: 10240, allowedMimeTypes: ["application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "video/mp4", "image/png", "image/jpeg"], notificationSender: "Wind EDU", maintenanceMode: false, learnerEmailNotificationsEnabled: false }, updatedBy: "usr-admin" } });
   for (const [index, provider] of ["GOOGLE_MEET", "ZOOM", "JITSI"].entries()) await prisma.integrationProvider.upsert({ where: { provider }, update: {}, create: { id: `int-${index + 1}`, provider, enabled: provider !== "ZOOM", credentialRef: provider === "JITSI" ? null : `secret://${provider.toLowerCase()}` } });

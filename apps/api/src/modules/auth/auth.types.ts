@@ -1,10 +1,9 @@
 import type {
   AccountProfile,
-  AccountSession,
   AuthenticatedSession,
 } from "@wind-of-fall/contracts";
 
-export type { AccountProfile, AccountSession, AuthenticatedSession };
+export type { AccountProfile, AuthenticatedSession };
 export interface SessionContext { ipAddress?: string; userAgent?: string }
 export interface SessionIssue { token: string; csrfToken: string; maxAgeMs: number; session: AuthenticatedSession }
 export interface AccountSetupRequired { requiresAccountSetup: true; setupToken: string; username: string }

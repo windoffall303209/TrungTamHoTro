@@ -2,7 +2,6 @@ import { Injectable, Optional } from "@nestjs/common";
 import { LearningRuntimeService } from "../../core/learning/learning-runtime.service.js";
 import type { LearningNotification } from "../../shared/types/learning.types.js";
 import * as notification_ops from "./notification.operations.js";
-import * as support_ops from "../support/support.operations.js";
 
 /** Thông báo của người dùng. */
 @Injectable()
@@ -37,14 +36,6 @@ export class NotificationService {
 
   /** Adapter tương thích cũ ánh xạ vai trò demo sang userId để đọc thông báo. */
   listRoleNotifications(role: string): Promise<LearningNotification[]> {
-    return support_ops.listRoleNotifications(this.runtime.context, role);
-  }
-
-  /** Adapter tương thích cũ đánh dấu thông báo theo userId mặc định của vai trò. */
-  markRoleNotificationRead(
-    notificationId: string,
-    role: string,
-  ): Promise<LearningNotification> {
-    return support_ops.markRoleNotificationRead(this.runtime.context, notificationId, role);
+    return this.runtime.context.listNotifications(this.runtime.context.userIdForRole(role));
   }
 }

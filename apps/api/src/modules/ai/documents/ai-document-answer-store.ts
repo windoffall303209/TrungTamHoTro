@@ -4,17 +4,23 @@ import { z } from "zod";
 import type { PrismaService } from "../../../core/database/prisma.service.js";
 import { Prisma } from "../../../generated/prisma/client.js";
 import {
-  canReopenAiClaimAfterFailure,
   createAiClaimLease,
   currentAiClaimTime,
   isAiLeaseExpired,
   type AiClaimState,
   normalizeAiClaimState,
   type AiClaimLeaseOptions,
-} from "../operations/claim.policy.js";
-import type { AiProviderService } from "../providers/ai-provider.service.js";
+} from "../ai-claim.policy.js";
+import type { ContextChunk } from "./ai-document-context.js";
 
-export type SavedDocumentAnswer = Awaited<ReturnType<AiProviderService["answerDocument"]>> & { warning: string; version: number };
+export type SavedDocumentAnswer = {
+  answer: string;
+  insufficientContext: boolean;
+  citations: ContextChunk[];
+  model?: string;
+  warning: string;
+  version: number;
+};
 export type DocumentAnswerIdentity = { ownerId: string; materialId: string; version: number; question: string; language: "VI" | "EN" | "BILINGUAL" };
 export type DocumentAnswerStatus = { state: "NOT_REQUESTED" | "GENERATING" | "UNCERTAIN" } | { state: "READY"; result: SavedDocumentAnswer };
 type HistoryScope = Pick<DocumentAnswerIdentity, "ownerId" | "materialId" | "version">;
@@ -230,11 +236,10 @@ export class AiDocumentAnswerStore {
       if (saved.count !== 1) throw new ConflictException("Không xác nhận được việc lưu câu trả lời AI. Không gửi yêu cầu mới.");
       return result;
     } catch (error) {
-      const nextState = canReopenAiClaimAfterFailure(error) ? "RETRY_AUTHORIZED" : "UNCERTAIN";
       await db.aiDocumentAnswer.updateMany({
         where: { id, version: row.version, state: "GENERATING", leaseToken: lease.leaseToken },
         data: {
-          state: nextState,
+          state: "RETRY_AUTHORIZED",
           result: Prisma.JsonNull,
           leaseToken: null,
           leaseExpiresAt: null,

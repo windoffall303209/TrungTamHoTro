@@ -1,4 +1,4 @@
-import { Injectable, Optional } from "@nestjs/common";
+import { BadRequestException, Injectable, Optional } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { randomBytes } from "node:crypto";
 import type { Environment } from "../config/environment.js";
@@ -13,15 +13,12 @@ import {
   type LearningMemoryState,
 } from "./learning-memory-store.js";
 import * as access_ops from "./learning-access.js";
-import * as analytics_ops from "../../modules/reports/analytics.js";
 import * as attempts_ops from "../../modules/exams/attempts/attempt.operations.js";
 import * as class_enrollments_ops from "../../modules/classes/class-enrollment.js";
 import * as class_lifecycle_ops from "../../modules/classes/class-lifecycle.js";
 import * as class_rules_ops from "../../modules/classes/class.policy.js";
 import * as content_rules_ops from "../../modules/materials/material.policy.js";
-import * as forum_mapping_ops from "../../modules/forum/forum.mapper.js";
 import * as file_rules_ops from "../../modules/materials/material-file.policy.js";
-import * as forum_rules_ops from "../../modules/forum/forum.policy.js";
 import * as grading_ops from "../../modules/grading/exam-grading.js";
 import * as lookups_ops from "./learning-lookups.js";
 import * as mapping_ops from "./learning-mapping.js";
@@ -32,7 +29,6 @@ import * as providers_ops from "./learning-providers.js";
 import * as question_rules_ops from "../../modules/questions/question.policy.js";
 import * as questions_ops from "../../modules/questions/question.operations.js";
 import * as recordings_ops from "../../modules/live-sessions/recording.js";
-import * as report_rules_ops from "../../modules/reports/report.policy.js";
 import * as result_mapping_ops from "../../modules/grading/result.mapper.js";
 import * as session_mapping_ops from "../../modules/live-sessions/live-session.mapper.js";
 import * as storage_ops from "../../modules/materials/material-storage.js";
@@ -185,7 +181,6 @@ export class LearningRuntimeService {
       mapClass: (row) => mapping_ops.mapClass(row),
       mapMaterial: (row) => mapping_ops.mapMaterial(ctx, row),
       mapQuestion: (row) => mapping_ops.mapQuestion(ctx, row),
-      getExamAnalytics: (input, actorId) => analytics_ops.getExamAnalytics(ctx, input, actorId),
       cloneQuestion: (item) => question_rules_ops.cloneQuestion(item),
       latestQuestionVersions: (items) => question_rules_ops.latestQuestionVersions(items),
       sameGeneratedQuestion: (existing, generated) =>
@@ -205,12 +200,13 @@ export class LearningRuntimeService {
           receiptSecret,
         ),
       mapRegradeRequest: (row) => result_mapping_ops.mapRegradeRequest(row),
-      mapTopic: (row) => forum_mapping_ops.mapTopic(ctx, row),
-      mapPost: (row) => forum_mapping_ops.mapPost(row),
-      reportingPeriod: (fromInput, toInput) => report_rules_ops.reportingPeriod(fromInput, toInput),
-      validateTimezone: (timezone) => report_rules_ops.validateTimezone(timezone),
-      percentage: (numerator, denominator) => report_rules_ops.percentage(numerator, denominator),
-      latestDate: (values) => report_rules_ops.latestDate(values),
+      validateTimezone: (timezone) => {
+        try {
+          new Intl.DateTimeFormat("vi-VN", { timeZone: timezone }).format(new Date());
+        } catch {
+          throw new BadRequestException("Múi giờ lớp học không hợp lệ.");
+        }
+      },
       buildProviderUrls: (provider, token) => providers_ops.buildProviderUrls(provider, token),
       seededOrder: (values, seed) => providers_ops.seededOrder(values, seed),
       resolveExamScoreAllocations: (questionIds, totalScore, allocations) =>
@@ -238,7 +234,6 @@ export class LearningRuntimeService {
           templateVariables,
         ),
       mapSession: (row) => session_mapping_ops.mapSession(ctx, row),
-      mapTicket: (row) => session_mapping_ops.mapTicket(row),
       isLiveProvider: (value) => providers_ops.isLiveProvider(value),
       buildClassClosureReadiness: (status, endAt, counts) =>
         class_rules_ops.buildClassClosureReadiness(status, endAt, counts),
@@ -282,10 +277,6 @@ export class LearningRuntimeService {
       detectMaliciousUpload: (upload) => file_rules_ops.detectMaliciousUpload(upload),
       validateQuestionImage: (upload) => file_rules_ops.validateQuestionImage(ctx, upload),
       scanUpload: (upload) => file_rules_ops.scanUpload(ctx, upload),
-      assertForumClassAccess: (classItem, role, actorId) =>
-        forum_rules_ops.assertForumClassAccess(classItem, role, actorId),
-      assertMemoryForumClassAccess: (classId, role, actorId) =>
-        forum_rules_ops.assertMemoryForumClassAccess(ctx, classId, role, actorId),
       toStringArray: (value) => lookups_ops.toStringArray(value),
       findCourse: (courseId) => lookups_ops.findCourse(ctx, courseId),
       findClass: (classId) => lookups_ops.findClass(ctx, classId),

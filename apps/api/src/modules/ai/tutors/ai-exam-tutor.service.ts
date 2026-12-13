@@ -9,7 +9,7 @@ import {
 import { createHash } from "node:crypto";
 import { PrismaService } from "../../../core/database/prisma.service.js";
 import { Prisma } from "../../../generated/prisma/client.js";
-import { createAiClaimLease, isAiLeaseExpired } from "../operations/claim.policy.js";
+import { createAiClaimLease, isAiLeaseExpired } from "../ai-claim.policy.js";
 import {
   AiProviderService,
   parseChatImageDataUrl,

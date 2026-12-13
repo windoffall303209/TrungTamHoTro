@@ -6,6 +6,7 @@ import { LectureRightSidebar } from "@/features/materials/lecture-right-sidebar"
 import { isMaterialAiQaSupported } from "@/features/materials/material-ai-tutor-panel";
 import { resolveMaterialMimeType } from "@/features/materials/material-viewer-page";
 import { copyTextToClipboard } from "@/lib/clipboard";
+import { formatVietnamDateTime } from "@/lib/date-time";
 import type { LearningClass } from "@/lib/learning-types";
 import {
   detectResourceIconKind,
@@ -51,7 +52,6 @@ export interface InstructorLectureDetailPageProps {
 /** Hiển thị trang xem chi tiết bài giảng 3 cột của giảng viên kèm playlist và trợ lý AI. */
 export function InstructorLectureDetailPage({
   item,
-  locale,
   canManageClassContent,
   selectedLectureForPage,
   lectures,
@@ -106,10 +106,7 @@ export function InstructorLectureDetailPage({
     selectedLectureForPage.fileName || selectedLectureForPage.title,
     selectedLectureForPage.fileType,
   );
-  const parsedLectureDate = new Date(selectedLectureForPage.uploadedAt);
-  const formattedLectureDate = Number.isNaN(parsedLectureDate.getTime())
-    ? selectedLectureForPage.uploadedAt
-    : parsedLectureDate.toLocaleDateString(locale);
+  const formattedLectureDate = formatVietnamDateTime(selectedLectureForPage.uploadedAt);
 
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8 py-4">

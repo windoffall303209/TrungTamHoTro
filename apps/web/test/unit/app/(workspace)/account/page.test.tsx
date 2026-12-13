@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadEnglishCatalog, translateText } from "@/i18n/catalog";
-import type { AccountProfile, AccountSession } from "@/lib/app-types";
+import type { AccountProfile } from "@/lib/app-types";
 import AccountPage from "../../../../../src/app/(workspace)/account/page";
 
 const { apiMock, notifyMock, replaceMock } = vi.hoisted(() => ({ apiMock: vi.fn(), notifyMock: vi.fn(), replaceMock: vi.fn() }));
@@ -48,11 +48,9 @@ describe("AccountPage request lifecycle", () => {
     await loadEnglishCatalog();
   });
   const profiles: Array<ReturnType<typeof deferred<AccountProfile>>> = [];
-  const sessions: Array<ReturnType<typeof deferred<AccountSession[]>>> = [];
 
   beforeEach(() => {
     profiles.length = 0;
-    sessions.length = 0;
     apiMock.mockReset();
     notifyMock.mockReset();
     replaceMock.mockReset();
@@ -62,22 +60,16 @@ describe("AccountPage request lifecycle", () => {
         profiles.push(request);
         return request.promise;
       }
-      if (path === "/account/sessions") {
-        const request = deferred<AccountSession[]>();
-        sessions.push(request);
-        return request.promise;
-      }
       throw new Error(`Unexpected request: ${path}`);
     });
   });
 
   afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-  // Hoàn tất cả hai endpoint vì màn hình chờ chúng qua Promise.all.
+  // Hoàn tất phản hồi tải hồ sơ tài khoản.
   async function finishLoad(index: number, displayName: string) {
     await act(async () => {
       profiles[index]!.resolve(makeProfile(displayName));
-      sessions[index]!.resolve([]);
     });
   }
 
@@ -435,7 +427,6 @@ describe("AccountPage request lifecycle", () => {
     await waitFor(() => expect(profiles).toHaveLength(1));
     await act(async () => {
       profiles[0]!.resolve({ ...makeProfile("Initial"), mfaEnabled: true, mfaRecoveryCodesRemaining: 7 });
-      sessions[0]!.resolve([]);
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Bảo mật" }));
@@ -537,14 +528,9 @@ describe("AccountPage request lifecycle", () => {
     }
   });
 
-  it("đặt đổi mật khẩu ở dưới cùng không cần OTP email và hiển thị liên kết gọn Thiết bị đăng nhập sang /account/sessions", async () => {
+  it("đặt đổi mật khẩu ở dưới cùng không cần OTP email và không hiển thị mục Thiết bị đăng nhập", async () => {
     const originalImplementation = apiMock.getMockImplementation()!;
     apiMock.mockImplementation((path: string, init?: RequestInit) => {
-      if (path === "/account/sessions" && !init?.method) {
-        const request = deferred<AccountSession[]>();
-        sessions.push(request);
-        return request.promise;
-      }
       if (path === "/account/password" && init?.method === "PATCH") {
         const body = JSON.parse(String(init.body ?? "{}")) as { currentPassword?: string };
         if (body.currentPassword === "Wrong#Pass2026") {
@@ -559,45 +545,18 @@ describe("AccountPage request lifecycle", () => {
     await waitFor(() => expect(profiles).toHaveLength(1));
     await act(async () => {
       profiles[0]!.resolve(makeProfile("Initial"));
-      sessions[0]!.resolve([
-        {
-          id: "sess-1",
-          current: true,
-          currentRoleCode: "SYSTEM_ADMIN",
-          ipAddress: "127.0.0.1",
-          userAgent: "Chrome",
-          createdAt: "2026-10-01T00:00:00Z",
-          lastSeenAt: "2026-10-01T00:00:00Z",
-          expiresAt: "2026-11-01T00:00:00Z",
-        },
-        {
-          id: "sess-2",
-          current: false,
-          currentRoleCode: "SYSTEM_ADMIN",
-          ipAddress: "10.0.0.2",
-          userAgent: "Firefox",
-          createdAt: "2026-10-01T00:00:00Z",
-          lastSeenAt: "2026-10-01T00:00:00Z",
-          expiresAt: "2026-11-01T00:00:00Z",
-        },
-      ]);
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Bảo mật" }));
 
-    // Kiểm tra thứ tự các phân vùng: 2FA -> Thiết bị đăng nhập -> Đổi mật khẩu (dưới cùng).
+    // Kiểm tra thứ tự các phân vùng: 2FA -> Đổi mật khẩu (đã bỏ Thiết bị đăng nhập).
     const headings = screen.getAllByRole("heading", { level: 2 }).map((el) => el.textContent ?? "");
     expect(headings).toEqual([
       "Xác thực hai bước (2FA)",
-      "Thiết bị đăng nhập (2)",
       "Đổi mật khẩu",
     ]);
 
-    // Danh sách thiết bị không hiển thị trực tiếp và nút "Đăng xuất tất cả" được thay bằng liên kết sang /account/sessions.
-    const sessionsLink = screen.getByRole("link", { name: "Thiết bị đăng nhập (2)" });
-    expect(sessionsLink).toHaveAttribute("href", "/account/sessions");
-    expect(screen.getByText("Kiểm tra và quản lý các thiết bị đang đăng nhập vào tài khoản của bạn.")).toBeInTheDocument();
-    expect(screen.queryByText("10.0.0.2")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Thiết bị đăng nhập/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Đóng mọi phiên khác|Đăng xuất tất cả/ })).not.toBeInTheDocument();
 
     // Đổi mật khẩu trực tiếp không cần nhập email hay mã OTP và hỗ trợ bật/tắt hiển thị cho từng ô mật khẩu.
@@ -652,7 +611,6 @@ describe("AccountPage request lifecycle", () => {
     await waitFor(() => expect(profiles).toHaveLength(1));
     await act(async () => {
       profiles[0]!.resolve({ ...makeProfile("Unverified User"), email: "unverified@wind.edu.vn", emailVerifiedAt: null });
-      sessions[0]!.resolve([]);
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Bảo mật" }));

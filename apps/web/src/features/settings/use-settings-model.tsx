@@ -30,6 +30,7 @@ export function useSettingsModel() {
     GEMINI: [],
     NVIDIA_NIM: [],
     OPENAI: [],
+    ELEVENLABS: [],
   });
 
   const [saving, setSaving] = useState(false);
