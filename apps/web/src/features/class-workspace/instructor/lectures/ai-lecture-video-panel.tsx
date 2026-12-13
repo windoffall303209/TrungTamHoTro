@@ -279,7 +279,7 @@ export function AiLectureVideoPanel({
       {/* Bước 1A: Chọn tài liệu và cấu hình giọng đọc / giao diện */}
       <div className="space-y-3">
         <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-          Tài liệu nguồn (PDF, DOCX, TXT, Ảnh chụp đề/trang sách Toán):
+          Tài liệu nguồn (PDF, DOCX, TXT, Markdown hoặc Ảnh):
         </label>
         <label className="border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-lg p-4 block text-center cursor-pointer hover:border-sky-500 transition">
           <input
@@ -291,7 +291,7 @@ export function AiLectureVideoPanel({
           />
           <UploadCloud size={24} className="mx-auto text-sky-500 mb-1" />
           <span className="block text-xs font-bold text-slate-800 dark:text-slate-200">
-            {sourceFile ? sourceFile.name : "Bấm để chọn tài liệu Toán học từ máy"}
+            {sourceFile ? sourceFile.name : "Bấm để chọn tệp tài liệu bài giảng từ máy"}
           </span>
           <span className="block text-[10px] text-slate-400 mt-0.5">
             Hỗ trợ PDF, DOCX, TXT, Markdown, PNG/JPG (tối đa 15 MB)
@@ -326,7 +326,7 @@ export function AiLectureVideoPanel({
               disabled={generatingScript || isRendering}
               className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium"
             >
-              <option value="chalkboard">Bảng xanh Toán học</option>
+              <option value="chalkboard">Bảng xanh phấn trắng</option>
               <option value="dark">Tối hiện đại (Dark)</option>
               <option value="light">Sáng học thuật (Light)</option>
             </select>
@@ -357,7 +357,7 @@ export function AiLectureVideoPanel({
           {generatingScript ? (
             <>
               <Loader2 size={14} className="animate-spin" />
-              <span>AI đang đọc tài liệu & soạn kịch bản Toán học...</span>
+              <span>AI đang đọc tài liệu &amp; soạn kịch bản bài giảng...</span>
             </>
           ) : (
             <>
@@ -448,14 +448,14 @@ export function AiLectureVideoPanel({
 
                 <div>
                   <label className="block text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1">
-                    Công thức Toán trọng tâm (LaTeX — không cần $$):
+                    Công thức nổi bật (LaTeX — tùy chọn, để trống nếu bài giảng không có công thức):
                   </label>
                   <input
                     type="text"
                     value={slide.formula}
                     onChange={(e) => updateSlide(index, { formula: e.target.value })}
                     disabled={isRendering}
-                    placeholder="Ví dụ: x_{1,2} = \frac{-b \pm \sqrt{\Delta}}{2a}"
+                    placeholder="Để trống nếu là slide lý thuyết/văn bản thuần..."
                     className="w-full px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono"
                   />
                   {slide.formula.trim() && (

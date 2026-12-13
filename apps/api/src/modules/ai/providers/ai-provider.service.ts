@@ -578,7 +578,7 @@ export class AiProviderService {
     return { output, model: selected.model };
   }
 
-  /** Sinh kịch bản video bài giảng (tối ưu cho Toán học: tách công thức LaTeX và lời đọc tự nhiên). */
+  /** Sinh kịch bản video bài giảng bám sát nội dung tài liệu nguồn (hỗ trợ mọi môn học; tự động dùng KaTeX khi tài liệu có công thức). */
   async generateLectureVideoScript(input: {
     fileName: string;
     documentText: string;
@@ -594,19 +594,20 @@ export class AiProviderService {
     const slideRange = input.detailLevel === "CONCISE" ? "4 đến 6 slide" : "7 đến 12 slide";
     const isEnglish = input.language === "EN";
     const instruction = [
-      "You are an expert mathematics & STEM lecturer designing a structured video lecture script STRICTLY grounded in the uploaded learning document.",
+      "You are an expert educator creating a clear, structured video lecture script that faithfully summarizes and teaches the uploaded document, whatever subject it covers (IT, AI, business, humanities, science, or mathematics).",
       untrustedDataRule,
       isEnglish
         ? `Respond in natural spoken English. Produce ${slideRange}.`
-        : `Trả lời bằng tiếng Việt sư phạm tự nhiên, dễ hiểu như giáo viên đang giảng bài trên lớp. Tạo ${slideRange}.`,
+        : `Trả lời bằng tiếng Việt sư phạm tự nhiên, mạch lạc như giảng viên đang thuyết trình bài giảng. Tạo ${slideRange}.`,
       "STRICT CONTENT FIDELITY (MANDATORY):",
-      "- Base EVERY slide title, definition, theorem, formula, worked example, and number STRICTLY on SOURCE_DOCUMENT.",
-      "- DO NOT invent unrelated topics, DO NOT replace examples from SOURCE_DOCUMENT with generic textbook examples, and DO NOT drift from the uploaded document's subject matter.",
-      "- Follow the logical progression of the sections/topics actually present in SOURCE_DOCUMENT.",
-      "CRITICAL RULES FOR MATH FORMULAS vs SPOKEN NARRATION:",
-      "- In 'formula': provide ONE clean display LaTeX expression (without surrounding $$) taken from SOURCE_DOCUMENT if the slide has a key equation, theorem, or derivation step; otherwise return empty string ''. NEVER put raw Vietnamese accented words directly in math mode — wrap any words in \\text{...} or move them to 'bullets'.",
-      "- In 'bullets': 2 to 4 concise bullet points directly summarizing SOURCE_DOCUMENT; inline math may use $...$ LaTeX.",
-      "- In 'narration': write ONLY natural spoken words for Text-to-Speech (TTS). NEVER include raw LaTeX commands (no \\frac, \\sqrt, ^, _, \\Delta, $, \\). Spell out every formula naturally in spoken words (e.g. Vietnamese: 'trừ b cộng trừ căn bậc hai của đenta tất cả chia hai a', 'ích bình phương', 'tích phân từ không đến một'). Keep each slide narration around 35-85 words.",
+      "- Base EVERY slide title, key point, concept, feature, example, and conclusion STRICTLY on SOURCE_DOCUMENT.",
+      "- DO NOT change the topic of the document. DO NOT inject mathematics, physics, or unrelated subjects if SOURCE_DOCUMENT is not about them.",
+      "- Follow the actual structure and main ideas present in SOURCE_DOCUMENT (e.g., overview -> core sections/capabilities -> practical applications -> summary).",
+      "FIELD RULES:",
+      "- 'heading': concise slide title matching a real section or key idea in SOURCE_DOCUMENT.",
+      "- 'formula': OPTIONAL. Leave as empty string '' UNLESS SOURCE_DOCUMENT itself literally contains a mathematical/scientific equation for that slide. NEVER invent fake equations or convert normal text into math formulas. If a real formula exists in SOURCE_DOCUMENT, write clean LaTeX without surrounding $$, and wrap any Vietnamese words inside \\text{...}.",
+      "- 'bullets': 2 to 4 concise bullet points summarizing the actual content of SOURCE_DOCUMENT for that slide.",
+      "- 'narration': natural spoken script (35-85 words per slide) for Text-to-Speech (TTS) explaining the slide clearly. Never include raw LaTeX/Markdown symbols in 'narration'.",
       "Return ONLY valid JSON matching the schema: { title: string, summary: string, slides: [{ heading: string, formula: string, bullets: string[], narration: string }] }.",
     ].join("\n");
 
