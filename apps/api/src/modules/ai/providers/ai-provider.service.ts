@@ -1089,7 +1089,7 @@ export class AiProviderService {
     if (!context || (contextMode === "WEB_SEARCH" && !sources.length)) throw new ServiceUnavailableException("Không có nội dung hoặc nguồn web được xác minh để sinh đề Custom. Hãy thử lại.");
     const contextBlock = untrustedBlock("context", context);
     const result = await this.executeWithApiKeys(provider, async (apiKey) => {
-      const response = await fetchProviderEndpoint(provider.baseUrl!, {
+      const response = await fetchProviderEndpoint(buildChatCompletionsUrl(provider.baseUrl!), {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
         body: JSON.stringify({ model: provider.model, stream: false, messages: [
@@ -1319,7 +1319,7 @@ export class AiProviderService {
             body: JSON.stringify({ contents: [{ parts: [{ text: "Chỉ trả lời đúng chữ OK." }] }], generationConfig: { temperature: 0, maxOutputTokens: 256 } }),
             signal: AbortSignal.timeout(30_000),
           }).catch(() => { throw new ServiceUnavailableException("Không thể kết nối nhà cung cấp AI để kiểm tra."); })
-        : await fetchProviderEndpoint(provider.baseUrl!, {
+        : await fetchProviderEndpoint(buildChatCompletionsUrl(provider.baseUrl!), {
             method: "POST",
             headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
             body: JSON.stringify({
@@ -1349,7 +1349,7 @@ export class AiProviderService {
     return this.executeWithApiKeys(provider, async (apiKey) => {
       const response = provider.provider === "GEMINI"
         ? await fetchProviderEndpoint(`${provider.baseUrl}/models/${encodeURIComponent(provider.model)}:generateContent`, { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": apiKey }, body: JSON.stringify({ systemInstruction: { parts: [{ text: prompt }] }, contents: [{ parts: [{ inline_data: { mime_type: mimeType, data: buffer.toString("base64") } }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.1 } }), signal: AbortSignal.timeout(60_000) })
-        : await fetchProviderEndpoint(provider.baseUrl!, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` }, body: JSON.stringify({ model: provider.model, temperature: 0.1, response_format: { type: "json_object" }, messages: [{ role: "system", content: prompt }, { role: "user", content: [mimeType === "application/pdf" ? { type: "file", file: { filename: "document.pdf", file_data: "data:application/pdf;base64," + buffer.toString("base64") } } : { type: "image_url", image_url: { url: `data:${mimeType};base64,${buffer.toString("base64")}` } }] }] }), signal: AbortSignal.timeout(60_000) });
+        : await fetchProviderEndpoint(buildChatCompletionsUrl(provider.baseUrl!), { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` }, body: JSON.stringify({ model: provider.model, temperature: 0.1, response_format: { type: "json_object" }, messages: [{ role: "system", content: prompt }, { role: "user", content: [mimeType === "application/pdf" ? { type: "file", file: { filename: "document.pdf", file_data: "data:application/pdf;base64," + buffer.toString("base64") } } : { type: "image_url", image_url: { url: `data:${mimeType};base64,${buffer.toString("base64")}` } }] }] }), signal: AbortSignal.timeout(60_000) });
       const payload = await response.json().catch(() => undefined) as Record<string, unknown> | undefined;
       if (!response.ok) throwProviderHttpError(response.status, "đọc ảnh đề thi", payload);
       if (provider.provider === "GEMINI") return parseAiJson(extractGeminiOutputText(payload ?? {}));
