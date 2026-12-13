@@ -155,26 +155,25 @@ export function AddLectureModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-3 bg-slate-900/60 dark:bg-black/80 backdrop-blur-xs">
       <div
-        className={`w-full ${
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Thêm bài giảng mới vào lớp ${className}`}
+        className={`relative w-full ${
           lectureMethod === "AI_VIDEO" ? "max-w-6xl h-[94vh] max-h-[94vh]" : "max-w-4xl max-h-[92vh]"
         } overflow-hidden rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col animate-in fade-in zoom-in-95 duration-200`}
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800">
-          <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100">
-            Thêm bài giảng mới vào lớp {className}
-          </h3>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={aiVideoBusy}
-            className="text-slate-400 hover:text-slate-600 disabled:opacity-40 p-1 rounded-lg"
-          >
-            <X size={18} />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={aiVideoBusy}
+          aria-label="Đóng hộp thoại"
+          className="absolute top-3 right-3 z-10 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 p-1.5 rounded-lg transition cursor-pointer"
+        >
+          <X size={18} />
+        </button>
 
         <div
-          className={`flex-1 overflow-y-auto p-6 grid gap-6 ${
+          className={`flex-1 overflow-y-auto p-5 grid gap-6 ${
             lectureMethod === "AI_VIDEO" ? "md:grid-cols-[1.45fr_1fr]" : "md:grid-cols-2"
           }`}
         >
