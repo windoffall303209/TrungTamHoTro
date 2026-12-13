@@ -275,7 +275,30 @@ def load_gemini_tts_keys() -> list[str]:
     return keys
 
 
-# Gọi Gemini TTS có xoay vòng API key và tự chờ khi gặp HTTP 429 để giữ đồng nhất 1 giọng đọc xuyên suốt video.
+# Tự động bọc các biểu thức chứa lệnh LaTeX trần (như "4 \in M") bằng $...$ để KaTeX render đúng ký hiệu toán học.
+def auto_wrap_latex(text: str) -> str:
+    if not text or "$" in text or r"\(" in text or r"\[" in text:
+        return text
+    if re.search(
+        r"\\(?:in|notin|frac|sqrt|subset|subseteq|supset|cup|cap|leq|geq|neq|approx|pm|mp|times|cdot|div|infty|sum|int|lim|to|rightarrow|Rightarrow|Leftrightarrow|forall|exists|emptyset|mathbb|text|alpha|beta|gamma|delta|Delta|pi|theta|sigma|omega)\b",
+        text,
+    ):
+        return f"${text}$"
+    return text
+
+
+# Trả về icon SVG gọn sắc nét theo chỉ số thẻ để slide trực quan và sinh động hơn.
+def get_card_icon_svg(index: int) -> str:
+    icons = [
+        '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>',
+        '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"/><path d="m16.2 7.8 2.9-2.9"/><path d="M18 12h4"/><path d="m16.2 16.2 2.9 2.9"/><path d="M12 18v4"/><path d="m4.9 19.1 2.9-2.9"/><path d="M2 12h4"/><path d="m4.9 4.9 2.9 2.9"/></svg>',
+        '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>',
+        '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>',
+    ]
+    return icons[index % len(icons)]
+
+
+# Gọi Gemini TTS có xoay vòng API key và tự chờ đủ chu kỳ 60s khi gặp HTTP 429 để KHÔNG BAO GIỜ đổi giọng giữa video.
 def synthesize_gemini_tts_with_retry(
     text: str,
     voice: str,
@@ -285,9 +308,13 @@ def synthesize_gemini_tts_with_retry(
     pct: int,
     out_wav_path: Path,
     logger: logging.Logger,
+    locked_to_gemini: bool,
 ) -> None:
-    max_rounds = 3
+    # Khi slide trước đã dùng Gemini thành công, kiên nhẫn chờ qua cửa sổ 60s RPM (tối đa ~95s) thay vì nhảy sang giọng khác.
+    wait_schedule = [25, 35, 40] if locked_to_gemini else [18, 25]
+    max_rounds = len(wait_schedule) + 1
     last_exc: Exception | None = None
+
     for round_idx in range(max_rounds):
         hit_rate_limit = False
         for offset in range(len(keys)):
@@ -298,7 +325,7 @@ def synthesize_gemini_tts_with_retry(
                 return
             except urllib.error.HTTPError as exc:
                 last_exc = exc
-                if exc.code == 429 or exc.code == 503:
+                if exc.code in (429, 503):
                     hit_rate_limit = True
                     logger.warning("Gemini TTS key #%d hit HTTP %d on slide %d", key_index + 1, exc.code, slide_idx)
                     continue
@@ -308,14 +335,14 @@ def synthesize_gemini_tts_with_retry(
                 logger.warning("Gemini TTS key #%d error on slide %d: %s", key_index + 1, slide_idx, exc)
                 continue
 
-        if not hit_rate_limit or round_idx == max_rounds - 1:
+        if not hit_rate_limit or round_idx >= len(wait_schedule):
             break
-        wait_sec = 22 if round_idx == 0 else 30
+        wait_sec = wait_schedule[round_idx]
         emit_event(
             "progress",
             stage="tts",
             percent=pct,
-            message=f"Đang chờ nhịp API ({wait_sec}s) để giữ đồng nhất giọng đọc tự nhiên slide {slide_idx}/{total_slides}...",
+            message=f"Đang chờ nhịp API ({wait_sec}s) để giữ đồng nhất 1 giọng đọc slide {slide_idx}/{total_slides}...",
         )
         logger.info("All Gemini TTS keys rate-limited on slide %d; waiting %ds before retry...", slide_idx, wait_sec)
         time.sleep(wait_sec)
@@ -348,6 +375,7 @@ async def synthesize_all_audio(
     else:
         active_engine = "gemini" if gemini_keys else "edge"
 
+    gemini_succeeded_once = False
     for idx, slide in enumerate(slides, start=1):
         pct = 8 + int((idx / max(1, total)) * 28)
         emit_event(
@@ -363,13 +391,27 @@ async def synthesize_all_audio(
             try:
                 logger.info("Synthesizing Gemini TTS for slide %d (available keys: %d)", idx, len(gemini_keys))
                 synthesize_gemini_tts_with_retry(
-                    slide["narration"], voice, gemini_keys, idx, total, pct, wav_path, logger
+                    slide["narration"],
+                    voice,
+                    gemini_keys,
+                    idx,
+                    total,
+                    pct,
+                    wav_path,
+                    logger,
+                    locked_to_gemini=gemini_succeeded_once,
                 )
+                gemini_succeeded_once = True
                 out_path = wav_path
+                # Giãn nhịp nhẹ 1.2s khi chỉ có 1 key để giảm nguy cơ dồn request gây 429.
+                if len(gemini_keys) == 1 and idx < total:
+                    time.sleep(1.2)
             except Exception as exc:
-                if tts_engine == "gemini":
-                    raise
-                logger.warning("Gemini TTS failed (%s); falling back to edge-tts/gTTS.", exc)
+                if tts_engine == "gemini" or gemini_succeeded_once:
+                    raise RuntimeError(
+                        f"Gemini TTS chạm giới hạn ở slide {idx}/{total} sau khi đã chờ nhịp. Hãy thử lại hoặc thêm thêm API key Gemini trong Cấu hình AI để giữ đồng nhất 1 giọng đọc."
+                    ) from exc
+                logger.warning("Gemini TTS failed on slide 1 (%s); falling back to edge-tts/gTTS for whole video.", exc)
                 active_engine = "edge"
 
         if out_path is None and active_engine == "edge":
@@ -412,17 +454,19 @@ def build_visual_html(visual: dict[str, Any] | None, active_stage: int) -> str:
             state_cls = "is-active" if (active_stage > 0 and idx == min(active_stage - 1, len(items) - 1)) else (
                 "is-done" if (active_stage > idx) else "is-idle"
             )
-            detail_html = f'<div class="node-detail">{html.escape(item["detail"])}</div>' if item.get("detail") else ""
+            label_txt = html.escape(auto_wrap_latex(item["label"]))
+            detail_txt = html.escape(auto_wrap_latex(item["detail"])) if item.get("detail") else ""
+            detail_html = f'<div class="node-detail">{detail_txt}</div>' if detail_txt else ""
             nodes_html.append(
                 f'<div class="flow-node {state_cls}">'
-                f'<div class="node-step">{idx + 1:02d}</div>'
-                f'<div class="node-body"><div class="node-label">{html.escape(item["label"])}</div>{detail_html}</div>'
+                f'<div class="node-step">{get_card_icon_svg(idx)}</div>'
+                f'<div class="node-body"><div class="node-label">{label_txt}</div>{detail_html}</div>'
                 f"</div>"
             )
             if idx < len(items) - 1:
                 nodes_html.append(
-                    '<div class="flow-arrow"><svg width="26" height="22" viewBox="0 0 26 22" fill="none">'
-                    '<path d="M13 2V18M13 18L6 11M13 18L20 11" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'
+                    '<div class="flow-arrow"><svg width="26" height="20" viewBox="0 0 26 20" fill="none">'
+                    '<path d="M13 2V16M13 16L7 10M13 16L19 10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'
                     "</svg></div>"
                 )
         return f'<div class="visual-panel visual-flow">{header}<div class="flow-stack">{"".join(nodes_html)}</div></div>'
@@ -431,11 +475,13 @@ def build_visual_html(visual: dict[str, Any] | None, active_stage: int) -> str:
         cols_html = []
         for idx, item in enumerate(items[:2]):
             side_cls = "compare-left" if idx == 0 else "compare-right"
-            detail_html = f'<div class="compare-detail">{html.escape(item["detail"])}</div>' if item.get("detail") else ""
+            label_txt = html.escape(auto_wrap_latex(item["label"]))
+            detail_txt = html.escape(auto_wrap_latex(item["detail"])) if item.get("detail") else ""
+            detail_html = f'<div class="compare-detail">{detail_txt}</div>' if detail_txt else ""
             cols_html.append(
                 f'<div class="compare-card {side_cls}">'
-                f'<div class="compare-badge">{"01" if idx == 0 else "02"}</div>'
-                f'<div class="compare-label">{html.escape(item["label"])}</div>'
+                f'<div class="compare-badge">{get_card_icon_svg(idx)}</div>'
+                f'<div class="compare-label">{label_txt}</div>'
                 f"{detail_html}"
                 f"</div>"
             )
@@ -445,24 +491,29 @@ def build_visual_html(visual: dict[str, Any] | None, active_stage: int) -> str:
         stat_cards = []
         for idx, item in enumerate(items[:4]):
             state_cls = "is-active" if (active_stage > 0 and idx == (active_stage - 1) % len(items)) else ""
-            detail_html = f'<div class="stat-detail">{html.escape(item["detail"])}</div>' if item.get("detail") else ""
+            label_txt = html.escape(auto_wrap_latex(item["label"]))
+            detail_txt = html.escape(auto_wrap_latex(item["detail"])) if item.get("detail") else ""
+            detail_html = f'<div class="stat-detail">{detail_txt}</div>' if detail_txt else ""
             stat_cards.append(
-                f'<div class="stat-card {state_cls}">'
-                f'<div class="stat-value">{html.escape(item["label"])}</div>'
+                f'<div class="stat-card accent-{(idx % 3) + 1} {state_cls}">'
+                f'<div class="stat-icon">{get_card_icon_svg(idx)}</div>'
+                f'<div class="stat-value">{label_txt}</div>'
                 f"{detail_html}"
                 f"</div>"
             )
         return f'<div class="visual-panel visual-stats">{header}<div class="stats-grid">{"".join(stat_cards)}</div></div>'
 
-    # Mặc định CARDS: lưới thẻ trực quan có số thứ tự và mô tả ngắn.
+    # Mặc định CARDS: lưới thẻ trực quan có icon SVG, viền accent đa sắc và hỗ trợ KaTeX.
     cards_html = []
     for idx, item in enumerate(items[:4]):
         state_cls = "is-active" if (active_stage > 0 and idx == min(active_stage - 1, len(items) - 1)) else ""
-        detail_html = f'<div class="card-detail">{html.escape(item["detail"])}</div>' if item.get("detail") else ""
+        label_txt = html.escape(auto_wrap_latex(item["label"]))
+        detail_txt = html.escape(auto_wrap_latex(item["detail"])) if item.get("detail") else ""
+        detail_html = f'<div class="card-detail">{detail_txt}</div>' if detail_txt else ""
         cards_html.append(
-            f'<div class="info-card {state_cls}">'
-            f'<div class="card-num">{idx + 1:02d}</div>'
-            f'<div class="card-label">{html.escape(item["label"])}</div>'
+            f'<div class="info-card accent-{(idx % 3) + 1} {state_cls}">'
+            f'<div class="card-head"><span class="card-icon">{get_card_icon_svg(idx)}</span><span class="card-num">0{idx + 1}</span></div>'
+            f'<div class="card-label">{label_txt}</div>'
             f"{detail_html}"
             f"</div>"
         )
@@ -549,7 +600,7 @@ def build_slide_html(
         else:
             item_cls = "bullet-upcoming"
         bullets_html_parts.append(
-            f'<li class="{item_cls}"><span class="bullet-num">{idx + 1}</span><span class="bullet-text">{html.escape(b)}</span></li>'
+            f'<li class="{item_cls}"><span class="bullet-num">{idx + 1}</span><span class="bullet-text">{html.escape(auto_wrap_latex(b))}</span></li>'
         )
     bullets_block = f'<ul class="bullets">{"".join(bullets_html_parts)}</ul>' if bullets_html_parts else ""
 
@@ -573,12 +624,21 @@ def build_slide_html(
     progress_pct = round(min(100.0, (slide_base + stage_frac / max(1, total_slides)) * 100.0), 1)
 
     if has_split:
-        body_stage = (
-            '<div class="split-grid">'
-            f'<div class="split-left">{formula_block}{bullets_block}</div>'
-            f'<div class="split-right">{visual_block}</div>'
-            "</div>"
-        )
+        # Đảo chiều trái/phải luân phiên giữa slide chẵn/lẻ để bố cục sinh động, không bị đơn điệu lặp khuôn.
+        if slide["index"] % 2 == 0:
+            body_stage = (
+                '<div class="split-grid split-reversed">'
+                f'<div class="split-right">{visual_block}</div>'
+                f'<div class="split-left">{formula_block}{bullets_block}</div>'
+                "</div>"
+            )
+        else:
+            body_stage = (
+                '<div class="split-grid">'
+                f'<div class="split-left">{formula_block}{bullets_block}</div>'
+                f'<div class="split-right">{visual_block}</div>'
+                "</div>"
+            )
     else:
         body_stage = f'<div class="single-stack">{formula_block}{visual_block}{bullets_block}</div>'
 
@@ -602,13 +662,19 @@ def build_slide_html(
     justify-content: space-between;
     padding: 30px 48px 18px 48px;
   }}
+  .bg-grid {{
+    position: absolute; inset: 0; pointer-events: none; opacity: 0.06;
+    background-image: linear-gradient(to right, {palette['text']} 1px, transparent 1px),
+                      linear-gradient(to bottom, {palette['text']} 1px, transparent 1px);
+    background-size: 48px 48px;
+  }}
   .bg-orb-1 {{
-    position: absolute; top: -110px; right: -90px; width: 380px; height: 380px;
-    border-radius: 50%; background: {palette['accent']}; opacity: 0.08; filter: blur(60px); pointer-events: none;
+    position: absolute; top: -110px; right: -90px; width: 420px; height: 420px;
+    border-radius: 50%; background: {palette['accent']}; opacity: 0.11; filter: blur(65px); pointer-events: none;
   }}
   .bg-orb-2 {{
-    position: absolute; bottom: 80px; left: -120px; width: 320px; height: 320px;
-    border-radius: 50%; background: {palette['accent2']}; opacity: 0.07; filter: blur(55px); pointer-events: none;
+    position: absolute; bottom: 80px; left: -120px; width: 360px; height: 360px;
+    border-radius: 50%; background: {palette['accent2']}; opacity: 0.10; filter: blur(60px); pointer-events: none;
   }}
   .top-bar {{
     position: relative; z-index: 2;
@@ -626,13 +692,23 @@ def build_slide_html(
   .main-stage {{
     position: relative; z-index: 2;
     flex: 1; display: flex; flex-direction: column; justify-content: center;
-    gap: 18px; padding: 12px 0 86px 0; min-height: 0;
+    gap: 16px; padding: 8px 0 112px 0; min-height: 0;
+  }}
+  .title-wrap {{
+    display: flex; flex-direction: column; gap: 8px;
+  }}
+  .title-accent-line {{
+    width: 72px; height: 4px; border-radius: 999px;
+    background: linear-gradient(90deg, {palette['accent']}, {palette['accent2']});
   }}
   h1 {{
-    font-size: 34px; line-height: 1.18; font-weight: 800; color: {palette['text']}; letter-spacing: -0.02em;
+    font-size: 33px; line-height: 1.18; font-weight: 800; color: {palette['text']}; letter-spacing: -0.02em;
   }}
   .split-grid {{
-    display: grid; grid-template-columns: 1.08fr 0.92fr; gap: 24px; align-items: stretch;
+    display: grid; grid-template-columns: 1.06fr 0.94fr; gap: 24px; align-items: stretch;
+  }}
+  .split-grid.split-reversed {{
+    grid-template-columns: 0.94fr 1.06fr;
   }}
   .split-left, .split-right, .single-stack {{
     display: flex; flex-direction: column; gap: 14px; justify-content: center;
@@ -697,28 +773,38 @@ def build_slide_html(
   .cards-grid {{ display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }}
   .info-card {{
     padding: 14px; border-radius: 12px; border: 1px solid {palette['card_border']};
-    background: rgba(15, 23, 42, 0.25); display: flex; flex-direction: column; gap: 5px;
+    border-top: 3px solid {palette['accent']};
+    background: rgba(15, 23, 42, 0.28); display: flex; flex-direction: column; gap: 6px;
   }}
-  .info-card.is-active {{ border-color: {palette['accent']}; background: {palette['card_active']}; }}
-  .card-num {{ font-size: 12px; font-weight: 900; color: {palette['accent']}; letter-spacing: 0.08em; }}
+  .info-card.accent-2, .stat-card.accent-2 {{ border-top-color: {palette['accent2']}; }}
+  .info-card.accent-3, .stat-card.accent-3 {{ border-top-color: #38bdf8; }}
+  .info-card.is-active {{ border-color: {palette['accent']}; background: {palette['card_active']}; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.18); }}
+  .card-head {{ display: flex; align-items: center; justify-content: space-between; }}
+  .card-icon, .stat-icon {{
+    width: 30px; height: 30px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center;
+    background: {palette['badge_bg']}; color: {palette['accent']};
+  }}
+  .card-num {{ font-size: 12px; font-weight: 900; color: {palette['muted']}; letter-spacing: 0.08em; }}
   .card-label {{ font-size: 16px; font-weight: 800; color: {palette['text']}; line-height: 1.25; }}
   .card-detail {{ font-size: 13px; color: {palette['muted']}; line-height: 1.32; }}
   .compare-grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }}
   .compare-card {{
     padding: 16px; border-radius: 12px; border: 1.5px solid {palette['card_border']};
-    background: rgba(15, 23, 42, 0.28); display: flex; flex-direction: column; gap: 8px;
+    border-top: 3px solid {palette['accent']};
+    background: rgba(15, 23, 42, 0.30); display: flex; flex-direction: column; gap: 8px;
   }}
-  .compare-right {{ border-color: {palette['accent2']}; }}
+  .compare-right {{ border-color: {palette['accent2']}; border-top-color: {palette['accent2']}; }}
   .compare-badge {{
-    display: inline-flex; width: 28px; height: 28px; border-radius: 8px; align-items: center; justify-content: center;
-    background: {palette['badge_bg']}; color: {palette['accent']}; font-size: 12px; font-weight: 900;
+    display: inline-flex; width: 32px; height: 32px; border-radius: 9px; align-items: center; justify-content: center;
+    background: {palette['badge_bg']}; color: {palette['accent']};
   }}
   .compare-label {{ font-size: 17px; font-weight: 800; color: {palette['text']}; }}
   .compare-detail {{ font-size: 14px; color: {palette['muted']}; line-height: 1.4; }}
   .stats-grid {{ display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }}
   .stat-card {{
     padding: 16px; border-radius: 12px; border: 1px solid {palette['card_border']};
-    background: rgba(15, 23, 42, 0.28); text-align: center; display: flex; flex-direction: column; gap: 6px;
+    border-top: 3px solid {palette['accent']};
+    background: rgba(15, 23, 42, 0.30); text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px;
   }}
   .stat-card.is-active {{ border-color: {palette['accent']}; background: {palette['card_active']}; }}
   .stat-value {{ font-size: 24px; font-weight: 900; color: {palette['accent']}; line-height: 1.15; }}
@@ -732,6 +818,7 @@ def build_slide_html(
 </style>
 </head>
 <body>
+  <div class="bg-grid"></div>
   <div class="bg-orb-1"></div>
   <div class="bg-orb-2"></div>
   <div class="top-bar">
@@ -739,7 +826,10 @@ def build_slide_html(
     <div class="slide-counter">SLIDE {slide['index']:02d} / {total_slides:02d}</div>
   </div>
   <div class="main-stage">
-    <h1>{html.escape(slide['heading'])}</h1>
+    <div class="title-wrap">
+      <div class="title-accent-line"></div>
+      <h1>{html.escape(auto_wrap_latex(slide['heading']))}</h1>
+    </div>
     {body_stage}
   </div>
   <div class="progress-track"><div class="progress-fill"></div></div>
@@ -899,7 +989,7 @@ def build_ass_subtitles(
         "",
         "[V4+ Styles]",
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-        "Style: Default,Segoe UI,28,&H00FFFFFF,&H0000FFFF,&H00000000,&HB0020617,-1,0,0,0,100,100,0,0,3,10,0,2,54,54,32,1",
+        "Style: Default,Segoe UI,28,&H00FFFFFF,&H0000FFFF,&H00000000,&HB0020617,-1,0,0,0,100,100,0,0,3,10,0,2,54,54,70,1",
         "",
         "[Events]",
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
