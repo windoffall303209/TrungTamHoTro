@@ -134,6 +134,7 @@ function ExamCountdown({ deadlineAt, fallbackSeconds, running, onExpire, onNearE
   }, [compute, deadlineAt, onExpire, onNearExpiry, running]);
   return (
     <div
+      aria-label={`Thời gian còn ${formatClock(seconds)}`}
       className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-bold tabular-nums ${
         seconds < 180
           ? "bg-rose-50 border-rose-200 text-rose-600 dark:bg-rose-950/40 dark:border-rose-900 dark:text-rose-400 animate-pulse"
@@ -141,7 +142,7 @@ function ExamCountdown({ deadlineAt, fallbackSeconds, running, onExpire, onNearE
       }`}
     >
       <Clock size={16} />
-      <span>Thời gian còn: {formatClock(seconds)}</span>
+      <span>{formatClock(seconds)}</span>
     </div>
   );
 }
@@ -1143,19 +1144,59 @@ export function ExamTakingModal({
         ) : (
           /* ================= GIAO DIỆN LÀM BÀI THI (TAKING EXAM VIEW) ================= */
           <>
-            {/* Header Phòng Thi: Đồng hồ đếm ngược chỉ tồn tại trong giai đoạn đang làm bài */}
-            <header className="flex items-center justify-between px-5 py-3.5 bg-slate-50 dark:bg-[#1a1b22] border-b border-slate-200 dark:border-slate-800 shrink-0">
-              <div className="flex items-center gap-3 min-w-0">
-                <span className="px-2.5 py-1 rounded-lg bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 text-xs font-bold uppercase tracking-wider">
-                  {isInstructorPreview ? "Làm thử" : "Bài kiểm tra"}
+            {/* Header Phòng Thi: Thanh chọn câu hỏi ở bên trái + đồng hồ đếm ngược gọn & nút nộp bài bên phải */}
+            <header className="flex items-center justify-between gap-3 px-4 sm:px-5 py-2.5 bg-slate-50 dark:bg-[#1a1b22] border-b border-slate-200 dark:border-slate-800 shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                <div className="sr-only" aria-hidden="true">
+                  <span>Đã làm ({answeredCount})</span>
+                  <span>Chưa làm ({unansweredCount})</span>
+                  <span>Cần xem lại ({flaggedCount})</span>
+                </div>
+                <div className="flex items-center gap-1.5 overflow-x-auto py-0.5 pr-1 min-w-0">
+                  {questions.map((q, idx) => {
+                    const hasAnswer = answers[idx] !== undefined;
+                    const isFlagged = flagged[idx];
+                    const isCurrent = currentIdx === idx;
+                    const hasTutorChat = Boolean(tutorState?.threads[String(q.id)]?.length);
+
+                    let bgClass =
+                      "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700";
+                    if (hasAnswer) {
+                      bgClass = "bg-emerald-600 text-white border-emerald-700 font-bold";
+                    }
+                    if (isFlagged) {
+                      bgClass =
+                        "bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-200 border-2 border-amber-500 font-bold";
+                    }
+                    if (isCurrent) {
+                      bgClass += " ring-2 ring-sky-500 ring-offset-1 dark:ring-offset-[#1a1b22]";
+                    }
+
+                    return (
+                      <button
+                        key={q.id}
+                        type="button"
+                        onClick={() => setCurrentIdx(idx)}
+                        className={`min-w-8 h-8 px-2 rounded-lg border flex items-center justify-center text-xs font-bold transition-colors cursor-pointer relative shrink-0 ${bgClass}`}
+                      >
+                        <span>{idx + 1}</span>
+                        {isFlagged && (
+                          <span className="absolute top-0.5 right-0.5 size-1.5 rounded-full bg-amber-500" />
+                        )}
+                        {hasTutorChat && !isFlagged && (
+                          <span className="absolute top-0.5 right-0.5 size-1.5 rounded-full bg-sky-500" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+                <span className="hidden md:inline-block text-[11px] font-medium text-slate-400 tabular-nums shrink-0">
+                  {answeredCount}/{questions.length}
                 </span>
-                <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 truncate">
-                  {exam.title}
-                </h2>
               </div>
 
-              <div className="flex items-center gap-3 sm:gap-4 shrink-0">
-                {/* Đồng hồ đếm ngược: chỉ hiển thị khi bài thi ĐANG LÀM */}
+              <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+                {/* Đồng hồ đếm ngược gọn: chỉ hiển thị khung đếm ngược khi bài thi ĐANG LÀM */}
                 <ExamCountdown
                   deadlineAt={deadlineAt}
                   fallbackSeconds={initialDurationSeconds}
@@ -1198,7 +1239,7 @@ export function ExamTakingModal({
             {/* Thân Bài Thi (Bố cục 2 cột chuyên nghiệp) */}
             <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0 overflow-hidden">
               {/* CỘT TRÁI: Nội dung câu hỏi và các đáp án trắc nghiệm */}
-              <div className={`${examAiTutorEnabled ? "lg:col-span-6" : "lg:col-span-8"} flex flex-col min-h-0 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 p-5 sm:p-6 overflow-y-auto`}>
+              <div className={`${examAiTutorEnabled ? "lg:col-span-6 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800" : "lg:col-span-12"} flex flex-col min-h-0 p-5 sm:p-6 overflow-y-auto`}>
                 <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
                   <div className="flex items-center gap-2">
                     <span className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
@@ -1336,65 +1377,9 @@ export function ExamTakingModal({
                 </div>
               </div>
 
-              {/* CỘT PHẢI: Bảng Ô Số Thứ Tự Các Câu Hỏi + Khung Gia Sư AI Dẫn Dắt (khi giảng viên bật) */}
-              <div className={`${examAiTutorEnabled ? "lg:col-span-6 overflow-hidden" : "lg:col-span-4 overflow-y-auto"} flex flex-col min-h-0 p-4 sm:p-5 bg-white dark:bg-[#16171f] space-y-3`}>
-                <div className="flex items-center justify-between gap-2 shrink-0">
-                  <h3 className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                    Danh sách câu hỏi
-                  </h3>
-                  <span className="text-[11px] text-slate-400 tabular-nums">
-                    {answeredCount}/{questions.length} đã làm
-                  </span>
-                </div>
-
-                {/* CHÚ THÍCH TRẠNG THÁI MÀU SẮC CHO BẢO TOÀN TEST DOM */}
-                <div className="sr-only" aria-hidden="true">
-                  <span>Đã làm ({answeredCount})</span>
-                  <span>Chưa làm ({unansweredCount})</span>
-                  <span>Cần xem lại ({flaggedCount})</span>
-                </div>
-
-                {/* LƯỚI CÁC Ô SỐ THỨ TỰ CÂU HỎI */}
-                <div className={`grid ${examAiTutorEnabled ? "grid-cols-8 sm:grid-cols-10 gap-1.5 max-h-28 overflow-y-auto pr-0.5" : "grid-cols-5 gap-2"} shrink-0`}>
-                  {questions.map((q, idx) => {
-                    const hasAnswer = answers[idx] !== undefined;
-                    const isFlagged = flagged[idx];
-                    const isCurrent = currentIdx === idx;
-                    const hasTutorChat = Boolean(tutorState?.threads[String(q.id)]?.length);
-
-                    let bgClass =
-                      "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700";
-                    if (hasAnswer) {
-                      bgClass = "bg-emerald-600 text-white border-emerald-700 font-bold";
-                    }
-                    if (isFlagged) {
-                      bgClass =
-                        "bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-200 border-2 border-amber-500 font-bold";
-                    }
-                    if (isCurrent) {
-                      bgClass += " ring-2 ring-sky-500 ring-offset-1 dark:ring-offset-[#13141a]";
-                    }
-
-                    return (
-                      <button
-                        key={q.id}
-                        type="button"
-                        onClick={() => setCurrentIdx(idx)}
-                        className={`${examAiTutorEnabled ? "h-8 text-[11px]" : "h-9 text-xs"} rounded-lg border flex items-center justify-center font-bold transition-colors cursor-pointer relative ${bgClass}`}
-                      >
-                        <span>{idx + 1}</span>
-                        {isFlagged && (
-                          <span className="absolute top-1 right-1 size-1.5 rounded-full bg-amber-500" />
-                        )}
-                        {hasTutorChat && !isFlagged && (
-                          <span className="absolute top-1 right-1 size-1.5 rounded-full bg-sky-500" />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {examAiTutorEnabled && (
+              {/* CỘT PHẢI: Dành trọn không gian cho Khung Gia Sư AI Dẫn Dắt (khi giảng viên bật) */}
+              {examAiTutorEnabled && (
+                <div className="lg:col-span-6 overflow-hidden flex flex-col min-h-0 p-4 sm:p-5 bg-white dark:bg-[#16171f]">
                   <QuestionAiTutorPanel
                     examId={examId}
                     attemptId={attemptId}
@@ -1426,8 +1411,8 @@ export function ExamTakingModal({
                     }
                     onTurnCompleted={handleTutorTurnCompleted}
                   />
-                )}
-              </div>
+                </div>
+              )}
             </div>
           </>
         )}
