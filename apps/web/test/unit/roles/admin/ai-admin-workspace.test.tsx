@@ -135,6 +135,13 @@ const sampleCatalog: ModelCatalog = {
       description: "Nhanh và tiết kiệm.",
     },
   ],
+  ELEVENLABS: [
+    {
+      value: "eleven_multilingual_v2",
+      label: "Eleven Multilingual v2",
+      description: "Giọng đọc tiếng Việt tự nhiên.",
+    },
+  ],
 };
 
 describe("AI model & provider visual recognition", () => {

@@ -57,12 +57,14 @@ const TOP_ROW_PROVIDERS: ReadonlyArray<{
   { type: "GEMINI", title: "Google Gemini" },
   { type: "NVIDIA_NIM", title: "NVIDIA" },
   { type: "OPENAI", title: "OpenAI" },
+  { type: "ELEVENLABS", title: "ElevenLabs" },
 ];
 
 const DEFAULT_MODEL_BY_PROVIDER: Record<AiProviderType, string> = {
   GEMINI: "gemini-2.5-flash",
   NVIDIA_NIM: "nvidia/nemotron-nano-12b-v2-vl",
   OPENAI: "gpt-4o-mini",
+  ELEVENLABS: "eleven_multilingual_v2",
   CUSTOM: "",
 };
 

@@ -45,6 +45,20 @@ GEMINI_VOICE_MAP = {
     "en-US-GuyNeural": "Charon",
 }
 
+ELEVENLABS_VOICE_MAP = {
+    "vi-VN-HoaiMyNeural": "EXAVITQu4vr4xnSDxMaL",  # Sarah (Multilingual Female)
+    "vi-VN-NamMinhNeural": "pNInz6obpgDQGcFmaJgB",  # Adam (Multilingual Male)
+    "en-US-AriaNeural": "EXAVITQu4vr4xnSDxMaL",
+    "en-US-GuyNeural": "pNInz6obpgDQGcFmaJgB",
+}
+
+OPENAI_VOICE_MAP = {
+    "vi-VN-HoaiMyNeural": "nova",
+    "vi-VN-NamMinhNeural": "onyx",
+    "en-US-AriaNeural": "alloy",
+    "en-US-GuyNeural": "echo",
+}
+
 SUPPORTED_THEMES = {"dark", "light", "chalkboard"}
 SLIDE_TRANSITIONS = ["fade", "slideleft", "smoothleft", "wipeleft"]
 
@@ -97,8 +111,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--tts-engine",
         default="auto",
-        choices=["auto", "gemini", "edge", "gtts"],
-        help="Động cơ TTS: auto (Gemini TTS -> edge-tts -> gTTS), gemini, edge, hoặc gtts.",
+        choices=["auto", "elevenlabs", "gemini", "openai", "edge", "gtts"],
+        help="Động cơ TTS: auto (ElevenLabs -> Gemini -> OpenAI -> edge-tts -> gTTS), elevenlabs, gemini, openai, edge, hoặc gtts.",
     )
     parser.add_argument(
         "--theme",
@@ -275,7 +289,8 @@ def synthesize_gemini_tts(
             if is_english
             else f"Đọc to, rõ ràng, tự nhiên như giảng viên: {text}"
         )
-    url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent"
+    gemini_model = os.environ.get("GEMINI_TTS_MODEL", "gemini-2.5-flash-preview-tts").strip() or "gemini-2.5-flash-preview-tts"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{gemini_model}:generateContent"
     body = {
         "contents": [{"parts": [{"text": prompt_text}]}],
         "generationConfig": {
@@ -327,10 +342,10 @@ def synthesize_gtts(text: str, voice: str, out_mp3_path: Path) -> None:
     tts.save(str(out_mp3_path))
 
 
-# Đọc danh sách API key Gemini từ biến môi trường để xoay vòng tránh giới hạn 429 RPM.
-def load_gemini_tts_keys() -> list[str]:
+# Đọc danh sách API key từ biến môi trường dạng JSON array (và fallback biến đơn nếu có).
+def load_env_key_list(list_var: str, single_var: str = "") -> list[str]:
     keys: list[str] = []
-    raw_list = os.environ.get("GEMINI_TTS_API_KEYS", "").strip()
+    raw_list = os.environ.get(list_var, "").strip()
     if raw_list:
         try:
             parsed = json.loads(raw_list)
@@ -341,10 +356,125 @@ def load_gemini_tts_keys() -> list[str]:
                         keys.append(val)
         except Exception:
             pass
-    single = os.environ.get("GEMINI_TTS_API_KEY", "").strip()
-    if single and single not in keys:
-        keys.append(single)
+    if single_var:
+        single = os.environ.get(single_var, "").strip()
+        if single and single not in keys:
+            keys.append(single)
     return keys
+
+
+# Tạo âm thanh tự nhiên bằng ElevenLabs TTS (xoay vòng nhiều API key) và ghi ra file MP3.
+def synthesize_elevenlabs_tts(
+    text: str,
+    voice: str,
+    keys: list[str],
+    slide_idx: int,
+    out_mp3_path: Path,
+    logger: logging.Logger,
+) -> None:
+    voice_id = ELEVENLABS_VOICE_MAP.get(voice, "EXAVITQu4vr4xnSDxMaL")
+    model_id = os.environ.get("ELEVENLABS_TTS_MODEL", "eleven_multilingual_v2").strip() or "eleven_multilingual_v2"
+    url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
+    payload = json.dumps(
+        {
+            "text": text,
+            "model_id": model_id,
+            "voice_settings": {
+                "stability": 0.5,
+                "similarity_boost": 0.75,
+                "style": 0.15,
+                "use_speaker_boost": True,
+            },
+        }
+    ).encode("utf-8")
+
+    last_exc: Exception | None = None
+    for offset in range(len(keys)):
+        key_index = (slide_idx - 1 + offset) % len(keys)
+        api_key = keys[key_index]
+        req = urllib.request.Request(
+            url,
+            data=payload,
+            headers={
+                "Content-Type": "application/json",
+                "Accept": "audio/mpeg",
+                "xi-api-key": api_key,
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=40) as resp:
+                audio_bytes = resp.read()
+            if not audio_bytes:
+                raise RuntimeError("ElevenLabs TTS trả về luồng âm thanh rỗng.")
+            out_mp3_path.write_bytes(audio_bytes)
+            return
+        except urllib.error.HTTPError as exc:
+            err_body = ""
+            try:
+                err_body = exc.read().decode("utf-8", errors="ignore")[:240]
+            except Exception:
+                pass
+            last_exc = RuntimeError(f"ElevenLabs HTTP {exc.code}: {err_body or exc.reason}")
+            logger.warning("ElevenLabs key #%d failed on slide %d: %s", key_index + 1, slide_idx, last_exc)
+            continue
+        except Exception as exc:
+            last_exc = exc
+            logger.warning("ElevenLabs key #%d error on slide %d: %s", key_index + 1, slide_idx, exc)
+            continue
+
+    if last_exc is not None:
+        raise last_exc
+    raise RuntimeError("Không thể tạo giọng đọc bằng ElevenLabs.")
+
+
+# Tạo âm thanh bằng OpenAI TTS (xoay vòng nhiều API key) và ghi ra file MP3.
+def synthesize_openai_tts(
+    text: str,
+    voice: str,
+    keys: list[str],
+    slide_idx: int,
+    out_mp3_path: Path,
+    logger: logging.Logger,
+) -> None:
+    openai_voice = OPENAI_VOICE_MAP.get(voice, "nova")
+    model_id = os.environ.get("OPENAI_TTS_MODEL", "gpt-4o-mini-tts").strip() or "gpt-4o-mini-tts"
+    url = "https://api.openai.com/v1/audio/speech"
+    payload = json.dumps({"model": model_id, "voice": openai_voice, "input": text, "response_format": "mp3"}).encode("utf-8")
+
+    last_exc: Exception | None = None
+    for offset in range(len(keys)):
+        key_index = (slide_idx - 1 + offset) % len(keys)
+        api_key = keys[key_index]
+        req = urllib.request.Request(
+            url,
+            data=payload,
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {api_key}",
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=40) as resp:
+                audio_bytes = resp.read()
+            if not audio_bytes:
+                raise RuntimeError("OpenAI TTS trả về dữ liệu rỗng.")
+            out_mp3_path.write_bytes(audio_bytes)
+            return
+        except Exception as exc:
+            last_exc = exc
+            logger.warning("OpenAI TTS key #%d error on slide %d: %s", key_index + 1, slide_idx, exc)
+            continue
+
+    if last_exc is not None:
+        raise last_exc
+    raise RuntimeError("Không thể tạo giọng đọc bằng OpenAI TTS.")
+
+
+# Đọc danh sách API key Gemini từ biến môi trường để xoay vòng tránh giới hạn 429 RPM.
+def load_gemini_tts_keys() -> list[str]:
+    return load_env_key_list("GEMINI_TTS_API_KEYS", "GEMINI_TTS_API_KEY")
 
 
 # Gọi Gemini TTS có xoay vòng API key và tự chờ khi gặp HTTP 429 để giữ đồng nhất 1 giọng đọc.
@@ -418,7 +548,7 @@ def synthesize_gemini_tts_with_retry(
     raise RuntimeError("Không thể tổng hợp giọng đọc bằng Gemini TTS.")
 
 
-# Sinh toàn bộ file âm thanh TTS (đồng bộ 1 giọng xuyên suốt video nếu phải fallback).
+# Sinh toàn bộ file âm thanh TTS theo nhà cung cấp đã chọn (ElevenLabs / Gemini / OpenAI -> dự phòng edge/gTTS).
 async def synthesize_all_audio(
     slides: list[dict[str, Any]],
     voice: str,
@@ -428,18 +558,30 @@ async def synthesize_all_audio(
 ) -> tuple[list[Path], str]:
     audio_paths: list[Path] = []
     total = len(slides)
+    eleven_keys = load_env_key_list("ELEVENLABS_TTS_API_KEYS")
     gemini_keys = load_gemini_tts_keys()
+    openai_keys = load_env_key_list("OPENAI_TTS_API_KEYS")
+    env_preferred = os.environ.get("TTS_PREFERRED_ENGINE", "").strip().lower()
 
-    if tts_engine == "gtts":
-        active_engine = "gtts"
-    elif tts_engine == "edge":
-        active_engine = "edge"
-    elif tts_engine == "gemini":
-        if not gemini_keys:
-            raise RuntimeError("Yêu cầu GEMINI_TTS_API_KEY cho chế độ --tts-engine gemini.")
+    requested = tts_engine if tts_engine != "auto" else (env_preferred or "auto")
+    if requested == "elevenlabs" and eleven_keys:
+        active_engine = "elevenlabs"
+    elif requested == "gemini" and gemini_keys:
         active_engine = "gemini"
+    elif requested == "openai" and openai_keys:
+        active_engine = "openai"
+    elif requested in {"edge", "gtts"}:
+        active_engine = requested
     else:
-        active_engine = "gemini" if gemini_keys else "edge"
+        # Chế độ tự động: ưu tiên ElevenLabs -> Gemini -> OpenAI -> edge-tts -> gTTS.
+        if eleven_keys:
+            active_engine = "elevenlabs"
+        elif gemini_keys:
+            active_engine = "gemini"
+        elif openai_keys:
+            active_engine = "openai"
+        else:
+            active_engine = "edge"
 
     gemini_succeeded_once = False
     for idx, slide in enumerate(slides, start=1):
@@ -448,11 +590,33 @@ async def synthesize_all_audio(
             "progress",
             stage="tts",
             percent=pct,
-            message=f"Đang tạo giọng đọc tự nhiên slide {idx}/{total}...",
+            message=f"Đang tạo giọng đọc ({active_engine}) slide {idx}/{total}...",
         )
         out_path: Path | None = None
 
-        if active_engine == "gemini":
+        if active_engine == "elevenlabs":
+            mp3_path = work_dir / f"slide_{idx:02d}.mp3"
+            try:
+                synthesize_elevenlabs_tts(slide["narration"], voice, eleven_keys, idx, mp3_path, logger)
+                out_path = mp3_path
+            except Exception as exc:
+                if tts_engine == "elevenlabs":
+                    raise
+                logger.warning("ElevenLabs TTS failed on slide %d/%d (%s); falling back.", idx, total, exc)
+                active_engine = "gemini" if gemini_keys else ("openai" if openai_keys else "gtts")
+
+        if out_path is None and active_engine == "openai":
+            mp3_path = work_dir / f"slide_{idx:02d}.mp3"
+            try:
+                synthesize_openai_tts(slide["narration"], voice, openai_keys, idx, mp3_path, logger)
+                out_path = mp3_path
+            except Exception as exc:
+                if tts_engine == "openai":
+                    raise
+                logger.warning("OpenAI TTS failed on slide %d/%d (%s); falling back.", idx, total, exc)
+                active_engine = "gemini" if gemini_keys else "gtts"
+
+        if out_path is None and active_engine == "gemini":
             wav_path = work_dir / f"slide_{idx:02d}.wav"
             try:
                 synthesize_gemini_tts_with_retry(
@@ -474,7 +638,6 @@ async def synthesize_all_audio(
                 if tts_engine == "gemini":
                     raise RuntimeError(f"Gemini TTS lỗi ở slide {idx}/{total}: {exc}") from exc
                 logger.warning("Gemini TTS fallback on slide %d/%d: %s — using gTTS for remaining slides.", idx, total, exc)
-                # Giữ nguyên các slide Gemini đã đọc mượt trước đó; chỉ dùng giọng dự phòng cho các slide bị chạm hạn mức.
                 active_engine = "gtts"
 
         if out_path is None and active_engine == "edge":

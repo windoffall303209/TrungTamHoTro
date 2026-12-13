@@ -362,14 +362,16 @@ export class LectureVideoService {
       );
 
       const rendererScript = resolveApiScriptPath("render_lecture_video.py");
-      const geminiTtsApiKeys = await this.ai.resolveGeminiTtsApiKeys();
-      this.logger.log(`Starting lecture video render job ${job.jobId} (slides=${input.slides.length}, geminiKeys=${geminiTtsApiKeys.length})`);
+      const ttsConfig = await this.ai.resolveLectureTtsConfig();
+      this.logger.log(
+        `Starting lecture video render job ${job.jobId} (slides=${input.slides.length}, ttsPreferred=${ttsConfig.preferredEngine}, elevenKeys=${ttsConfig.elevenLabsKeys.length}, geminiKeys=${ttsConfig.geminiKeys.length}, openAiKeys=${ttsConfig.openAiKeys.length})`,
+      );
       const renderResult = await this.spawnRendererProcess(rendererScript, {
         scriptJsonPath,
         outputMp4Path,
         voice: input.voice,
         theme: input.theme,
-        geminiTtsApiKeys,
+        ttsConfig,
         onProgress: (stage, percent, message) => {
           this.updateJob(job, { status: "RENDERING", stage, percent: Math.min(95, percent), message });
         },
@@ -444,19 +446,35 @@ export class LectureVideoService {
       outputMp4Path: string;
       voice: LectureVideoVoice;
       theme: LectureVideoTheme;
-      geminiTtsApiKeys?: string[];
+      ttsConfig?: Awaited<ReturnType<AiProviderService["resolveLectureTtsConfig"]>>;
       onProgress: (stage: string, percent: number, message: string) => void;
     },
   ): Promise<{ durationSec?: number }> {
     return new Promise((resolvePromise, rejectPromise) => {
-      const hasGeminiKeys = Boolean(options.geminiTtsApiKeys?.length);
+      const tts = options.ttsConfig;
       const childEnv: NodeJS.ProcessEnv = {
         ...process.env,
         PYTHONIOENCODING: "utf-8",
-        ...(hasGeminiKeys
+        ...(tts?.preferredEngine && tts.preferredEngine !== "auto"
+          ? { TTS_PREFERRED_ENGINE: tts.preferredEngine }
+          : {}),
+        ...(tts?.elevenLabsKeys.length
           ? {
-              GEMINI_TTS_API_KEY: options.geminiTtsApiKeys![0],
-              GEMINI_TTS_API_KEYS: JSON.stringify(options.geminiTtsApiKeys),
+              ELEVENLABS_TTS_API_KEYS: JSON.stringify(tts.elevenLabsKeys),
+              ...(tts.elevenLabsModel ? { ELEVENLABS_TTS_MODEL: tts.elevenLabsModel } : {}),
+            }
+          : {}),
+        ...(tts?.geminiKeys.length
+          ? {
+              GEMINI_TTS_API_KEY: tts.geminiKeys[0],
+              GEMINI_TTS_API_KEYS: JSON.stringify(tts.geminiKeys),
+              ...(tts.geminiTtsModel ? { GEMINI_TTS_MODEL: tts.geminiTtsModel } : {}),
+            }
+          : {}),
+        ...(tts?.openAiKeys.length
+          ? {
+              OPENAI_TTS_API_KEYS: JSON.stringify(tts.openAiKeys),
+              ...(tts.openAiTtsModel ? { OPENAI_TTS_MODEL: tts.openAiTtsModel } : {}),
             }
           : {}),
       };

@@ -45,7 +45,7 @@ export interface Backup {
   sizeMb: number;
 }
 
-export type AiProviderType = "GEMINI" | "NVIDIA_NIM" | "OPENAI" | "CUSTOM";
+export type AiProviderType = "GEMINI" | "NVIDIA_NIM" | "OPENAI" | "ELEVENLABS" | "CUSTOM";
 
 export interface AiApiKeySlot {
   id: string;
@@ -73,7 +73,7 @@ export interface AiProvider {
 export type ModelOption = { value: string; label: string; description: string };
 
 export type ModelCatalog = Record<
-  "GEMINI" | "NVIDIA_NIM" | "OPENAI",
+  "GEMINI" | "NVIDIA_NIM" | "OPENAI" | "ELEVENLABS",
   ModelOption[]
 >;
 

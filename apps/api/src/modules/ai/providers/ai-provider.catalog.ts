@@ -20,6 +20,8 @@ export const providerCatalog: Record<Exclude<AiProviderType, "CUSTOM">, AiModelO
     { value: "gemini-2.5-flash", label: "Gemini 2.5 Flash", description: "Tương thích · nhanh, hỗ trợ ảnh và JSON có cấu trúc." },
     { value: "gemini-2.5-pro", label: "Gemini 2.5 Pro", description: "Suy luận sâu cho đề phức tạp." },
     { value: "gemini-2.5-flash-lite", label: "Gemini 2.5 Flash-Lite", description: "Chi phí thấp cho ảnh rõ, bố cục đơn giản." },
+    { value: "gemini-2.5-flash-preview-tts", label: "Gemini 2.5 Flash TTS", description: "TTS · giọng đọc tự nhiên đa ngôn ngữ cho video bài giảng." },
+    { value: "gemini-2.5-pro-preview-tts", label: "Gemini 2.5 Pro TTS", description: "TTS · chất lượng giọng đọc cao cấp, biểu cảm sâu." },
   ],
   NVIDIA_NIM: [
     { value: "nvidia/nemotron-nano-12b-v2-vl", label: "Nemotron Nano 12B VL", description: "Đa phương thức gọn nhẹ cho OCR, đọc ảnh và hiểu tài liệu." },
@@ -44,6 +46,15 @@ export const providerCatalog: Record<Exclude<AiProviderType, "CUSTOM">, AiModelO
     { value: "gpt-4.1-mini", label: "GPT-4.1 mini", description: "Lựa chọn tương thích, chi phí cân bằng." },
     { value: "gpt-4o", label: "GPT-4o", description: "Đa phương thức thế hệ trước." },
     { value: "gpt-4o-mini", label: "GPT-4o mini", description: "Đa phương thức nhỏ, nhanh và tiết kiệm." },
+    { value: "gpt-4o-mini-tts", label: "GPT-4o mini TTS", description: "TTS · giọng đọc tự nhiên, kiểm soát ngữ điệu tốt." },
+    { value: "tts-1", label: "OpenAI TTS-1", description: "TTS · độ trễ thấp, phù hợp tạo bài giảng nhanh." },
+    { value: "tts-1-hd", label: "OpenAI TTS-1 HD", description: "TTS · âm thanh độ nét cao cho bài giảng." },
+  ],
+  ELEVENLABS: [
+    { value: "eleven_v3", label: "Eleven v3", description: "Biểu cảm tự nhiên nhất, hỗ trợ tiếng Việt và 70+ ngôn ngữ." },
+    { value: "eleven_multilingual_v2", label: "Eleven Multilingual v2", description: "Ổn định, giọng tiếng Việt mượt và rõ ràng cho bài giảng." },
+    { value: "eleven_flash_v2_5", label: "Eleven Flash v2.5", description: "Độ trễ siêu thấp (~75ms), tiết kiệm 50% credit, hỗ trợ tiếng Việt." },
+    { value: "eleven_turbo_v2_5", label: "Eleven Turbo v2.5", description: "Cân bằng tốc độ cao và chất lượng đa ngôn ngữ." },
   ],
 };
 
@@ -67,6 +78,11 @@ export const defaultProviderProfiles: Record<
     name: "OpenAI",
     model: "gpt-4o-mini",
     baseUrl: "https://api.openai.com/v1/chat/completions",
+  },
+  ELEVENLABS: {
+    name: "ElevenLabs",
+    model: "eleven_multilingual_v2",
+    baseUrl: "https://api.elevenlabs.io/v1",
   },
 };
 

@@ -11,7 +11,7 @@ import { AllowDuringMaintenance } from "../../core/decorators/allow-during-maint
 
 class ConfigureAiTaskDto {
   @IsOptional() @IsString() @MaxLength(200) contextProviderId?: string;
-  @IsIn(["SCAN_IMAGE", "GENERATE_EXAM", "DOCUMENT_CONTEXT", "DOCUMENT_QA", "LECTURE_QA", "LECTURE_VIDEO", "GRADING_ASSIST", "TUTOR_ASSIST"]) task!: "SCAN_IMAGE" | "GENERATE_EXAM" | "DOCUMENT_CONTEXT" | "DOCUMENT_QA" | "LECTURE_QA" | "LECTURE_VIDEO" | "GRADING_ASSIST" | "TUTOR_ASSIST";
+  @IsIn(["SCAN_IMAGE", "GENERATE_EXAM", "DOCUMENT_CONTEXT", "DOCUMENT_QA", "LECTURE_QA", "LECTURE_VIDEO", "LECTURE_TTS", "GRADING_ASSIST", "TUTOR_ASSIST"]) task!: "SCAN_IMAGE" | "GENERATE_EXAM" | "DOCUMENT_CONTEXT" | "DOCUMENT_QA" | "LECTURE_QA" | "LECTURE_VIDEO" | "LECTURE_TTS" | "GRADING_ASSIST" | "TUTOR_ASSIST";
   @IsString() @MinLength(1) @MaxLength(200) providerId!: string;
   @IsString() @MinLength(1) @MaxLength(200) model!: string;
 }
@@ -24,7 +24,7 @@ class AiApiKeySlotInputDto {
 }
 class ConfigureAiProviderDto {
   @IsOptional() @IsString() id?: string;
-  @IsIn(["GEMINI", "NVIDIA_NIM", "OPENAI", "CUSTOM"]) provider!: AiProviderType;
+  @IsIn(["GEMINI", "NVIDIA_NIM", "OPENAI", "ELEVENLABS", "CUSTOM"]) provider!: AiProviderType;
   @IsOptional() @IsString() @MaxLength(100) name?: string;
   @IsString() @MinLength(1) @MaxLength(200) model!: string;
   @IsOptional() @IsString() @MaxLength(1000) baseUrl?: string;

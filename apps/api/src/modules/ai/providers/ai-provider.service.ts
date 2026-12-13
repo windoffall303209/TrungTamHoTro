@@ -119,6 +119,8 @@ export class AiProviderService {
     const provider = await this.requireReady(input.providerId, true);
     const model = input.model.trim();
     if (task === "DOCUMENT_CONTEXT" && provider.provider !== "GEMINI") throw new BadRequestException("Trích xuất tài liệu hiện cần provider Gemini.");
+    if (provider.provider === "ELEVENLABS" && task !== "LECTURE_TTS") throw new BadRequestException("ElevenLabs chỉ dùng cho tác vụ Giọng đọc video bài giảng (TTS).");
+    if (task === "LECTURE_TTS" && !["ELEVENLABS", "GEMINI", "OPENAI"].includes(provider.provider)) throw new BadRequestException("Giọng đọc video (TTS) hỗ trợ ElevenLabs, Google Gemini hoặc OpenAI.");
     if (!provider.encryptedApiKey || !model) throw new BadRequestException("Cần provider đang bật, API key và model cho tác vụ AI.");
     assertModelIdentifier(provider.provider, model);
     if (task === "GENERATE_EXAM") await this.readyExamProvider(provider.id, model);
@@ -156,7 +158,9 @@ export class AiProviderService {
     }
 
     if (task === "TUTOR_ASSIST" || task === "LECTURE_VIDEO") {
-      const active = (await this.readAll()).filter((item) => item.enabled && Boolean(item.encryptedApiKey));
+      const active = (await this.readAll()).filter(
+        (item) => item.enabled && item.provider !== "ELEVENLABS" && Boolean(item.encryptedApiKey),
+      );
       const fallback = active.find((item) => item.isDefault) ?? active[0];
       if (fallback) {
         assertModelIdentifier(fallback.provider, fallback.model);
@@ -607,12 +611,10 @@ export class AiProviderService {
     return { output, model: selected.model };
   }
 
-  /** Lấy toàn bộ API key Gemini đang hoạt động (đã giải mã) phục vụ xoay vòng Gemini Native TTS; không ghi log. */
-  async resolveGeminiTtsApiKeys(): Promise<string[]> {
-    const providers = await this.readAll();
-    const gemini = providers.find((item) => item.provider === "GEMINI" && item.enabled && Boolean(item.encryptedApiKey));
-    if (!gemini) return [];
-    const slots = resolveStoredApiKeySlots(gemini);
+  /** Giải mã toàn bộ API key slot của một provider đã lưu; không ghi log. */
+  private async decryptProviderKeys(provider: StoredAiProvider | undefined): Promise<string[]> {
+    if (!provider || !provider.enabled || !provider.encryptedApiKey) return [];
+    const slots = resolveStoredApiKeySlots(provider);
     const keys: string[] = [];
     for (const slot of slots) {
       if (slot.encryptedKey) {
@@ -625,6 +627,65 @@ export class AiProviderService {
       }
     }
     return keys;
+  }
+
+  /** Lấy toàn bộ API key Gemini đang hoạt động (đã giải mã) phục vụ xoay vòng Gemini Native TTS; không ghi log. */
+  async resolveGeminiTtsApiKeys(): Promise<string[]> {
+    const providers = await this.readAll();
+    const gemini = providers.find((item) => item.provider === "GEMINI" && item.enabled && Boolean(item.encryptedApiKey));
+    return this.decryptProviderKeys(gemini);
+  }
+
+  /** Đọc cấu hình TTS ưu tiên từ tác vụ LECTURE_TTS (ElevenLabs / Gemini / OpenAI) kèm danh sách key xoay vòng. */
+  async resolveLectureTtsConfig(): Promise<{
+    preferredEngine: "auto" | "elevenlabs" | "gemini" | "openai";
+    elevenLabsModel?: string;
+    elevenLabsKeys: string[];
+    geminiTtsModel?: string;
+    geminiKeys: string[];
+    openAiTtsModel?: string;
+    openAiKeys: string[];
+  }> {
+    const [configs, providers] = await Promise.all([this.getTaskConfigs(), this.readAll()]);
+    const elevenProvider = providers.find((item) => item.provider === "ELEVENLABS" && item.enabled && Boolean(item.encryptedApiKey));
+    const geminiProvider = providers.find((item) => item.provider === "GEMINI" && item.enabled && Boolean(item.encryptedApiKey));
+    const openAiProvider = providers.find((item) => item.provider === "OPENAI" && item.enabled && Boolean(item.encryptedApiKey));
+
+    const [elevenLabsKeys, geminiKeys, openAiKeys] = await Promise.all([
+      this.decryptProviderKeys(elevenProvider),
+      this.decryptProviderKeys(geminiProvider),
+      this.decryptProviderKeys(openAiProvider),
+    ]);
+
+    const taskConfig = configs.LECTURE_TTS;
+    let preferredEngine: "auto" | "elevenlabs" | "gemini" | "openai" = "auto";
+    let elevenLabsModel = elevenProvider?.model || "eleven_multilingual_v2";
+    let geminiTtsModel = "gemini-2.5-flash-preview-tts";
+    let openAiTtsModel = "gpt-4o-mini-tts";
+
+    if (taskConfig) {
+      const assigned = providers.find((item) => item.id === taskConfig.providerId && item.enabled);
+      if (assigned?.provider === "ELEVENLABS" && elevenLabsKeys.length > 0) {
+        preferredEngine = "elevenlabs";
+        elevenLabsModel = taskConfig.model || elevenLabsModel;
+      } else if (assigned?.provider === "GEMINI" && geminiKeys.length > 0) {
+        preferredEngine = "gemini";
+        geminiTtsModel = /tts/i.test(taskConfig.model) ? taskConfig.model : geminiTtsModel;
+      } else if (assigned?.provider === "OPENAI" && openAiKeys.length > 0) {
+        preferredEngine = "openai";
+        openAiTtsModel = /tts/i.test(taskConfig.model) ? taskConfig.model : openAiTtsModel;
+      }
+    }
+
+    return {
+      preferredEngine,
+      elevenLabsModel,
+      elevenLabsKeys,
+      geminiTtsModel,
+      geminiKeys,
+      openAiTtsModel,
+      openAiKeys,
+    };
   }
 
   /** Sinh kịch bản video bài giảng bám sát nội dung tài liệu nguồn (hỗ trợ mọi môn học, tự sinh sơ đồ trực quan và KaTeX khi có công thức). */
@@ -853,7 +914,7 @@ export class AiProviderService {
   /** Hợp nhất provider built-in và custom đã lưu, chỉ trả trạng thái có key chứ không lộ key. */
   async list(): Promise<AiProviderConfig[]> {
     const stored = await this.readAll();
-    const resolved = (["GEMINI", "NVIDIA_NIM", "OPENAI"] as const).map((provider) => {
+    const resolved = (["GEMINI", "NVIDIA_NIM", "OPENAI", "ELEVENLABS"] as const).map((provider) => {
       const existing = stored.find((item) => item.provider === provider);
       return existing ?? createEmptyBuiltInProvider(provider);
     });
@@ -1016,6 +1077,31 @@ export class AiProviderService {
   /** Đọc danh sách model thực sự khả dụng từ endpoint chính thức của provider đã lưu. */
   async discoverModels(id: string): Promise<AiModelOption[]> {
     const provider = await this.requireReady(id, false);
+    if (provider.provider === "ELEVENLABS") {
+      const modelsPayload = await this.executeWithApiKeys(provider, async (apiKey) => {
+        const response = await fetchProviderEndpoint(`${provider.baseUrl!.replace(/\/$/, "")}/models`, {
+          headers: { accept: "application/json", "xi-api-key": apiKey },
+          signal: AbortSignal.timeout(30_000),
+        }).catch(() => { throw new ServiceUnavailableException("Không thể kết nối ElevenLabs để tải danh sách model TTS."); });
+        if (!response.ok) {
+          const errorPayload = await response.json().catch(() => undefined) as Record<string, unknown> | undefined;
+          throwProviderHttpError(response.status, "tải danh sách model ElevenLabs", errorPayload);
+        }
+        return response.json().catch(() => []) as Promise<Array<{ model_id?: string; name?: string; description?: string; can_do_text_to_speech?: boolean }>>;
+      });
+      const curated = new Map(providerCatalog.ELEVENLABS.map((item) => [item.value, item]));
+      const discovered = new Map<string, AiModelOption>();
+      for (const item of Array.isArray(modelsPayload) ? modelsPayload : []) {
+        if (!item?.model_id || item.can_do_text_to_speech === false) continue;
+        const known = curated.get(item.model_id);
+        discovered.set(item.model_id, {
+          value: item.model_id,
+          label: known?.label ?? item.name ?? item.model_id,
+          description: known?.description ?? item.description ?? "Model TTS ElevenLabs",
+        });
+      }
+      return discovered.size ? [...discovered.values()] : [...providerCatalog.ELEVENLABS];
+    }
     const isGemini = provider.provider === "GEMINI";
     const payload = await this.executeWithApiKeys(provider, async (apiKey) => {
       const response = await fetchProviderEndpoint(isGemini ? buildGeminiModelsUrl(provider.baseUrl!) : buildModelsUrl(provider.baseUrl!), {
@@ -1335,8 +1421,22 @@ export class AiProviderService {
     }
   }
 
-  /** Kiểm tra xác thực, endpoint và model bằng tin nhắn text-only, cấp đủ hạn mức token cho các dòng model có bước suy luận (Thinking). */
+  /** Kiểm tra xác thực, endpoint và model bằng tin nhắn text-only (hoặc /user với ElevenLabs). */
   private async probeConnection(provider: StoredAiProvider): Promise<void> {
+    if (provider.provider === "ELEVENLABS") {
+      await this.executeWithApiKeys(provider, async (apiKey) => {
+        const response = await fetchProviderEndpoint(`${provider.baseUrl!.replace(/\/$/, "")}/models`, {
+          method: "GET",
+          headers: { accept: "application/json", "xi-api-key": apiKey },
+          signal: AbortSignal.timeout(20_000),
+        }).catch(() => { throw new ServiceUnavailableException("Không thể kết nối ElevenLabs để kiểm tra."); });
+        if (!response.ok) {
+          const errorPayload = await response.json().catch(() => undefined) as Record<string, unknown> | undefined;
+          throwProviderHttpError(response.status, "kiểm tra kết nối ElevenLabs", errorPayload);
+        }
+      });
+      return;
+    }
     await this.executeWithApiKeys(provider, async (apiKey) => {
       const response = provider.provider === "GEMINI"
         ? await fetchProviderEndpoint(`${provider.baseUrl}/models/${encodeURIComponent(provider.model)}:generateContent`, {

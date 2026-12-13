@@ -1,4 +1,4 @@
-export type AiProviderType = "GEMINI" | "NVIDIA_NIM" | "OPENAI" | "CUSTOM";
+export type AiProviderType = "GEMINI" | "NVIDIA_NIM" | "OPENAI" | "ELEVENLABS" | "CUSTOM";
 export type AiProviderHealth = "UNKNOWN" | "HEALTHY" | "ERROR";
 export type ExamLanguage = "VI" | "EN" | "BILINGUAL";
 export type AiTask =
@@ -8,6 +8,7 @@ export type AiTask =
   | "DOCUMENT_QA"
   | "LECTURE_QA"
   | "LECTURE_VIDEO"
+  | "LECTURE_TTS"
   | "GRADING_ASSIST"
   | "TUTOR_ASSIST";
 export type AiTaskConfig = { providerId: string; model: string; contextProviderId?: string };
