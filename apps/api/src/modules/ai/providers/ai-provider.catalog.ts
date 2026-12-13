@@ -183,6 +183,15 @@ export function buildModelsUrl(baseUrl: string): string {
   return parsed.toString();
 }
 
+/** Chuẩn hóa endpoint Chat Completions cho provider OpenAI-compatible (tự bổ sung /chat/completions nếu chỉ nhập /v1). */
+export function buildChatCompletionsUrl(baseUrl: string): string {
+  const parsed = new URL(baseUrl);
+  if (!/\/(?:chat\/completions|responses)\/?$/i.test(parsed.pathname)) {
+    parsed.pathname = `${parsed.pathname.replace(/\/$/, "")}/chat/completions`;
+  }
+  return parsed.toString();
+}
+
 /** Suy ra endpoint models.list Gemini và yêu cầu kích thước trang tối đa được tài liệu chính thức hỗ trợ. */
 export function buildGeminiModelsUrl(baseUrl: string): string {
   const parsed = new URL(baseUrl);

@@ -29,6 +29,7 @@ import type {
 } from "./ai-provider.types.js";
 import {
   assertModelIdentifier,
+  buildChatCompletionsUrl,
   buildGeminiModelsUrl,
   buildModelsUrl,
   buildOpenAiResourceUrl,
@@ -568,7 +569,9 @@ export class AiProviderService {
             { type: "image_url", image_url: { url: `data:${image.mimeType};base64,${image.base64Data}` } },
           ]
         : content;
-      const response = await fetchProviderEndpoint(provider.baseUrl!, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` }, body: JSON.stringify({ model: selected.model, stream: false, messages: [{ role: "system", content: instruction }, { role: "user", content: userContent }] }), signal: AbortSignal.timeout(90000) }).catch(() => { throw new ServiceUnavailableException(task === "TUTOR_ASSIST" ? "Không kết nối được trợ lý AI dẫn dắt bài tập." : "Không kết nối được AI hỏi đáp tài liệu."); });
+      const chatEndpoint = buildChatCompletionsUrl(provider.baseUrl!);
+      const timeoutMs = task === "LECTURE_VIDEO" ? 120_000 : 90_000;
+      const response = await fetchProviderEndpoint(chatEndpoint, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` }, body: JSON.stringify({ model: selected.model, stream: false, messages: [{ role: "system", content: instruction }, { role: "user", content: userContent }] }), signal: AbortSignal.timeout(timeoutMs) }).catch(() => { throw new ServiceUnavailableException(task === "TUTOR_ASSIST" ? "Không kết nối được trợ lý AI dẫn dắt bài tập." : "Không kết nối được AI hỏi đáp tài liệu."); });
       if (!response.ok) throwProviderHttpError(response.status, operationLabel);
       const payload = await response.json().catch(() => undefined) as { choices?: Array<{ message?: { content?: unknown } }> } | undefined;
       const text = payload?.choices?.[0]?.message?.content;
