@@ -11,7 +11,7 @@ export function BrandLogo({ className, priority = false, size = 42 }: BrandLogoP
   return (
     <Image
       alt="Wind EDU"
-      className={`shrink-0 rounded-xl object-cover ${className ?? ""}`}
+      className={`shrink-0 rounded-lg object-cover ${className ?? ""}`}
       height={size}
       priority={priority}
       src="/logo-web.jpg"

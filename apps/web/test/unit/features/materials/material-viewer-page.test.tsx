@@ -103,11 +103,10 @@ describe("MaterialViewerPage", () => {
     expect(resolveMaterialMimeType("pdf", "application/pdf", "De-cuong.pdf")).toBe("application/pdf");
   });
 
-  it("hiển thị bố cục 3 cột, chuyển tài liệu theo thư mục và gọi các hành động chính", async () => {
+  it("hiển thị bố cục 3 cột, chuyển tài liệu và gọi các hành động chính", async () => {
     const onBack = vi.fn();
     const onDownload = vi.fn();
     const onSelectMaterial = vi.fn();
-    const onSelectFolder = vi.fn();
     const onSelectTab = vi.fn();
     const onEdit = vi.fn();
 
@@ -115,9 +114,6 @@ describe("MaterialViewerPage", () => {
       <MaterialViewerPage
         material={sampleMaterials[0]!}
         materials={sampleMaterials}
-        folders={["Chương 1", "Chương 2"]}
-        selectedFolder="__ALL__"
-        onSelectFolder={onSelectFolder}
         onSelectMaterial={onSelectMaterial}
         onBack={onBack}
         showVisibilityStatus
@@ -139,7 +135,7 @@ describe("MaterialViewerPage", () => {
       expect(iframe?.parentElement).not.toHaveClass("flex-1");
     });
 
-    expect(screen.getByText("Thư mục tài liệu")).toBeInTheDocument();
+    expect(screen.getByText("Danh sách tài liệu")).toBeInTheDocument();
     expect(screen.getByText("2 tài liệu")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Quay lại tài liệu" }));
@@ -151,11 +147,6 @@ describe("MaterialViewerPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Chỉnh sửa" }));
     expect(onEdit).toHaveBeenCalledWith(sampleMaterials[0]);
 
-    fireEvent.change(screen.getByRole("combobox", { name: "Chọn thư mục tài liệu" }), {
-      target: { value: "Chương 2" },
-    });
-    expect(onSelectFolder).toHaveBeenCalledWith("Chương 2");
-
     fireEvent.click(screen.getByRole("button", { name: /Bai-tap-ham-so\.docx/i }));
     expect(onSelectMaterial).toHaveBeenCalledWith(sampleMaterials[1]);
 
@@ -163,10 +154,7 @@ describe("MaterialViewerPage", () => {
     rerender(
       <MaterialViewerPage
         material={sampleMaterials[1]!}
-        materials={sampleMaterials}
-        folders={["Chương 1", "Chương 2"]}
-        selectedFolder="Chương 2"
-        onSelectFolder={onSelectFolder}
+        materials={[sampleMaterials[1]!]}
         onSelectMaterial={onSelectMaterial}
         onBack={onBack}
         showVisibilityStatus
@@ -268,9 +256,6 @@ describe("MaterialViewerPage", () => {
       <MaterialViewerPage
         material={sampleMaterials[0]!}
         materials={sampleMaterials}
-        folders={["Chương 1", "Chương 2"]}
-        selectedFolder="__ALL__"
-        onSelectFolder={vi.fn()}
         onSelectMaterial={vi.fn()}
         onBack={vi.fn()}
         onDownload={vi.fn()}
@@ -317,9 +302,6 @@ describe("MaterialViewerPage", () => {
       <MaterialViewerPage
         material={longNamedMaterial}
         materials={[longNamedMaterial]}
-        folders={["Tài liệu chung"]}
-        selectedFolder="__ALL__"
-        onSelectFolder={vi.fn()}
         onSelectMaterial={vi.fn()}
         onBack={vi.fn()}
         onDownload={vi.fn()}
@@ -458,9 +440,6 @@ describe("MaterialViewerPage", () => {
         onChangeTab={onChangeTab}
         activeLecture={sampleLectures[0]!}
         playlist={sampleLectures}
-        folders={["Chương 1"]}
-        selectedFolder="__ALL__"
-        onSelectFolder={vi.fn()}
         onSelectLecture={vi.fn()}
       />,
     );
@@ -478,9 +457,6 @@ describe("MaterialViewerPage", () => {
         onChangeTab={onChangeTab}
         activeLecture={sampleLectures[1]!}
         playlist={sampleLectures}
-        folders={["Chương 1"]}
-        selectedFolder="__ALL__"
-        onSelectFolder={vi.fn()}
         onSelectLecture={vi.fn()}
       />,
     );

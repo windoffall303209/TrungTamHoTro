@@ -83,11 +83,11 @@ export function ScoreStepperInput({
   const compact = size === "sm";
   const btnClass = compact
     ? "inline-flex size-7 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 transition hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-blue-500 dark:hover:bg-slate-700 cursor-pointer"
-    : "inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-slate-50 text-slate-700 transition hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-blue-500 dark:hover:bg-slate-700 cursor-pointer";
+    : "inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-slate-50 text-slate-700 transition hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-blue-500 dark:hover:bg-slate-700 cursor-pointer";
   const resolvedWidth = inputWidthClass ?? (compact ? "w-16" : "w-24");
   const inputStyles = compact
     ? `${resolvedWidth} rounded-lg border border-slate-200 bg-white px-2 py-1 text-center text-xs font-bold tabular-nums text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100`
-    : `${resolvedWidth} rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-center text-sm font-bold tabular-nums text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100`;
+    : `${resolvedWidth} rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-center text-sm font-bold tabular-nums text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100`;
 
   const canDecrease = !disabled && (!Number.isFinite(parsedCurrent) || parsedCurrent > min + 1e-6);
   const canIncrease = !disabled && (!Number.isFinite(parsedCurrent) || parsedCurrent < max - 1e-6);

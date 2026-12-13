@@ -4,14 +4,13 @@ import { useEffect, useState } from "react";
 import { Download, Eye, FileText, ImageOff, Loader2, Paperclip, RotateCcw } from "lucide-react";
 import { downloadApiFile, previewApiFile, publicApiUrl } from "@/lib/api-client";
 import type { RoleCode } from "@/lib/app-types";
+import { formatFileSize } from "@/lib/materials";
 import { isSafePreviewImage, safePreviewBlob } from "@/lib/safe-content";
 import type { ClassFeedAttachment } from "./class-feed-types";
 
-/** Quy đổi dung lượng tệp sang chuỗi dễ đọc theo B, KB hoặc MB. */
+/** Quy đổi dung lượng tệp sang chuỗi dễ đọc theo B, KB, MB hoặc GB. */
 export function formatFeedFileSize(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes < 1024) return `${Math.max(0, Math.round(bytes || 0))} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  return formatFileSize(bytes, "0 B");
 }
 
 /** Tạo đường dẫn API đọc tệp đính kèm bảng tin theo lớp, bài viết và mã tệp. */
@@ -130,11 +129,11 @@ export function FeedPostImageGrid({
   return (
     <div
       onClick={onOpenPost}
-      className={`grid gap-2 cursor-pointer rounded-xl overflow-hidden ${
+      className={`grid gap-2 cursor-pointer rounded-lg overflow-hidden ${
         images.length === 1 ? "grid-cols-1" : "grid-cols-2"
       }`}
     >
-      <div className="h-56 sm:h-64 overflow-hidden rounded-xl bg-slate-100 dark:bg-slate-800">
+      <div className="h-56 sm:h-64 overflow-hidden rounded-lg bg-slate-100 dark:bg-slate-800">
         <FeedAttachmentImage
           alt={images[0]!.originalName}
           path={feedAttachmentPath(classId, postId, images[0]!.id, true)}
@@ -144,7 +143,7 @@ export function FeedPostImageGrid({
       </div>
 
       {images.length >= 2 && (
-        <div className="relative h-56 sm:h-64 overflow-hidden rounded-xl bg-slate-100 dark:bg-slate-800">
+        <div className="relative h-56 sm:h-64 overflow-hidden rounded-lg bg-slate-100 dark:bg-slate-800">
           <FeedAttachmentImage
             alt={images[1]!.originalName}
             path={feedAttachmentPath(classId, postId, images[1]!.id, true)}
@@ -212,7 +211,7 @@ export function FeedPostFileList({
       {files.map((file) => (
         <div
           key={file.id}
-          className={`flex items-center justify-between gap-2.5 rounded-xl border px-3 py-2 text-xs ${
+          className={`flex items-center justify-between gap-2.5 rounded-lg border px-3 py-2 text-xs ${
             dark
               ? "border-slate-700 bg-slate-800/70 text-slate-200"
               : "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200"

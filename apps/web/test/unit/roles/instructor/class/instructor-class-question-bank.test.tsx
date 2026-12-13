@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { InstructorClassWorkspace } from "@/roles/instructor/class/instructor-class-workspace";
+import { InstructorClassWorkspace } from "@/features/class-workspace/instructor/instructor-class-workspace";
 import type { LearningClass } from "@/lib/learning-types";
 
 const { request, push, notify } = vi.hoisted(() => ({ request: vi.fn(), push: vi.fn(), notify: vi.fn() }));

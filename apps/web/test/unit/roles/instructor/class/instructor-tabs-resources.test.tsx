@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { LectureItem, MaterialDisplayItem } from "@/roles/instructor/class/instructor-class-workspace.helpers";
-import { InstructorLecturesTab } from "@/roles/instructor/class/tabs/instructor-lectures-tab";
-import { InstructorMaterialsTab } from "@/roles/instructor/class/tabs/instructor-materials-tab";
+import type { LectureItem, MaterialDisplayItem } from "@/features/class-workspace/instructor/instructor-class-workspace.helpers";
+import { InstructorLecturesTab } from "@/features/class-workspace/instructor/lectures/instructor-lectures-tab";
+import { InstructorMaterialsTab } from "@/features/class-workspace/instructor/materials/instructor-materials-tab";
 
 afterEach(() => {
   cleanup();
@@ -68,18 +68,13 @@ describe("C06b Instructor Lectures & Materials tabs state isolation", () => {
       return (
         <InstructorLecturesTab
           lectures={lectures}
-          lectureFolders={["Chương 1", "Chương 2"]}
-          selectedLectureFolder="__ALL__"
           selectedLectureId="lec-1"
           canManageClassContent
-          onSelectFolder={vi.fn()}
           onSelectLectureId={vi.fn()}
           onOpenLecturePage={onOpenLecturePage}
           onOpenAddLecture={vi.fn()}
-          onOpenNewFolder={vi.fn()}
           onToggleVisibility={vi.fn()}
           onEditLecture={vi.fn()}
-          onMoveLecture={vi.fn()}
           onDeleteLecture={vi.fn()}
         />
       );
@@ -111,19 +106,14 @@ describe("C06b Instructor Lectures & Materials tabs state isolation", () => {
       return (
         <InstructorMaterialsTab
           materials={materials}
-          materialFolders={["Chương 1", "Chương 2"]}
-          selectedMaterialFolder="__ALL__"
           selectedMaterialId="mat-1"
           canManageClassContent
-          onSelectFolder={vi.fn()}
           onSelectMaterialId={vi.fn()}
           onOpenMaterialPage={onOpenMaterialPage}
           onOpenAddMaterial={vi.fn()}
-          onOpenNewFolder={vi.fn()}
           onDownloadMaterial={onDownloadMaterial}
           onToggleVisibility={vi.fn()}
           onEditMaterial={vi.fn()}
-          onMoveMaterial={vi.fn()}
           onDeleteMaterial={vi.fn()}
         />
       );
@@ -143,7 +133,7 @@ describe("C06b Instructor Lectures & Materials tabs state isolation", () => {
     fireEvent.click(screen.getByRole("button", { name: "Xem tài liệu" }));
     expect(onOpenMaterialPage).toHaveBeenCalledWith(materials[0]);
 
-    fireEvent.click(screen.getByRole("button", { name: "Tải xuống tài liệu" }));
+    fireEvent.click(screen.getByRole("button", { name: "Tải xuống" }));
     expect(onDownloadMaterial).toHaveBeenCalledWith("mat-1");
   });
 
@@ -217,18 +207,13 @@ describe("C06b Instructor Lectures & Materials tabs state isolation", () => {
     const { container } = render(
       <InstructorLecturesTab
         lectures={multiPlatformLectures}
-        lectureFolders={["Chương 1"]}
-        selectedLectureFolder="__ALL__"
         selectedLectureId="lec-yt"
         canManageClassContent
-        onSelectFolder={vi.fn()}
         onSelectLectureId={vi.fn()}
         onOpenLecturePage={vi.fn()}
         onOpenAddLecture={vi.fn()}
-        onOpenNewFolder={vi.fn()}
         onToggleVisibility={vi.fn()}
         onEditLecture={vi.fn()}
-        onMoveLecture={vi.fn()}
         onDeleteLecture={vi.fn()}
       />,
     );

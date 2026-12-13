@@ -2297,6 +2297,8 @@ const curatedEnglishCatalog: Record<string, string> = {
   "Tên thư mục từ 1 đến 120 ký tự và không chứa ký tự đặc biệt đường dẫn.": "Folder name must be 1–120 characters without path special characters.",
   "Vui lòng nhập đường dẫn URL.": "Please enter a URL.",
   "Đường dẫn URL không đúng định dạng (cần bắt đầu bằng https:// hoặc http://).": "Invalid URL format (must start with https:// or http://).",
+  "· Chờ tải lên": "· Pending upload",
+  "Đã nhận diện tệp mới: {{0}} ({{1}})": "New file detected: {{0}} ({{1}})",
 };
 
 

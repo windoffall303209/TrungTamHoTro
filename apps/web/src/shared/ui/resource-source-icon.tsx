@@ -196,7 +196,7 @@ export function ResourceSourceIcon({
         data-icon-kind="youtube"
         aria-label={label}
         title={label}
-        className={`${sizeClass} rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200/80 dark:border-red-900/60 flex items-center justify-center shrink-0 shadow-2xs`}
+        className={`${sizeClass} rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200/80 dark:border-red-900/60 flex items-center justify-center shrink-0`}
       >
         <svg viewBox="0 0 24 24" className="w-[70%] h-[70%]" aria-hidden="true">
           <rect x="2" y="5" width="20" height="14" rx="4.2" fill="#FF0000" />
@@ -212,7 +212,7 @@ export function ResourceSourceIcon({
         data-icon-kind="drive"
         aria-label={label}
         title={label}
-        className={`${sizeClass} rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center shrink-0 shadow-2xs`}
+        className={`${sizeClass} rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center shrink-0`}
       >
         <svg viewBox="0 0 24 24" className="w-[68%] h-[68%]" aria-hidden="true">
           <path d="M8.5 4H15.5L21 13.5H14L8.5 4Z" fill="#FFC107" />
@@ -229,7 +229,7 @@ export function ResourceSourceIcon({
         data-icon-kind="facebook"
         aria-label={label}
         title={label}
-        className={`${sizeClass} rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200/80 dark:border-blue-900/60 flex items-center justify-center shrink-0 shadow-2xs`}
+        className={`${sizeClass} rounded-lg bg-blue-50 dark:bg-blue-950/50 border border-blue-200/80 dark:border-blue-900/60 flex items-center justify-center shrink-0`}
       >
         <svg viewBox="0 0 24 24" className="w-[70%] h-[70%]" aria-hidden="true">
           <rect x="2" y="2" width="20" height="20" rx="5.5" fill="#1877F2" />
@@ -248,7 +248,7 @@ export function ResourceSourceIcon({
         data-icon-kind="word"
         aria-label={label}
         title={label}
-        className={`${sizeClass} rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs`}
+        className={`${sizeClass} rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0`}
       >
         <svg viewBox="0 0 24 24" className="w-[72%] h-[72%]" aria-hidden="true">
           <path
@@ -279,7 +279,7 @@ export function ResourceSourceIcon({
         data-icon-kind="pdf"
         aria-label={label}
         title={label}
-        className={`${sizeClass} rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 shadow-xs`}
+        className={`${sizeClass} rounded-lg bg-rose-600 text-white flex items-center justify-center shrink-0`}
       >
         <svg viewBox="0 0 24 24" className="w-[78%] h-[78%]" aria-hidden="true">
           <path
@@ -311,7 +311,7 @@ export function ResourceSourceIcon({
         data-icon-kind="txt"
         aria-label={label}
         title={label}
-        className={`${sizeClass} rounded-xl bg-teal-700 text-white flex items-center justify-center shrink-0 shadow-xs`}
+        className={`${sizeClass} rounded-lg bg-teal-700 text-white flex items-center justify-center shrink-0`}
       >
         <svg viewBox="0 0 24 24" className="w-[76%] h-[76%]" aria-hidden="true">
           <path
@@ -344,7 +344,7 @@ export function ResourceSourceIcon({
         data-icon-kind="xlsx"
         aria-label={label}
         title={label}
-        className={`${sizeClass} rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs`}
+        className={`${sizeClass} rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0`}
       >
         <svg viewBox="0 0 24 24" className="w-[74%] h-[74%]" aria-hidden="true">
           <rect x="4" y="4" width="16" height="16" rx="2.5" fill="rgba(255,255,255,0.15)" stroke="#FFFFFF" strokeWidth="1.4" />
@@ -362,7 +362,7 @@ export function ResourceSourceIcon({
         data-icon-kind="pptx"
         aria-label={label}
         title={label}
-        className={`${sizeClass} rounded-xl bg-amber-600 text-white flex items-center justify-center shrink-0 shadow-xs`}
+        className={`${sizeClass} rounded-lg bg-amber-600 text-white flex items-center justify-center shrink-0`}
       >
         <svg viewBox="0 0 24 24" className="w-[76%] h-[76%]" aria-hidden="true">
           <rect x="3.5" y="4.5" width="17" height="12.5" rx="2" fill="rgba(255,255,255,0.16)" stroke="#FFFFFF" strokeWidth="1.4" />
@@ -382,7 +382,7 @@ export function ResourceSourceIcon({
         data-icon-kind="image"
         aria-label={label}
         title={label}
-        className={`${sizeClass} rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0 shadow-xs`}
+        className={`${sizeClass} rounded-lg bg-sky-600 text-white flex items-center justify-center shrink-0`}
       >
         <svg viewBox="0 0 24 24" className="w-[68%] h-[68%]" aria-hidden="true">
           <rect x="3" y="4" width="18" height="16" rx="2.5" fill="none" stroke="#FFFFFF" strokeWidth="1.7" />
@@ -399,7 +399,7 @@ export function ResourceSourceIcon({
         data-icon-kind="video"
         aria-label={label}
         title={label}
-        className={`${sizeClass} rounded-xl bg-purple-600 text-white flex items-center justify-center shrink-0 shadow-xs`}
+        className={`${sizeClass} rounded-lg bg-purple-600 text-white flex items-center justify-center shrink-0`}
       >
         <svg viewBox="0 0 24 24" className="w-[68%] h-[68%]" aria-hidden="true">
           <rect x="3" y="5" width="18" height="14" rx="2.8" fill="rgba(255,255,255,0.16)" stroke="#FFFFFF" strokeWidth="1.5" />
@@ -415,7 +415,7 @@ export function ResourceSourceIcon({
         data-icon-kind="audio"
         aria-label={label}
         title={label}
-        className={`${sizeClass} rounded-xl bg-amber-600 text-white flex items-center justify-center shrink-0 shadow-xs`}
+        className={`${sizeClass} rounded-lg bg-amber-600 text-white flex items-center justify-center shrink-0`}
       >
         <svg viewBox="0 0 24 24" className="w-[66%] h-[66%]" aria-hidden="true">
           <path
@@ -436,7 +436,7 @@ export function ResourceSourceIcon({
       data-icon-kind="file"
       aria-label={label}
       title={label}
-      className={`${sizeClass} rounded-xl bg-slate-600 text-white flex items-center justify-center shrink-0 shadow-xs`}
+      className={`${sizeClass} rounded-lg bg-slate-600 text-white flex items-center justify-center shrink-0`}
     >
       <svg viewBox="0 0 24 24" className="w-[70%] h-[70%]" aria-hidden="true">
         <path

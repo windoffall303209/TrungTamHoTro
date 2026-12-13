@@ -131,7 +131,7 @@ export function AccountEmailModal({
         ) : step === "email" ? (
           <>
             {profile.email ? (
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/70 px-3.5 py-2.5 text-xs text-slate-600 dark:text-slate-300">
+              <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/70 px-3.5 py-2.5 text-xs text-slate-600 dark:text-slate-300">
                 <span>Email hiện tại:</span>{" "}
                 <strong className="font-semibold text-slate-900 dark:text-slate-100 break-all" data-i18n-skip>
                   {profile.email}
@@ -195,7 +195,7 @@ export function AccountEmailModal({
         ) : (
           <>
             <div
-              className="flex items-start gap-2 rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/90 dark:bg-emerald-950/35 px-3.5 py-2.5 text-xs text-emerald-800 dark:text-emerald-200"
+              className="flex items-start gap-2 rounded-lg border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/90 dark:bg-emerald-950/35 px-3.5 py-2.5 text-xs text-emerald-800 dark:text-emerald-200"
               role="status"
             >
               <MailCheck aria-hidden="true" className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" size={15} />

@@ -2,11 +2,11 @@
 
 import { useI18n } from "@/providers/i18n-provider";
 
-// Hiển thị tiêu đề trang dùng chung tối giản, phân cấp rõ ràng và hỗ trợ song ngữ tự động.
+// Hiển thị tiêu đề trang phẳng, chỉ giữ tiêu đề chính và thanh hành động, bỏ mô tả thừa bên dưới.
 export function PageHeader({
-  eyebrow,
+  eyebrow: _eyebrow,
   title,
-  description,
+  description: _description,
   actions,
 }: {
   eyebrow?: string;
@@ -15,28 +15,17 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   const { t } = useI18n();
+  void _eyebrow;
+  void _description;
 
   return (
-    <div className="flex flex-col gap-2 border-b border-slate-200/90 dark:border-slate-800/80 pb-3 mb-4 sm:flex-row sm:items-end sm:justify-between">
-      <div className="max-w-3xl">
-        {eyebrow ? (
-          <span className="mb-1 inline-flex items-center gap-1.5 rounded-full bg-sky-50 dark:bg-sky-950/40 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/60 shadow-2xs">
-            {t(eyebrow)}
-          </span>
-        ) : null}
-        <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-          {t(title)}
-        </h1>
-        {description ? (
-          <p className="mt-0.5 text-xs sm:text-[13px] leading-normal text-slate-500 dark:text-slate-400">
-            {t(description)}
-          </p>
-        ) : null}
-      </div>
+    <div className="mb-4 flex flex-col gap-3 border-b border-slate-200 dark:border-slate-800 pb-3 sm:flex-row sm:items-center sm:justify-between">
+      <h1 className="text-xl font-bold tracking-[-0.02em] text-slate-900 dark:text-slate-100 truncate">
+        {t(title)}
+      </h1>
       {actions ? (
         <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>
       ) : null}
     </div>
   );
 }
-

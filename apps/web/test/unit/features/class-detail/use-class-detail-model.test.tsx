@@ -1,7 +1,7 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ClassCapabilities, LearningClass } from "@/lib/learning-types";
-import { useClassDetailModel } from "../../../../src/features/class-detail/use-class-detail-model";
+import { useClassDetailModel } from "../../../../src/features/class-workspace/shared/use-class-detail-model";
 
 const mocks = vi.hoisted(() => ({
   classId: "class-a",

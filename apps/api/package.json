@@ -11,12 +11,8 @@
     "typecheck": "pnpm db:generate && tsc --noEmit",
     "test": "vitest run",
     "db:generate": "prisma generate",
-    "db:doctor": "tsx prisma/doctor.mjs",
-    "db:migrate": "prisma migrate dev",
-    "db:deploy": "prisma migrate deploy",
+    "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.mjs",
-    "db:test:prepare": "node scripts/test-database.mjs prepare",
-    "db:test:reset": "node scripts/test-database.mjs reset --confirm",
     "db:studio": "prisma studio"
   },
   "dependencies": {

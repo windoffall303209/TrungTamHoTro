@@ -4,7 +4,7 @@ import {
   canLearnerJoinSession,
   normalizeGoogleMeetUrlInput,
   validateSessionFormInput,
-} from "../../../../src/features/class-detail/live-session-utils";
+} from "@/features/class-workspace/shared/schedule/live-session-utils";
 
 const sampleClass = {
   startAt: "2026-11-01T00:00:00.000Z",

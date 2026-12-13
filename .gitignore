@@ -36,4 +36,9 @@ performance-test-report-*.md
 performance-work-plan.md
 realtime-contract.md
 reference_checktask.xlsx
+apps/TestDoAn-data/
+tmp/
+__pycache__/
+.claude/
+
 

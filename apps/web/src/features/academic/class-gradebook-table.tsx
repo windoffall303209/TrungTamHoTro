@@ -6,7 +6,7 @@ import type {
   GradebookResponse,
   GradebookRow,
 } from "@/lib/learning-types";
-import { getScoreColorClass } from "@/roles/instructor/class/instructor-class-workspace.helpers";
+import { getScoreColorClass } from "@/features/class-workspace/instructor/instructor-class-workspace.helpers";
 import { UserAvatar } from "@/shared/ui/user-avatar";
 
 export interface GradebookCellSelection {
@@ -103,7 +103,7 @@ export function ClassGradebookTable({
 
   return (
     <div
-      className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 overflow-x-auto shadow-xs"
+      className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 overflow-x-auto"
       style={{ containerType: "inline-size" }}
     >
       <table

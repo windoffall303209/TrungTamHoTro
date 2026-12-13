@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AiTaskSettings } from "../../../../src/roles/admin/ai-task-settings";
+import { AiTaskSettings } from "@/features/settings/ai/ai-task-settings";
 
 const apiRequest = vi.fn();
 const notify = vi.fn();
