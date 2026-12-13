@@ -18,6 +18,7 @@ import {
   detectResourceIconKind,
   getResourceKindLabel,
 } from "@/shared/ui/resource-source-icon";
+import { formatVietnamDateTime } from "@/lib/date-time";
 import { filterClassResources, type LectureItem } from "@/features/class-workspace/instructor/instructor-class-workspace.helpers";
 
 export interface InstructorLecturesTabProps {
@@ -150,7 +151,7 @@ export const InstructorLecturesTab = memo(function InstructorLecturesTab({
                           )}
                         </div>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                          Tạo ngày {lec.uploadedAt}
+                          Tạo lúc {formatVietnamDateTime(lec.uploadedAt)}
                         </p>
                       </div>
                     </div>
@@ -225,7 +226,7 @@ export const InstructorLecturesTab = memo(function InstructorLecturesTab({
                     <span>Ngày tạo</span>
                   </dt>
                   <dd className="font-semibold text-slate-900 dark:text-slate-100">
-                    {activeLectureItem.uploadedAt}
+                    {formatVietnamDateTime(activeLectureItem.uploadedAt)}
                   </dd>
                 </div>
               </dl>

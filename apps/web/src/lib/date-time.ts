@@ -42,6 +42,34 @@ export function parseLocalDateTimeInput(value: string): Date | null {
   return Number.isNaN(fallback.getTime()) ? null : fallback;
 }
 
+const VIETNAM_DATETIME_FORMATTER = new Intl.DateTimeFormat("vi-VN", {
+  timeZone: "Asia/Ho_Chi_Minh",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
+/** Định dạng mọi mốc thời gian ISO/Date của tệp và bài giảng sang giờ Việt Nam (HH:mm dd/MM/yyyy, Asia/Ho_Chi_Minh). */
+export function formatVietnamDateTime(value: Date | string | number | null | undefined): string {
+  if (value === null || value === undefined || value === "") return "—";
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed) return "—";
+    // Giữ nguyên nếu chuỗi đã được định dạng hiển thị sẵn (không phải ISO/timestamp).
+    if (!/^\d{4}-\d{2}-\d{2}/.test(trimmed) && !/^\d{10,13}$/.test(trimmed)) {
+      return trimmed;
+    }
+  }
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return typeof value === "string" ? value : "—";
+  const parts = VIETNAM_DATETIME_FORMATTER.formatToParts(date);
+  const pick = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? "";
+  return `${pick("hour")}:${pick("minute")} ${pick("day")}/${pick("month")}/${pick("year")}`;
+}
+
 /** Chuyển giá trị từ input datetime-local sang chuẩn ISO-8601 UTC để gửi lên API mà không lệch múi giờ. */
 export function localDateTimeToIso(value: string): string {
   const parsed = parseLocalDateTimeInput(value);

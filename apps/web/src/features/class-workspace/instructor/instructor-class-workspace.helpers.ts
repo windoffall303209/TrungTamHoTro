@@ -1,5 +1,5 @@
 import { translateText } from "@/i18n/catalog";
-import { activeLocale } from "@/i18n/runtime";
+import { formatVietnamDateTime } from "@/lib/date-time";
 import type { GradebookRow, Material, Question } from "@/lib/learning-types";
 import { formatFileSize } from "@/lib/materials";
 import {
@@ -179,13 +179,12 @@ export function filterClassQuestions(
 /** Chuyển metadata thực tế từ API thành dữ liệu hiển thị, không tự tạo số liệu thống kê. */
 export function toMaterialDisplayItem(material: Material): MaterialDisplayItem {
   const format = resolveShortMaterialFormat(material.name, material.mimeType);
-  const date = new Date(material.createdAt);
   return {
     id: material.id,
     title: material.name,
     fileType: format,
     size: formatFileSize(material.sizeBytes),
-    uploadedAt: Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString(activeLocale()),
+    uploadedAt: formatVietnamDateTime(material.createdAt),
     folder: material.folder || "Tài liệu chung",
     visibility: material.visibility === "HIDDEN" ? "HIDDEN" : "PUBLISHED",
   };
