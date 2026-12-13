@@ -359,7 +359,7 @@ def synthesize_gemini_tts_with_retry(
     logger: logging.Logger,
     locked_to_gemini: bool,
 ) -> None:
-    wait_schedule = [25, 35, 40] if locked_to_gemini else [18, 25]
+    wait_schedule = [12, 18] if locked_to_gemini else [12]
     max_rounds = len(wait_schedule) + 1
     last_exc: Exception | None = None
 
@@ -473,20 +473,9 @@ async def synthesize_all_audio(
             except Exception as exc:
                 if tts_engine == "gemini":
                     raise RuntimeError(f"Gemini TTS lỗi ở slide {idx}/{total}: {exc}") from exc
-                logger.warning("Gemini TTS fallback on slide %d/%d: %s", idx, total, exc)
+                logger.warning("Gemini TTS fallback on slide %d/%d: %s — using gTTS for remaining slides.", idx, total, exc)
+                # Giữ nguyên các slide Gemini đã đọc mượt trước đó; chỉ dùng giọng dự phòng cho các slide bị chạm hạn mức.
                 active_engine = "gtts"
-                if gemini_succeeded_once:
-                    emit_event(
-                        "progress",
-                        stage="tts",
-                        percent=pct,
-                        message="Đang đồng bộ lại toàn bộ 1 giọng đọc thống nhất...",
-                    )
-                    audio_paths.clear()
-                    for prev_idx in range(1, idx):
-                        prev_mp3 = work_dir / f"slide_{prev_idx:02d}_uniform.mp3"
-                        synthesize_gtts(slides[prev_idx - 1]["narration"], voice, prev_mp3)
-                        audio_paths.append(prev_mp3)
 
         if out_path is None and active_engine == "edge":
             mp3_path = work_dir / f"slide_{idx:02d}.mp3"
@@ -1005,7 +994,10 @@ def mux_and_finalize_video(
             message=f"Đang đồng bộ hình ảnh hoạt ảnh & giọng đọc slide {idx}/{total}...",
         )
         seg_path = work_dir / f"seg_{idx:02d}.mp4"
-        clip_dur = probe_duration_seconds(webm_path)
+        try:
+            clip_dur = probe_duration_seconds(webm_path)
+        except Exception:
+            clip_dur = duration + play_offset
         safe_offset = min(play_offset, max(0.0, clip_dur - duration))
         cmd = [
             "ffmpeg",
@@ -1016,10 +1008,12 @@ def mux_and_finalize_video(
             str(webm_path),
             "-i",
             str(aud_path),
+            "-vf",
+            f"fps={fps},scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,tpad=stop_mode=clone:stop_duration={duration:.3f}",
+            "-af",
+            f"aresample=44100:async=1,apad=whole_dur={duration:.3f},atrim=0:{duration:.3f},asetpts=PTS-STARTPTS",
             "-t",
             f"{duration:.3f}",
-            "-vf",
-            f"fps={fps},scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,tpad=stop_mode=clone:stop_duration=2",
             "-map",
             "0:v:0",
             "-map",
@@ -1038,9 +1032,6 @@ def mux_and_finalize_video(
             "44100",
             "-ac",
             "2",
-            "-af",
-            "apad",
-            "-shortest",
             str(seg_path),
         ]
         logger.debug("Mux segment cmd: %s", " ".join(cmd))
@@ -1048,6 +1039,9 @@ def mux_and_finalize_video(
         if proc.returncode != 0:
             raise RuntimeError(f"FFmpeg lỗi khi ghép slide #{idx}: {proc.stderr[-400:]}")
         segment_paths.append(seg_path)
+
+    # Đo lại thời lượng thực tế của từng đoạn MP4 sau mã hóa để xfade và audio concat khớp chính xác tuyệt đối.
+    actual_durations = [probe_duration_seconds(seg) for seg in segment_paths]
 
     emit_event(
         "progress",
@@ -1058,7 +1052,7 @@ def mux_and_finalize_video(
 
     xfade_sec = 0.45 if len(segment_paths) > 1 else 0.0
     ass_path = work_dir / "subtitles.ass"
-    build_ass_subtitles(slides, slide_durations, xfade_sec, width, height, ass_path)
+    build_ass_subtitles(slides, actual_durations, xfade_sec, width, height, ass_path)
     ass_filter_path = ass_path.resolve().as_posix().replace(":", "\\:")
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1082,7 +1076,7 @@ def mux_and_finalize_video(
             "+faststart",
             str(output_path),
         ]
-        total_duration = slide_durations[0]
+        total_duration = actual_durations[0]
     else:
         final_cmd = ["ffmpeg", "-y"]
         for seg in segment_paths:
@@ -1090,22 +1084,29 @@ def mux_and_finalize_video(
 
         v_filters: list[str] = []
         a_filters: list[str] = []
+        a_concat_inputs: list[str] = []
         prev_v = "0:v"
-        prev_a = "0:a"
-        offset = slide_durations[0] - xfade_sec
+        offset = max(0.2, actual_durations[0] - xfade_sec)
 
         for i in range(1, len(segment_paths)):
             transition = SLIDE_TRANSITIONS[(i - 1) % len(SLIDE_TRANSITIONS)]
             next_v = f"xv{i}"
-            next_a = f"xa{i}"
             v_filters.append(
                 f"[{prev_v}][{i}:v]xfade=transition={transition}:duration={xfade_sec:.3f}:offset={offset:.3f}[{next_v}]"
             )
-            a_filters.append(f"[{prev_a}][{i}:a]acrossfade=d={xfade_sec:.3f}:c1=tri:c2=tri[{next_a}]")
             prev_v = next_v
-            prev_a = next_a
-            offset += slide_durations[i] - xfade_sec
+            offset += max(0.2, actual_durations[i] - xfade_sec)
 
+        # Cắt/mềm hóa từng đoạn âm thanh khớp đúng khung xfade rồi nối bằng concat (không bao giờ mất tiếng giữa chừng).
+        for i, seg_dur in enumerate(actual_durations):
+            target_a_dur = max(0.3, seg_dur - xfade_sec) if i < len(actual_durations) - 1 else seg_dur
+            fade_out_st = max(0.0, target_a_dur - 0.12)
+            a_filters.append(
+                f"[{i}:a]atrim=0:{target_a_dur:.3f},asetpts=PTS-STARTPTS,afade=t=in:st=0:d=0.06,afade=t=out:st={fade_out_st:.3f}:d=0.12[a{i}]"
+            )
+            a_concat_inputs.append(f"[a{i}]")
+
+        a_filters.append(f"{''.join(a_concat_inputs)}concat=n={len(segment_paths)}:v=0:a=1[aout]")
         v_filters.append(f"[{prev_v}]ass='{ass_filter_path}'[vout]")
         final_cmd.extend(
             [
@@ -1114,7 +1115,7 @@ def mux_and_finalize_video(
                 "-map",
                 "[vout]",
                 "-map",
-                f"[{prev_a}]",
+                "[aout]",
                 "-c:v",
                 "libx264",
                 "-preset",
@@ -1125,12 +1126,16 @@ def mux_and_finalize_video(
                 "aac",
                 "-b:a",
                 "128k",
+                "-ar",
+                "44100",
+                "-ac",
+                "2",
                 "-movflags",
                 "+faststart",
                 str(output_path),
             ]
         )
-        total_duration = sum(slide_durations) - xfade_sec * (len(segment_paths) - 1)
+        total_duration = sum(actual_durations) - xfade_sec * (len(segment_paths) - 1)
 
     logger.debug("Final FFmpeg cmd: %s", " ".join(final_cmd))
     proc = subprocess.run(final_cmd, capture_output=True, text=True)
