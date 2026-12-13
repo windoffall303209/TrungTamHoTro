@@ -196,17 +196,26 @@ def detect_browser_executable() -> str | None:
 
 
 # Tạo âm thanh tự nhiên bằng Gemini Native TTS (gemini-2.5-flash-preview-tts) và ghi ra file WAV 24kHz.
-def synthesize_gemini_tts(text: str, voice: str, api_key: str, out_wav_path: Path) -> None:
+def synthesize_gemini_tts(
+    text: str,
+    voice: str,
+    api_key: str,
+    out_wav_path: Path,
+    bare_text: bool = False,
+) -> None:
     gemini_voice = GEMINI_VOICE_MAP.get(voice, "Kore")
     is_english = voice.lower().startswith("en-")
-    prompt_prefix = (
-        "Read the following lecture narration clearly, warmly, and naturally at a steady teaching pace:\n\n"
-        if is_english
-        else "Đọc đoạn lời giảng bài học sau bằng giọng tiếng Việt tự nhiên, truyền cảm, rõ ràng, tốc độ vừa phải như giảng viên đang giảng trên lớp:\n\n"
-    )
+    if bare_text:
+        prompt_text = text
+    else:
+        prompt_text = (
+            f"Read aloud clearly and naturally: {text}"
+            if is_english
+            else f"Đọc to, rõ ràng, tự nhiên như giảng viên: {text}"
+        )
     url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent"
     body = {
-        "contents": [{"parts": [{"text": f"{prompt_prefix}{text}"}]}],
+        "contents": [{"parts": [{"text": prompt_text}]}],
         "generationConfig": {
             "responseModalities": ["AUDIO"],
             "speechConfig": {
@@ -225,7 +234,7 @@ def synthesize_gemini_tts(text: str, voice: str, api_key: str, out_wav_path: Pat
         },
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=35) as resp:
+    with urllib.request.urlopen(req, timeout=40) as resp:
         payload = json.loads(resp.read().decode("utf-8"))
 
     candidates = payload.get("candidates") or []
@@ -234,7 +243,8 @@ def synthesize_gemini_tts(text: str, voice: str, api_key: str, out_wav_path: Pat
     parts = candidates[0].get("content", {}).get("parts") or []
     inline = next((p.get("inlineData") for p in parts if isinstance(p, dict) and p.get("inlineData")), None)
     if not inline or not inline.get("data"):
-        raise RuntimeError("Gemini TTS không trả về dữ liệu audio inlineData.")
+        finish_reason = candidates[0].get("finishReason", "UNKNOWN")
+        raise RuntimeError(f"Gemini TTS trả về rỗng (finishReason={finish_reason}).")
 
     pcm_bytes = base64.b64decode(inline["data"])
     mime_type = str(inline.get("mimeType") or "audio/L16;codec=pcm;rate=24000")
@@ -317,22 +327,41 @@ def synthesize_gemini_tts_with_retry(
 
     for round_idx in range(max_rounds):
         hit_rate_limit = False
+        bare_mode = round_idx > 0
         for offset in range(len(keys)):
             key_index = (slide_idx - 1 + offset) % len(keys)
             api_key = keys[key_index]
             try:
-                synthesize_gemini_tts(text, voice, api_key, out_wav_path)
+                synthesize_gemini_tts(text, voice, api_key, out_wav_path, bare_text=bare_mode)
                 return
             except urllib.error.HTTPError as exc:
-                last_exc = exc
+                err_body = ""
+                try:
+                    err_body = exc.read().decode("utf-8", errors="ignore")[:240]
+                except Exception:
+                    pass
+                last_exc = RuntimeError(f"HTTP {exc.code}: {err_body or exc.reason}")
                 if exc.code in (429, 503):
                     hit_rate_limit = True
-                    logger.warning("Gemini TTS key #%d hit HTTP %d on slide %d", key_index + 1, exc.code, slide_idx)
+                    logger.warning("Gemini TTS key #%d hit HTTP %d on slide %d: %s", key_index + 1, exc.code, slide_idx, err_body)
                     continue
-                raise
+                if exc.code == 400 and not bare_mode:
+                    try:
+                        synthesize_gemini_tts(text, voice, api_key, out_wav_path, bare_text=True)
+                        return
+                    except Exception as retry_exc:
+                        last_exc = retry_exc
+                        continue
+                raise last_exc from exc
             except Exception as exc:
                 last_exc = exc
                 logger.warning("Gemini TTS key #%d error on slide %d: %s", key_index + 1, slide_idx, exc)
+                if not bare_mode:
+                    try:
+                        synthesize_gemini_tts(text, voice, api_key, out_wav_path, bare_text=True)
+                        return
+                    except Exception as retry_exc:
+                        last_exc = retry_exc
                 continue
 
         if not hit_rate_limit or round_idx >= len(wait_schedule):
@@ -407,12 +436,30 @@ async def synthesize_all_audio(
                 if len(gemini_keys) == 1 and idx < total:
                     time.sleep(1.2)
             except Exception as exc:
-                if tts_engine == "gemini" or gemini_succeeded_once:
+                if tts_engine == "gemini":
                     raise RuntimeError(
-                        f"Gemini TTS chạm giới hạn ở slide {idx}/{total} sau khi đã chờ nhịp. Hãy thử lại hoặc thêm thêm API key Gemini trong Cấu hình AI để giữ đồng nhất 1 giọng đọc."
+                        f"Gemini TTS lỗi ở slide {idx}/{total} ({len(gemini_keys)} key): {exc}"
                     ) from exc
-                logger.warning("Gemini TTS failed on slide 1 (%s); falling back to edge-tts/gTTS for whole video.", exc)
-                active_engine = "edge"
+                logger.warning(
+                    "Gemini TTS exhausted/failed on slide %d/%d (%d keys): %s. Re-synthesizing all slides uniformly with gTTS to keep 1 consistent voice.",
+                    idx,
+                    total,
+                    len(gemini_keys),
+                    exc,
+                )
+                active_engine = "gtts"
+                if gemini_succeeded_once:
+                    emit_event(
+                        "progress",
+                        stage="tts",
+                        percent=pct,
+                        message="Gemini TTS hết hạn mức — đang đồng bộ lại toàn bộ 1 giọng đọc thống nhất...",
+                    )
+                    audio_paths.clear()
+                    for prev_idx in range(1, idx):
+                        prev_mp3 = work_dir / f"slide_{prev_idx:02d}_uniform.mp3"
+                        synthesize_gtts(slides[prev_idx - 1]["narration"], voice, prev_mp3)
+                        audio_paths.append(prev_mp3)
 
         if out_path is None and active_engine == "edge":
             mp3_path = work_dir / f"slide_{idx:02d}.mp3"

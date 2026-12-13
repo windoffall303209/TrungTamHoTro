@@ -363,6 +363,7 @@ export class LectureVideoService {
 
       const rendererScript = resolveApiScriptPath("render_lecture_video.py");
       const geminiTtsApiKeys = await this.ai.resolveGeminiTtsApiKeys();
+      this.logger.log(`Starting lecture video render job ${job.jobId} (slides=${input.slides.length}, geminiKeys=${geminiTtsApiKeys.length})`);
       const renderResult = await this.spawnRendererProcess(rendererScript, {
         scriptJsonPath,
         outputMp4Path,
