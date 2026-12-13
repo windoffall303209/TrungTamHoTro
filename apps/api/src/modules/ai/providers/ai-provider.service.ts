@@ -570,8 +570,34 @@ export class AiProviderService {
           ]
         : content;
       const chatEndpoint = buildChatCompletionsUrl(provider.baseUrl!);
-      const timeoutMs = task === "LECTURE_VIDEO" ? 120_000 : 90_000;
-      const response = await fetchProviderEndpoint(chatEndpoint, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` }, body: JSON.stringify({ model: selected.model, stream: false, messages: [{ role: "system", content: instruction }, { role: "user", content: userContent }] }), signal: AbortSignal.timeout(timeoutMs) }).catch(() => { throw new ServiceUnavailableException(task === "TUTOR_ASSIST" ? "Không kết nối được trợ lý AI dẫn dắt bài tập." : "Không kết nối được AI hỏi đáp tài liệu."); });
+      const timeoutMs = task === "LECTURE_VIDEO" ? 300_000 : 90_000;
+      const response = await fetchProviderEndpoint(chatEndpoint, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify({
+          model: selected.model,
+          stream: false,
+          messages: [
+            { role: "system", content: instruction },
+            { role: "user", content: userContent },
+          ],
+        }),
+        signal: AbortSignal.timeout(timeoutMs),
+      }).catch((cause: unknown) => {
+        const isTimeout = cause instanceof Error && (cause.name === "TimeoutError" || cause.name === "AbortError");
+        if (isTimeout) {
+          throw new ServiceUnavailableException(
+            `Model AI suy luận quá thời gian cho phép (${Math.round(timeoutMs / 1000)} giây) khi ${operationLabel}. Hãy thử chế độ Ngắn gọn hoặc chọn model phản hồi nhanh hơn.`,
+          );
+        }
+        throw new ServiceUnavailableException(
+          task === "TUTOR_ASSIST"
+            ? "Không kết nối được trợ lý AI dẫn dắt bài tập."
+            : task === "LECTURE_VIDEO"
+              ? "Không kết nối được model AI tạo kịch bản video bài giảng."
+              : "Không kết nối được AI hỏi đáp tài liệu.",
+        );
+      });
       if (!response.ok) throwProviderHttpError(response.status, operationLabel);
       const payload = await response.json().catch(() => undefined) as { choices?: Array<{ message?: { content?: unknown } }> } | undefined;
       const text = payload?.choices?.[0]?.message?.content;
