@@ -328,7 +328,12 @@ function TaskEditor({
   const provider = providers.find((item) => item.id === value.providerId);
   const eligibleProviders = filterEligibleProviders(providers, task);
 
-  const rawCatalogModels = catalog[provider?.provider ?? ""] ?? [];
+  const fullCatalogModels = catalog[provider?.provider ?? ""] ?? [];
+  const rawCatalogModels =
+    task === "LECTURE_TTS" &&
+    (provider?.provider === "GEMINI" || provider?.provider === "OPENAI")
+      ? fullCatalogModels.filter((entry) => /tts/i.test(entry.value))
+      : fullCatalogModels;
   const modelOptions =
     value.model &&
     !rawCatalogModels.some((entry) => entry.value === value.model)

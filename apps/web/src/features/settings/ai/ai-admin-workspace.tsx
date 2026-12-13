@@ -57,8 +57,12 @@ const TOP_ROW_PROVIDERS: ReadonlyArray<{
   { type: "GEMINI", title: "Google Gemini" },
   { type: "NVIDIA_NIM", title: "NVIDIA" },
   { type: "OPENAI", title: "OpenAI" },
-  { type: "ELEVENLABS", title: "ElevenLabs" },
 ];
+
+const SECOND_ROW_BUILTIN_PROVIDERS: ReadonlyArray<{
+  type: Exclude<AiProviderType, "CUSTOM">;
+  title: string;
+}> = [{ type: "ELEVENLABS", title: "ElevenLabs" }];
 
 const DEFAULT_MODEL_BY_PROVIDER: Record<AiProviderType, string> = {
   GEMINI: "gemini-2.5-flash",
@@ -299,7 +303,7 @@ export function AiAdminWorkspace({
           {
             value: "routing",
             label: "Phân công tác vụ & Quét đề",
-            count: 7,
+            count: 9,
           },
           {
             value: "quota",
@@ -355,7 +359,49 @@ export function AiAdminWorkspace({
               })}
             </div>
 
-            <div className="flex justify-center">
+            <div className="flex flex-col sm:flex-row justify-center gap-5">
+              {SECOND_ROW_BUILTIN_PROVIDERS.map(({ type, title }) => {
+                const record = aiProviders.find(
+                  (item) => item.provider === type,
+                );
+                const keyCount =
+                  record?.apiKeyCount ?? (record?.hasApiKey ? 1 : 0);
+                const isReady = Boolean(record?.enabled && record?.hasApiKey);
+
+                return (
+                  <button
+                    key={type}
+                    type="button"
+                    aria-label={title}
+                    onClick={() => handleSelectProviderTile(type)}
+                    className="group relative w-full sm:w-[calc((100%-2.5rem)/3)] flex flex-col items-center justify-center gap-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 px-6 py-8 transition-all duration-150 hover:border-sky-400 dark:hover:border-sky-600 hover:-translate-y-0.5 cursor-pointer"
+                  >
+                    <span
+                      className={`absolute right-3.5 top-3.5 size-2.5 rounded-full ${
+                        isReady
+                          ? "bg-emerald-500"
+                          : record?.hasApiKey
+                            ? "bg-amber-400"
+                            : "bg-slate-200 dark:bg-slate-700"
+                      }`}
+                    />
+                    <div className="transition-transform duration-150 group-hover:scale-105">
+                      <AiOfficialProviderLogo provider={type} pixelSize={68} />
+                    </div>
+                    <div className="text-center space-y-1">
+                      <span className="block font-heading text-base font-bold text-slate-900 dark:text-slate-100">
+                        {title}
+                      </span>
+                      {keyCount > 0 ? (
+                        <span className="inline-block rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
+                          {keyCount} API key
+                        </span>
+                      ) : null}
+                    </div>
+                  </button>
+                );
+              })}
+
               {(() => {
                 const activeCustomCount = customProviders.filter(
                   (item) => item.enabled && item.hasApiKey,
@@ -764,7 +810,9 @@ function ProviderDetailStudio({
   const [model, setModel] = useState(
     target?.model ?? DEFAULT_MODEL_BY_PROVIDER[providerType],
   );
-  const [enabled, setEnabled] = useState(target?.enabled ?? true);
+  const [enabled, setEnabled] = useState(
+    target?.hasApiKey ? target.enabled : true,
+  );
   const [isDefault, setIsDefault] = useState(target?.isDefault ?? false);
   const [keyDrafts, setKeyDrafts] = useState<ApiKeyDraftRow[]>(() =>
     buildInitialKeyDrafts(target),
