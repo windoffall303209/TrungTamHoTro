@@ -104,47 +104,45 @@ export default function MessagesScreen() {
   );
 
   return (
-    <div className="mx-auto h-[calc(100dvh-4.5rem)] max-w-7xl p-0 md:p-3">
-      <div className="grid h-full min-h-0 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#18191a] md:grid-cols-[21rem_1fr]">
+    <div className="w-full h-[calc(100dvh-4rem)] min-h-[500px]">
+      <div className="grid h-full min-h-0 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#18191a] md:grid-cols-[18.5rem_1fr]">
         {/* ===================== CỘT 1: DANH SÁCH ĐOẠN CHAT 1-1 ===================== */}
         <aside
           className={`${
             selectedId ? "hidden md:flex" : "flex"
           } min-h-0 flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-[#18191a]`}
         >
-          {/* Header Cột Đoạn chat */}
-          <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800/60 select-none">
-            <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Đoạn chat
-            </h1>
-            <button
-              type="button"
-              className="grid size-8.5 place-items-center rounded-lg bg-slate-100 dark:bg-[#242526] hover:bg-slate-200 dark:hover:bg-[#303031] text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
-              title="Tìm liên hệ mới"
-              onClick={() => {
-                const input = document.getElementById("direct-chat-search-input");
-                input?.focus();
-              }}
-            >
-              <SquarePen size={16} />
-            </button>
-          </div>
-
-          {/* Ô tìm kiếm người dùng từ CSDL - phẳng, gọn gàng */}
-          <div className="p-2.5 border-b border-slate-100 dark:border-slate-800/60">
+          {/* Header + Ô tìm kiếm gộp gọn trong một khối duy nhất */}
+          <div className="px-3 pt-2.5 pb-2 border-b border-slate-100 dark:border-slate-800/70 space-y-2 select-none">
+            <div className="flex items-center justify-between">
+              <h1 className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
+                Đoạn chat
+              </h1>
+              <button
+                type="button"
+                className="grid size-7.5 place-items-center rounded-lg bg-slate-100 dark:bg-[#242526] hover:bg-slate-200 dark:hover:bg-[#303031] text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
+                title="Tìm liên hệ mới"
+                onClick={() => {
+                  const input = document.getElementById("direct-chat-search-input");
+                  input?.focus();
+                }}
+              >
+                <SquarePen size={14} />
+              </button>
+            </div>
             <form
               className="relative flex items-center"
               onSubmit={(event) => void searchDirectory(event)}
             >
               <Search
-                size={15}
-                className="absolute left-3 text-slate-400 pointer-events-none"
+                size={14}
+                className="absolute left-2.5 text-slate-400 pointer-events-none"
               />
               <input
                 id="direct-chat-search-input"
                 aria-label="Tìm kiếm người liên hệ"
-                className="w-full h-9 rounded-lg bg-slate-100 dark:bg-[#242526] border border-transparent pl-9 pr-8 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-500 focus:outline-none focus:bg-white dark:focus:bg-[#1c1d1e] focus:border-slate-300 dark:focus:border-slate-700 transition-colors"
-                placeholder="Tìm kiếm trên Messenger"
+                className="w-full h-8 rounded-lg bg-slate-100 dark:bg-[#242526] border border-transparent pl-8 pr-7 text-xs text-slate-900 dark:text-white placeholder:text-slate-500 focus:outline-none focus:bg-white dark:focus:bg-[#1c1d1e] focus:border-slate-300 dark:focus:border-slate-700 transition-colors"
+                placeholder="Tìm người liên hệ…"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
               />
@@ -152,9 +150,9 @@ export default function MessagesScreen() {
                 <button
                   type="button"
                   onClick={() => setQuery("")}
-                  className="absolute right-2.5 text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                  className="absolute right-2 text-slate-400 hover:text-slate-700 dark:hover:text-white"
                 >
-                  <X size={14} />
+                  <X size={13} />
                 </button>
               )}
             </form>
@@ -205,17 +203,17 @@ export default function MessagesScreen() {
                     key={item.id}
                     onClick={() => setSelectedId(item.id)}
                     type="button"
-                    className={`w-full flex items-center gap-3 rounded-lg px-2.5 py-2.5 text-left transition-colors cursor-pointer border-0 ${
+                    className={`w-full flex items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors cursor-pointer border-0 ${
                       isSelected
                         ? "bg-slate-100 dark:bg-[#252733] text-slate-900 dark:text-white"
                         : "hover:bg-slate-50 dark:hover:bg-[#202124] text-slate-700 dark:text-slate-300"
                     }`}
                   >
-                    <UserAvatarBadge name={title} avatarUrl={partner?.avatarUrl} size="md" />
+                    <UserAvatarBadge name={title} avatarUrl={partner?.avatarUrl} size="sm" />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-1.5">
                         <strong
-                          className={`truncate text-[13.5px] ${
+                          className={`truncate text-[13px] ${
                             isSelected || (item.unreadCount ?? 0) > 0
                               ? "font-semibold text-slate-900 dark:text-white"
                               : "font-medium text-slate-700 dark:text-slate-200"
@@ -258,8 +256,8 @@ export default function MessagesScreen() {
         >
           {selected ? (
             <>
-              {/* Header khung chat phẳng, sạch sẽ */}
-              <header className="h-14 px-4 bg-white dark:bg-[#18191a] border-b border-slate-200 dark:border-slate-800 flex items-center justify-between select-none">
+              {/* Header khung chat gọn nhẹ */}
+              <header className="h-12 px-3.5 bg-white dark:bg-[#18191a] border-b border-slate-200 dark:border-slate-800 flex items-center justify-between select-none shrink-0">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <button
                     aria-label="Quay lại danh sách"
@@ -358,9 +356,9 @@ export default function MessagesScreen() {
                 </div>
               )}
 
-              {/* Vùng hiển thị toàn bộ tin nhắn cuộn */}
+              {/* Vùng hiển thị toàn bộ tin nhắn cuộn — neo đáy tự nhiên để không còn khoảng trống thừa */}
               <div
-                className="flex-1 overflow-y-auto px-4 py-3 space-y-2 bg-white dark:bg-[#18191a] scrollbar-thin"
+                className="flex-1 flex flex-col overflow-y-auto px-3.5 py-2.5 bg-slate-50/40 dark:bg-[#18191a] scrollbar-thin"
                 onScroll={(event) => {
                   try {
                     window.sessionStorage.setItem(
@@ -373,59 +371,66 @@ export default function MessagesScreen() {
                 }}
                 ref={messagePaneRef}
               >
-                {/* Banner đầu trang hội thoại */}
-                <div className="flex flex-col items-center justify-center p-4 text-center my-2">
-                  <UserAvatarBadge
-                    name={partnerMember?.displayName || selected.title}
-                    avatarUrl={partnerMember?.avatarUrl}
-                    size="lg"
-                  />
-                  <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white mt-2">
-                    {partnerMember?.displayName || selected.title}
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    {partnerMember?.roleCode
-                      ? roleLabels[partnerMember.roleCode as keyof typeof roleLabels] || partnerMember.roleCode
-                      : "Thành viên hệ thống"}
-                  </p>
-                </div>
+                {messages.length === 0 ? (
+                  <div className="my-auto flex flex-col items-center justify-center py-6 text-center">
+                    <UserAvatarBadge
+                      name={partnerMember?.displayName || selected.title}
+                      avatarUrl={partnerMember?.avatarUrl}
+                      size="md"
+                    />
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white mt-2">
+                      {partnerMember?.displayName || selected.title}
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Bắt đầu cuộc trò chuyện trực tiếp 1-1.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="mt-auto space-y-1">
+                    {messages.map((message, index) => {
+                      const mine = message.senderId === session.user.id;
+                      const prevMessage = messages[index - 1];
+                      const nextMessage = messages[index + 1];
+                      const startsTimeGroup = shouldStartChatTimeGroup(
+                        message.createdAt,
+                        prevMessage?.createdAt,
+                      );
+                      const sameAsPrev = !startsTimeGroup && prevMessage?.senderId === message.senderId;
+                      const sameAsNext =
+                        Boolean(nextMessage) &&
+                        nextMessage?.senderId === message.senderId &&
+                        !shouldStartChatTimeGroup(nextMessage.createdAt, message.createdAt);
 
-                {/* Danh sách các tin nhắn */}
-                {messages.map((message, index) => {
-                  const mine = message.senderId === session.user.id;
-                  const startsTimeGroup = shouldStartChatTimeGroup(
-                    message.createdAt,
-                    messages[index - 1]?.createdAt,
-                  );
+                      return (
+                        <div key={message.id} className={sameAsPrev ? "mt-0.5" : "mt-2 first:mt-0"}>
+                          {startsTimeGroup ? (
+                            <div className="my-2 text-center">
+                              <span className="rounded-full bg-slate-100 dark:bg-slate-800/80 px-2.5 py-0.5 text-[10.5px] font-medium text-slate-500 dark:text-slate-400">
+                                {new Date(message.createdAt).toLocaleDateString(locale, {
+                                  weekday: "short",
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })}
+                              </span>
+                            </div>
+                          ) : null}
 
-                  return (
-                    <div key={message.id}>
-                      {startsTimeGroup ? (
-                        <div className="my-2 text-center">
-                          <span className="text-[11px] text-slate-400">
-                            {new Date(message.createdAt).toLocaleDateString(locale, {
-                              weekday: "short",
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
-                          </span>
-                        </div>
-                      ) : null}
-
-                      <div
-                        className={`group flex items-end gap-1.5 ${
-                          mine ? "justify-end" : "justify-start"
-                        }`}
-                      >
-                        {!mine && (
-                          <div className="mb-0.5 shrink-0">
-                            <UserAvatarBadge
-                              name={message.senderName || selected.title}
-                              avatarUrl={message.senderAvatarUrl}
-                              size="xs"
-                            />
-                          </div>
-                        )}
+                          <div
+                            className={`group flex items-end gap-1.5 ${
+                              mine ? "justify-end" : "justify-start"
+                            }`}
+                          >
+                            {!mine && (
+                              <div className="mb-0.5 w-6 shrink-0">
+                                {!sameAsNext && (
+                                  <UserAvatarBadge
+                                    name={message.senderName || selected.title}
+                                    avatarUrl={message.senderAvatarUrl}
+                                    size="xs"
+                                  />
+                                )}
+                              </div>
+                            )}
 
                         <div
                           className={`flex flex-col ${
@@ -544,20 +549,22 @@ export default function MessagesScreen() {
                           )}
                         </div>
                       </div>
-                    </div>
-                  );
-                })}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
                 <div ref={bottomRef} />
               </div>
 
               {/* Form nhập và gửi tin nhắn phẳng chuẩn Messenger */}
               {selected.readOnly ? (
-                <div className="p-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#18191a] text-center text-xs text-slate-500 dark:text-slate-400">
+                <div className="px-3 py-2 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#18191a] text-center text-xs text-slate-500 dark:text-slate-400">
                   Hội thoại này ở trạng thái chỉ đọc.
                 </div>
               ) : (
                 <form
-                  className="p-2.5 bg-white dark:bg-[#18191a] border-t border-slate-200 dark:border-slate-800 select-none"
+                  className="px-3 py-2 bg-white dark:bg-[#18191a] border-t border-slate-200 dark:border-slate-800 select-none shrink-0"
                   onSubmit={(event) => void sendMessage(event)}
                 >
                   {failedMessage && (
