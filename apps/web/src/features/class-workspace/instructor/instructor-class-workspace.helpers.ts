@@ -1,4 +1,5 @@
 import { translateText } from "@/i18n/catalog";
+import { activeLocale } from "@/i18n/runtime";
 import { formatVietnamDateTime } from "@/lib/date-time";
 import type { GradebookRow, Material, Question } from "@/lib/learning-types";
 import { formatFileSize } from "@/lib/materials";
