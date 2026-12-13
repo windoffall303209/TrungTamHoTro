@@ -2,21 +2,18 @@
 
 import type { Dispatch, FormEvent, RefObject, SetStateAction } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import {
   Check,
-  ChevronRight,
   Copy,
   Eye,
   EyeOff,
   KeyRound,
-  Laptop,
   LoaderCircle,
   MailCheck,
   RefreshCw,
   ShieldCheck,
 } from "lucide-react";
-import type { AccountProfile, AccountSession } from "@/lib/app-types";
+import type { AccountProfile } from "@/lib/app-types";
 import {
   sanitizeOtpInput,
   sanitizeRecoveryCodeInput,
@@ -33,7 +30,6 @@ export interface PasswordFieldErrors {
 
 export interface AccountSecurityTabProps {
   profile: AccountProfile;
-  sessions: AccountSession[];
   loading: boolean;
   t: (text: string) => string;
   mfaSetup: { secret: string; otpauthUri: string } | null;
@@ -111,10 +107,9 @@ export interface AccountSecurityTabProps {
   onChangePassword: (event: FormEvent) => Promise<void>;
 }
 
-/** Hiển thị tab Bảo mật tài khoản gồm xác thực 2FA, mã khôi phục, thiết bị đăng nhập và đổi mật khẩu. */
+/** Hiển thị tab Bảo mật tài khoản gồm xác thực 2FA, mã khôi phục và đổi mật khẩu. */
 export function AccountSecurityTab({
   profile,
-  sessions,
   loading,
   t,
   mfaSetup,
@@ -676,33 +671,6 @@ export function AccountSecurityTab({
           </form>
         </Modal>
       </section>
-
-      <Link
-        aria-label={`${t("Thiết bị đăng nhập")} (${sessions.length})`}
-        className="group flex items-center justify-between gap-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 transition-colors hover:border-sky-300 dark:hover:border-sky-700 hover:bg-slate-50/70 dark:hover:bg-slate-800/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40"
-        href="/account/sessions"
-      >
-        <div className="flex items-start gap-3 min-w-0">
-          <div className="size-9 rounded-lg bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 grid place-items-center shrink-0">
-            <Laptop size={20} />
-          </div>
-          <div className="min-w-0">
-            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
-              {t("Thiết bị đăng nhập")} ({sessions.length})
-            </h2>
-            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-              Kiểm tra và quản lý các thiết bị đang đăng nhập vào tài khoản của bạn.
-            </p>
-          </div>
-        </div>
-
-        <span
-          aria-hidden="true"
-          className="grid size-9 shrink-0 place-items-center rounded-lg text-slate-400 transition-all group-hover:translate-x-0.5 group-hover:bg-slate-100 dark:group-hover:bg-slate-800 group-hover:text-sky-600 dark:group-hover:text-sky-400"
-        >
-          <ChevronRight size={20} />
-        </span>
-      </Link>
 
       <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6">
         <div className="flex items-start gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">

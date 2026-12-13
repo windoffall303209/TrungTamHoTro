@@ -304,10 +304,8 @@ export async function getDashboardSummary(
     activeEnrollments,
     examCount,
     assignmentCount,
-    openTickets,
     outboxGroups,
     jobGroups,
-    studyGroups,
     gradingGroups,
     answerGroups,
     generationGroups,
@@ -319,10 +317,8 @@ export async function getDashboardSummary(
     prisma.classEnrollment.count({ where: { status: "ACTIVE" } }),
     prisma.exam.count(),
     prisma.assignment.count(),
-    prisma.supportTicket.count({ where: { status: { in: ["OPEN", "IN_PROGRESS"] } } }),
     prisma.outboxDelivery.groupBy({ by: ["status"], _count: { _all: true } }),
     prisma.operationalJob.groupBy({ by: ["kind", "status"], _count: { _all: true } }),
-    prisma.aiStudyDraft.groupBy({ by: ["state"], _count: { _all: true } }),
     prisma.aiGradingSuggestion.groupBy({ by: ["state"], _count: { _all: true } }),
     prisma.aiDocumentAnswer.groupBy({ by: ["state"], _count: { _all: true } }),
     prisma.aiGenerationRequest.groupBy({ by: ["state"], _count: { _all: true } }),
@@ -370,7 +366,7 @@ export async function getDashboardSummary(
       activeEnrollments,
       exams: examCount,
       assignments: assignmentCount,
-      openTickets,
+      openTickets: 0,
     },
     outbox: countsByKey(
       outboxGroups.map((row) => ({ key: row.status, count: row._count._all })),
@@ -382,9 +378,7 @@ export async function getDashboardSummary(
       byKind,
     },
     ai: {
-      studyDrafts: countsByKey(
-        studyGroups.map((row) => ({ key: row.state, count: row._count._all })),
-      ),
+      studyDrafts: {},
       gradingSuggestions: countsByKey(
         gradingGroups.map((row) => ({ key: row.state, count: row._count._all })),
       ),

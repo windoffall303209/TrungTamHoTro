@@ -4,13 +4,12 @@ import { PrismaService } from "../../../core/database/prisma.service.js";
 import { Prisma } from "../../../generated/prisma/client.js";
 import {
   AI_CLAIM_LEASE_OPTIONS,
-  canReopenAiClaimAfterFailure,
   createAiClaimLease,
   currentAiClaimTime,
   isAiLeaseExpired,
   type AiClaimState,
   type AiClaimLeaseOptions,
-} from "../operations/claim.policy.js";
+} from "../ai-claim.policy.js";
 import type { GradingSuggestion } from "./ai-grading-suggestion.js";
 import type { ExamLanguage } from "../providers/ai-provider.service.js";
 import type { GradingAnswerSource } from "./ai-grading-source.js";
@@ -91,11 +90,9 @@ export class AiGradingStoreService {
       if (saved.count !== 1) throw new ConflictException("Chưa xác nhận được việc lưu gợi ý chấm AI.");
       return { ...result, suggestionId: row.id };
     } catch (error) {
-      // Chỉ cho phép mở lại RETRY_AUTHORIZED khi lỗi chắc chắn chưa phát sinh phí từ provider.
-      const nextState = canReopenAiClaimAfterFailure(error) ? "RETRY_AUTHORIZED" : "UNCERTAIN";
       await db.aiGradingSuggestion.updateMany({
         where: { id: row.id, state: "GENERATING", leaseToken: lease.leaseToken },
-        data: { state: nextState, leaseToken: null, leaseExpiresAt: null },
+        data: { state: "RETRY_AUTHORIZED", leaseToken: null, leaseExpiresAt: null },
       });
       throw error;
     }

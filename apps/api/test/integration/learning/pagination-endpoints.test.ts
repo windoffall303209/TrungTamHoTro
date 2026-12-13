@@ -12,13 +12,13 @@ import {
 import { AssignmentService } from "../../../src/modules/assignments/assignment.service.js";
 import { MaterialService } from "../../../src/modules/materials/material.service.js";
 import { MaterialController } from "../../../src/modules/materials/material.controller.js";
-import { LearningService } from "../../../src/modules/learning.service.js";
+import { LearningRuntimeModule } from "../../../src/core/learning/learning-runtime.module.js";
+import { LearningService } from "../../fixtures/learning.service.js";
 import { ClassService } from "../../../src/modules/classes/class.service.js";
 import { ClassController } from "../../../src/modules/classes/class.controller.js";
 import { LiveSessionService } from "../../../src/modules/live-sessions/live-session.service.js";
 import { LiveSessionController } from "../../../src/modules/live-sessions/live-session.controller.js";
 import { QuestionService } from "../../../src/modules/questions/question.service.js";
-import { SystemController } from "../../../src/modules/system/system.controller.js";
 import { SystemService } from "../../../src/modules/system/system.service.js";
 
 describe("Hàm chuẩn hóa phân trang dùng chung", () => {
@@ -190,30 +190,11 @@ describe("API phân trang học liệu, câu hỏi, khóa học và lớp học 
     expect(new Set(allIds).size).toBe(5);
   });
 
-  it("listCoursesPage và listClassesPage lọc theo grade/subject/role và phân trang đúng", async () => {
+  it("listClassesPage lọc theo grade/subject/role và phân trang đúng", async () => {
     const service = new LearningService();
-    const course = await service.createCourse({
-      code: "TOAN-10-PAGE",
-      name: "Toan lop 10 nang cao",
-      description: "Chuong trinh phan trang",
-      grade: "10",
-      subject: "Toán học",
-      outcomes: ["Nam vung dai so"],
-    }, "usr-manager");
-    await service.publishCourse(course.id, "usr-manager");
-
-    const coursesPage = await service.listCoursesPage({
-      grade: "10",
-      subject: "Toán học",
-      query: "TOAN-10-PAGE",
-      page: 1,
-      pageSize: 10,
-    });
-    expect(coursesPage.total).toBe(1);
-    expect(coursesPage.items[0]!.id).toBe(course.id);
 
     const cls = await service.createClass({
-      courseId: course.id,
+      courseId: "course-web",
       code: "CLS-10A1-PAGE",
       name: "Lop 10A1 chuyen Toan",
       term: "2026-2027",
@@ -234,7 +215,7 @@ describe("API phân trang học liệu, câu hỏi, khóa học và lớp học 
     expect(managerPage.items[0]!.id).toBe(cls.id);
 
     const learnerPage = await service.listClassesPage("LEARNER", "usr-other-learner", {
-      courseId: course.id,
+      courseId: "course-web",
       page: 1,
       pageSize: 10,
     });
@@ -261,8 +242,6 @@ describe("API phân trang học liệu, câu hỏi, khóa học và lớp học 
     const engagementController = new LiveSessionController(new LiveSessionService());
     expect(() => engagementController.listSessionsPage({ status: "INVALID" }, session)).toThrow(BadRequestException);
 
-    const systemController = new SystemController(new SystemService(), {} as never, {} as never);
-    expect(() => systemController.listAuditPage({ page: "0" })).toThrow(BadRequestException);
   });
 
   it("getQuestionSummary, typeGroup, audit, forum, support và live-sessions phân trang chính xác (in-memory)", async () => {
@@ -298,47 +277,6 @@ describe("API phân trang học liệu, câu hỏi, khóa học và lớp học 
     }, { actorId: "usr-manager", actorRole: "CENTER_MANAGER" });
     expect(objectiveOnly.items.every((item) => item.type !== "ESSAY")).toBe(true);
 
-    const t1 = await service.createTopic(
-      "class-web-01",
-      { title: "Chu de 1 phan trang", body: "Noi dung thao luan 1", tags: ["kienthuc"], isPinned: true },
-      "usr-instructor",
-      "INSTRUCTOR",
-    );
-    await service.createTopic(
-      "class-web-01",
-      { title: "Chu de 2 thuong", body: "Noi dung thao luan 2", tags: ["khac"], isPinned: false },
-      "usr-learner",
-      "LEARNER",
-    );
-    const pinnedTopics = await service.listTopicsPage("LEARNER", "usr-learner", {
-      pinnedOnly: true,
-      page: 1,
-      pageSize: 10,
-    });
-    expect(pinnedTopics.items.some((item) => item.id === t1.id)).toBe(true);
-    expect(pinnedTopics.items.every((item) => item.isPinned)).toBe(true);
-
-    const root1 = await service.createPost(t1.id, "Binh luan goc 1", "usr-learner");
-    const root2 = await service.createPost(t1.id, "Binh luan goc 2", "usr-learner");
-    const reply1 = await service.createPost(t1.id, "Phan hoi cho goc 1", "usr-learner", root1.id);
-    const postsPage1 = await service.listPostsPage(t1.id, "LEARNER", "usr-learner", { page: 1, pageSize: 1 });
-    expect(postsPage1.total).toBe(2);
-    expect(postsPage1.totalPosts).toBe(3);
-    expect(postsPage1.items.map((item) => item.id)).toEqual([root1.id, reply1.id]);
-    const postsPage2 = await service.listPostsPage(t1.id, "LEARNER", "usr-learner", { page: 2, pageSize: 1 });
-    expect(postsPage2.items.map((item) => item.id)).toEqual([root2.id]);
-
-    const ticket = await service.createTicket(
-      { category: "TECHNICAL", severity: "P2", description: "Can phan trang support ticket", contextId: "ctx-1" },
-      "usr-learner",
-    );
-    const ticketsPage = await service.listTicketsPage("LEARNER", "usr-learner", {
-      query: "phan trang support",
-      page: 1,
-      pageSize: 10,
-    });
-    expect(ticketsPage.items.some((item) => item.id === ticket.id)).toBe(true);
-
     const sessionsPage = await service.listSessionsPage("LEARNER", "usr-learner", { page: 1, pageSize: 10 });
     expect(sessionsPage.items.every((item) => item.hostUrl === "")).toBe(true);
 
@@ -358,7 +296,10 @@ describe.skipIf(!enabled)("Phân trang DB PostgreSQL cho học liệu, câu hỏ
   let systemService: SystemService;
 
   beforeAll(async () => {
-    moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    moduleRef = await Test.createTestingModule({
+      imports: [AppModule, LearningRuntimeModule],
+      providers: [LearningService],
+    }).compile();
     service = moduleRef.get(LearningService);
     academicService = moduleRef.get(AssignmentService);
     systemService = moduleRef.get(SystemService);
@@ -383,23 +324,14 @@ describe.skipIf(!enabled)("Phân trang DB PostgreSQL cho học liệu, câu hỏ
     const summary = await service.getMaterialSummary("usr-instructor", "INSTRUCTOR");
     expect(Array.isArray(summary)).toBe(true);
 
-    const coursesPage = await service.listCoursesPage({ page: 1, pageSize: 5 });
-    expect(coursesPage.items.length).toBeLessThanOrEqual(5);
-
     const classesPage = await service.listClassesPage("CENTER_MANAGER", "usr-manager", { page: 1, pageSize: 5 });
     expect(classesPage.items.length).toBeLessThanOrEqual(5);
 
     const auditPage = await systemService.listAuditPage({ page: 1, pageSize: 5 });
     expect(auditPage.items.length).toBeLessThanOrEqual(5);
 
-    const topicsPage = await service.listTopicsPage("INSTRUCTOR", "usr-instructor", { page: 1, pageSize: 5 });
-    expect(topicsPage.items.length).toBeLessThanOrEqual(5);
-
     const sessionsPage = await service.listSessionsPage("INSTRUCTOR", "usr-instructor", { page: 1, pageSize: 5 });
     expect(sessionsPage.items.length).toBeLessThanOrEqual(5);
-
-    const ticketsPage = await service.listTicketsPage("SYSTEM_ADMIN", "usr-admin", { page: 1, pageSize: 5 });
-    expect(ticketsPage.items.length).toBeLessThanOrEqual(5);
 
     const instructorSession = {
       sessionId: "test-instructor",

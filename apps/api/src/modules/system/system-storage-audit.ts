@@ -8,8 +8,7 @@ import type { Prisma } from "../../generated/prisma/client.js";
 import { hashFile } from "../../infrastructure/storage/file-streams.js";
 import {
   SnapshotAssetAudit,
-  StorageAuditRun,
-  StorageCleanupFailure,
+  StorageAuditRun
 } from "./system.shared.js";
 import type { SystemServiceContext } from "./system.context.js";
 
@@ -233,17 +232,6 @@ export async function runPaginatedStorageAudit(
     (item) => add(item.objectKey, `class-feed-attachment:${item.id}`, item.checksum),
     dbPageSize,
   );
-  await scanTableById(
-    (cursor) =>
-      prisma.supportAttachment.findMany({
-        select: { id: true, objectKey: true, checksum: true },
-        take: dbPageSize,
-        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-        orderBy: { id: "asc" },
-      }),
-    (item) => add(item.objectKey, `support-attachment:${item.id}`, item.checksum),
-    dbPageSize,
-  );
 
   if (options.onProgress) await options.onProgress(25, 0);
 
@@ -399,87 +387,4 @@ export async function queueStorageAudit(
     `Xếp hàng đợi đối soát lưu trữ phân trang (tỷ lệ lấy mẫu checksum ${Math.round(sampleRate * 100)}%).`,
   );
   return mapStorageAudit(row);
-}
-
-/** Liệt kê lịch sử các lần chạy job nền đối soát lưu trữ mới nhất. */
-export async function listStorageAudits(
-  serviceContext: SystemServiceContext,
-): Promise<StorageAuditRun[]> {
-  const prisma = serviceContext.database();
-  if (!prisma) return [];
-  const rows = await prisma.operationalJob.findMany({
-    where: { kind: "AUDIT" },
-    orderBy: { createdAt: "desc" },
-    take: 25,
-  });
-  return rows.map(mapStorageAudit);
-}
-
-/** Đọc trạng thái, tiến độ và báo cáo kết quả của một job đối soát lưu trữ. */
-export async function getStorageAudit(
-  serviceContext: SystemServiceContext,
-  auditId: string,
-): Promise<StorageAuditRun> {
-  const prisma = serviceContext.database();
-  if (!prisma) throw new NotFoundException("Không tìm thấy tác vụ đối soát lưu trữ.");
-  const row = await prisma.operationalJob.findFirst({
-    where: { id: auditId, kind: "AUDIT" },
-  });
-  if (!row) throw new NotFoundException("Không tìm thấy tác vụ đối soát lưu trữ.");
-  return mapStorageAudit(row);
-}
-
-/** Liệt kê metadata đã xóa mềm nhưng object cleanup thất bại để vận hành có thể retry. */
-export async function listStorageCleanupFailures(
-  serviceContext: SystemServiceContext,
-): Promise<StorageCleanupFailure[]> {
-  const prisma = serviceContext.database();
-  if (!prisma) return [];
-  const rows = await prisma.assignmentSubmissionAttachment.findMany({
-    where: { removedAt: { not: null }, removalError: { not: null } },
-    orderBy: { removedAt: "asc" },
-    take: 100,
-  });
-  return rows.map((row) => ({
-    id: row.id,
-    entityType: "ASSIGNMENT_ATTACHMENT",
-    objectKey: row.objectKey,
-    error: row.removalError ?? "Không rõ lỗi",
-    removedAt: row.removedAt!.toISOString(),
-  }));
-}
-
-/** Retry xóa đúng object đã được ghi lỗi và chỉ xóa cờ lỗi sau khi storage xác nhận thành công. */
-export async function retryStorageCleanup(
-  serviceContext: SystemServiceContext,
-  attachmentId: string,
-  actorId: string,
-): Promise<{ cleaned: true }> {
-  const prisma = serviceContext.database();
-  if (!prisma || !serviceContext.objectStorage)
-    throw new ServiceUnavailableException(
-      "Cần database và kho object để retry cleanup.",
-    );
-  const row = await prisma.assignmentSubmissionAttachment.findUnique({
-    where: { id: attachmentId },
-  });
-  if (!row || !row.removedAt || !row.removalError)
-    throw new NotFoundException("Không tìm thấy lỗi cleanup đang chờ xử lý.");
-  await serviceContext.objectStorage.remove(row.objectKey);
-  await prisma.$transaction([
-    prisma.assignmentSubmissionAttachment.update({
-      where: { id: attachmentId },
-      data: { removalError: null },
-    }),
-    prisma.auditLog.create({
-      data: {
-        actorId,
-        action: "STORAGE_CLEANUP_RETRIED",
-        entityType: "assignment_attachment",
-        entityId: attachmentId,
-        context: { objectKey: row.objectKey },
-      },
-    }),
-  ]);
-  return { cleaned: true };
 }

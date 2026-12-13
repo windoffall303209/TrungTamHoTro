@@ -12,15 +12,30 @@ import {
   type PaginatedResult,
 } from "../../shared/pagination/pagination.js";
 import { copyLearningClass, id, now } from "../../core/learning/learning.shared.js";
-import {
-  normalizeGradeText,
-  STANDARD_K12_GRADES,
-  STANDARD_K12_SUBJECTS,
-} from "../courses/course.operations.js";
 import { isPrismaUniqueConstraintError } from "../../core/database/prisma-errors.js";
 import type { ClassCapabilities, LearningClass, LearningCourse } from "../../shared/types/learning.types.js";
 import type { LearningServiceContext } from "../../core/learning/learning.context.js";
 import { readWithoutTransaction } from "../../core/database/read-without-transaction.js";
+
+export const STANDARD_K12_GRADES = [
+  "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12",
+] as const;
+
+export const STANDARD_K12_SUBJECTS = [
+  "Toán", "Ngữ văn", "Tiếng Anh", "Vật lí", "Hóa học", "Sinh học",
+  "Lịch sử", "Địa lí", "Tin học", "Công nghệ", "GDCD",
+  "Khoa học tự nhiên", "Lịch sử và Địa lí",
+] as const;
+
+// Chuẩn hóa giá trị khối học từ số hoặc chuỗi sang chuỗi đã cắt khoảng trắng.
+export function normalizeGradeText(value?: string | number | null): string | undefined {
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    return trimmed.length > 0 ? trimmed : undefined;
+  }
+  return undefined;
+}
 
 export interface ClassPageFilters {
   query?: string;

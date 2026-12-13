@@ -1,6 +1,7 @@
 "use client";
 
 import { ClassMaterialRow } from "@/features/class-workspace/shared/class-material-row";
+import { formatVietnamDateTime } from "@/lib/date-time";
 import type { Assignment } from "@/lib/learning-types";
 import {
   ResourceSourceIcon,
@@ -298,7 +299,6 @@ export interface LearnerLecturesTabProps {
 
 /** Hiển thị tab Bài giảng 2 cột cho học viên. */
 export function LearnerLecturesTab({
-  locale,
   lectureSearch,
   lectureSort,
   filteredLectures,
@@ -380,7 +380,7 @@ export function LearnerLecturesTab({
                           {lec.title}
                         </strong>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                          Tạo ngày {new Date(lec.uploadedAt).toLocaleDateString(locale)}
+                          Tạo lúc {formatVietnamDateTime(lec.uploadedAt)}
                         </p>
                       </div>
                     </div>
@@ -430,7 +430,7 @@ export function LearnerLecturesTab({
                     <span>Ngày tạo</span>
                   </dt>
                   <dd className="font-semibold text-slate-900 dark:text-slate-100">
-                    {new Date(activeLectureItem.uploadedAt).toLocaleDateString(locale)}
+                    {formatVietnamDateTime(activeLectureItem.uploadedAt)}
                   </dd>
                 </div>
               </dl>
@@ -474,7 +474,6 @@ export interface LearnerMaterialsTabProps {
 
 /** Hiển thị tab Tài liệu 2 cột cho học viên kèm xem trước và tải xuống. */
 export function LearnerMaterialsTab({
-  locale,
   materialSearch,
   materialSort,
   filteredMaterials,
@@ -537,7 +536,7 @@ export function LearnerMaterialsTab({
                     mimeType={mat.mimeType}
                     title={mat.title}
                     size={mat.size}
-                    uploadedAt={new Date(mat.uploadedAt).toLocaleDateString(locale)}
+                    uploadedAt={formatVietnamDateTime(mat.uploadedAt)}
                     selected={isSelected}
                     onSelect={() => onSelectMaterialId(mat.id)}
                     onDoubleClick={() => onOpenMaterialPage(mat)}
@@ -601,7 +600,7 @@ export function LearnerMaterialsTab({
                 <div className="flex items-center justify-between gap-4 py-2.5">
                   <dt className="text-slate-500 dark:text-slate-400">Ngày tải lên</dt>
                   <dd className="font-semibold text-slate-900 dark:text-slate-100">
-                    {new Date(activeMaterialItem.uploadedAt).toLocaleDateString(locale)}
+                    {formatVietnamDateTime(activeMaterialItem.uploadedAt)}
                   </dd>
                 </div>
               </dl>

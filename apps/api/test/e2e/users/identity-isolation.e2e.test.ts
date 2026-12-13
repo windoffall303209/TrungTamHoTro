@@ -105,7 +105,7 @@ describe("Cô lập danh tính qua API và PostgreSQL", () => {
   });
 
   it("cô lập danh sách lớp, học liệu, đề, diễn đàn và lớp online giữa hai giảng viên", async () => {
-    const paths = ["/classes", "/materials", "/exams", "/forum/topics", "/sessions"];
+    const paths = ["/classes", "/materials/search", "/exams/page", "/forum/topics", "/sessions"];
     for (const path of paths) {
       const listA = await idsFrom(path, cookies.get("instructorA") ?? "");
       const listB = await idsFrom(path, cookies.get("instructorB") ?? "");
@@ -132,7 +132,7 @@ describe("Cô lập danh tính qua API và PostgreSQL", () => {
   });
 
   it("cô lập toàn bộ không gian học tập giữa hai học viên", async () => {
-    const paths = ["/classes", "/materials", "/exams", "/forum/topics", "/sessions"];
+    const paths = ["/classes", "/materials/search", "/exams/page", "/forum/topics", "/sessions"];
     for (const path of paths) {
       const listA = await idsFrom(path, cookies.get("learnerA") ?? "");
       const listB = await idsFrom(path, cookies.get("learnerB") ?? "");
@@ -187,12 +187,12 @@ describe("Cô lập danh tính qua API và PostgreSQL", () => {
     // Kiểm tra tiến độ lớp & biện pháp hỗ trợ theo 4 vai trò và ranh giới lớp.
     expect((await request(learnerACookie, `/manager/classes/${ids.classA}/progress`)).status).toBe(403);
     expect((await request(instructorBCookie, `/manager/classes/${ids.classA}/progress`)).status).toBe(404);
-    // Chặn quản lý gọi route chuyên biệt giảng viên và tách /instructor/classes khỏi /learner/classes.
+    // Chỉ giảng viên phụ trách được lấy danh sách học viên trong lớp.
     expect((await request(managerCookie, "/instructor/exam-attempts")).status).toBe(403);
     expect((await request(managerCookie, "/instructor/regrade-requests")).status).toBe(403);
-    expect((await request(managerCookie, "/instructor/classes")).status).toBe(403);
-    expect((await request(learnerACookie, "/instructor/classes")).status).toBe(403);
-    expect((await request(instructorACookie, "/learner/classes")).status).toBe(403);
+    expect((await request(managerCookie, `/instructor/classes/${ids.classA}/learners`)).status).toBe(403);
+    expect((await request(learnerACookie, `/instructor/classes/${ids.classA}/learners`)).status).toBe(403);
+    expect((await request(instructorACookie, `/instructor/classes/${ids.classA}/learners`)).status).toBe(200);
 
     // Ghi audit đầy đủ khi quản trị viên tạo và khóa tài khoản.
     const createdUserRes = await request(adminCookie, "/admin/users", {
@@ -266,7 +266,8 @@ describe("Cô lập danh tính qua API và PostgreSQL", () => {
   async function idsFrom(path: string, cookie: string): Promise<string[]> {
     const response = await request(cookie, path);
     expect(response.status).toBe(200);
-    return (response.body as ApiEnvelope<ApiItem[]>).data.map((item) => item.id);
+    const { data } = response.body as ApiEnvelope<ApiItem[] | { items: ApiItem[] }>;
+    return (Array.isArray(data) ? data : data.items).map((item) => item.id);
   }
 });
 
@@ -274,8 +275,8 @@ describe("Cô lập danh tính qua API và PostgreSQL", () => {
 function domainId(path: string, side: "A" | "B"): string {
   const suffix = side === "A" ? "A" : "B";
   if (path === "/classes") return ids[`class${suffix}`];
-  if (path === "/materials") return ids[`material${suffix}`];
-  if (path === "/exams") return ids[`exam${suffix}`];
+  if (path === "/materials/search") return ids[`material${suffix}`];
+  if (path === "/exams/page") return ids[`exam${suffix}`];
   if (path === "/forum/topics") return ids[`topic${suffix}`];
   return ids[`session${suffix}`];
 }
@@ -338,21 +339,16 @@ async function createFixture(prisma: PrismaService): Promise<void> {
   await prisma.$transaction([
     prisma.exam.create({ data: { id: ids.examA, classId: ids.classA, title: "Đề E2E A", durationMinutes: 30, totalScore: 10, openAt: startsAt, closeAt: endsAt, status: "PUBLISHED", questions: { create: { questionId: ids.questionA, position: 1, score: 10 } } } }),
     prisma.exam.create({ data: { id: ids.examB, classId: ids.classB, title: "Đề E2E B", durationMinutes: 30, totalScore: 10, openAt: startsAt, closeAt: endsAt, status: "PUBLISHED", questions: { create: { questionId: ids.questionB, position: 1, score: 10 } } } }),
-    prisma.forumTopic.create({ data: { id: ids.topicA, classId: ids.classA, authorId: ids.instructorA, title: "Chủ đề E2E A", body: "Nội dung kiểm thử A", tags: ["e2e"], posts: { create: { id: ids.postA, authorId: ids.learnerA, body: "Phản hồi E2E A" } } } }),
-    prisma.forumTopic.create({ data: { id: ids.topicB, classId: ids.classB, authorId: ids.instructorB, title: "Chủ đề E2E B", body: "Nội dung kiểm thử B", tags: ["e2e"], posts: { create: { id: ids.postB, authorId: ids.learnerB, body: "Phản hồi E2E B" } } } }),
   ]);
   await prisma.$transaction([
     prisma.liveSession.create({ data: { id: ids.sessionA, classId: ids.classA, hostId: ids.instructorA, title: "Phiên E2E A", startsAt, endsAt, provider: "JITSI", requestedProvider: "JITSI", hostUrl: `https://meet.local/${ids.sessionA}/host`, attendeeUrl: `https://meet.local/${ids.sessionA}` } }),
     prisma.liveSession.create({ data: { id: ids.sessionB, classId: ids.classB, hostId: ids.instructorB, title: "Phiên E2E B", startsAt, endsAt, provider: "JITSI", requestedProvider: "JITSI", hostUrl: `https://meet.local/${ids.sessionB}/host`, attendeeUrl: `https://meet.local/${ids.sessionB}` } }),
-    prisma.supportTicket.create({ data: { id: ids.ticketA, reporterId: ids.learnerA, category: "E2E", severity: "P2", description: "Phiếu hỗ trợ kiểm thử danh tính phía A.", dueAt: endsAt } }),
-    prisma.supportTicket.create({ data: { id: ids.ticketB, reporterId: ids.learnerB, category: "E2E", severity: "P2", description: "Phiếu hỗ trợ kiểm thử danh tính phía B.", dueAt: endsAt } }),
   ]);
 }
 
 /** Xóa đúng dữ liệu của bộ kiểm thử theo thứ tự quan hệ, giữ nguyên dữ liệu có sẵn. */
 async function cleanupFixture(prisma: PrismaService): Promise<void> {
   await prisma.notification.deleteMany({ where: { recipientId: { in: userIds } } });
-  await prisma.supportTicket.deleteMany({ where: { id: { in: ticketIds } } });
   await prisma.learningClass.deleteMany({ where: { id: { in: classIds } } });
   await prisma.course.deleteMany({ where: { id: { in: courseIds } } });
   await deleteTestAuditLogs(prisma, { actorId: { in: userIds } });

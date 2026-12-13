@@ -1,7 +1,6 @@
 "use client";
 import { AccessDenied } from "@/shared/auth/access-denied";
 import { AiAdminWorkspace } from "@/features/settings/ai/ai-admin-workspace";
-import { AiGradingOperations } from "@/features/settings/ai/ai-grading-operations";
 import { Tabs } from "@/shared/ui/ui";
 import { SettingsSection, settingsSections } from "./settings.shared";
 import { useSettingsModel } from "./use-settings-model";
@@ -65,8 +64,6 @@ export default function SettingsScreen() {
           reload={reload}
         />
       ) : null}
-
-      {activeSection === "ai-reconciliation" ? <AiGradingOperations /> : null}
 
       {activeSection === "notifications" && settings ? (
         <section className="max-w-3xl divide-y divide-slate-200 dark:divide-slate-800 border-b border-slate-200 dark:border-slate-800">

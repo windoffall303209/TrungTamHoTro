@@ -10,8 +10,8 @@ import {
 import {
   SystemService,
 } from "../../modules/system/system.service.js";
-import { AttemptWithAnswers, ClassWithMembers, ExamWithQuestions, ForumPostWithRelations, MaterialAccessAction, MaterialSearchResult, MaterialSummaryBucket, MemoryQuestionImage, SupportTicketWithAttachments, UploadedMaterialFile } from "./learning.shared.js";
-import type { ClassClosureReadiness, CourseVersionSnapshot, ExamAnalytics, ExamAttempt, ForumPost, ForumTopic, InstructorRole, LearnerExamSummary, LearnerResult, LearningClass, LearningCourse, LearningExam, LearningMaterial, LearningNotification, LearningQuestion, LiveSession, RegradeRequest, SupportTicket, TicketComment } from "../../shared/types/learning.types.js";
+import { AttemptWithAnswers, ClassWithMembers, ExamWithQuestions, MaterialAccessAction, MaterialSearchResult, MaterialSummaryBucket, MemoryQuestionImage, UploadedMaterialFile } from "./learning.shared.js";
+import type { ClassClosureReadiness, CourseVersionSnapshot, ExamAttempt, ForumPost, ForumTopic, InstructorRole, LearnerExamSummary, LearnerResult, LearningClass, LearningCourse, LearningExam, LearningMaterial, LearningNotification, LearningQuestion, LiveSession, RegradeRequest, SupportTicket, TicketComment } from "../../shared/types/learning.types.js";
 
 /** Hợp đồng nội bộ của các nhóm nghiệp vụ; trạng thái vẫn thuộc một phiên bản service duy nhất. */
 export interface LearningServiceContext {
@@ -122,10 +122,6 @@ export interface LearningServiceContext {
   mapQuestion(
     row: Prisma.QuestionGetPayload<Record<string, never>>,
   ): LearningQuestion;
-  getExamAnalytics(
-    input: { classId?: string; examId?: string; from?: string; to?: string },
-    actorId: string,
-  ): Promise<ExamAnalytics>;
   cloneQuestion(item: LearningQuestion): LearningQuestion;
   latestQuestionVersions(items: LearningQuestion[]): LearningQuestion[];
   sameGeneratedQuestion(
@@ -165,19 +161,7 @@ export interface LearningServiceContext {
   mapRegradeRequest(
     row: Prisma.RegradeRequestGetPayload<Record<string, never>>,
   ): RegradeRequest;
-  mapTopic(row: Prisma.ForumTopicGetPayload<Record<string, never>>): ForumTopic;
-  mapPost(
-    row:
-      | Prisma.ForumPostGetPayload<Record<string, never>>
-      | ForumPostWithRelations,
-  ): ForumPost;
-  reportingPeriod(
-    fromInput?: string,
-    toInput?: string,
-  ): { from: Date; to: Date };
   validateTimezone(timezone: string): void;
-  percentage(numerator: number, denominator: number): number;
-  latestDate(values: Date[]): string | undefined;
   buildProviderUrls(
     provider: LiveSession["provider"],
     token: string,
@@ -212,11 +196,6 @@ export interface LearningServiceContext {
   mapSession(
     row: Prisma.LiveSessionGetPayload<Record<string, never>>,
   ): LiveSession;
-  mapTicket(
-    row:
-      | Prisma.SupportTicketGetPayload<Record<string, never>>
-      | SupportTicketWithAttachments,
-  ): SupportTicket;
   isLiveProvider(value: string): value is LiveSession["provider"];
   buildClassClosureReadiness(
     status: LearningClass["status"],
@@ -305,16 +284,6 @@ export interface LearningServiceContext {
   detectMaliciousUpload(upload: UploadedMaterialFile): string | undefined;
   validateQuestionImage(upload: UploadedMaterialFile): Promise<void>;
   scanUpload(upload: UploadedMaterialFile): Promise<string | undefined>;
-  assertForumClassAccess(
-    classItem: ClassWithMembers,
-    role: string,
-    actorId: string,
-  ): void;
-  assertMemoryForumClassAccess(
-    classId: string,
-    role: string,
-    actorId: string,
-  ): void;
   toStringArray(value: Prisma.JsonValue): string[];
   findCourse(courseId: string): LearningCourse;
   findClass(classId: string): LearningClass;

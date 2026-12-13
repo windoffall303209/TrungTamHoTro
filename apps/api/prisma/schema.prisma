@@ -86,13 +86,6 @@ enum SessionStatus {
   CANCELLED
 }
 
-enum TicketStatus {
-  OPEN
-  IN_PROGRESS
-  RESOLVED
-  CLOSED
-}
-
 enum Severity {
   P0
   P1
@@ -183,15 +176,8 @@ model User {
   chatMentions             ChatMessageMention[] @relation("ChatMentionedUser")
   questions                Question[]          @relation("QuestionAuthor")
   examAttempts             ExamAttempt[]       @relation("AttemptLearner")
-  forumTopics              ForumTopic[]        @relation("TopicAuthor")
-  forumPosts               ForumPost[]         @relation("PostAuthor")
-  forumMentions            ForumMention[]      @relation("MentionedUser")
   notifications            Notification[]      @relation("NotificationRecipient")
   hostedSessions           LiveSession[]       @relation("SessionHost")
-  reportedTickets          SupportTicket[]     @relation("TicketReporter")
-  assignedTickets          SupportTicket[]     @relation("TicketAssignee")
-  ticketComments           TicketComment[]     @relation("TicketCommentAuthor")
-  ticketAttachments        SupportAttachment[] @relation("TicketAttachmentUploader")
   auditLogs                AuditLog[]
   authSessions             AuthSession[]
   accountTokens            AccountToken[]
@@ -207,7 +193,6 @@ model User {
   classFeedPreferences     ClassFeedPostPreference[]
   chatMemberships          ChatConversationMember[]
   chatMessages             ChatMessage[]        @relation("ChatMessageSender")
-  aiStudyDrafts            AiStudyDraft[]
   aiDocumentAnswers        AiDocumentAnswer[]
   aiGenerationRequests     AiGenerationRequest[]
   aiGenerationBindings     AiGenerationBinding[]
@@ -353,18 +338,7 @@ model CourseVersion {
   @@map("course_versions")
 }
 
-model ClassFolder {
-  classId String @map("class_id")
-  kind    String @db.VarChar(16)
-  name    String @db.VarChar(255)
-  class   LearningClass @relation(fields: [classId], references: [id], onDelete: Cascade)
-
-  @@id([classId, kind, name])
-  @@map("class_folders")
-}
-
 model LearningClass {
-  folders ClassFolder[]
   id            String            @id @default(cuid())
   courseId      String            @map("course_id")
   courseVersion Int               @map("course_version")
@@ -392,7 +366,6 @@ model LearningClass {
   enrollments   ClassEnrollment[]
   materials     Material[]
   exams         Exam[]
-  forumTopics   ForumTopic[]
   sessions      LiveSession[]
   assignments   Assignment[]
   announcements ClassAnnouncement[]
@@ -581,9 +554,7 @@ model Material {
   class            LearningClass         @relation(fields: [classId], references: [id], onDelete: Cascade)
   course           Course                @relation(fields: [courseId], references: [id], onDelete: Restrict)
   owner            User                  @relation("MaterialOwner", fields: [ownerId], references: [id])
-  forumAttachments ForumPostAttachment[]
   sourceAssignments Assignment[] @relation("AssignmentSourceMaterial")
-  aiStudyDrafts    AiStudyDraft[]
   aiDocumentAnswers AiDocumentAnswer[]
   createdAt        DateTime              @default(now()) @map("created_at")
   updatedAt        DateTime              @updatedAt @map("updated_at")
@@ -595,41 +566,6 @@ model Material {
   @@index([classId, createdAt(sort: Desc), id])
   @@index([courseId, createdAt(sort: Desc), id])
   @@map("materials")
-}
-
-enum AiStudyDraftState {
-  RETRY_AUTHORIZED
-  GENERATING
-  READY
-  UNCERTAIN
-}
-
-model AiStudyDraft {
-  id            String            @id @default(cuid())
-  fingerprint   String            @unique @db.Char(64)
-  ownerId       String            @map("owner_id")
-  materialId    String            @map("material_id")
-  sourceVersion Int               @map("source_version")
-  state         AiStudyDraftState  @default(GENERATING)
-  leaseToken    String?           @map("lease_token") @db.VarChar(64)
-  leaseExpiresAt DateTime?        @map("lease_expires_at")
-  options       Json
-  result        Json?
-  editedResult  Json?             @map("edited_result")
-  editRevision  Int               @default(0) @map("edit_revision")
-  publishedResult Json?           @map("published_result")
-  publishedAt DateTime?           @map("published_at")
-  publicationRevision Int         @default(0) @map("publication_revision")
-  publishedEditRevision Int?      @map("published_edit_revision")
-  createdAt     DateTime          @default(now()) @map("created_at")
-  updatedAt     DateTime          @updatedAt @map("updated_at")
-  owner         User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  material      Material          @relation(fields: [materialId], references: [id], onDelete: Cascade)
-
-  @@index([materialId, sourceVersion])
-  @@index([ownerId, materialId, createdAt, id])
-  @@index([state, createdAt, id], map: "ai_study_operations_state_created_id")
-  @@map("ai_study_drafts")
 }
 
 model Question {
@@ -778,7 +714,6 @@ model ExamAttemptTutorTurn {
   @@map("exam_attempt_tutor_turns")
 }
 
-
 model RegradeRequest {
   id         String        @id @default(cuid())
   attemptId  String        @map("attempt_id")
@@ -815,75 +750,6 @@ model AttemptAnswer {
   @@id([attemptId, questionId])
   @@index([questionId])
   @@map("attempt_answers")
-}
-
-model ForumTopic {
-  id        String        @id @default(cuid())
-  classId   String        @map("class_id")
-  authorId  String        @map("author_id")
-  title     String        @db.VarChar(255)
-  body      String        @db.Text
-  tags      Json
-    isPinned  Boolean       @default(false) @map("is_pinned")
-    isLocked  Boolean       @default(false) @map("is_locked")
-    status    ContentStatus @default(PUBLISHED)
-  class     LearningClass @relation(fields: [classId], references: [id], onDelete: Cascade)
-  author    User          @relation("TopicAuthor", fields: [authorId], references: [id])
-  posts     ForumPost[]
-  createdAt DateTime      @default(now()) @map("created_at")
-  updatedAt DateTime      @updatedAt @map("updated_at")
-
-  @@index([classId, createdAt])
-  @@index([authorId])
-  // Expression GIN index forum_topics_search_text_trgm_idx is managed by SQL migration.
-  @@map("forum_topics")
-}
-
-model ForumPost {
-  id          String                @id @default(cuid())
-  topicId     String                @map("topic_id")
-  authorId    String                @map("author_id")
-  parentId    String?               @map("parent_id")
-  body        String                @db.Text
-  status      ContentStatus         @default(PUBLISHED)
-  editHistory Json?                 @map("edit_history")
-  editedAt    DateTime?             @map("edited_at")
-  deletedAt   DateTime?             @map("deleted_at")
-  topic       ForumTopic            @relation(fields: [topicId], references: [id], onDelete: Cascade)
-  author      User                  @relation("PostAuthor", fields: [authorId], references: [id])
-  parent      ForumPost?            @relation("PostReplies", fields: [parentId], references: [id], onDelete: Cascade)
-  replies     ForumPost[]           @relation("PostReplies")
-  attachments ForumPostAttachment[]
-  mentions    ForumMention[]
-  createdAt   DateTime              @default(now()) @map("created_at")
-  updatedAt   DateTime              @updatedAt @map("updated_at")
-
-  @@index([topicId, status, createdAt])
-  @@index([parentId])
-  @@index([authorId])
-  @@map("forum_posts")
-}
-
-model ForumPostAttachment {
-  postId     String    @map("post_id")
-  materialId String    @map("material_id")
-  post       ForumPost @relation(fields: [postId], references: [id], onDelete: Cascade)
-  material   Material  @relation(fields: [materialId], references: [id], onDelete: Restrict)
-
-  @@id([postId, materialId])
-  @@index([materialId])
-  @@map("forum_post_attachments")
-}
-
-model ForumMention {
-  postId          String    @map("post_id")
-  mentionedUserId String    @map("mentioned_user_id")
-  post            ForumPost @relation(fields: [postId], references: [id], onDelete: Cascade)
-  mentionedUser   User      @relation("MentionedUser", fields: [mentionedUserId], references: [id], onDelete: Cascade)
-
-  @@id([postId, mentionedUserId])
-  @@index([mentionedUserId])
-  @@map("forum_mentions")
 }
 
 model Notification {
@@ -934,67 +800,6 @@ model LiveSession {
   @@index([classId, startsAt])
   @@index([hostId])
   @@map("live_sessions")
-}
-
-model SupportTicket {
-  id            String              @id @default(cuid())
-  clientRequestId String?            @map("client_request_id") @db.VarChar(36)
-  duplicateOfId String?             @map("duplicate_of_id")
-  reporterId    String              @map("reporter_id")
-  assigneeId    String?             @map("assignee_id")
-  category      String              @db.VarChar(100)
-  severity      Severity
-  description   String              @db.Text
-  contextId     String?             @map("context_id") @db.VarChar(191)
-  status        TicketStatus        @default(OPEN)
-  resolution    String?             @db.Text
-  dueAt         DateTime            @map("due_at")
-  reporter      User                @relation("TicketReporter", fields: [reporterId], references: [id])
-  assignee      User?               @relation("TicketAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
-  comments      TicketComment[]
-  attachments   SupportAttachment[]
-  duplicateOf   SupportTicket?      @relation("TicketDuplicates", fields: [duplicateOfId], references: [id], onDelete: SetNull)
-  duplicates    SupportTicket[]     @relation("TicketDuplicates")
-  createdAt     DateTime            @default(now()) @map("created_at")
-  updatedAt     DateTime            @updatedAt @map("updated_at")
-
-  @@index([status, severity, dueAt])
-  @@index([duplicateOfId])
-  @@unique([reporterId, clientRequestId])
-  @@index([assigneeId])
-  @@map("support_tickets")
-}
-
-model SupportAttachment {
-  id         String        @id @default(cuid())
-  ticketId   String        @map("ticket_id")
-  uploaderId String        @map("uploader_id")
-  name       String        @db.VarChar(255)
-  objectKey  String        @unique @map("object_key") @db.VarChar(500)
-  mimeType   String        @map("mime_type") @db.VarChar(150)
-  sizeBytes  BigInt        @map("size_bytes")
-  checksum   String        @db.VarChar(128)
-  ticket     SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
-  uploader   User          @relation("TicketAttachmentUploader", fields: [uploaderId], references: [id], onDelete: Restrict)
-  createdAt  DateTime      @default(now()) @map("created_at")
-
-  @@index([ticketId, createdAt])
-  @@index([uploaderId])
-  @@map("support_attachments")
-}
-
-model TicketComment {
-  id        String        @id @default(cuid())
-  ticketId  String        @map("ticket_id")
-  authorId  String        @map("author_id")
-  body      String        @db.Text
-  ticket    SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
-  author    User          @relation("TicketCommentAuthor", fields: [authorId], references: [id], onDelete: Restrict)
-  createdAt DateTime      @default(now()) @map("created_at")
-
-  @@index([ticketId, createdAt])
-  @@index([authorId])
-  @@map("ticket_comments")
 }
 
 model SystemSetting {

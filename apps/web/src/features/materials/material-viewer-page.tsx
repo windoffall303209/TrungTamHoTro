@@ -16,6 +16,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { DocumentRichViewer } from "@/features/academic/documents/document-rich-viewer";
+import { formatVietnamDateTime } from "@/lib/date-time";
 import { formatFileSize } from "@/lib/materials";
 import { InlineFilePreview } from "@/features/academic/documents/inline-file-preview";
 import {
@@ -417,7 +418,7 @@ export function MaterialViewerPage({
                 <span>
                   Ngày tải lên:{" "}
                   <strong className="text-slate-900 dark:text-slate-100">
-                    {material.uploadedAt}
+                    {formatVietnamDateTime(material.uploadedAt)}
                   </strong>
                 </span>
               )}
@@ -607,7 +608,7 @@ export function MaterialViewerPage({
                               </div>
                               <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                                 {entrySize !== "—" ? `${entrySize} · ` : ""}
-                                {entry.uploadedAt}
+                                {formatVietnamDateTime(entry.uploadedAt)}
                               </p>
                             </div>
                           </button>

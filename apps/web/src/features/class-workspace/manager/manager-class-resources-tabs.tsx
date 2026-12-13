@@ -1,6 +1,7 @@
 "use client";
 
 import { Download, Eye, EyeOff, FileText, Play, Search, Video } from "lucide-react";
+import { formatVietnamDateTime } from "@/lib/date-time";
 import { activeLocale } from "@/i18n/runtime";
 import type { Assignment, Exam, LearningClass, Material } from "@/lib/learning-types";
 import { ClassMaterialRow } from "@/features/class-workspace/shared/class-material-row";
@@ -458,11 +459,7 @@ export function ManagerLecturesTab({
     .filter((material) => isLectureMaterial(material))
     .map((material) => {
       const lec = toLectureItem(material, primaryInstructorName || "Giảng viên phụ trách");
-      const createdDate = material.createdAt ? new Date(material.createdAt) : null;
-      const uploadedAtLabel =
-        createdDate && !Number.isNaN(createdDate.getTime())
-          ? createdDate.toLocaleDateString(activeLocale())
-          : "—";
+      const uploadedAtLabel = formatVietnamDateTime(material.createdAt);
       return {
         id: lec.id,
         title: lec.title,

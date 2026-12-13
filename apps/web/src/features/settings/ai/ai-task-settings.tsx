@@ -19,6 +19,7 @@ import {
   Save,
   ScanLine,
   Sparkles,
+  Volume2,
 } from "lucide-react";
 import { useEffect, useState, type ComponentType } from "react";
 
@@ -28,6 +29,8 @@ type Task =
   | "DOCUMENT_CONTEXT"
   | "DOCUMENT_QA"
   | "LECTURE_QA"
+  | "LECTURE_VIDEO"
+  | "LECTURE_TTS"
   | "GRADING_ASSIST"
   | "TUTOR_ASSIST";
 
@@ -127,6 +130,22 @@ const DOCUMENT_AND_GRADING_TASKS: ReadonlyArray<TaskDefinition> = [
     icon: LectureQaIcon,
   },
   {
+    task: "LECTURE_VIDEO",
+    label: "Tạo video bài giảng AI",
+    scopeBadge: "Tài liệu → Kịch bản HTML5",
+    description:
+      "Phân tích tài liệu PDF/DOCX/TXT/Ảnh để sinh kịch bản slide HTML5/SVG có hoạt ảnh và lời giảng. Nếu để trống sẽ kế thừa Hỏi đáp bài giảng, Hỏi đáp tài liệu hoặc provider mặc định.",
+    icon: Sparkles,
+  },
+  {
+    task: "LECTURE_TTS",
+    label: "Giọng đọc video bài giảng (TTS)",
+    scopeBadge: "ElevenLabs / Gemini / OpenAI",
+    description:
+      "Chọn nhà cung cấp và model tổng hợp giọng đọc (TTS) ưu tiên khi tạo video bài giảng MP4. Hỗ trợ ElevenLabs (eleven_multilingual_v2, eleven_flash_v2_5, eleven_v3), Gemini TTS hoặc OpenAI TTS.",
+    icon: Volume2,
+  },
+  {
     task: "GRADING_ASSIST",
     label: "Gợi ý chấm bài",
     scopeBadge: "Chấm theo Rubric",
@@ -138,19 +157,23 @@ const DOCUMENT_AND_GRADING_TASKS: ReadonlyArray<TaskDefinition> = [
 
 /** Lọc danh sách nhà cung cấp hợp lệ được phép gán cho từng tác vụ nghiệp vụ. */
 function filterEligibleProviders(providers: Provider[], task: Task): Provider[] {
-  return providers.filter(
-    (item) =>
-      item.enabled &&
-      item.hasApiKey &&
-      (task === "DOCUMENT_CONTEXT"
-        ? item.provider === "GEMINI"
-        : task === "SCAN_IMAGE" ||
-          task === "DOCUMENT_QA" ||
-          task === "LECTURE_QA" ||
-          task === "GRADING_ASSIST" ||
-          task === "TUTOR_ASSIST" ||
-          ["GEMINI", "OPENAI", "CUSTOM"].includes(item.provider)),
-  );
+  return providers.filter((item) => {
+    if (!item.enabled || !item.hasApiKey) return false;
+    if (task === "LECTURE_TTS") {
+      return ["ELEVENLABS", "GEMINI", "OPENAI"].includes(item.provider);
+    }
+    if (item.provider === "ELEVENLABS") return false;
+    if (task === "DOCUMENT_CONTEXT") return item.provider === "GEMINI";
+    return (
+      task === "SCAN_IMAGE" ||
+      task === "DOCUMENT_QA" ||
+      task === "LECTURE_QA" ||
+      task === "LECTURE_VIDEO" ||
+      task === "GRADING_ASSIST" ||
+      task === "TUTOR_ASSIST" ||
+      ["GEMINI", "OPENAI", "CUSTOM"].includes(item.provider)
+    );
+  });
 }
 
 /** Hiển thị ma trận phân công model AI độc lập cho từng chức năng toàn hệ thống. */
@@ -305,7 +328,12 @@ function TaskEditor({
   const provider = providers.find((item) => item.id === value.providerId);
   const eligibleProviders = filterEligibleProviders(providers, task);
 
-  const rawCatalogModels = catalog[provider?.provider ?? ""] ?? [];
+  const fullCatalogModels = catalog[provider?.provider ?? ""] ?? [];
+  const rawCatalogModels =
+    task === "LECTURE_TTS" &&
+    (provider?.provider === "GEMINI" || provider?.provider === "OPENAI")
+      ? fullCatalogModels.filter((entry) => /tts/i.test(entry.value))
+      : fullCatalogModels;
   const modelOptions =
     value.model &&
     !rawCatalogModels.some((entry) => entry.value === value.model)

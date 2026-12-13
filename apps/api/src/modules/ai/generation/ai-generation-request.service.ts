@@ -2,7 +2,7 @@ import { ConflictException, HttpException, Inject, Injectable, Optional, Service
 import { createHash } from "node:crypto";
 import { PrismaService } from "../../../core/database/prisma.service.js";
 import { Prisma } from "../../../generated/prisma/client.js";
-import { AI_CLAIM_LEASE_OPTIONS, canReopenAiClaimAfterFailure, createAiClaimLease, currentAiClaimTime, isAiLeaseExpired, type AiClaimLeaseOptions } from "../operations/claim.policy.js";
+import { AI_CLAIM_LEASE_OPTIONS, createAiClaimLease, currentAiClaimTime, isAiLeaseExpired, type AiClaimLeaseOptions } from "../ai-claim.policy.js";
 import type { GeneratedExamDraft } from "../providers/ai-provider.service.js";
 import type { AiGeneratedExamResult } from "../../../shared/types/learning.types.js";
 
@@ -165,10 +165,8 @@ export class AiGenerationRequestService {
       let prepared: Prepared;
       try { prepared = await generate(); }
       catch (error) {
-        // Chỉ trả về CLAIMED cho lần gọi chủ động kế tiếp khi lỗi chắc chắn chưa phát sinh phí từ provider.
-        const nextState = canReopenAiClaimAfterFailure(error) ? "CLAIMED" : "UNCERTAIN";
         await this.transition(canonicalRequestId, row.version, {
-          state: nextState,
+          state: "CLAIMED",
           leaseToken: null,
           leaseExpiresAt: null,
         });

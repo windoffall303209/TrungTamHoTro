@@ -6,6 +6,7 @@ import { LectureRightSidebar } from "@/features/materials/lecture-right-sidebar"
 import { isMaterialAiQaSupported } from "@/features/materials/material-ai-tutor-panel";
 import { resolveMaterialMimeType } from "@/features/materials/material-viewer-page";
 import { copyTextToClipboard } from "@/lib/clipboard";
+import { formatVietnamDateTime } from "@/lib/date-time";
 import { getLectureEmbedUrl } from "@/lib/lecture-links";
 import type { LearningClass } from "@/lib/learning-types";
 import {
@@ -43,7 +44,6 @@ export interface LearnerLectureDetailPageProps {
 /** Hiển thị trang chi tiết bài giảng 3 cột cho học viên kèm danh sách phát và gia sư AI. */
 export function LearnerLectureDetailPage({
   item,
-  locale,
   selectedLectureForPage,
   lecturesList,
   assignmentsList,
@@ -97,10 +97,7 @@ export function LearnerLectureDetailPage({
     selectedLectureForPage.title,
     selectedLectureForPage.fileType,
   );
-  const parsedLectureDate = new Date(selectedLectureForPage.uploadedAt);
-  const formattedLectureDate = Number.isNaN(parsedLectureDate.getTime())
-    ? selectedLectureForPage.uploadedAt
-    : parsedLectureDate.toLocaleDateString(locale);
+  const formattedLectureDate = formatVietnamDateTime(selectedLectureForPage.uploadedAt);
 
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8 py-4">

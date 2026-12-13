@@ -35,7 +35,7 @@ import { USER_FILE_CSP } from "../../shared/validation/file-signature.js";
 @ApiTags("Account")
 @Controller("account")
 @RequireAuthentication()
-/** Cung cấp các thao tác tài khoản yêu cầu phiên hợp lệ: hồ sơ, avatar, mật khẩu, MFA và thiết bị. */
+/** Cung cấp các thao tác tài khoản yêu cầu phiên hợp lệ: hồ sơ, avatar, mật khẩu và MFA. */
 export class AccountController {
   constructor(private readonly auth: AuthService) {}
 
@@ -109,31 +109,6 @@ export class AccountController {
   /** Đổi mật khẩu sau khi xác thực mật khẩu hiện tại; thu hồi mọi phiên khác và giữ lại phiên đang thao tác. */
   async changePassword(@CurrentSession() session: AuthenticatedSession, @Body() input: ChangePasswordDto): Promise<object> {
     return this.auth.changePassword(session.user.id, session.sessionId, input.newPassword, { currentPassword: input.currentPassword });
-  }
-
-  @Get("sessions")
-  /** Liệt kê thiết bị đăng nhập và đánh dấu phiên hiện tại cho giao diện. */
-  async sessions(@CurrentSession() session: AuthenticatedSession): Promise<object> {
-    return this.auth.listSessions(session.user.id, session.sessionId);
-  }
-
-  @Delete("sessions/:sessionId")
-  @HttpCode(204)
-  /** Thu hồi một phiên thuộc chính người dùng, ngoại trừ phiên đang thao tác. */
-  async revoke(@CurrentSession() session: AuthenticatedSession, @Param("sessionId") sessionId: string): Promise<void> {
-    await this.auth.revokeSession(session.user.id, session.sessionId, sessionId);
-  }
-
-  @Post("sessions/revoke-others")
-  /** Thu hồi toàn bộ thiết bị khác nhưng giữ nguyên phiên hiện tại. */
-  async revokeOthers(@CurrentSession() session: AuthenticatedSession): Promise<object> {
-    return this.auth.revokeOtherSessions(session.user.id, session.sessionId);
-  }
-
-  @Post("verification-email")
-  /** Gửi lại email xác minh cho tài khoản đang đăng nhập. */
-  resendVerification(@CurrentSession() session: AuthenticatedSession): Promise<{ sent: boolean }> {
-    return this.auth.resendVerification(session.user.id);
   }
 
   @Post("mfa/setup")

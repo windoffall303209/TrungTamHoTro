@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ServiceUnavailableException } from "@nestjs/common";
 import type { PrismaService } from "../../../core/database/prisma.service.js";
 import { Prisma } from "../../../generated/prisma/client.js";
-import { canReopenAiClaimAfterFailure, createAiClaimLease, currentAiClaimTime, isAiLeaseExpired, type AiClaimLeaseOptions } from "../operations/claim.policy.js";
+import { createAiClaimLease, currentAiClaimTime, isAiLeaseExpired, type AiClaimLeaseOptions } from "../ai-claim.policy.js";
 import type { DocumentPage } from "./ai-document-context.js";
 
 export type DocumentExtractionStatus = { state: "NOT_REQUESTED" | "GENERATING" | "UNCERTAIN" } | { state: "READY"; pages: DocumentPage[] };
@@ -132,10 +132,9 @@ export class AiDocumentExtractionStore {
       if (updated.count !== 1) throw new ConflictException("Không xác nhận được việc lưu trích xuất AI. Không gửi lại yêu cầu.");
       return { pages, cached: false };
     } catch (error) {
-      const nextState = canReopenAiClaimAfterFailure(error) ? "RETRY_AUTHORIZED" : "UNCERTAIN";
       await db.aiDocumentExtraction.updateMany({
         where: { id, version: row.version, state: "GENERATING", leaseToken: lease.leaseToken },
-        data: { state: nextState, pages: Prisma.JsonNull, leaseToken: null, leaseExpiresAt: null, version: { increment: 1 } },
+        data: { state: "RETRY_AUTHORIZED", pages: Prisma.JsonNull, leaseToken: null, leaseExpiresAt: null, version: { increment: 1 } },
       });
       throw error;
     }

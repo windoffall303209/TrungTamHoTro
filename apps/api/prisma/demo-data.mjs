@@ -145,27 +145,17 @@ export async function seedDemoData({ prisma, passwordHashFor, questionHash }) {
   await createMany(prisma.classInstructor, instructorLinks);
   await createMany(prisma.classEnrollment, enrollments);
 
-  const classFolders = [];
   const materials = [];
   for (const classInfo of classes) {
-    classFolders.push(
-      { classId: classInfo.id, kind: "materials", name: "Tài liệu chung" },
-      { classId: classInfo.id, kind: "materials", name: "Tài liệu" },
-      { classId: classInfo.id, kind: "materials", name: "Bài tập tự luận" },
-      { classId: classInfo.id, kind: "lectures", name: "Bài giảng chung" },
-      { classId: classInfo.id, kind: "lectures", name: "Bài giảng" },
-    );
     for (let index = 0; index < 6; index += 1) {
       const id = `demo-material-${pad(classInfo.index + 1)}-${pad(index + 1)}`;
       const version = index % 4 === 0 ? 2 : 1;
       const visibility = index === 4 ? "HIDDEN" : "PUBLISHED";
       const folderName = `Tuần ${index + 1}`;
-      classFolders.push({ classId: classInfo.id, kind: "materials", name: folderName });
       const material = { id, classId: classInfo.id, courseId: classInfo.courseId, ownerId: instructorIds[classInfo.index % instructorIds.length], name: `${pad(index + 1)} — ${["Giáo trình nền tảng", "Bài giảng minh họa", "Phiếu thực hành", "Tài liệu tham khảo", "Bản ghi buổi học", "Tài liệu nâng cao"][index]} — ${classInfo.code}.pdf`, objectKey: `seed/${classInfo.code.toLowerCase()}/material-${pad(index + 1)}.pdf`, mimeType: "application/pdf", sizeBytes: BigInt(1_200_000 + (classInfo.index * 6 + index) * 73_000), checksum: `sha256:demo-${pad(classInfo.index + 1)}-${pad(index + 1)}`, folder: folderName, tags: [classInfo.courseCode.toLowerCase(), `tuần-${index + 1}`], version, visibility, scope: "CLASS", createdAt: addDays(-30 + index) };
       materials.push(material);
     }
   }
-  await createMany(prisma.classFolder, classFolders);
   await createMany(prisma.material, materials);
 
   const questions = [];
@@ -231,18 +221,6 @@ export async function seedDemoData({ prisma, passwordHashFor, questionHash }) {
   await createMany(prisma.assignmentSubmission, submissions);
   await createMany(prisma.classAnnouncement, announcements);
 
-  const topics = [];
-  const posts = [];
-  for (const classInfo of classes) {
-    for (let index = 0; index < 4; index += 1) {
-      const topicId = `demo-topic-${pad(classInfo.index + 1)}-${index + 1}`;
-      topics.push({ id: topicId, classId: classInfo.id, authorId: index === 0 ? instructorIds[classInfo.index % instructorIds.length] : learnerIds[(classInfo.index * 5 + index) % learnerIds.length], title: ["Hỏi đáp nội dung tuần", "Chia sẻ tài nguyên học tập", "Thảo luận bài thực hành", "Góp ý hoạt động lớp"][index] + ` — ${classInfo.code}`, body: "Khu vực trao đổi có kiểm duyệt dành cho thành viên lớp học.", tags: ["thảo-luận", classInfo.code.toLowerCase()], isPinned: index === 0, isLocked: classInfo.status === "CLOSED" && index === 3, status: "PUBLISHED", createdAt: addDays(-20 + index * 3) });
-      for (let postIndex = 0; postIndex < 6; postIndex += 1) posts.push({ id: `${topicId}-post-${postIndex + 1}`, topicId, authorId: postIndex === 0 ? instructorIds[classInfo.index % instructorIds.length] : learnerIds[(classInfo.index * 7 + index + postIndex) % learnerIds.length], body: postIndex === 0 ? "Mọi người trình bày câu hỏi kèm ngữ cảnh để nhận hỗ trợ chính xác." : `Ý kiến trao đổi số ${postIndex} cho chủ đề của lớp ${classInfo.code}.`, status: "PUBLISHED", createdAt: addDays(-19 + index * 3, postIndex) });
-    }
-  }
-  await createMany(prisma.forumTopic, topics);
-  await createMany(prisma.forumPost, posts);
-
   const sessions = [];
   for (const classInfo of classes) {
     const schedule = [[-14, "COMPLETED"], [-7, "COMPLETED"], [3, "SCHEDULED"], [10, "SCHEDULED"], [17, "CANCELLED"]];
@@ -257,12 +235,8 @@ export async function seedDemoData({ prisma, passwordHashFor, questionHash }) {
   const notifications = learnerIds.flatMap((learnerId, learnerIndex) => Array.from({ length: 4 }, (_, index) => ({ id: `demo-notification-${pad(learnerIndex + 1, 3)}-${index + 1}`, recipientId: learnerId, type: ["CLASS_REMINDER", "ASSIGNMENT", "GRADE", "ANNOUNCEMENT"][index], title: ["Lớp học sắp bắt đầu", "Có bài tập mới", "Điểm đã được công bố", "Thông báo mới từ giảng viên"][index], entityType: ["LIVE_SESSION", "ASSIGNMENT", "EXAM_ATTEMPT", "CLASS_ANNOUNCEMENT"][index], entityId: `demo-entity-${index + 1}`, dedupKey: `demo:${learnerId}:${index + 1}`, readAt: index < 2 ? addDays(-1) : null, createdAt: addDays(-4 + index) })));
   await createMany(prisma.notification, notifications);
 
-  const tickets = Array.from({ length: 36 }, (_, index) => ({ id: `demo-ticket-${pad(index + 1, 3)}`, reporterId: learnerIds[index % learnerIds.length], assigneeId: index % 5 === 0 ? null : index % 2 === 0 ? manager.id : admin.id, category: ["Tài khoản", "Lớp học", "Bài kiểm tra", "Tài liệu", "Lớp trực tuyến", "Khác"][index % 6], severity: index % 17 === 0 ? "P0" : index % 7 === 0 ? "P1" : index % 3 === 0 ? "P2" : "P3", description: `Yêu cầu hỗ trợ thử nghiệm số ${index + 1}, có đủ ngữ cảnh để kiểm tra quy trình xử lý.`, contextId: classes[index % classes.length].id, status: ["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"][index % 4], resolution: index % 4 >= 2 ? "Đã hướng dẫn người dùng và xác nhận xử lý thành công." : null, dueAt: addDays(index % 4 - 1), createdAt: addDays(-20 + index % 18) }));
-  await createMany(prisma.supportTicket, tickets);
-  await createMany(prisma.ticketComment, tickets.flatMap((ticket, index) => Array.from({ length: 2 }, (_, commentIndex) => ({ id: `${ticket.id}-comment-${commentIndex + 1}`, ticketId: ticket.id, authorId: commentIndex === 0 ? ticket.reporterId : ticket.assigneeId ?? manager.id, body: commentIndex === 0 ? "Tôi gửi thêm thông tin để trung tâm kiểm tra." : "Trung tâm đã tiếp nhận và đang xử lý theo mức độ ưu tiên.", createdAt: addDays(-19 + index % 18, commentIndex + 1) }))));
-
   const auditExists = await prisma.auditLog.findFirst({ where: { action: "DEMO_DATASET_SEEDED", entityType: "platform", entityId: "wind-edu-large" } });
-  if (!auditExists) await prisma.auditLog.create({ data: { actorId: admin.id, action: "DEMO_DATASET_SEEDED", entityType: "platform", entityId: "wind-edu-large", context: { instructors: instructorIds.length, learners: learnerIds.length, courses: courses.length, classes: classes.length, materials: materials.length, questions: questions.length, exams: exams.length, assignments: assignments.length, sessions: sessions.length, tickets: tickets.length } } });
+  if (!auditExists) await prisma.auditLog.create({ data: { actorId: admin.id, action: "DEMO_DATASET_SEEDED", entityType: "platform", entityId: "wind-edu-large", context: { instructors: instructorIds.length, learners: learnerIds.length, courses: courses.length, classes: classes.length, materials: materials.length, questions: questions.length, exams: exams.length, assignments: assignments.length, sessions: sessions.length } } });
 
   return {
     users: instructorIds.length + learnerIds.length,
@@ -275,10 +249,7 @@ export async function seedDemoData({ prisma, passwordHashFor, questionHash }) {
     attempts: attempts.length,
     assignments: assignments.length,
     submissions: submissions.length,
-    forumTopics: topics.length,
-    forumPosts: posts.length,
     liveSessions: sessions.length,
     notifications: notifications.length,
-    supportTickets: tickets.length,
   };
 }

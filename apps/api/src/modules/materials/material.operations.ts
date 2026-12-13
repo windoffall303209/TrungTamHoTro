@@ -786,10 +786,6 @@ export async function deleteMaterial(
     if (current.class?.status === "CLOSED")
       throw new ConflictException("Lớp đã lưu trữ và chỉ cho phép đọc.");
     await prisma.$transaction(async (transaction) => {
-      if (await transaction.forumPostAttachment.count({ where: { materialId } }))
-        throw new ConflictException(
-          "Học liệu đang được đính kèm trong diễn đàn nên chưa thể xóa.",
-        );
       await transaction.material.delete({ where: { id: materialId } });
       await transaction.auditLog.create({
         data: {

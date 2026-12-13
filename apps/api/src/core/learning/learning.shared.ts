@@ -31,14 +31,6 @@ export type AttemptWithAnswers = Prisma.ExamAttemptGetPayload<{
   include: { answers: true };
 }>;
 
-export type ForumPostWithRelations = Prisma.ForumPostGetPayload<{
-  include: { attachments: true; mentions: true };
-}>;
-
-export type SupportTicketWithAttachments = Prisma.SupportTicketGetPayload<{
-  include: { attachments: true };
-}>;
-
 export interface UploadedMaterialFile {
   originalName: string;
   mimeType: string;
