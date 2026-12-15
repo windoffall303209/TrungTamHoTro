@@ -84,7 +84,6 @@ export function resolveNotificationHref(
     EXAM: `/exams?examId=${entityId}`,
     EXAM_ATTEMPT: `/exams?attemptId=${entityId}`,
     ASSIGNMENT: `/academic?assignmentId=${entityId}`,
-    CLASS_ANNOUNCEMENT: `/academic?announcementId=${entityId}`,
     LIVE_SESSION: sessionHref,
     SUPPORT_TICKET: `/support?ticketId=${entityId}`,
     CHAT_CONVERSATION: `/messages?conversationId=${entityId}`,

@@ -24,18 +24,6 @@ export interface Settings {
   updatedAt: string;
 }
 
-export interface Integration {
-  id: string;
-  provider: "GOOGLE_MEET" | "ZOOM" | "JITSI";
-  enabled: boolean;
-  isDefault: boolean;
-  healthStatus: "UNKNOWN" | "HEALTHY" | "ERROR";
-  maskedCredential: string;
-  webhookConfigured: boolean;
-  lastCheckedAt?: string;
-  updatedAt: string;
-}
-
 export interface Backup {
   id: string;
   type: string;

@@ -203,7 +203,6 @@ export async function seedDemoData({ prisma, passwordHashFor, questionHash }) {
 
   const assignments = [];
   const submissions = [];
-  const announcements = [];
   for (const classInfo of classes) {
     const classEnrollments = enrollments.filter((item) => item.classId === classInfo.id && item.status !== "PENDING").slice(0, 20);
     for (let index = 0; index < 3; index += 1) {
@@ -215,11 +214,9 @@ export async function seedDemoData({ prisma, passwordHashFor, questionHash }) {
         submissions.push({ id: `${assignmentId}-submission-${pad(learnerIndex + 1, 3)}`, assignmentId, learnerId: enrollment.learnerId, content: `Bài làm thử nghiệm của học viên ${learnerIndex + 1} cho ${classInfo.code}.`, status: graded ? "GRADED" : "SUBMITTED", submittedAt: addDays(index * 7 - 12, 8 + learnerIndex % 8), score: graded ? 6 + (learnerIndex % 5) : null, rubricScores: graded ? { requirements: 3.2, solution: 3.5, presentation: 1.5 } : null, feedback: graded ? "Bài làm đạt yêu cầu; cần bổ sung dẫn chứng cho phần kết luận." : null, gradedBy: graded ? instructorIds[classInfo.index % instructorIds.length] : null, gradedAt: graded ? addDays(index * 7 - 10) : null });
       }
     }
-    for (let index = 0; index < 3; index += 1) announcements.push({ id: `demo-announcement-${pad(classInfo.index + 1)}-${index + 1}`, classId: classInfo.id, authorId: instructorIds[classInfo.index % instructorIds.length], title: ["Kế hoạch học tập tuần mới", "Lưu ý về bài thực hành", "Lịch hỗ trợ và giải đáp"][index], body: `Thông báo dành cho lớp ${classInfo.code}. Học viên kiểm tra lịch, tài liệu và nhiệm vụ cần hoàn thành.`, publishedAt: addDays(-14 + index * 5) });
   }
   await createMany(prisma.assignment, assignments);
   await createMany(prisma.assignmentSubmission, submissions);
-  await createMany(prisma.classAnnouncement, announcements);
 
   const sessions = [];
   for (const classInfo of classes) {
@@ -232,7 +229,7 @@ export async function seedDemoData({ prisma, passwordHashFor, questionHash }) {
   }
   await createMany(prisma.liveSession, sessions);
 
-  const notifications = learnerIds.flatMap((learnerId, learnerIndex) => Array.from({ length: 4 }, (_, index) => ({ id: `demo-notification-${pad(learnerIndex + 1, 3)}-${index + 1}`, recipientId: learnerId, type: ["CLASS_REMINDER", "ASSIGNMENT", "GRADE", "ANNOUNCEMENT"][index], title: ["Lớp học sắp bắt đầu", "Có bài tập mới", "Điểm đã được công bố", "Thông báo mới từ giảng viên"][index], entityType: ["LIVE_SESSION", "ASSIGNMENT", "EXAM_ATTEMPT", "CLASS_ANNOUNCEMENT"][index], entityId: `demo-entity-${index + 1}`, dedupKey: `demo:${learnerId}:${index + 1}`, readAt: index < 2 ? addDays(-1) : null, createdAt: addDays(-4 + index) })));
+  const notifications = learnerIds.flatMap((learnerId, learnerIndex) => Array.from({ length: 4 }, (_, index) => ({ id: `demo-notification-${pad(learnerIndex + 1, 3)}-${index + 1}`, recipientId: learnerId, type: ["CLASS_REMINDER", "ASSIGNMENT", "GRADE", "CLASS_FEED_POST"][index], title: ["Lớp học sắp bắt đầu", "Có bài tập mới", "Điểm đã được công bố", "Thông báo mới từ giảng viên"][index], entityType: ["LIVE_SESSION", "ASSIGNMENT", "EXAM_ATTEMPT", "CLASS_FEED_POST"][index], entityId: `demo-entity-${index + 1}`, dedupKey: `demo:${learnerId}:${index + 1}`, readAt: index < 2 ? addDays(-1) : null, createdAt: addDays(-4 + index) })));
   await createMany(prisma.notification, notifications);
 
   const auditExists = await prisma.auditLog.findFirst({ where: { action: "DEMO_DATASET_SEEDED", entityType: "platform", entityId: "wind-edu-large" } });

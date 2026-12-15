@@ -80,16 +80,6 @@ export interface AcademicCalendarEvent {
   href: string;
 }
 
-export interface ClassAnnouncementView {
-  id: string;
-  classId: string;
-  classCode: string;
-  title: string;
-  body: string;
-  authorName: string;
-  publishedAt: IsoDateTimeString;
-}
-
 export type ClassFeedAuthorRole =
   | "SYSTEM_ADMIN"
   | "CENTER_MANAGER"

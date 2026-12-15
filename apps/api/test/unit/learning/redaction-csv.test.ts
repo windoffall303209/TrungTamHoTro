@@ -26,8 +26,8 @@ describe("Che token nhạy cảm trong audit và bản xuất", () => {
 
   it("ghi audit in-memory đã che secret ngay khi lưu", async () => {
     const service = new SystemService();
-    await service.configureIntegration({ provider: "JITSI" }, "usr-admin");
-    const events = await service.listAudit({ action: "INTEGRATION_CONFIGURED" });
+    await service.updateSettings({ centerName: "Wind EDU" }, "usr-admin");
+    const events = await service.listAudit({ action: "SETTINGS_UPDATED" });
     expect(events.length).toBeGreaterThan(0);
     expect(redactSensitive(`Authorization: Basic dXNlcjpwYXNzd29yZA==`)).toBe("Authorization=[REDACTED]");
   });

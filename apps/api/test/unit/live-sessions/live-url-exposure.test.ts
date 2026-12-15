@@ -1,7 +1,6 @@
 import { BadRequestException } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
-import { LearningService } from "../../../src/modules/learning.service.js";
-import { SystemService } from "../../../src/modules/system/system.service.js";
+import { LearningService } from "../../fixtures/learning.service.js";
 import { assertPublicHttpsUrl } from "../../../src/infrastructure/http/safe-provider-fetch.js";
 
 describe("Không lộ link phòng học, bản ghi và chặn SSRF ở URL cấu hình", () => {
@@ -27,11 +26,5 @@ describe("Không lộ link phòng học, bản ghi và chặn SSRF ở URL cấu
     await service.transitionSession("session-web-01", "COMPLETED", "usr-instructor");
     await expect(service.attachRecording("session-web-01", "http://169.254.169.254/latest", "usr-instructor")).rejects.toThrow("HTTPS");
     await expect(service.attachRecording("session-web-01", "https://recording.example/ok", "usr-instructor")).resolves.toMatchObject({ recordingStatus: "PROCESSING" });
-  });
-
-  it("webhook tích hợp không được trỏ tới IP nội bộ", async () => {
-    const service = new SystemService();
-    await expect(service.configureIntegration({ provider: "ZOOM", credentialReference: "vault://zoom", webhookUrl: "https://10.1.2.3/hook" }, "usr-admin")).rejects.toThrow("HTTPS");
-    await expect(service.configureIntegration({ provider: "ZOOM", credentialReference: "vault://zoom", webhookUrl: "https://hooks.wind.edu.vn/zoom" }, "usr-admin")).resolves.toMatchObject({ webhookConfigured: true });
   });
 });

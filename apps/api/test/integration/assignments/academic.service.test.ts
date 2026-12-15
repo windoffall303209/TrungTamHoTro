@@ -56,7 +56,6 @@ describe("AssignmentService", () => {
   let attachmentAssignmentId = "";
   let legacyAssignmentId = "";
   let lifecycleAssignmentId = "";
-  let announcementId = "";
   const storedFiles = new Map<string, Buffer>();
 
   beforeAll(async () => {
@@ -92,14 +91,6 @@ describe("AssignmentService", () => {
     if (assignmentId)
       await prisma.notification.deleteMany({
         where: { entityId: assignmentId },
-      });
-    if (announcementId)
-      await prisma.notification.deleteMany({
-        where: { entityId: announcementId },
-      });
-    if (announcementId)
-      await prisma.classAnnouncement.deleteMany({
-        where: { id: announcementId },
       });
     if (legacyAssignmentId)
       await prisma.assignment.deleteMany({ where: { id: legacyAssignmentId } });
@@ -206,22 +197,10 @@ describe("AssignmentService", () => {
     ).toBeGreaterThanOrEqual(8.5);
   });
 
-  it("đưa bài tập vào lịch tổng và phát thông báo lớp", async () => {
+  it("đưa bài tập vào lịch tổng", async () => {
     expect(
       (await service.calendar(learner)).some(
         (event) => event.id === `assignment-${assignmentId}`,
-      ),
-    ).toBe(true);
-    const announcement = await service.createAnnouncement(
-      "class-web-01",
-      `Thông báo ${suffix}`,
-      "Lớp kiểm tra lại lịch và bài tập mới.",
-      instructor,
-    );
-    announcementId = announcement.id;
-    expect(
-      (await service.listAnnouncements(learner)).some(
-        (item) => item.id === announcement.id,
       ),
     ).toBe(true);
   });
@@ -280,8 +259,10 @@ describe("AssignmentService", () => {
     ]);
     expect(first.content).toBe("");
     expect(first.attachments).toHaveLength(1);
-    const second = await service.addSubmissionAttachments(
-      first.id,
+    const second = await service.submitAssignment(
+      assignment.id,
+      undefined,
+      learner,
       [
         {
           originalName: "minh-chung.pdf",
@@ -290,7 +271,7 @@ describe("AssignmentService", () => {
           buffer: Buffer.from("%PDF"),
         },
       ],
-      learner,
+      first.revision,
     );
     expect(second.attachments.map((item) => item.originalName)).toEqual([
       "bao-cao.txt",
@@ -342,11 +323,13 @@ describe("AssignmentService", () => {
         { ...managerSession, permissions: [] },
       ),
     ).rejects.toThrow("Nghiệp vụ học thuật chỉ dành cho giảng viên được phân công.");
-    const remaining = await service.removeSubmissionAttachment(
-      second.id,
-      second.attachments[0]!.id,
-      second.revision,
+    const remaining = await service.submitAssignment(
+      assignment.id,
+      undefined,
       learner,
+      [],
+      second.revision,
+      [second.attachments[1]!.id],
     );
     expect(remaining.attachments.map((item) => item.originalName)).toEqual([
       "minh-chung.pdf",
@@ -383,7 +366,7 @@ describe("AssignmentService", () => {
     ).rejects.toThrow("không khớp");
   });
 
-  it("sửa nháp, gia hạn và đóng bài bằng khóa phiên bản có lịch sử", async () => {
+  it("sửa nháp bằng khóa phiên bản và xuất bản bài tập", async () => {
     const created = await service.createAssignment(
       "class-web-01",
       {
@@ -435,20 +418,7 @@ describe("AssignmentService", () => {
       ),
     ).rejects.toThrow("đã thay đổi");
     const published = await service.publishAssignment(updated.id, instructor);
-    const extended = await service.extendAssignment(
-      published.id,
-      new Date(new Date(published.dueAt).getTime() + 300_000).toISOString(),
-      "Học viên cần thêm thời gian hoàn thiện.",
-      published.version,
-      instructor,
-    );
-    const closed = await service.closeAssignment(
-      extended.id,
-      "Đã kết thúc thời gian nhận bài theo kế hoạch.",
-      extended.version,
-      instructor,
-    );
-    expect(closed.status).toBe("CLOSED");
+    expect(published.status).toBe("PUBLISHED");
   });
 
   it("cho phép sửa điểm đã công bố không cần nhập lý do và trả điểm mới nhất", async () => {
@@ -479,10 +449,16 @@ describe("AssignmentService", () => {
 
   it("không cho quản trị hệ thống thực hiện nghiệp vụ học thuật của giảng viên", async () => {
     await expect(
-      service.createAnnouncement(
+      service.createAssignment(
         "class-web-01",
-        `Thông báo quản trị ${suffix}`,
-        "Nội dung không được phép phát từ vai trò quản trị.",
+        {
+          title: `Bài tập quản trị ${suffix}`,
+          description: "Nội dung không được phép tạo từ vai trò quản trị.",
+          instructions: "Không áp dụng.",
+          dueAt: new Date(Date.now() + 86_400_000).toISOString(),
+          maxScore: 10,
+          rubric: [{ title: "Đạt yêu cầu", description: "Đạt", maxPoints: 10 }],
+        },
         administrator,
       ),
     ).rejects.toThrow(

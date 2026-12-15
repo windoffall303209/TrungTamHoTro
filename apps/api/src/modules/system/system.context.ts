@@ -7,7 +7,6 @@ import type {
   AuditEvent,
   BackupRun,
   DataExport,
-  IntegrationConfig,
   RestoreRun,
   StorageOverview,
   SystemSettings,
@@ -16,7 +15,6 @@ import type {
 /** Hợp đồng nội bộ của các nhóm nghiệp vụ; trạng thái vẫn thuộc một phiên bản service duy nhất. */
 export interface SystemServiceContext {
   settings: SystemSettings;
-  readonly integrations: IntegrationConfig[];
   readonly backups: BackupRun[];
   readonly restores: RestoreRun[];
   readonly exports: DataExport[];
@@ -27,7 +25,6 @@ export interface SystemServiceContext {
   databaseBackup: DatabaseBackupService | undefined;
   objectStorage: ObjectStorageService | undefined;
   getSettings(): Promise<SystemSettings>;
-  listIntegrations(): Promise<IntegrationConfig[]>;
   requestRestore(
     input: {
       backupId: string;
@@ -69,9 +66,6 @@ export interface SystemServiceContext {
     version?: number,
     updatedBy?: string,
   ): SystemSettings;
-  mapIntegration(
-    row: Prisma.IntegrationProviderGetPayload<Record<string, never>>,
-  ): IntegrationConfig;
   encryptionSecret(): string;
   mapBackup(row: Prisma.OperationalJobGetPayload<Record<string, never>>): BackupRun;
   mapRestore(
@@ -109,6 +103,5 @@ export interface SystemServiceContext {
   booleanValue(value: unknown, fallback: boolean): boolean;
   stringArray(value: unknown, fallback: string[]): string[];
   redactSensitive(value: string): string;
-  isProvider(value: string): value is IntegrationConfig["provider"];
   log(actorId: string, action: string, target: string, detail: string): void;
 }
