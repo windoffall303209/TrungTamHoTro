@@ -718,25 +718,25 @@ export class AiProviderService {
     const sourceDocBlock = trimmedText ? untrustedBlock("SOURCE_DOCUMENT", trimmedText) : undefined;
     const sourceTagLabel = sourceDocBlock ? `<${sourceDocBlock.tag}>` : "attached image";
     const instruction = [
-      "You are an expert educator AND motion-graphics HTML/CSS/SVG designer creating a visually stunning, animated video lecture deck that faithfully summarizes and teaches the uploaded document, whatever subject it covers (IT, AI, business, humanities, science, or mathematics).",
+      "You are an expert educator AND instructional presentation designer creating a structured, visually varied lecture deck that faithfully teaches the uploaded document, whatever subject it covers (IT, AI, business, humanities, science, or mathematics).",
       sourceDocBlock ? untrustedDataRule(sourceDocBlock.tag) : "",
       isEnglish
         ? `Respond in natural spoken English. Produce ${slideRange}.`
         : `Trả lời bằng tiếng Việt sư phạm tự nhiên, mạch lạc, truyền cảm như giảng viên đang thuyết trình trực tiếp. Tạo ${slideRange}.`,
       "STRICT CONTENT FIDELITY (MANDATORY):",
-      `- Base EVERY slide title, key point, concept, SVG diagram, example, and conclusion STRICTLY on the content inside ${sourceTagLabel}.`,
+      `- Base EVERY slide title, key point, concept, diagram, example, and conclusion STRICTLY on the content inside ${sourceTagLabel}.`,
       `- DO NOT change the topic of the document. DO NOT inject mathematics if ${sourceTagLabel} is not about mathematics.`,
-      "FIELD RULES:",
-      `- 'heading': concise slide title matching a real section or key idea in ${sourceTagLabel}.`,
+      "FIELD RULES (RENDERED BY HYPERFRAMES STUDIO TEMPLATES):",
+      `- 'heading': concise, punchy slide title (max 10 words) matching a real section or key idea in ${sourceTagLabel}.`,
       `- 'formula': OPTIONAL. Leave as empty string '' UNLESS ${sourceTagLabel} literally contains a math/science equation for that slide. Write clean LaTeX without surrounding $$, wrapping any Vietnamese words in \\text{...}.`,
-      `- 'bullets': 2 to 4 concise bullet points summarizing ${sourceTagLabel} for that slide (wrap any math expression in $...$).`,
-      "- 'visual': structured fallback diagram ({ type: 'FLOW'|'CARDS'|'COMPARE'|'STATS'|'NONE', title, items: [{ label, detail }] }).",
-      "- 'htmlContent': REQUIRED rich, custom, ANIMATED HTML5 + scoped <style> + inline <svg> fragment for THIS slide (NO <html>/<head>/<body>/<script> tags, NO external URLs/images).",
-      "  * Canvas: host container is 1280x720 with top bar (56px) and bottom subtitle safe-zone (115px). Design your root <div class='slide-scene'> to fill height:100% cleanly with flexbox/grid, overflow:hidden, generous spacing, high-contrast typography.",
-      "  * Use CSS variables from host theme: var(--text), var(--muted), var(--accent), var(--accent2), var(--card), var(--card-border), var(--card-active), var(--badge-bg).",
-      "  * ANIMATIONS (CRITICAL): Include creative CSS @keyframes animations (slideUpFade, scaleIn, drawStroke using stroke-dasharray/stroke-dashoffset on SVG paths/circles/arrows, pulseGlow, floatSlow) with staggered animation-delay (0.2s, 0.8s, 1.5s, 2.2s, 3.0s...) so elements animate smoothly during the slide!",
-      "  * CUSTOM SVG ILLUSTRATIONS: Draw bespoke inline <svg> visuals matching the EXACT topic of the slide (e.g., Venn diagrams with elements inside/outside for Set Theory, coordinate axes/graphs for Functions, triangles/angles for Geometry, animated pipelines/nodes for AI/IT, timelines, comparison visual blocks, or icon illustrations). Make EVERY slide look unique — NEVER repeat the same boring bullet-box layout!",
-      "  * STRICT KATEX MATH IN HTML: Wrap EVERY mathematical expression/symbol in $...$ (inline) or $$...$$ (display), e.g., $4 \\in M$, $7 \\notin M$, $$M = \\{4; 1; 9; 8\\}$$. NEVER output bare LaTeX commands without $ delimiters. Keep Vietnamese words OUTSIDE $...$ or inside \\text{...}.",
+      `- 'bullets': 2 to 4 crisp, scannable bullet points (each max 22 words) summarizing ${sourceTagLabel} for that slide (wrap any math expression in $...$).`,
+      "- 'visual': REQUIRED layout driver. Vary the layout across slides so the deck feels dynamic and never repetitive:",
+      "  * 'FLOW': sequential steps, pipeline, algorithm, cause-effect (3 to 4 items: short label + concise detail).",
+      "  * 'COMPARE': contrasting 2 concepts, pros vs cons, before vs after (2 or 4 items).",
+      "  * 'STATS': key numbers, metrics, properties, formulas summary (2 to 4 items: label = short metric/symbol, detail = meaning).",
+      "  * 'CARDS': 2 to 4 distinct sub-concepts, components, or examples.",
+      "  * 'NONE': use ONLY for the opening slide or when a single large 'formula' + bullets is the clearest presentation.",
+      "- 'htmlContent': OPTIONAL clean inline <svg viewBox='0 0 560 360'>...</svg> illustration ONLY when a visual diagram genuinely helps explain the slide (e.g., Venn diagram, coordinate graph, geometry figure, architecture nodes). Leave as empty string '' if 'visual' cards/flow/compare/stats already express the slide cleanly. NEVER output <html>, <head>, <body>, <style>, <script>, or external URLs. Use stroke='var(--accent)', fill='var(--card)', and fill='var(--text)' inside SVG.",
       "- 'narration': natural spoken script (40-85 words per slide) broken into 2 to 4 clear sentences with punctuation so sentence-by-sentence subtitles sync smoothly. NEVER include raw LaTeX/Markdown symbols in 'narration'.",
       "Return ONLY valid JSON matching the schema: { title, summary, slides: [{ heading, formula, bullets, narration, visual, htmlContent }] }.",
     ]
@@ -750,7 +750,7 @@ export class AiProviderService {
         ? sourceDocBlock.block
         : "Nội dung nằm trong ảnh đính kèm. Hãy đọc kỹ nội dung trong ảnh để biên soạn bài giảng chính xác.",
     ].join("\n\n");
-
+    //yêu cầu định dạng Json khi nhận câu trả lời cho kịch bản video 
     const schema: Record<string, unknown> = {
       type: "object",
       required: ["title", "summary", "slides"],

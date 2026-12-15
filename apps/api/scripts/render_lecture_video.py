@@ -625,28 +625,438 @@ async def synthesize_all_audio(
     return audio_paths, active_engine
 
 
-# Dựng giao diện dự phòng có hoạt ảnh CSS mượt nếu một slide không có htmlContent tự sinh.
-def build_fallback_animated_scene(slide: dict[str, Any]) -> str:
-    bullets_html = "".join(
-        f'<li class="fb-bullet" style="animation-delay:{0.5 + idx * 0.9:.2f}s">'
-        f'<span class="fb-num">{idx + 1}</span><span>{html.escape(b)}</span></li>'
-        for idx, b in enumerate(slide["bullets"])
+# Trích xuất thẻ <svg> sạch nếu AI trả về minh họa vector độc lập; trả None nếu là HTML tự do cũ.
+def extract_clean_svg(raw_html: str) -> str | None:
+    cleaned = sanitize_ai_html(raw_html).strip()
+    if not cleaned:
+        return None
+    if re.fullmatch(r"<svg\b[\s\S]*</svg>", cleaned, flags=re.IGNORECASE):
+        return cleaned
+    return None
+
+
+# Định dạng công thức LaTeX với dấu bọc $$ an toàn cho KaTeX auto-render.
+def format_display_formula(formula: str) -> str:
+    clean = formula.strip()
+    if not clean:
+        return ""
+    if clean.startswith("$$") or clean.startswith(r"\["):
+        return clean
+    return f"$${clean}$$"
+
+
+# Chọn và dựng bố cục slide theo 6 template chuẩn sư phạm (HERO_INTRO, FLOW, COMPARE, STATS, CARDS/SPLIT_SVG, FORMULA_FOCUS).
+def render_slide_template(slide: dict[str, Any], total_slides: int) -> tuple[str, str]:
+    idx = slide["index"]
+    heading = html.escape(slide["heading"])
+    formula_wrapped = format_display_formula(slide.get("formula") or "")
+    bullets = slide.get("bullets") or []
+    visual = slide.get("visual")
+    v_type = str(visual.get("type") or "NONE").upper() if isinstance(visual, dict) else "NONE"
+    v_title = html.escape(str(visual.get("title") or "").strip()) if isinstance(visual, dict) else ""
+    v_items = visual.get("items") or [] if isinstance(visual, dict) else []
+
+    raw_html = (slide.get("htmlContent") or "").strip()
+    clean_svg = extract_clean_svg(raw_html)
+
+    # Tương thích ngược với các kịch bản cũ chứa HTML tự do (không phải SVG độc lập) trong sub-composition cô lập CSS.
+    if raw_html and clean_svg is None:
+        return "LEGACY_HTML", f'<div class="tpl-legacy anim-item">{sanitize_ai_html(raw_html)}</div>'
+
+    formula_card = (
+        f'<div class="tpl-formula anim-item"><span class="tpl-formula-badge">CÔNG THỨC</span>'
+        f'<div class="tpl-formula-math">{html.escape(formula_wrapped)}</div></div>'
+        if formula_wrapped
+        else ""
     )
-    formula_html = ""
-    if slide["formula"]:
-        wrapped = slide["formula"] if (slide["formula"].startswith("$$") or slide["formula"].startswith(r"\[")) else f"$${slide['formula']}$$"
-        formula_html = f'<div class="fb-formula">{html.escape(wrapped)}</div>'
-    return f"""
-    <div class="fb-scene">
-      <div class="fb-accent"></div>
-      <h1 class="fb-title">{html.escape(slide['heading'])}</h1>
-      {formula_html}
-      <ul class="fb-list">{bullets_html}</ul>
+
+    bullets_cards = "".join(
+        f'<li class="tpl-bullet anim-item"><span class="tpl-bullet-num">{b_idx:02d}</span>'
+        f'<span class="tpl-bullet-text">{html.escape(b)}</span></li>'
+        for b_idx, b in enumerate(bullets, start=1)
+    )
+
+    # Template 1: HERO_INTRO — slide mở đầu nổi bật với tiêu đề lớn và lưới mục tiêu bài học.
+    if idx == 1 and v_type == "NONE" and clean_svg is None:
+        intro_cards = "".join(
+            f'<div class="tpl-hero-card anim-item"><span class="tpl-hero-idx">{b_idx:02d}</span>'
+            f'<p class="tpl-hero-text">{html.escape(b)}</p></div>'
+            for b_idx, b in enumerate(bullets[:4], start=1)
+        )
+        return (
+            "HERO_INTRO",
+            f"""
+            <div class="tpl-hero">
+              <div class="tpl-kicker anim-item">BÀI GIẢNG TRỰC QUAN • {total_slides} PHẦN</div>
+              <h1 class="tpl-hero-title anim-item">{heading}</h1>
+              <div class="tpl-accent-line anim-item"></div>
+              {formula_card}
+              <div class="tpl-hero-grid">{intro_cards}</div>
+            </div>
+            """,
+        )
+
+    # Template 2: VISUAL_FLOW — sơ đồ quy trình các bước có mũi tên định hướng.
+    if v_type == "FLOW" and v_items:
+        nodes = []
+        for i, item in enumerate(v_items[:4], start=1):
+            label = html.escape(item.get("label") or "")
+            detail = html.escape(item.get("detail") or "")
+            arrow = '<div class="tpl-flow-arrow anim-item" aria-hidden="true">→</div>' if i < min(4, len(v_items)) else ""
+            detail_html = f'<div class="tpl-flow-detail">{detail}</div>' if detail else ""
+            nodes.append(
+                f'<div class="tpl-flow-node anim-item">'
+                f'<div class="tpl-flow-step">BƯỚC {i:02d}</div>'
+                f'<div class="tpl-flow-label">{label}</div>'
+                f"{detail_html}"
+                f"</div>{arrow}"
+            )
+        compact_bullets = "".join(
+            f'<div class="tpl-chip-bullet anim-item"><span class="tpl-dot"></span><span>{html.escape(b)}</span></div>'
+            for b in bullets[:3]
+        )
+        return (
+            "VISUAL_FLOW",
+            f"""
+            <div class="tpl-stack">
+              <div class="tpl-head anim-item">
+                <div class="tpl-accent-line"></div>
+                <h1 class="tpl-title">{heading}</h1>
+                {f'<p class="tpl-sub">{v_title}</p>' if v_title else ''}
+              </div>
+              {formula_card}
+              <div class="tpl-flow-row">{''.join(nodes)}</div>
+              {f'<div class="tpl-chip-row">{compact_bullets}</div>' if compact_bullets else ''}
+            </div>
+            """,
+        )
+
+    # Template 3: VISUAL_COMPARE — đối chiếu 2 cột rõ ràng bằng hai màu nhấn bổ trợ.
+    if v_type == "COMPARE" and v_items:
+        cols = []
+        for i, item in enumerate(v_items[:4]):
+            tone = "tone-a" if i % 2 == 0 else "tone-b"
+            label = html.escape(item.get("label") or "")
+            detail = html.escape(item.get("detail") or "")
+            cols.append(
+                f'<div class="tpl-compare-card {tone} anim-item">'
+                f'<div class="tpl-compare-head">{label}</div>'
+                f'<div class="tpl-compare-body">{detail}</div>'
+                f"</div>"
+            )
+        takeaway = (
+            f'<div class="tpl-takeaway anim-item"><span class="tpl-takeaway-tag">TRỌNG TÂM</span>'
+            f'<span>{html.escape(bullets[0])}</span></div>'
+            if bullets
+            else ""
+        )
+        return (
+            "VISUAL_COMPARE",
+            f"""
+            <div class="tpl-stack">
+              <div class="tpl-head anim-item">
+                <div class="tpl-accent-line"></div>
+                <h1 class="tpl-title">{heading}</h1>
+                {f'<p class="tpl-sub">{v_title}</p>' if v_title else ''}
+              </div>
+              {formula_card}
+              <div class="tpl-compare-grid">{''.join(cols)}</div>
+              {takeaway}
+            </div>
+            """,
+        )
+
+    # Template 4: VISUAL_STATS — nổi bật chỉ số / thuộc tính chính kèm diễn giải.
+    if v_type == "STATS" and v_items:
+        tiles = "".join(
+            f'<div class="tpl-stat-tile anim-item">'
+            f'<div class="tpl-stat-val">{html.escape(item.get("label") or "")}</div>'
+            f'<div class="tpl-stat-desc">{html.escape(item.get("detail") or "")}</div>'
+            f"</div>"
+            for item in v_items[:4]
+        )
+        return (
+            "VISUAL_STATS",
+            f"""
+            <div class="tpl-stack">
+              <div class="tpl-head anim-item">
+                <div class="tpl-accent-line"></div>
+                <h1 class="tpl-title">{heading}</h1>
+                {f'<p class="tpl-sub">{v_title}</p>' if v_title else ''}
+              </div>
+              <div class="tpl-stats-row">{tiles}</div>
+              {formula_card}
+              {f'<ul class="tpl-bullets">{bullets_cards}</ul>' if bullets_cards else ''}
+            </div>
+            """,
+        )
+
+    # Template 5: SPLIT_SVG hoặc VISUAL_CARDS — bố cục 2 cột cân đối giữa nội dung và minh họa/thẻ khái niệm.
+    if clean_svg is not None or (v_type == "CARDS" and v_items):
+        if clean_svg is not None:
+            caption_html = f'<div class="tpl-panel-caption">{v_title}</div>' if v_title else ""
+            right_panel = (
+                f'<div class="tpl-svg-frame anim-item">'
+                f"{caption_html}"
+                f'<div class="tpl-svg-canvas">{clean_svg}</div>'
+                f"</div>"
+            )
+            tpl_name = "SPLIT_SVG"
+        else:
+            cards_html = "".join(
+                f'<div class="tpl-concept-card anim-item">'
+                f'<div class="tpl-concept-title">{html.escape(item.get("label") or "")}</div>'
+                f'<div class="tpl-concept-desc">{html.escape(item.get("detail") or "")}</div>'
+                f"</div>"
+                for item in v_items[:4]
+            )
+            caption_html = f'<div class="tpl-panel-caption anim-item">{v_title}</div>' if v_title else ""
+            right_panel = (
+                f'<div class="tpl-cards-wrap">'
+                f"{caption_html}"
+                f'<div class="tpl-cards-grid">{cards_html}</div>'
+                f"</div>"
+            )
+            tpl_name = "VISUAL_CARDS"
+        return (
+            tpl_name,
+            f"""
+            <div class="tpl-stack">
+              <div class="tpl-head anim-item">
+                <div class="tpl-accent-line"></div>
+                <h1 class="tpl-title">{heading}</h1>
+              </div>
+              <div class="tpl-split">
+                <div class="tpl-split-left">
+                  {formula_card}
+                  <ul class="tpl-bullets">{bullets_cards}</ul>
+                </div>
+                <div class="tpl-split-right">{right_panel}</div>
+              </div>
+            </div>
+            """,
+        )
+
+    # Template 6: FORMULA_FOCUS — tập trung vào công thức lớn & các bước giải thích mạch lạc.
+    return (
+        "FORMULA_FOCUS",
+        f"""
+        <div class="tpl-stack">
+          <div class="tpl-head anim-item">
+            <div class="tpl-accent-line"></div>
+            <h1 class="tpl-title">{heading}</h1>
+          </div>
+          {formula_card}
+          <ul class="tpl-bullets">{bullets_cards}</ul>
+        </div>
+        """,
+    )
+
+
+# Dựng file sub-composition độc lập (compositions/slide_XX.html) với CSS cô lập & GSAP paused timeline riêng.
+def build_slide_subcomposition(
+    comp_id: str,
+    lecture_title: str,
+    slide: dict[str, Any],
+    total_slides: int,
+    slide_dur: float,
+    width: int,
+    height: int,
+) -> tuple[str, str]:
+    tpl_name, body_html = render_slide_template(slide, total_slides)
+    idx = slide["index"]
+    enter_dur = min(0.38, slide_dur * 0.22)
+    exit_js = ""
+    if idx < total_slides and slide_dur > 0.7:
+        exit_dur = 0.22
+        exit_at = max(enter_dur + 0.1, slide_dur - exit_dur)
+        exit_js = (
+            f'tl.to(rootEl, {{ opacity: 0, y: -10, duration: {exit_dur:.3f}, ease: "power2.in" }}, {exit_at:.3f});'
+        )
+
+    sub_html = f"""<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<style>
+  .hf-slide-root {{
+    position: relative;
+    width: {width}px;
+    height: {height}px;
+    display: flex;
+    flex-direction: column;
+    padding: 24px 48px 26px 48px;
+    color: var(--text);
+    font-family: 'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+  }}
+  .host-topbar {{
+    height: 40px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  }}
+  .host-pill {{
+    font-size: 13px; font-weight: 700; color: var(--accent);
+    background: var(--badge-bg); border: 1px solid var(--card-border);
+    padding: 5px 15px; border-radius: 999px; max-width: 72%;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }}
+  .host-right-meta {{ display: flex; align-items: center; gap: 14px; }}
+  .host-eq {{ display: inline-flex; align-items: flex-end; gap: 3px; height: 18px; }}
+  .host-eq span {{ width: 3px; border-radius: 99px; background: var(--accent); }}
+  .host-eq span:nth-child(1) {{ height: 8px; }}
+  .host-eq span:nth-child(2) {{ height: 16px; }}
+  .host-eq span:nth-child(3) {{ height: 11px; }}
+  .host-eq span:nth-child(4) {{ height: 17px; }}
+  .host-counter {{ font-size: 13px; font-weight: 800; color: var(--muted); letter-spacing: 0.1em; }}
+  .host-stage {{
+    flex: 1; min-height: 0; overflow: hidden;
+    padding: 16px 0 96px 0;
+    display: flex; flex-direction: column; justify-content: center;
+  }}
+  .tpl-stack {{ display: flex; flex-direction: column; gap: 18px; height: 100%; justify-content: center; }}
+  .tpl-head {{ display: flex; flex-direction: column; gap: 8px; }}
+  .tpl-accent-line {{ width: 64px; height: 4px; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--accent2)); }}
+  .tpl-title {{ font-size: 36px; font-weight: 800; line-height: 1.18; letter-spacing: -0.02em; color: var(--text); }}
+  .tpl-sub {{ font-size: 16px; font-weight: 600; color: var(--muted); }}
+  .tpl-hero {{ display: flex; flex-direction: column; justify-content: center; gap: 18px; height: 100%; }}
+  .tpl-kicker {{
+    align-self: flex-start; font-size: 12px; font-weight: 800; letter-spacing: 0.12em;
+    color: var(--accent); background: var(--badge-bg); border: 1px solid var(--card-border);
+    padding: 6px 14px; border-radius: 999px;
+  }}
+  .tpl-hero-title {{ font-size: 46px; font-weight: 900; line-height: 1.14; letter-spacing: -0.025em; max-width: 92%; }}
+  .tpl-hero-grid {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 4px; }}
+  .tpl-hero-card {{
+    display: flex; align-items: flex-start; gap: 14px; padding: 16px 18px; border-radius: 14px;
+    background: var(--card); border: 1px solid var(--card-border);
+  }}
+  .tpl-hero-idx {{
+    font-size: 13px; font-weight: 900; color: var(--accent); background: var(--badge-bg);
+    padding: 4px 9px; border-radius: 8px; flex-shrink: 0;
+  }}
+  .tpl-hero-text {{ font-size: 18px; font-weight: 600; line-height: 1.4; color: var(--text); }}
+  .tpl-formula {{
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    background: var(--card); border: 1.5px solid var(--card-border); border-left: 5px solid var(--accent);
+    border-radius: 14px; padding: 14px 22px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16);
+  }}
+  .tpl-formula-badge {{
+    align-self: flex-start; font-size: 11px; font-weight: 800; letter-spacing: 0.1em;
+    color: var(--accent); opacity: 0.9;
+  }}
+  .tpl-formula-math {{ font-size: 27px; font-weight: 700; text-align: center; width: 100%; }}
+  .tpl-bullets {{ list-style: none; display: flex; flex-direction: column; gap: 12px; }}
+  .tpl-bullet {{
+    display: flex; align-items: center; gap: 14px; padding: 14px 18px;
+    border-radius: 13px; background: var(--card); border: 1px solid var(--card-border);
+  }}
+  .tpl-bullet-num {{
+    width: 30px; height: 30px; border-radius: 9px; background: var(--accent); color: #0f172a;
+    font-size: 13px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }}
+  .tpl-bullet-text {{ font-size: 19px; font-weight: 500; line-height: 1.4; color: var(--text); }}
+  .tpl-flow-row {{ display: flex; align-items: stretch; gap: 10px; }}
+  .tpl-flow-node {{
+    flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px;
+    padding: 18px 16px; border-radius: 14px; background: var(--card); border: 1px solid var(--card-border);
+    border-top: 4px solid var(--accent);
+  }}
+  .tpl-flow-step {{ font-size: 11px; font-weight: 900; letter-spacing: 0.1em; color: var(--accent); }}
+  .tpl-flow-label {{ font-size: 20px; font-weight: 800; line-height: 1.25; color: var(--text); }}
+  .tpl-flow-detail {{ font-size: 15px; line-height: 1.45; color: var(--muted); }}
+  .tpl-flow-arrow {{ display: flex; align-items: center; font-size: 24px; font-weight: 900; color: var(--accent); flex-shrink: 0; }}
+  .tpl-chip-row {{ display: flex; flex-wrap: wrap; gap: 10px; }}
+  .tpl-chip-bullet {{
+    display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 10px;
+    background: var(--badge-bg); border: 1px solid var(--card-border); font-size: 15px; font-weight: 600;
+  }}
+  .tpl-dot {{ width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }}
+  .tpl-compare-grid {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }}
+  .tpl-compare-card {{
+    padding: 20px 22px; border-radius: 15px; background: var(--card); border: 1px solid var(--card-border);
+    display: flex; flex-direction: column; gap: 10px;
+  }}
+  .tpl-compare-card.tone-a {{ border-top: 4px solid var(--accent); }}
+  .tpl-compare-card.tone-b {{ border-top: 4px solid var(--accent2); }}
+  .tpl-compare-head {{ font-size: 22px; font-weight: 800; color: var(--text); }}
+  .tpl-compare-body {{ font-size: 17px; line-height: 1.5; color: var(--muted); }}
+  .tpl-takeaway {{
+    display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-radius: 12px;
+    background: var(--card-active); border: 1px solid var(--card-border); font-size: 17px; font-weight: 600;
+  }}
+  .tpl-takeaway-tag {{
+    font-size: 11px; font-weight: 900; letter-spacing: 0.08em; padding: 4px 10px; border-radius: 7px;
+    background: var(--accent); color: #0f172a; flex-shrink: 0;
+  }}
+  .tpl-stats-row {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }}
+  .tpl-stat-tile {{
+    padding: 18px 20px; border-radius: 15px; background: var(--card); border: 1px solid var(--card-border);
+    display: flex; flex-direction: column; gap: 6px;
+  }}
+  .tpl-stat-val {{ font-size: 30px; font-weight: 900; color: var(--accent); letter-spacing: -0.02em; }}
+  .tpl-stat-desc {{ font-size: 15px; line-height: 1.45; color: var(--muted); }}
+  .tpl-split {{ display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 22px; align-items: stretch; flex: 1; min-height: 0; }}
+  .tpl-split-left {{ display: flex; flex-direction: column; justify-content: center; gap: 14px; min-width: 0; }}
+  .tpl-split-right {{ display: flex; flex-direction: column; justify-content: center; min-width: 0; }}
+  .tpl-cards-wrap {{ display: flex; flex-direction: column; gap: 10px; }}
+  .tpl-panel-caption {{ font-size: 13px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }}
+  .tpl-cards-grid {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }}
+  .tpl-concept-card {{
+    padding: 16px; border-radius: 13px; background: var(--card); border: 1px solid var(--card-border);
+    display: flex; flex-direction: column; gap: 6px;
+  }}
+  .tpl-concept-title {{ font-size: 17px; font-weight: 800; color: var(--text); }}
+  .tpl-concept-desc {{ font-size: 14px; line-height: 1.45; color: var(--muted); }}
+  .tpl-svg-frame {{
+    height: 100%; max-height: 390px; display: flex; flex-direction: column; gap: 10px;
+    padding: 18px; border-radius: 16px; background: var(--card); border: 1px solid var(--card-border);
+  }}
+  .tpl-svg-canvas {{ flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }}
+  .tpl-svg-canvas svg {{ width: 100%; height: 100%; max-height: 330px; display: block; }}
+  .tpl-legacy {{ flex: 1; min-height: 0; display: flex; flex-direction: column; }}
+  .katex-display {{ margin: 0.15em 0 !important; }}
+</style>
+</head>
+<body>
+  <div id="{comp_id}-root" data-composition-id="{comp_id}" data-width="{width}" data-height="{height}" class="hf-slide-root">
+    <div class="host-topbar">
+      <div class="host-pill">{html.escape(lecture_title)}</div>
+      <div class="host-right-meta">
+        <div class="host-eq"><span></span><span></span><span></span><span></span></div>
+        <div class="host-counter">SLIDE {idx:02d} / {total_slides:02d}</div>
+      </div>
     </div>
-    """
+    <div class="host-stage">
+      {body_html}
+    </div>
+  </div>
+  <script>
+    (function initSubComp() {{
+      const rootEl = document.getElementById("{comp_id}-root");
+      if (!rootEl) return;
+      if (typeof window.__renderMathInStage === "function") {{
+        window.__renderMathInStage(rootEl);
+      }}
+      window.__timelines = window.__timelines || {{}};
+      const tl = gsap.timeline({{ paused: true }});
+      tl.fromTo(rootEl, {{ opacity: 0, y: 14 }}, {{ opacity: 1, y: 0, duration: {enter_dur:.3f}, ease: "power3.out" }}, 0);
+      const items = rootEl.querySelectorAll(".anim-item");
+      if (items.length > 0) {{
+        const stagger = Math.min(0.24, Math.max(0.08, ({slide_dur:.3f} * 0.42) / Math.max(1, items.length)));
+        tl.fromTo(items, {{ opacity: 0, y: 16 }}, {{ opacity: 1, y: 0, duration: 0.36, stagger, ease: "power2.out" }}, 0.08);
+      }}
+      {exit_js}
+      window.__timelines["{comp_id}"] = tl;
+      tl.seek(0);
+    }})();
+  </script>
+</body>
+</html>
+"""
+    return tpl_name, sub_html
 
 
-# Xây dựng thư mục project HyperFrames hoàn chỉnh (index.html + timeline GSAP + audio TTS + phụ đề + KaTeX offline).
+# Xây dựng thư mục project HyperFrames hoàn chỉnh (index.html + sub-compositions cô lập CSS + timeline GSAP + audio TTS + phụ đề + KaTeX offline).
 def build_hyperframes_project(
     lecture_title: str,
     slides: list[dict[str, Any]],
@@ -664,43 +1074,43 @@ def build_hyperframes_project(
     palette = {
         "dark": {
             "bg": "radial-gradient(circle at 12% 10%, #1e3a5f 0%, #0f172a 55%, #070b14 100%)",
-            "card": "rgba(30, 41, 59, 0.78)",
-            "card_active": "rgba(14, 165, 233, 0.22)",
-            "card_border": "rgba(56, 189, 248, 0.34)",
+            "card": "rgba(30, 41, 59, 0.80)",
+            "card_active": "rgba(14, 165, 233, 0.20)",
+            "card_border": "rgba(56, 189, 248, 0.30)",
             "text": "#f1f5f9",
             "muted": "#94a3b8",
             "accent": "#38bdf8",
             "accent2": "#a78bfa",
             "badge_bg": "rgba(56, 189, 248, 0.16)",
-            "sub_bg": "rgba(2, 6, 23, 0.84)",
+            "sub_bg": "rgba(2, 6, 23, 0.86)",
             "sub_text": "#f8fafc",
             "sub_border": "rgba(56, 189, 248, 0.30)",
         },
         "chalkboard": {
             "bg": "radial-gradient(circle at 18% 15%, #1d473a 0%, #133128 58%, #0b1e18 100%)",
-            "card": "rgba(20, 56, 45, 0.78)",
-            "card_active": "rgba(251, 191, 36, 0.20)",
-            "card_border": "rgba(251, 191, 36, 0.40)",
+            "card": "rgba(20, 56, 45, 0.80)",
+            "card_active": "rgba(251, 191, 36, 0.18)",
+            "card_border": "rgba(251, 191, 36, 0.36)",
             "text": "#f8fafc",
             "muted": "#cbd5e1",
             "accent": "#fbbf24",
             "accent2": "#34d399",
             "badge_bg": "rgba(251, 191, 36, 0.18)",
-            "sub_bg": "rgba(6, 20, 16, 0.86)",
+            "sub_bg": "rgba(6, 20, 16, 0.88)",
             "sub_text": "#fefce8",
             "sub_border": "rgba(251, 191, 36, 0.34)",
         },
         "light": {
             "bg": "linear-gradient(135deg, #f8fafc 0%, #eef2ff 52%, #f0f9ff 100%)",
-            "card": "rgba(255, 255, 255, 0.94)",
+            "card": "rgba(255, 255, 255, 0.96)",
             "card_active": "rgba(14, 165, 233, 0.12)",
-            "card_border": "rgba(14, 165, 233, 0.32)",
+            "card_border": "rgba(14, 165, 233, 0.28)",
             "text": "#0f172a",
             "muted": "#475569",
             "accent": "#0284c7",
             "accent2": "#7c3aed",
             "badge_bg": "rgba(2, 132, 199, 0.12)",
-            "sub_bg": "rgba(15, 23, 42, 0.86)",
+            "sub_bg": "rgba(15, 23, 42, 0.88)",
             "sub_text": "#f8fafc",
             "sub_border": "rgba(56, 189, 248, 0.32)",
         },
@@ -708,7 +1118,9 @@ def build_hyperframes_project(
 
     project_dir = work_dir / "hf_project"
     assets_dir = project_dir / "assets"
+    comps_dir = project_dir / "compositions"
     assets_dir.mkdir(parents=True, exist_ok=True)
+    comps_dir.mkdir(parents=True, exist_ok=True)
 
     # Nhúng GSAP cục bộ (ưu tiên offline) để timeline luôn ổn định và không phụ thuộc CDN.
     gsap_src = resolve_gsap_script()
@@ -746,10 +1158,11 @@ def build_hyperframes_project(
     total_slides = len(slides)
     total_duration = round(sum(slide_durations), 3)
 
-    slide_sections: list[str] = []
+    slide_mounts: list[str] = []
     audio_elements: list[str] = []
     subtitle_elements: list[str] = []
     timeline_js_lines: list[str] = []
+    chosen_templates: list[str] = []
 
     cursor = 0.0
     for idx, (slide, aud_path, aud_dur, slide_dur) in enumerate(
@@ -759,29 +1172,28 @@ def build_hyperframes_project(
         audio_filename = f"slide_{idx:02d}{ext}"
         shutil.copy2(aud_path, assets_dir / audio_filename)
 
-        inner_scene = (
-            sanitize_ai_html(slide["htmlContent"])
-            if slide.get("htmlContent")
-            else build_fallback_animated_scene(slide)
+        comp_id = f"slide-{idx:02d}"
+        comp_rel_path = f"compositions/slide_{idx:02d}.html"
+        tpl_name, sub_html = build_slide_subcomposition(
+            comp_id=comp_id,
+            lecture_title=lecture_title,
+            slide=slide,
+            total_slides=total_slides,
+            slide_dur=slide_dur,
+            width=width,
+            height=height,
         )
-        slide_sections.append(
-            f"""      <section id="slide-{idx}" class="clip hf-slide" data-start="{cursor:.3f}" data-duration="{slide_dur:.3f}" data-track-index="0">
-        <div class="host-topbar">
-          <div class="host-pill">{html.escape(lecture_title)}</div>
-          <div class="host-right-meta">
-            <div class="host-eq"><span></span><span></span><span></span><span></span></div>
-            <div class="host-counter">SLIDE {idx:02d} / {total_slides:02d}</div>
-          </div>
-        </div>
-        <div class="host-stage">
-          {inner_scene}
-        </div>
-      </section>"""
+        chosen_templates.append(f"#{idx}:{tpl_name}")
+        (project_dir / comp_rel_path).write_text(sub_html, encoding="utf-8")
+
+        slide_mounts.append(
+            f'    <div id="mount-{comp_id}" class="clip hf-slide-mount" data-composition-id="{comp_id}" '
+            f'data-composition-src="{comp_rel_path}" data-start="{cursor:.3f}" data-duration="{slide_dur:.3f}" data-track-index="0"></div>'
         )
 
         # Đặt audio TTS đúng mốc bắt đầu của từng slide, có fade-in/out nhẹ tránh tiếng bụp.
         audio_elements.append(
-            f'      <audio class="clip" src="assets/{audio_filename}" data-start="{cursor:.3f}" data-duration="{aud_dur:.3f}" data-volume="1" data-fade-in="0.04" data-fade-out="0.08" data-track-index="1"></audio>'
+            f'    <audio class="clip" src="assets/{audio_filename}" data-start="{cursor:.3f}" data-duration="{aud_dur:.3f}" data-volume="1" data-fade-in="0.04" data-fade-out="0.08" data-track-index="1"></audio>'
         )
 
         # Tạo phụ đề HTML/CSS đồng bộ từng câu đọc ngay trong composition HyperFrames.
@@ -795,41 +1207,13 @@ def build_hyperframes_project(
             if safe_cue_dur > 0.15:
                 sub_id = f"sub-{idx}-{cue_idx}"
                 subtitle_elements.append(
-                    f'      <div id="{sub_id}" class="clip hf-subtitle-wrap" data-start="{local_t:.3f}" data-duration="{safe_cue_dur:.3f}" data-track-index="2">'
+                    f'    <div id="{sub_id}" class="clip hf-subtitle-wrap" data-start="{local_t:.3f}" data-duration="{safe_cue_dur:.3f}" data-track-index="2">'
                     f'<span class="hf-subtitle-pill">{html.escape(cue)}</span></div>'
                 )
                 timeline_js_lines.append(
                     f'tl.fromTo("#{sub_id}", {{ opacity: 0, y: 8 }}, {{ opacity: 1, y: 0, duration: 0.16, ease: "power2.out" }}, {local_t:.3f});'
                 )
             local_t += cue_dur
-
-        # Hoạt ảnh chuyển cảnh mượt chuẩn frame cho từng slide trên root timeline GSAP.
-        enter_dur = min(0.42, slide_dur * 0.25)
-        timeline_js_lines.append(
-            f'tl.fromTo("#slide-{idx}", {{ opacity: 0, y: 18 }}, {{ opacity: 1, y: 0, duration: {enter_dur:.3f}, ease: "power3.out" }}, {cursor:.3f});'
-        )
-        if idx < total_slides and slide_dur > 0.6:
-            exit_dur = 0.24
-            exit_at = max(cursor + enter_dur, cursor + slide_dur - exit_dur)
-            timeline_js_lines.append(
-                f'tl.to("#slide-{idx}", {{ opacity: 0, y: -10, duration: {exit_dur:.3f}, ease: "power2.in" }}, {exit_at:.3f});'
-            )
-
-        # Hoạt ảnh xuất hiện lần lượt từng ý chính của scene dự phòng (seek-safe qua GSAP).
-        if not slide.get("htmlContent"):
-            timeline_js_lines.append(
-                f'tl.fromTo("#slide-{idx} .fb-title", {{ opacity: 0, y: 16 }}, {{ opacity: 1, y: 0, duration: 0.45, ease: "power2.out" }}, {cursor + 0.08:.3f});'
-            )
-            if slide.get("formula"):
-                timeline_js_lines.append(
-                    f'tl.fromTo("#slide-{idx} .fb-formula", {{ opacity: 0, y: 14 }}, {{ opacity: 1, y: 0, duration: 0.45, ease: "power2.out" }}, {cursor + 0.28:.3f});'
-                )
-            bullet_count = len(slide.get("bullets") or [])
-            if bullet_count > 0:
-                step = min(0.55, max(0.18, (slide_dur * 0.5) / max(1, bullet_count)))
-                timeline_js_lines.append(
-                    f'tl.fromTo("#slide-{idx} .fb-bullet", {{ opacity: 0, y: 14 }}, {{ opacity: 1, y: 0, duration: 0.38, stagger: {step:.3f}, ease: "power2.out" }}, {cursor + 0.36:.3f});'
-                )
 
         cursor += slide_dur
 
@@ -850,6 +1234,9 @@ def build_hyperframes_project(
 <meta name="viewport" content="width={width}, height={height}" />
 {gsap_tag}
 {katex_head}
+<script>
+{KATEX_RENDER_JS}
+</script>
 <style>
   :root {{
     --bg: {palette['bg']};
@@ -898,52 +1285,14 @@ def build_hyperframes_project(
     position: absolute;
     inset: 0;
   }}
-  .hf-slide {{
-    display: flex;
-    flex-direction: column;
-    padding: 24px 44px 26px 44px;
+  .hf-slide-mount {{
     z-index: 2;
-  }}
-  .host-topbar {{
-    position: relative; z-index: 3; height: 40px; flex-shrink: 0;
-    display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  }}
-  .host-pill {{
-    font-size: 14px; font-weight: 700; color: var(--accent);
-    background: var(--badge-bg); border: 1px solid var(--card-border);
-    padding: 5px 15px; border-radius: 999px; max-width: 72%;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }}
-  .host-right-meta {{
-    display: flex; align-items: center; gap: 14px;
-  }}
-  .host-eq {{
-    display: inline-flex; align-items: flex-end; gap: 3px; height: 18px;
-  }}
-  .host-eq span {{
-    width: 3px; border-radius: 99px; background: var(--accent);
-  }}
-  .host-eq span:nth-child(1) {{ height: 8px; }}
-  .host-eq span:nth-child(2) {{ height: 16px; }}
-  .host-eq span:nth-child(3) {{ height: 11px; }}
-  .host-eq span:nth-child(4) {{ height: 17px; }}
-  .host-counter {{
-    font-size: 14px; font-weight: 800; color: var(--muted); letter-spacing: 0.08em;
-  }}
-  .host-stage {{
-    position: relative; z-index: 2;
-    flex: 1; min-height: 0; overflow: hidden;
-    padding: 12px 0 98px 0;
-    display: flex; flex-direction: column;
-  }}
-  .host-stage > .slide-scene, .host-stage > div {{
-    flex: 1; min-height: 0;
   }}
   .hf-subtitle-wrap {{
     top: auto;
     bottom: 24px;
-    left: 44px;
-    right: 44px;
+    left: 48px;
+    right: 48px;
     height: auto;
     z-index: 10;
     display: flex;
@@ -966,7 +1315,7 @@ def build_hyperframes_project(
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
   }}
   .host-progress-track {{
-    position: absolute; left: 44px; right: 44px; bottom: 12px; z-index: 12;
+    position: absolute; left: 48px; right: 48px; bottom: 12px; z-index: 12;
     height: 5px; background: rgba(148, 163, 184, 0.24); border-radius: 999px; overflow: hidden;
   }}
   .host-progress-fill {{
@@ -974,23 +1323,6 @@ def build_hyperframes_project(
     background: linear-gradient(90deg, var(--accent), var(--accent2));
     border-radius: 999px;
   }}
-  .fb-scene {{ display: flex; flex-direction: column; justify-content: center; gap: 16px; height: 100%; }}
-  .fb-accent {{ width: 72px; height: 4px; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--accent2)); }}
-  .fb-title {{ font-size: 36px; font-weight: 800; }}
-  .fb-formula {{
-    background: var(--card); border: 1.5px solid var(--card-border); border-left: 5px solid var(--accent);
-    border-radius: 14px; padding: 16px 24px; font-size: 28px; text-align: center;
-  }}
-  .fb-list {{ list-style: none; display: flex; flex-direction: column; gap: 12px; }}
-  .fb-bullet {{
-    display: flex; align-items: center; gap: 14px; font-size: 21px; padding: 14px 18px;
-    border-radius: 13px; background: var(--card); border: 1px solid var(--card-border);
-  }}
-  .fb-num {{
-    width: 28px; height: 28px; border-radius: 8px; background: var(--accent); color: #0f172a;
-    font-size: 14px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
-  }}
-  .katex-display {{ margin: 0.2em 0 !important; }}
 </style>
 </head>
 <body>
@@ -998,13 +1330,12 @@ def build_hyperframes_project(
     <div class="host-grid"></div>
     <div id="host-orb-1" class="host-orb-1"></div>
     <div id="host-orb-2" class="host-orb-2"></div>
-{chr(10).join(slide_sections)}
+{chr(10).join(slide_mounts)}
 {chr(10).join(audio_elements)}
 {chr(10).join(subtitle_elements)}
     <div class="host-progress-track"><div id="global-progress-fill" class="host-progress-fill"></div></div>
   </div>
   <script>
-{KATEX_RENDER_JS}
     window.__timelines = window.__timelines || {{}};
     const tl = gsap.timeline({{ paused: true }});
     {chr(10).join('    ' + line for line in timeline_js_lines)}
@@ -1027,48 +1358,47 @@ def build_hyperframes_project(
         encoding="utf-8",
     )
     logger.info(
-        "Built HyperFrames project at %s (%d slides, %.2fs total)",
+        "Built HyperFrames project at %s (%d slides, %.2fs total, templates=%s)",
         project_dir,
         total_slides,
         total_duration,
+        ", ".join(chosen_templates),
     )
     return project_dir, total_duration
 
 
-# Script JS khởi tạo KaTeX & tự bọc cụm LaTeX trần trước khi HyperFrames chụp frame đầu tiên.
+# Script JS dùng chung hỗ trợ render KaTeX & tự bọc cụm LaTeX trần trong từng sub-composition.
 KATEX_RENDER_JS = r"""
-    (function renderAllMath() {
-      const stages = document.querySelectorAll('.host-stage');
-      const latexCmdRe = /((?:[A-Za-z0-9_{}()[\]+\-*/=^]+\s*)?\\(?:in|notin|frac|sqrt|subset|subseteq|supset|cup|cap|leq|geq|neq|approx|pm|times|cdot|div|infty|sum|int|lim|to|rightarrow|Rightarrow|Leftrightarrow|forall|exists|emptyset|mathbb|alpha|beta|gamma|Delta|pi|theta)(?:\s*(?:\{[^{}]*\}|[A-Za-z0-9_^]+))*)/g;
-      stages.forEach((stage) => {
-        const walker = document.createTreeWalker(stage, NodeFilter.SHOW_TEXT);
-        const textNodes = [];
-        let node;
-        while ((node = walker.nextNode())) {
-          const parentTag = node.parentElement ? node.parentElement.tagName.toUpperCase() : '';
-          if (parentTag === 'STYLE' || parentTag === 'SCRIPT') continue;
-          const val = node.nodeValue || '';
-          if (val.includes('\\') && !val.includes('$') && latexCmdRe.test(val)) {
-            textNodes.push(node);
-          }
-          latexCmdRe.lastIndex = 0;
-        }
-        for (const tn of textNodes) {
-          tn.nodeValue = (tn.nodeValue || '').replace(latexCmdRe, (m) => '$' + m.trim() + '$');
-        }
-        if (typeof renderMathInElement === 'function') {
-          renderMathInElement(stage, {
-            delimiters: [
-              { left: '$$', right: '$$', display: true },
-              { left: '\\[', right: '\\]', display: true },
-              { left: '$', right: '$', display: false },
-              { left: '\\(', right: '\\)', display: false }
-            ],
-            throwOnError: false
-          });
-        }
-      });
-    })();
+window.__renderMathInStage = function renderMathInStage(rootContainer) {
+  if (!rootContainer) return;
+  const latexCmdRe = /((?:[A-Za-z0-9_{}()[\]+\-*/=^]+\s*)?\\(?:in|notin|frac|sqrt|subset|subseteq|supset|cup|cap|leq|geq|neq|approx|pm|times|cdot|div|infty|sum|int|lim|to|rightarrow|Rightarrow|Leftrightarrow|forall|exists|emptyset|mathbb|alpha|beta|gamma|Delta|pi|theta)(?:\s*(?:\{[^{}]*\}|[A-Za-z0-9_^]+))*)/g;
+  const walker = document.createTreeWalker(rootContainer, NodeFilter.SHOW_TEXT);
+  const textNodes = [];
+  let node;
+  while ((node = walker.nextNode())) {
+    const parentTag = node.parentElement ? node.parentElement.tagName.toUpperCase() : '';
+    if (parentTag === 'STYLE' || parentTag === 'SCRIPT') continue;
+    const val = node.nodeValue || '';
+    if (val.includes('\\') && !val.includes('$') && latexCmdRe.test(val)) {
+      textNodes.push(node);
+    }
+    latexCmdRe.lastIndex = 0;
+  }
+  for (const tn of textNodes) {
+    tn.nodeValue = (tn.nodeValue || '').replace(latexCmdRe, (m) => '$' + m.trim() + '$');
+  }
+  if (typeof renderMathInElement === 'function') {
+    renderMathInElement(rootContainer, {
+      delimiters: [
+        { left: '$$', right: '$$', display: true },
+        { left: '\\[', right: '\\]', display: true },
+        { left: '$', right: '$', display: false },
+        { left: '\\(', right: '\\)', display: false }
+      ],
+      throwOnError: false
+    });
+  }
+};
 """
 
 
