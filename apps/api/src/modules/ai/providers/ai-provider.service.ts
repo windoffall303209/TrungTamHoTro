@@ -9,6 +9,7 @@ import { fetchProviderEndpoint } from "../../../infrastructure/http/safe-provide
 import { resolveContextCitations, type ContextChunk, type DocumentPage } from "../documents/ai-document-context.js";
 import { parseGradingSuggestion, validateGradingInput, type GradingSuggestion } from "../grading/ai-grading-suggestion.js";
 import { stripInvisibleText, untrustedBlock, untrustedDataRule } from "../ai-untrusted-content.js";
+import { buildLectureScriptInstruction, normalizeNarrationForTts } from "./lecture-script-skill.js";
 import type {
   AiApiKeySlotInput,
   AiInlineImage,
@@ -717,31 +718,12 @@ export class AiProviderService {
     const trimmedText = stripInvisibleText(input.documentText).trim().slice(0, 48_000);
     const sourceDocBlock = trimmedText ? untrustedBlock("SOURCE_DOCUMENT", trimmedText) : undefined;
     const sourceTagLabel = sourceDocBlock ? `<${sourceDocBlock.tag}>` : "attached image";
-    const instruction = [
-      "You are an expert educator AND instructional presentation designer creating a structured, visually varied lecture deck that faithfully teaches the uploaded document, whatever subject it covers (IT, AI, business, humanities, science, or mathematics).",
-      sourceDocBlock ? untrustedDataRule(sourceDocBlock.tag) : "",
-      isEnglish
-        ? `Respond in natural spoken English. Produce ${slideRange}.`
-        : `Trả lời bằng tiếng Việt sư phạm tự nhiên, mạch lạc, truyền cảm như giảng viên đang thuyết trình trực tiếp. Tạo ${slideRange}.`,
-      "STRICT CONTENT FIDELITY (MANDATORY):",
-      `- Base EVERY slide title, key point, concept, diagram, example, and conclusion STRICTLY on the content inside ${sourceTagLabel}.`,
-      `- DO NOT change the topic of the document. DO NOT inject mathematics if ${sourceTagLabel} is not about mathematics.`,
-      "FIELD RULES (RENDERED BY HYPERFRAMES STUDIO TEMPLATES):",
-      `- 'heading': concise, punchy slide title (max 10 words) matching a real section or key idea in ${sourceTagLabel}.`,
-      `- 'formula': OPTIONAL. Leave as empty string '' UNLESS ${sourceTagLabel} literally contains a math/science equation for that slide. Write clean LaTeX without surrounding $$, wrapping any Vietnamese words in \\text{...}.`,
-      `- 'bullets': 2 to 4 crisp, scannable bullet points (each max 22 words) summarizing ${sourceTagLabel} for that slide (wrap any math expression in $...$).`,
-      "- 'visual': REQUIRED layout driver. Vary the layout across slides so the deck feels dynamic and never repetitive:",
-      "  * 'FLOW': sequential steps, pipeline, algorithm, cause-effect (3 to 4 items: short label + concise detail).",
-      "  * 'COMPARE': contrasting 2 concepts, pros vs cons, before vs after (2 or 4 items).",
-      "  * 'STATS': key numbers, metrics, properties, formulas summary (2 to 4 items: label = short metric/symbol, detail = meaning).",
-      "  * 'CARDS': 2 to 4 distinct sub-concepts, components, or examples.",
-      "  * 'NONE': use ONLY for the opening slide or when a single large 'formula' + bullets is the clearest presentation.",
-      "- 'htmlContent': OPTIONAL clean inline <svg viewBox='0 0 560 360'>...</svg> illustration ONLY when a visual diagram genuinely helps explain the slide (e.g., Venn diagram, coordinate graph, geometry figure, architecture nodes). Leave as empty string '' if 'visual' cards/flow/compare/stats already express the slide cleanly. NEVER output <html>, <head>, <body>, <style>, <script>, or external URLs. Use stroke='var(--accent)', fill='var(--card)', and fill='var(--text)' inside SVG.",
-      "- 'narration': natural spoken script (40-85 words per slide) broken into 2 to 4 clear sentences with punctuation so sentence-by-sentence subtitles sync smoothly. NEVER include raw LaTeX/Markdown symbols in 'narration'.",
-      "Return ONLY valid JSON matching the schema: { title, summary, slides: [{ heading, formula, bullets, narration, visual, htmlContent }] }.",
-    ]
-      .filter(Boolean)
-      .join("\n");
+    const instruction = buildLectureScriptInstruction({
+      slideRange,
+      isEnglish,
+      sourceTagLabel,
+      untrustedRule: sourceDocBlock ? untrustedDataRule(sourceDocBlock.tag) : undefined,
+    });
 
     const content = [
       `Tên tệp tài liệu: ${input.fileName}`,
@@ -824,9 +806,12 @@ export class AiProviderService {
               .map((bullet) => bullet.trim().slice(0, 320))
               .slice(0, 6)
           : [];
-        const narration = typeof slide.narration === "string" && slide.narration.trim()
-          ? slide.narration.trim().slice(0, 1500)
-          : `${heading}. ${bullets.join(". ")}`.slice(0, 1500);
+        const rawNarration = typeof slide.narration === "string" && slide.narration.trim()
+          ? slide.narration.trim()
+          : `${heading}. ${bullets.join(". ")}`;
+        const narration = (
+          normalizeNarrationForTts(rawNarration, input.language) || `${heading}. ${bullets.join(". ")}`
+        ).slice(0, 1500);
         const rawVisual = slide.visual && typeof slide.visual === "object"
           ? (slide.visual as Record<string, unknown>)
           : undefined;
