@@ -153,3 +153,31 @@ export function normalizeNarrationForTts(rawText: string, language: "VI" | "EN")
 
   return text.replace(/\s+/g, " ").replace(/\s+([.,!?;:])/g, "$1").trim();
 }
+
+// Dựng system prompt cho tác vụ AI tạo mới 1 slide (CREATE) hoặc chỉnh sửa 1 slide cụ thể (REFINE).
+export function buildSingleSlideAssistInstruction(params: {
+  mode: "CREATE" | "REFINE";
+  isEnglish: boolean;
+}): string {
+  const { mode, isEnglish } = params;
+  const actionLine =
+    mode === "CREATE"
+      ? "Create ONE brand-new lecture slide that fits naturally into the existing lecture deck without repeating existing slide headings."
+      : "Revise and improve the provided target slide strictly according to the instructor's instruction while preserving factual accuracy.";
+
+  return [
+    "You are an expert educator AND instructional slide designer assisting an instructor inside a HyperFrames video lecture editor.",
+    actionLine,
+    isEnglish
+      ? "Respond in natural spoken English."
+      : "Trả lời bằng tiếng Việt sư phạm tự nhiên, mạch lạc, truyền cảm như giảng viên đang giảng trực tiếp.",
+    "STRICT SLIDE DESIGN RULES:",
+    "- Rule of One: teach ONE clear idea with a punchy 'heading' (max 10 words).",
+    "- 'formula': OPTIONAL. Leave empty '' unless a math/science equation genuinely belongs on this slide. Clean LaTeX without surrounding $$, Vietnamese words inside \\text{...}.",
+    "- 'bullets': 2 to 4 crisp, scannable points (each max 18 words, inline math wrapped in $...$).",
+    "- 'visual': choose the clearest layout ({ type: 'FLOW'|'CARDS'|'COMPARE'|'STATS'|'NONE', title, items: [{ label, detail }] }).",
+    "- 'htmlContent': OPTIONAL clean inline <svg viewBox='0 0 560 360'>...</svg> ONLY when a custom vector diagram truly helps; leave '' otherwise. NEVER output <html>, <head>, <body>, <style>, <script>, or external URLs.",
+    "- 'narration': natural spoken script (40-85 words, 2-4 sentences with clear punctuation) that explains and expands on the slide — NEVER read bullets verbatim and NEVER include raw LaTeX/Markdown symbols.",
+    "Return ONLY valid JSON matching the single-slide schema: { heading, formula, bullets, narration, visual, htmlContent }.",
+  ].join("\n");
+}

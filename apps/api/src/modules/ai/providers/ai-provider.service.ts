@@ -9,7 +9,11 @@ import { fetchProviderEndpoint } from "../../../infrastructure/http/safe-provide
 import { resolveContextCitations, type ContextChunk, type DocumentPage } from "../documents/ai-document-context.js";
 import { parseGradingSuggestion, validateGradingInput, type GradingSuggestion } from "../grading/ai-grading-suggestion.js";
 import { stripInvisibleText, untrustedBlock, untrustedDataRule } from "../ai-untrusted-content.js";
-import { buildLectureScriptInstruction, normalizeNarrationForTts } from "./lecture-script-skill.js";
+import {
+  buildLectureScriptInstruction,
+  buildSingleSlideAssistInstruction,
+  normalizeNarrationForTts,
+} from "./lecture-script-skill.js";
 import type {
   AiApiKeySlotInput,
   AiInlineImage,
@@ -859,6 +863,160 @@ export class AiProviderService {
       title: typeof parsed.title === "string" && parsed.title.trim() ? parsed.title.trim().slice(0, 180) : fallbackTitle,
       summary: typeof parsed.summary === "string" ? parsed.summary.trim().slice(0, 500) : "",
       slides,
+      model,
+    };
+  }
+
+  /** Gọi AI tạo mới 1 slide hoặc tinh chỉnh 1 slide cụ thể theo yêu cầu của giảng viên. */
+  async assistLectureSlide(input: {
+    mode: "CREATE" | "REFINE";
+    lectureTitle: string;
+    language: "VI" | "EN";
+    instruction: string;
+    existingHeadings: string[];
+    targetSlide?: {
+      heading: string;
+      formula: string;
+      bullets: string[];
+      narration: string;
+      visual?: {
+        type: "FLOW" | "CARDS" | "COMPARE" | "STATS" | "NONE";
+        title?: string;
+        items: Array<{ label: string; detail?: string }>;
+      };
+      htmlContent?: string;
+    };
+  }): Promise<{
+    slide: {
+      heading: string;
+      formula: string;
+      bullets: string[];
+      narration: string;
+      visual?: {
+        type: "FLOW" | "CARDS" | "COMPARE" | "STATS" | "NONE";
+        title?: string;
+        items: Array<{ label: string; detail?: string }>;
+      };
+      htmlContent?: string;
+    };
+    model: string;
+  }> {
+    const isEnglish = input.language === "EN";
+    const systemPrompt = buildSingleSlideAssistInstruction({ mode: input.mode, isEnglish });
+    const existingList = input.existingHeadings.length
+      ? input.existingHeadings.map((h, i) => `${i + 1}. ${h}`).join("\n")
+      : "(Chưa có slide nào)";
+    const userContent = [
+      `Tiêu đề bài giảng: ${input.lectureTitle || "Bài giảng video AI"}`,
+      `Danh sách tiêu đề các slide hiện có:\n${existingList}`,
+      input.mode === "REFINE" && input.targetSlide
+        ? `Slide cần chỉnh sửa (JSON hiện tại):\n${JSON.stringify(input.targetSlide, null, 2)}`
+        : "",
+      `Yêu cầu của giảng viên: ${stripInvisibleText(input.instruction).trim()}`,
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+
+    const schema: Record<string, unknown> = {
+      type: "object",
+      required: ["heading", "formula", "bullets", "narration", "visual", "htmlContent"],
+      properties: {
+        heading: { type: "string" },
+        formula: { type: "string" },
+        bullets: { type: "array", items: { type: "string" } },
+        narration: { type: "string" },
+        htmlContent: { type: "string" },
+        visual: {
+          type: "object",
+          required: ["type", "title", "items"],
+          properties: {
+            type: { type: "string", enum: ["FLOW", "CARDS", "COMPARE", "STATS", "NONE"] },
+            title: { type: "string" },
+            items: {
+              type: "array",
+              items: {
+                type: "object",
+                required: ["label", "detail"],
+                properties: {
+                  label: { type: "string" },
+                  detail: { type: "string" },
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+
+    const { output, model } = await this.requestDocumentJson(
+      systemPrompt,
+      userContent,
+      schema,
+      "LECTURE_VIDEO",
+    );
+    const parsed = parseAiJson(output) as Record<string, unknown> | null;
+    if (!parsed || typeof parsed !== "object") {
+      throw new ServiceUnavailableException("AI không trả về dữ liệu slide hợp lệ. Hãy thử lại.");
+    }
+    const heading =
+      typeof parsed.heading === "string" && parsed.heading.trim()
+        ? parsed.heading.trim().slice(0, 180)
+        : input.targetSlide?.heading || "Slide mới";
+    const formula = typeof parsed.formula === "string" ? parsed.formula.trim().slice(0, 600) : "";
+    const bullets = Array.isArray(parsed.bullets)
+      ? parsed.bullets
+          .filter((b): b is string => typeof b === "string" && b.trim().length > 0)
+          .map((b) => b.trim().slice(0, 320))
+          .slice(0, 6)
+      : [];
+    const rawNarration =
+      typeof parsed.narration === "string" && parsed.narration.trim()
+        ? parsed.narration.trim()
+        : `${heading}. ${bullets.join(". ")}`;
+    const narration = (
+      normalizeNarrationForTts(rawNarration, input.language) || `${heading}. ${bullets.join(". ")}`
+    ).slice(0, 1500);
+    const rawVisual =
+      parsed.visual && typeof parsed.visual === "object"
+        ? (parsed.visual as Record<string, unknown>)
+        : undefined;
+    const allowedVisualTypes = new Set(["FLOW", "CARDS", "COMPARE", "STATS", "NONE"]);
+    const visualType =
+      typeof rawVisual?.type === "string" && allowedVisualTypes.has(rawVisual.type.toUpperCase())
+        ? (rawVisual.type.toUpperCase() as "FLOW" | "CARDS" | "COMPARE" | "STATS" | "NONE")
+        : "NONE";
+    const visualItems = Array.isArray(rawVisual?.items)
+      ? rawVisual.items
+          .filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === "object")
+          .map((entry) => ({
+            label: typeof entry.label === "string" ? entry.label.trim().slice(0, 120) : "",
+            detail: typeof entry.detail === "string" ? entry.detail.trim().slice(0, 200) : "",
+          }))
+          .filter((entry) => entry.label.length > 0)
+          .slice(0, 6)
+      : [];
+    const visual =
+      visualType !== "NONE" && visualItems.length > 0
+        ? {
+            type: visualType,
+            title: typeof rawVisual?.title === "string" ? rawVisual.title.trim().slice(0, 120) : "",
+            items: visualItems,
+          }
+        : undefined;
+    const htmlContent =
+      typeof parsed.htmlContent === "string" && parsed.htmlContent.trim().length > 20
+        ? parsed.htmlContent.trim().slice(0, 15_500)
+        : undefined;
+
+    return {
+      slide: {
+        heading,
+        formula,
+        bullets,
+        narration,
+        ...(visual ? { visual } : {}),
+        ...(htmlContent ? { htmlContent } : {}),
+      },
       model,
     };
   }

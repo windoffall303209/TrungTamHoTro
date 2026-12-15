@@ -344,6 +344,31 @@ export class LectureVideoService {
     };
   }
 
+  /** Gọi AI tạo mới 1 slide hoặc tinh chỉnh 1 slide cụ thể cho bài giảng của lớp sau khi kiểm tra quyền giảng viên. */
+  async assistSlide(input: {
+    classId: string;
+    actorId: string;
+    mode: "CREATE" | "REFINE";
+    instruction: string;
+    lectureTitle: string;
+    language: LectureVideoLanguage;
+    existingHeadings: string[];
+    targetSlide?: LectureVideoSlide;
+  }): Promise<{ slide: LectureVideoSlide; model: string }> {
+    await this.assertInstructorClassAccess(input.classId, input.actorId);
+    if (input.mode === "REFINE" && !input.targetSlide) {
+      throw new BadRequestException("Thiếu dữ liệu slide cần chỉnh sửa.");
+    }
+    return this.ai.assistLectureSlide({
+      mode: input.mode,
+      lectureTitle: input.lectureTitle,
+      language: input.language,
+      instruction: input.instruction,
+      existingHeadings: input.existingHeadings,
+      targetSlide: input.targetSlide,
+    });
+  }
+
   /** Khởi chạy tác vụ render video bài giảng MP4 bất đồng bộ và trả về jobId để frontend theo dõi tiến độ. */
   async startRenderJob(input: {
     classId: string;
