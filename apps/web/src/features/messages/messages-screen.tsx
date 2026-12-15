@@ -4,12 +4,13 @@ import {
   shouldSendChatMessage,
   shouldStartChatTimeGroup,
 } from "@/lib/chat-message";
-import { ArrowLeft, ArrowUp, Bell, BellOff, Download, LoaderCircle, MessageCircle, Mic, Paperclip, Reply, Search, Smile, Square, SquarePen, X } from "lucide-react";
+import { ArrowLeft, ArrowUp, Bell, BellOff, Download, LoaderCircle, Mic, Paperclip, Reply, Search, Smile, Square, SquarePen, X } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { InlineChatImage, roleLabels } from "./messages.shared";
 import { useMessagesModel } from "./use-messages-model";
 import { UserAvatar } from "@/shared/ui/user-avatar";
+import { Sticker } from "@/shared/ui/sticker";
 import { safeInternalPath } from "@/lib/safe-content";
 
 const CHAT_EMOJI_GROUPS = [
@@ -105,12 +106,12 @@ export default function MessagesScreen() {
 
   return (
     <div className="w-full h-[calc(100dvh-4rem)] min-h-[500px]">
-      <div className="grid h-full min-h-0 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#18191a] md:grid-cols-[18.5rem_1fr]">
+      <div className="grid h-full min-h-0 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 md:grid-cols-[18.5rem_1fr]">
         {/* ===================== CỘT 1: DANH SÁCH ĐOẠN CHAT 1-1 ===================== */}
         <aside
           className={`${
             selectedId ? "hidden md:flex" : "flex"
-          } min-h-0 flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-[#18191a]`}
+          } min-h-0 flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900`}
         >
           {/* Header + Ô tìm kiếm gộp gọn trong một khối duy nhất */}
           <div className="px-3 pt-2.5 pb-2 border-b border-slate-100 dark:border-slate-800/70 space-y-2 select-none">
@@ -120,7 +121,7 @@ export default function MessagesScreen() {
               </h1>
               <button
                 type="button"
-                className="grid size-7.5 place-items-center rounded-lg bg-slate-100 dark:bg-[#242526] hover:bg-slate-200 dark:hover:bg-[#303031] text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
+                className="grid size-7.5 place-items-center rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
                 title="Tìm liên hệ mới"
                 onClick={() => {
                   const input = document.getElementById("direct-chat-search-input");
@@ -141,7 +142,7 @@ export default function MessagesScreen() {
               <input
                 id="direct-chat-search-input"
                 aria-label="Tìm kiếm người liên hệ"
-                className="w-full h-8 rounded-lg bg-slate-100 dark:bg-[#242526] border border-transparent pl-8 pr-7 text-xs text-slate-900 dark:text-white placeholder:text-slate-500 focus:outline-none focus:bg-white dark:focus:bg-[#1c1d1e] focus:border-slate-300 dark:focus:border-slate-700 transition-colors"
+                className="w-full h-8 rounded-lg bg-slate-100 dark:bg-slate-800 border border-transparent pl-8 pr-7 text-xs text-slate-900 dark:text-white placeholder:text-slate-500 focus:outline-none focus:bg-white dark:focus:bg-slate-900 focus:border-slate-300 dark:focus:border-slate-700 transition-colors"
                 placeholder="Tìm người liên hệ…"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
@@ -160,7 +161,7 @@ export default function MessagesScreen() {
 
           {/* Kết quả tìm kiếm người dùng từ danh bạ CSDL */}
           {directory.length > 0 && (
-            <div className="max-h-60 overflow-y-auto border-b border-slate-200 dark:border-slate-800 p-1.5 bg-slate-50 dark:bg-[#202122]">
+            <div className="max-h-60 overflow-y-auto border-b border-slate-200 dark:border-slate-800 p-1.5 bg-slate-50 dark:bg-slate-950">
               <p className="px-2.5 py-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">
                 Kết quả ({directory.length})
               </p>
@@ -169,7 +170,7 @@ export default function MessagesScreen() {
                   key={entry.id}
                   onClick={() => void openDirect(entry.id)}
                   type="button"
-                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-slate-200/60 dark:hover:bg-[#2a2b2c] transition-colors cursor-pointer"
+                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                 >
                   <UserAvatarBadge name={entry.displayName} avatarUrl={entry.avatarUrl} size="sm" />
                   <span className="min-w-0 flex-1">
@@ -205,8 +206,8 @@ export default function MessagesScreen() {
                     type="button"
                     className={`w-full flex items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors cursor-pointer border-0 ${
                       isSelected
-                        ? "bg-slate-100 dark:bg-[#252733] text-slate-900 dark:text-white"
-                        : "hover:bg-slate-50 dark:hover:bg-[#202124] text-slate-700 dark:text-slate-300"
+                        ? "bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white"
+                        : "hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-700 dark:text-slate-300"
                     }`}
                   >
                     <UserAvatarBadge name={title} avatarUrl={partner?.avatarUrl} size="sm" />
@@ -222,7 +223,7 @@ export default function MessagesScreen() {
                           {title}
                         </strong>
                         {(item.unreadCount ?? 0) > 0 && (
-                          <span className="grid size-4 shrink-0 place-items-center rounded-full bg-[#0084ff] text-[10px] font-bold text-white">
+                          <span className="grid size-4 shrink-0 place-items-center rounded-full bg-sky-600 text-[10px] font-bold text-white">
                             {item.unreadCount}
                           </span>
                         )}
@@ -252,12 +253,12 @@ export default function MessagesScreen() {
         <section
           className={`${
             selectedId ? "flex" : "hidden md:flex"
-          } min-h-0 min-w-0 flex-col bg-white dark:bg-[#18191a]`}
+          } min-h-0 min-w-0 flex-col bg-white dark:bg-slate-900`}
         >
           {selected ? (
             <>
               {/* Header khung chat gọn nhẹ */}
-              <header className="h-12 px-3.5 bg-white dark:bg-[#18191a] border-b border-slate-200 dark:border-slate-800 flex items-center justify-between select-none shrink-0">
+              <header className="h-12 px-3.5 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between select-none shrink-0">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <button
                     aria-label="Quay lại danh sách"
@@ -293,7 +294,7 @@ export default function MessagesScreen() {
                   >
                     <input
                       aria-label="Tìm trong hội thoại"
-                      className="h-8 w-36 rounded-lg border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-[#242526] pl-7 pr-2.5 text-xs outline-none focus:border-slate-400"
+                      className="h-8 w-36 rounded-lg border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-slate-800 pl-7 pr-2.5 text-xs outline-none focus:border-slate-400"
                       minLength={2}
                       onChange={(event) => setMessageQuery(event.target.value)}
                       placeholder="Tìm tin nhắn…"
@@ -311,7 +312,7 @@ export default function MessagesScreen() {
                         ? "Bật thông báo"
                         : "Tắt thông báo 24 giờ"
                     }
-                    className="grid size-8 place-items-center rounded-lg hover:bg-slate-100 dark:hover:bg-[#242526] text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+                    className="grid size-8 place-items-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
                     onClick={() => void toggleMute()}
                     title={selected.mutedUntil ? "Bật thông báo" : "Tắt thông báo"}
                     type="button"
@@ -327,7 +328,7 @@ export default function MessagesScreen() {
 
               {/* Danh sách kết quả tìm kiếm tin nhắn nếu có */}
               {searchResults.length > 0 && (
-                <div className="max-h-36 overflow-y-auto border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#202122] px-4 py-2">
+                <div className="max-h-36 overflow-y-auto border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-4 py-2">
                   <div className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-300">
                     <span>
                       {searchResults.length} kết quả cho “{messageQuery}”
@@ -358,7 +359,7 @@ export default function MessagesScreen() {
 
               {/* Vùng hiển thị toàn bộ tin nhắn cuộn — neo đáy tự nhiên để không còn khoảng trống thừa */}
               <div
-                className="flex-1 flex flex-col overflow-y-auto px-3.5 py-2.5 bg-slate-50/40 dark:bg-[#18191a] scrollbar-thin"
+                className="flex-1 flex flex-col overflow-y-auto px-3.5 py-2.5 bg-slate-50/40 dark:bg-slate-900 scrollbar-thin"
                 onScroll={(event) => {
                   try {
                     window.sessionStorage.setItem(
@@ -443,7 +444,7 @@ export default function MessagesScreen() {
                               className={`mb-1 block rounded-md px-2.5 py-1 text-[11px] border leading-snug ${
                                 mine
                                   ? "bg-blue-50 dark:bg-blue-950/30 border-blue-200 dark:border-blue-900 text-blue-900 dark:text-blue-200"
-                                  : "bg-slate-100 dark:bg-[#242526] border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
+                                  : "bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
                               }`}
                             >
                               <strong className="block text-[10px] text-slate-500">
@@ -457,8 +458,8 @@ export default function MessagesScreen() {
                           <div
                             className={`relative px-3.5 py-2 text-xs sm:text-[13.5px] leading-relaxed whitespace-pre-wrap break-words ${
                               mine
-                                ? "bg-[#0084ff] text-white rounded-lg rounded-br-xs"
-                                : "bg-[#e4e6eb] dark:bg-[#303030] text-slate-900 dark:text-slate-100 rounded-lg rounded-bl-xs"
+                                ? "bg-sky-600 text-white rounded-lg rounded-br-xs"
+                                : "bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg rounded-bl-xs"
                             }`}
                           >
                             <span>{message.content}</span>
@@ -469,7 +470,7 @@ export default function MessagesScreen() {
                                 className={`mt-2 block rounded-md border p-2 text-xs font-medium ${
                                   mine
                                     ? "border-white/30 bg-white/10 text-white"
-                                    : "border-slate-300 dark:border-slate-600 bg-white dark:bg-[#242526] text-blue-600 dark:text-blue-400"
+                                    : "border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400"
                                 }`}
                                 href={safeInternalPath(message.context.href) ?? "/messages"}
                               >
@@ -559,12 +560,12 @@ export default function MessagesScreen() {
 
               {/* Form nhập và gửi tin nhắn phẳng chuẩn Messenger */}
               {selected.readOnly ? (
-                <div className="px-3 py-2 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#18191a] text-center text-xs text-slate-500 dark:text-slate-400">
+                <div className="px-3 py-2 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-center text-xs text-slate-500 dark:text-slate-400">
                   Hội thoại này ở trạng thái chỉ đọc.
                 </div>
               ) : (
                 <form
-                  className="px-3 py-2 bg-white dark:bg-[#18191a] border-t border-slate-200 dark:border-slate-800 select-none shrink-0"
+                  className="px-3 py-2 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 select-none shrink-0"
                   onSubmit={(event) => void sendMessage(event)}
                 >
                   {failedMessage && (
@@ -577,7 +578,7 @@ export default function MessagesScreen() {
                   )}
                   {/* Trạng thái trả lời tin nhắn */}
                   {replyTo && (
-                    <div className="mb-2 flex items-center justify-between rounded-md bg-slate-100 dark:bg-[#242526] border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs text-slate-800 dark:text-slate-200">
+                    <div className="mb-2 flex items-center justify-between rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs text-slate-800 dark:text-slate-200">
                       <span className="truncate">
                         <Reply
                           className="mr-1.5 inline text-blue-600"
@@ -601,7 +602,7 @@ export default function MessagesScreen() {
                       {messageFiles.map((file, index) => (
                         <span
                           key={`${file.name}-${index}`}
-                          className="inline-flex items-center gap-1.5 rounded-md bg-slate-100 dark:bg-[#242526] border border-slate-200 dark:border-slate-700 px-2 py-1 text-xs text-slate-700 dark:text-slate-200"
+                          className="inline-flex items-center gap-1.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-1 text-xs text-slate-700 dark:text-slate-200"
                         >
                           <Paperclip size={12} className="text-blue-500" />
                           <span className="truncate max-w-[120px]">{file.name}</span>
@@ -630,7 +631,7 @@ export default function MessagesScreen() {
                       className={`grid size-8.5 shrink-0 place-items-center rounded-lg transition-colors cursor-pointer ${
                         recording
                           ? "bg-rose-600 text-white animate-pulse"
-                          : "text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#242526]"
+                          : "text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
                       }`}
                       title={recording ? "Dừng ghi âm" : "Ghi âm tin nhắn thoại"}
                     >
@@ -639,7 +640,7 @@ export default function MessagesScreen() {
 
                     {/* Nút đính kèm tệp */}
                     <label
-                      className="grid size-8.5 shrink-0 place-items-center rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#242526] transition-colors cursor-pointer"
+                      className="grid size-8.5 shrink-0 place-items-center rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                       title="Đính kèm tệp"
                     >
                       <Paperclip size={17} />
@@ -659,7 +660,7 @@ export default function MessagesScreen() {
                     <button
                       type="button"
                       onClick={() => setEmojiOpen((current) => !current)}
-                      className="grid size-8.5 shrink-0 place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-sky-600 dark:text-slate-400 dark:hover:bg-[#303031]"
+                      className="grid size-8.5 shrink-0 place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-sky-600 dark:text-slate-400 dark:hover:bg-slate-700"
                       aria-label="Mở bảng emoji"
                       aria-expanded={emojiOpen}
                       title="Chèn biểu tượng cảm xúc"
@@ -671,7 +672,7 @@ export default function MessagesScreen() {
                         role="dialog"
                         aria-label="Chọn biểu tượng cảm xúc"
                         onKeyDown={(event) => { if (event.key === "Escape") setEmojiOpen(false); }}
-                        className="absolute bottom-full left-0 z-30 mb-3 max-h-72 w-[min(21rem,calc(100vw-2rem))] overflow-y-auto rounded-lg border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-700 dark:bg-[#242526]"
+                        className="absolute bottom-full left-0 z-30 mb-3 max-h-72 w-[min(21rem,calc(100vw-2rem))] overflow-y-auto rounded-lg border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-700 dark:bg-slate-800"
                       >
                         {CHAT_EMOJI_GROUPS.map((group) => (
                           <section key={group.label} className="mb-3 last:mb-0">
@@ -695,7 +696,7 @@ export default function MessagesScreen() {
                     )}
 
                     {/* Ô input Aa viên thuốc phẳng chuẩn Messenger */}
-                    <div className="flex-1 flex items-center rounded-full bg-slate-100 dark:bg-[#242526] px-3.5 py-1.5 transition-colors">
+                    <div className="flex-1 flex items-center rounded-full bg-slate-100 dark:bg-slate-800 px-3.5 py-1.5 transition-colors">
                       <input
                         ref={draftInputRef}
                         type="text"
@@ -723,7 +724,7 @@ export default function MessagesScreen() {
                     <button
                       type="submit"
                       disabled={sending || (!draft.trim() && !messageFiles.length)}
-                      className="grid size-8.5 shrink-0 place-items-center rounded-full bg-[#0084ff] text-white hover:bg-[#0073e6] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                      className="grid size-8.5 shrink-0 place-items-center rounded-full bg-sky-600 text-white hover:bg-sky-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                       title="Gửi tin nhắn"
                     >
                       {sending ? (
@@ -739,10 +740,19 @@ export default function MessagesScreen() {
           ) : (
             <div className="grid flex-1 place-items-center p-8 text-center text-slate-400">
               <div>
-                <MessageCircle
-                  className="mx-auto mb-3 text-slate-400/60"
-                  size={36}
-                />
+                {/* Minh họa máy bay giấy thay cho icon trống */}
+                <div aria-hidden="true" className="relative mx-auto mb-4 size-28">
+                  <span className="absolute inset-3 rounded-full bg-sky-50 dark:bg-slate-800/60" />
+                  <span className="absolute left-5 top-5 size-[4.5rem] -rotate-6">
+                    <Sticker className="wind-float size-full" name="plane" />
+                  </span>
+                  <span className="absolute right-1 top-1 size-6 rotate-12">
+                    <Sticker className="wind-float size-full [animation-delay:-2s]" name="sparkle" />
+                  </span>
+                  <span className="absolute bottom-2 left-1 size-5 -rotate-12">
+                    <Sticker className="wind-float size-full [animation-delay:-3.5s]" name="star" />
+                  </span>
+                </div>
                 <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-200">
                   Chọn một cuộc trò chuyện
                 </h3>

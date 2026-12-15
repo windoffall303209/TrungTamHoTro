@@ -39,6 +39,7 @@ import { ThemeToggle } from "@/shared/layout/theme-toggle";
 import { LanguageSwitcher } from "@/shared/layout/language-switcher";
 import { useI18n } from "@/providers/i18n-provider";
 import { BrandLogo } from "@/shared/ui/brand-logo";
+import { WorkspaceBackdrop } from "@/shared/layout/workspace-backdrop";
 
 interface NavigationItem {
   href: string;
@@ -273,6 +274,9 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   const notificationRef = useRef<HTMLDivElement>(null);
   const notificationRevision = useRef(0);
   const canViewCurrentPath = canRoleAccessWorkspacePath(session.roleCode, pathname);
+  // Chỉ hiện sticker ở các trang có nội dung căn giữa (còn lề trống hai bên).
+  const showMarginStickers =
+    pathname === "/courses" || pathname === "/account" || pathname.startsWith("/admin");
 
   // Tự động đưa người dùng rời khỏi tuyến đường ngoài phạm vi vai trò đang hoạt động.
   useEffect(() => {
@@ -960,8 +964,14 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-[var(--canvas)] text-[var(--text-main)] flex flex-col">
-      {/* MASTER HEADER PHẲNG, TỐI GIẢN */}
-      <header className="sticky top-0 z-40 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#070b14]/95 backdrop-blur-sm">
+      <WorkspaceBackdrop showStickers={showMarginStickers} />
+
+      {/* MASTER HEADER: nền trắng mờ kính, viền dưới chuyển màu nhẹ ở giao diện sáng */}
+      <header className="sticky top-0 z-40 border-b border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-950/95 backdrop-blur-md">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 -bottom-px h-px bg-gradient-to-r from-sky-500/0 via-sky-500/45 to-indigo-500/40 dark:hidden"
+        />
         <div className="flex h-14 w-full items-center justify-between px-3 sm:px-5 lg:px-6 gap-2 sm:gap-4">
           {/* Logo */}
           <div className="flex items-center gap-4 shrink-0">
@@ -1054,7 +1064,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
             className="fixed inset-0 bg-slate-900/60 dark:bg-black/80 backdrop-blur-xs transition-opacity"
             onClick={() => setMenuOpen(false)}
           />
-          <div className="fixed inset-y-0 left-0 w-72 max-w-[85vw] bg-white dark:bg-[#0c1220] p-5 shadow-2xl flex flex-col z-10 border-r border-slate-200 dark:border-slate-800">
+          <div className="fixed inset-y-0 left-0 w-72 max-w-[85vw] bg-white dark:bg-slate-900 p-5 shadow-2xl flex flex-col z-10 border-r border-slate-200 dark:border-slate-800">
             <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2.5">
                 <BrandLogo className="rounded-lg" size={32} />
@@ -1135,7 +1145,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
       ) : null}
 
       {/* VÙNG NỘI DUNG CHÍNH (Full Width Canvas) */}
-      <main id="workspace-main" tabIndex={-1} className="flex-1 outline-none">
+      <main id="workspace-main" tabIndex={-1} className="relative flex-1 outline-none">
         {canViewCurrentPath && !switchingRole && !pendingRedirectPath ? (
           <div key={`${session.user.id}:${session.roleCode}`}>
             {children}

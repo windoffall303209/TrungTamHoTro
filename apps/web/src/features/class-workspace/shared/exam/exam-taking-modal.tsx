@@ -922,14 +922,14 @@ export function ExamTakingModal({
 
   return (
     // Giao diện phòng làm bài toàn màn hình thay cho popup nổi
-    <div className="fixed inset-0 z-[99999] flex flex-col w-screen h-dvh bg-slate-50 dark:bg-[#0f1118] select-none overflow-hidden">
-      <div className="relative flex flex-col w-full h-full bg-white dark:bg-[#13141a] overflow-hidden text-slate-900 dark:text-slate-100">
+    <div className="fixed inset-0 z-[99999] flex flex-col w-screen h-dvh bg-slate-50 dark:bg-slate-950 select-none overflow-hidden">
+      <div className="relative flex flex-col w-full h-full bg-white dark:bg-slate-950 overflow-hidden text-slate-900 dark:text-slate-100">
         
         {/* ================= GIAO DIỆN KHI ĐÃ NỘP BÀI THÀNH CÔNG (RESULT SUMMARY VIEW) ================= */}
         {isSubmitted && scoreResult ? (
           <div className="flex flex-col size-full overflow-hidden">
             {/* Header Kết Quả Thi: Không có đồng hồ đếm ngược, hiển thị huy hiệu Đã nộp bài */}
-            <header className="flex items-center justify-between px-6 py-4 bg-slate-50 dark:bg-[#1a1b22] border-b border-slate-200 dark:border-slate-800 shrink-0">
+            <header className="flex items-center justify-between px-6 py-4 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shrink-0">
               <div className="flex items-center gap-3">
                 <div className="size-9 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 grid place-items-center">
                   <CheckCircle2 size={20} />
@@ -982,9 +982,9 @@ export function ExamTakingModal({
             {/* Thân Kết Quả Thi: Bảng điểm trung tâm + Thống kê chi tiết + Xem lại từng câu */}
             <div className="flex-1 overflow-y-auto p-5 sm:p-7 space-y-6">
               {/* Thẻ Điểm Số Lớn (Hero Score Card) */}
-              <div className="relative overflow-hidden rounded-lg border border-slate-200/80 dark:border-slate-800 bg-gradient-to-br from-blue-50/80 via-indigo-50/40 to-white dark:from-blue-950/20 dark:via-indigo-950/10 dark:to-[#16171f] p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6">
+              <div className="relative overflow-hidden rounded-lg border border-slate-200/80 dark:border-slate-800 bg-sky-50/70 dark:bg-slate-900 p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6">
                 <div className="flex items-center gap-5 text-center sm:text-left">
-                  <div className="size-24 rounded-lg bg-gradient-to-tr from-amber-400 to-amber-500 text-white grid place-items-center shadow-lg shadow-amber-500/20 shrink-0">
+                  <div className="size-24 rounded-lg bg-amber-500 text-white grid place-items-center shadow-lg shadow-amber-500/20 shrink-0">
                     <Trophy size={48} />
                   </div>
                   <div className="space-y-1.5">
@@ -1267,7 +1267,7 @@ export function ExamTakingModal({
             </div>
 
             {/* Footer màn hình kết quả: Nút Rời phòng thi lớn */}
-            <footer className="p-4 bg-slate-50 dark:bg-[#1a1b22] border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-3 shrink-0">
+            <footer className="p-4 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-3 shrink-0">
               <button
                 type="button"
                 onClick={onClose}
@@ -1281,7 +1281,7 @@ export function ExamTakingModal({
           /* ================= GIAO DIỆN LÀM BÀI THI (TAKING EXAM VIEW) ================= */
           <>
             {/* Header Phòng Thi: Tên đề bên trái, thanh chọn câu hỏi căn giữa, đồng hồ & nút nộp bài bên phải */}
-            <header className="grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[1fr_minmax(0,2fr)_1fr] items-center gap-3 px-4 sm:px-5 py-2.5 bg-slate-50 dark:bg-[#1a1b22] border-b border-slate-200 dark:border-slate-800 shrink-0">
+            <header className="grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[1fr_minmax(0,2fr)_1fr] items-center gap-3 px-4 sm:px-5 py-2.5 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shrink-0">
               <div className="hidden md:flex items-center min-w-0">
                 <h2 className="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 truncate">
                   {exam.title}
@@ -1532,7 +1532,7 @@ export function ExamTakingModal({
                     onResizeDelta={handleResizeTutorPane}
                     onReset={handleResetTutorPaneWidth}
                   />
-                  <div className="w-full lg:w-[var(--exam-tutor-width)] lg:shrink-0 min-w-0 overflow-hidden flex flex-col min-h-0 px-4 sm:px-5 pt-0 pb-4 bg-white dark:bg-[#16171f]">
+                  <div className="w-full lg:w-[var(--exam-tutor-width)] lg:shrink-0 min-w-0 overflow-hidden flex flex-col min-h-0 px-4 sm:px-5 pt-0 pb-4 bg-white dark:bg-slate-900">
                   <QuestionAiTutorPanel
                     examId={examId}
                     attemptId={attemptId}
@@ -1575,7 +1575,7 @@ export function ExamTakingModal({
       {/* ================= TRẠNG THÁI CHỜ / XÁC NHẬN BẮT ĐẦU LÀM BÀI HOẶC HẾT LƯỢT ================= */}
       {(isInstructorPreview ? isLoadingQuestions || questions.length === 0 : !startConfirmed || isLoadingQuestions || questions.length === 0) && !isSubmitted && (
         <div className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/75 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md rounded-lg bg-white dark:bg-[#1a1b22] border border-slate-200 dark:border-slate-800 p-6 shadow-2xl text-center space-y-4">
+          <div className="w-full max-w-md rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl text-center space-y-4">
             {isLoadingQuestions ? (
               <div className="py-8 space-y-4">
                 <div className="size-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto" />
@@ -1692,7 +1692,7 @@ export function ExamTakingModal({
       {/* ================= MODAL CẢNH BÁO KHI ẤN DẤU X THOÁT BÀI LÀM ================= */}
       {exitConfirmOpen && (
         <div className="fixed inset-0 z-[100001] flex items-center justify-center bg-black/80 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md rounded-lg bg-white dark:bg-[#1a1b22] border border-slate-200 dark:border-slate-800 p-6 shadow-2xl text-center space-y-4">
+          <div className="w-full max-w-md rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl text-center space-y-4">
             <div className="size-14 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 grid place-items-center mx-auto">
               <AlertTriangle size={32} />
             </div>
@@ -1732,7 +1732,7 @@ export function ExamTakingModal({
       {/* ================= MODAL XÁC NHẬN NỘP BÀI THI ================= */}
       {confirmSubmitModalOpen && (
         <div className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/75 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md rounded-lg bg-white dark:bg-[#1a1b22] border border-slate-200 dark:border-slate-800 p-6 shadow-2xl text-center space-y-4">
+          <div className="w-full max-w-md rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl text-center space-y-4">
             <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
               Xác nhận nộp bài thi
             </h3>
