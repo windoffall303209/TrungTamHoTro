@@ -1,6 +1,6 @@
 "use client";
 
-import { Bold, Braces, ChevronLeft, ChevronRight, Italic, LoaderCircle, Sigma, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, LoaderCircle, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useI18n } from "@/providers/i18n-provider";
 export { RichText } from "./rich-text";
@@ -495,116 +495,6 @@ export function Modal({
         ) : null}
         <div className="mt-5">{children}</div>
       </section>
-    </div>
-  );
-}
-
-type FormatAction = "bold" | "italic" | "inline-math" | "block-math";
-
-/** Textarea có toolbar chèn Markdown in đậm/nghiêng và LaTeX vào vùng đang chọn. */
-export function FormattedTextarea({
-  value,
-  onChange,
-  label,
-  rows = 5,
-  required = false,
-  minLength,
-  placeholder,
-  error,
-  disabled = false,
-  compact = false,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-  label: string;
-  rows?: number;
-  required?: boolean;
-  minLength?: number;
-  placeholder?: string;
-  error?: string;
-  disabled?: boolean;
-  compact?: boolean;
-}) {
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const errorId = useId();
-
-  /** Áp dụng định dạng cho đoạn văn bản đang chọn trong trình soạn thảo. */
-  const applyFormat = (action: FormatAction) => {
-    const textarea = textareaRef.current;
-    if (!textarea) return;
-    const start = textarea.selectionStart;
-    const end = textarea.selectionEnd;
-    const selected = value.slice(start, end);
-    const formats: Record<FormatAction, { before: string; after: string; fallback: string }> = {
-      bold: { before: "**", after: "**", fallback: "văn bản in đậm" },
-      italic: { before: "*", after: "*", fallback: "văn bản in nghiêng" },
-      "inline-math": { before: "$", after: "$", fallback: "x^2 + y^2" },
-      "block-math": { before: "\n$$\n", after: "\n$$\n", fallback: "\\frac{a}{b}" },
-    };
-    const format = formats[action];
-    const content = selected || format.fallback;
-    const next = `${value.slice(0, start)}${format.before}${content}${format.after}${value.slice(end)}`;
-    onChange(next);
-    window.requestAnimationFrame(() => {
-      textarea.focus();
-      const selectionStart = start + format.before.length;
-      textarea.setSelectionRange(selectionStart, selectionStart + content.length);
-    });
-  };
-
-  const controls: Array<{ action: FormatAction; label: string; icon: React.ReactNode }> = [
-    { action: "bold", label: "In đậm", icon: <Bold size={14} /> },
-    { action: "italic", label: "In nghiêng", icon: <Italic size={14} /> },
-    { action: "inline-math", label: "Công thức trong dòng", icon: <Sigma size={14} /> },
-    { action: "block-math", label: "Khối công thức", icon: <Braces size={14} /> },
-  ];
-
-  return (
-    <div>
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <label className="text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-200" htmlFor={errorId}>
-          {label}
-        </label>
-        <div aria-label={`Định dạng ${label.toLowerCase()}`} className="flex flex-wrap gap-1" role="toolbar">
-          {controls.map((control) => (
-            <button
-              aria-label={control.label}
-              className="inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-sky-700 dark:hover:text-sky-300 disabled:cursor-not-allowed disabled:opacity-40 transition-colors"
-              disabled={disabled}
-              key={control.action}
-              onClick={() => applyFormat(control.action)}
-              title={control.label}
-              type="button"
-            >
-              {control.icon}
-              <span className={compact ? "sr-only" : "hidden sm:inline"}>{control.label}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-      <textarea
-        aria-describedby={error ? `${errorId}-error` : undefined}
-        aria-invalid={Boolean(error)}
-        className={`${inputClass} mt-1.5 resize-y font-sans leading-relaxed`}
-        disabled={disabled}
-        id={errorId}
-        minLength={minLength}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={placeholder}
-        ref={textareaRef}
-        required={required}
-        rows={rows}
-        value={value}
-      />
-      {error ? (
-        <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400" id={`${errorId}-error`}>
-          {error}
-        </p>
-      ) : compact ? null : (
-        <p className="mt-1 text-xs leading-5 text-slate-400 dark:text-slate-500">
-          Chọn đoạn văn rồi dùng thanh định dạng. Công thức dùng LaTeX giữa <code>$...$</code> hoặc <code>$$...$$</code>.
-        </p>
-      )}
     </div>
   );
 }

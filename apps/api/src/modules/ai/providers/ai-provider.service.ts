@@ -634,13 +634,6 @@ export class AiProviderService {
     return keys;
   }
 
-  /** Lấy toàn bộ API key Gemini đang hoạt động (đã giải mã) phục vụ xoay vòng Gemini Native TTS; không ghi log. */
-  async resolveGeminiTtsApiKeys(): Promise<string[]> {
-    const providers = await this.readAll();
-    const gemini = providers.find((item) => item.provider === "GEMINI" && item.enabled && Boolean(item.encryptedApiKey));
-    return this.decryptProviderKeys(gemini);
-  }
-
   /** Đọc cấu hình TTS ưu tiên từ tác vụ LECTURE_TTS (ElevenLabs / Gemini / OpenAI) kèm danh sách key xoay vòng. */
   async resolveLectureTtsConfig(): Promise<{
     preferredEngine: "auto" | "elevenlabs" | "gemini" | "openai";

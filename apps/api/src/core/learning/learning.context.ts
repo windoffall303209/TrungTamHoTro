@@ -105,12 +105,6 @@ export interface LearningServiceContext {
     notificationId: string,
     recipientId: string,
   ): Promise<LearningNotification>;
-  isRecordingAvailable(
-    session: Pick<
-      LiveSession,
-      "recordingUrl" | "recordingStatus" | "recordingExpiresAt"
-    >,
-  ): boolean;
   database(): PrismaService | undefined;
   mapCourse(
     row: Prisma.CourseGetPayload<Record<string, never>>,

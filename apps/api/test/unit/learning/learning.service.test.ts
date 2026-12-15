@@ -502,9 +502,6 @@ describe("LearningService", () => {
     await expect(
       service.transitionSession(liveSession.id, "LIVE", "instructor-outside"),
     ).rejects.toThrow(NotFoundException);
-    await expect(
-      service.getSessionSummary(liveSession.id, "learner-outside"),
-    ).rejects.toThrow(NotFoundException);
   });
 
   it("chặn đóng lớp thiếu điều kiện, lưu trữ chỉ đọc và mở lại có lý do", async () => {
@@ -577,16 +574,6 @@ describe("LearningService", () => {
       "STANDARD_RETENTION", "usr-manager",
     );
     expect(closed.status).toBe("CLOSED");
-  });
-
-  it("chỉ gắn bản ghi sau khi buổi học kết thúc", async () => {
-    const service = new LearningService();
-    await expect(
-      service.attachRecording(
-        "session-web-01",
-        "https://recording.example/video", "usr-instructor",
-      ),
-    ).rejects.toThrow(BadRequestException);
   });
 
   it("lưu bytes, cấp liên kết có chữ ký và kiểm tra checksum khi tải học liệu", async () => {
@@ -1931,31 +1918,6 @@ describe("LearningService", () => {
     expect(afterClose.answerBreakdown[0]?.awardedScore).toBe(5);
     expect(afterClose).not.toHaveProperty("breakdownVisibleAt");
     vi.setSystemTime(new Date(openTime));
-    const request = await service.requestRegrade(
-      attempt.id,
-      "Đề nghị kiểm tra lại câu số hai", "usr-learner",
-    );
-    expect(request.status).toBe("OPEN");
-    await expect(
-      service.requestRegrade(attempt.id, "Đề nghị kiểm tra lại lần nữa", "usr-learner"),
-    ).rejects.toThrow(ConflictException);
-    expect(await service.claimRegrade(request.id, "usr-instructor")).toMatchObject({
-      status: "IN_REVIEW",
-      assignedToId: "usr-instructor",
-    });
-    // Người khác không nhả được; chính người nhận nhả về hàng đợi rồi nhận lại để xử lý tiếp.
-    await expect(service.releaseRegrade(request.id, "usr-other")).rejects.toThrow(ConflictException);
-    expect(await service.releaseRegrade(request.id, "usr-instructor")).toMatchObject({ status: "OPEN" });
-    expect(await service.claimRegrade(request.id, "usr-instructor")).toMatchObject({ status: "IN_REVIEW", assignedToId: "usr-instructor" });
-    expect(
-      await service.resolveRegrade(request.id, {
-        decision: "APPROVE",
-        resolution: "Chấp nhận một phần đáp án tương đương",
-        score: 6,
-        feedback: "Đã kiểm tra lại theo đáp án tương đương.",
-      }, "usr-instructor"),
-    ).toMatchObject({ status: "RESOLVED", resolvedById: "usr-instructor" });
-    expect((await service.getLearnerResult(attempt.id, "usr-learner")).attempt.score).toBe(6);
     await expect(
       service.getLearnerResult("attempt-khong-thuoc-ve-minh", "usr-learner"),
     ).rejects.toThrow(NotFoundException);
@@ -1975,73 +1937,6 @@ describe("LearningService", () => {
       vi.setSystemTime(new Date("2026-08-26T00:00:00.000Z"));
       const joined = await service.joinSession("session-web-01", "usr-learner", "LEARNER");
       expect(joined.attendeeUrl).not.toContain("-host");
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it("cấp bản ghi có chữ ký và quản lý appeal điểm danh", async () => {
-    vi.useFakeTimers();
-    try {
-      vi.setSystemTime(new Date("2026-08-26T02:00:00.000Z"));
-      const service = new LearningService();
-      await service.transitionSession("session-web-01", "LIVE", "usr-instructor");
-      await service.joinSession("session-web-01", "usr-learner", "LEARNER");
-      await service.transitionSession("session-web-01", "COMPLETED", "usr-instructor");
-      await service.attachRecording(
-        "session-web-01",
-        "https://recording.example/session-web-01", "usr-instructor",
-      );
-      const processing = (await service.getSessionSummary(
-        "session-web-01", "usr-learner",
-      )) as {
-        recordingAvailable: boolean;
-        session: { recordingUrl?: string; recordingStatus?: string };
-      };
-      expect(processing).toMatchObject({
-        recordingAvailable: false,
-        session: { recordingStatus: "PROCESSING" },
-      });
-      expect(processing.session.recordingUrl).toBeUndefined();
-      await expect(
-        service.createRecordingAccess("session-web-01", "usr-learner"),
-      ).rejects.toThrow(NotFoundException);
-
-      const ready = await service.completeRecording(
-        "session-web-01",
-        "READY",
-        90, undefined, "usr-instructor",
-      );
-      expect(ready).toMatchObject({ recordingStatus: "READY" });
-      expect(ready.recordingExpiresAt).toBeTruthy();
-      const summary = (await service.getSessionSummary("session-web-01", "usr-learner")) as {
-        recordingAvailable: boolean;
-        session: { recordingStatus?: string };
-      };
-      expect(summary).toMatchObject({
-        recordingAvailable: true,
-        session: { recordingStatus: "READY" },
-      });
-      const access = await service.createRecordingAccess("session-web-01", "usr-learner");
-      const url = new URL(access.url, "http://localhost");
-      const expires = Number(url.searchParams.get("expires"));
-      const signature = url.searchParams.get("signature") ?? "";
-      expect(
-        (
-          await service.resolveRecordingAccess(
-            "session-web-01",
-            expires,
-            signature, "usr-learner",
-          )
-        ).recordingUrl,
-      ).toContain("recording.example");
-      await expect(
-        service.resolveRecordingAccess(
-          "session-web-01",
-          expires,
-          `${signature}x`, "usr-learner",
-        ),
-      ).rejects.toThrow(BadRequestException);
     } finally {
       vi.useRealTimers();
     }

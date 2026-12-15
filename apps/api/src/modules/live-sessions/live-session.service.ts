@@ -3,9 +3,8 @@ import type { PaginatedResult } from "../../shared/pagination/pagination.js";
 import { LearningRuntimeService } from "../../core/learning/learning-runtime.service.js";
 import type { LiveSession } from "../../shared/types/learning.types.js";
 import * as live_sessions_ops from "./live-session.operations.js";
-import * as recordings_ops from "./recording.js";
 
-/** Buổi học trực tuyến và bản ghi. */
+/** Quản lý lịch và trạng thái buổi học trực tuyến. */
 @Injectable()
 export class LiveSessionService {
   private readonly runtime: LearningRuntimeService;
@@ -106,67 +105,6 @@ export class LiveSessionService {
       sessionId,
       actorId,
       actorRole,
-    );
-  }
-
-  /** Gắn nguồn bản ghi cho buổi đã hoàn tất và chuyển sang trạng thái xử lý. */
-  async attachRecording(
-    sessionId: string,
-    recordingUrl: string,
-    actorId: string,
-  ): Promise<LiveSession> {
-    return await recordings_ops.attachRecording(
-      this.runtime.context,
-      sessionId,
-      recordingUrl,
-      actorId,
-    );
-  }
-
-  /** Chốt xử lý bản ghi, tính ngày hết hạn hoặc lưu lỗi và thông báo học viên khi sẵn sàng. */
-  async completeRecording(
-    sessionId: string,
-    status: "READY" | "FAILED",
-    retentionDays = 90,
-    errorMessage: string | undefined,
-    actorId: string,
-  ): Promise<LiveSession> {
-    return await recordings_ops.completeRecording(
-      this.runtime.context,
-      sessionId,
-      status,
-      retentionDays,
-      errorMessage,
-      actorId,
-    );
-  }
-
-  /** Trả tóm tắt buổi học và khả năng xem bản ghi của học viên. */
-  async getSessionSummary(sessionId: string, learnerId: string): Promise<object> {
-    return await recordings_ops.getSessionSummary(this.runtime.context, sessionId, learnerId);
-  }
-
-  /** Phát URL nội bộ ký theo session, learner và hạn để bảo vệ bản ghi. */
-  async createRecordingAccess(
-    sessionId: string,
-    learnerId: string,
-  ): Promise<{ url: string; expiresAt: string }> {
-    return await recordings_ops.createRecordingAccess(this.runtime.context, sessionId, learnerId);
-  }
-
-  /** Xác minh chữ ký/hạn/quyền học viên rồi mới trả URL provider thực. */
-  async resolveRecordingAccess(
-    sessionId: string,
-    expires: number,
-    signature: string,
-    learnerId: string,
-  ): Promise<{ recordingUrl: string }> {
-    return await recordings_ops.resolveRecordingAccess(
-      this.runtime.context,
-      sessionId,
-      expires,
-      signature,
-      learnerId,
     );
   }
 }

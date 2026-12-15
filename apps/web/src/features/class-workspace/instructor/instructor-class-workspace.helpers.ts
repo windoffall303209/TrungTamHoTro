@@ -145,8 +145,6 @@ export const BANK_DIFFICULTY_LEVELS = [
   "Vận dụng cao",
 ] as const;
 
-export type BankDifficultyLevel = (typeof BANK_DIFFICULTY_LEVELS)[number];
-
 // Dùng cùng quy tắc phân loại câu hỏi cho ngân hàng, chọn đề thủ công (hỗ trợ lọc đa độ khó và tìm kiếm), AI và chọn ngẫu nhiên.
 export function filterClassQuestions(
   questions: ReadonlyArray<ClassQuestion>,

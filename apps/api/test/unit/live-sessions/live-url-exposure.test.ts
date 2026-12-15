@@ -19,12 +19,4 @@ describe("Không lộ link phòng học, bản ghi và chặn SSRF ở URL cấu
     const instructorSessions = await service.listSessions("INSTRUCTOR", "usr-instructor");
     expect(instructorSessions.some((session) => session.attendeeUrl)).toBe(true);
   });
-
-  it("từ chối gắn bản ghi trỏ vào mạng nội bộ", async () => {
-    const service = new LearningService();
-    await service.transitionSession("session-web-01", "LIVE", "usr-instructor");
-    await service.transitionSession("session-web-01", "COMPLETED", "usr-instructor");
-    await expect(service.attachRecording("session-web-01", "http://169.254.169.254/latest", "usr-instructor")).rejects.toThrow("HTTPS");
-    await expect(service.attachRecording("session-web-01", "https://recording.example/ok", "usr-instructor")).resolves.toMatchObject({ recordingStatus: "PROCESSING" });
-  });
 });
