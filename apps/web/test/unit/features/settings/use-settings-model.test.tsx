@@ -59,7 +59,7 @@ describe("useSettingsModel request lifecycle", () => {
       if (path === "/system/ai-providers/catalog") {
         return Promise.resolve({ GEMINI: [], NVIDIA_NIM: [], OPENAI: [] });
       }
-      if (["/system/integrations", "/system/backups", "/system/ai-providers"].includes(path)) {
+      if (["/system/backups", "/system/ai-providers"].includes(path)) {
         return Promise.resolve([]);
       }
       if (["/system/health-overview", "/system/storage-overview"].includes(path)) return Promise.resolve({});

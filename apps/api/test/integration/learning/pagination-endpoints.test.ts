@@ -281,7 +281,7 @@ describe("API phân trang học liệu, câu hỏi, khóa học và lớp học 
     expect(sessionsPage.items.every((item) => item.hostUrl === "")).toBe(true);
 
     const system = new SystemService();
-    await system.updateIntegration("int-1", false, "usr-admin");
+    await system.updateSettings({ centerName: "Wind EDU Test" }, "usr-admin");
     const auditPage = await system.listAuditPage({ page: 1, pageSize: 5 });
     expect(auditPage.total).toBeGreaterThanOrEqual(1);
     expect(auditPage.items.length).toBeLessThanOrEqual(5);

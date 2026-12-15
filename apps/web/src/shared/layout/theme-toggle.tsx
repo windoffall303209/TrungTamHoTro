@@ -29,7 +29,7 @@ function subscribe(callback: () => void): () => void {
     } else {
       document.documentElement.classList.remove("dark");
     }
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", next === "dark" ? "#080c14" : "#f8fafc");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", next === "dark" ? "#0F1122" : "#FAF9F6");
     callback();
   };
   window.addEventListener(themeEvent, callback);
@@ -58,7 +58,7 @@ export function ThemeToggle() {
     } else {
       root.classList.remove("dark");
     }
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", nextTheme === "dark" ? "#080c14" : "#f8fafc");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", nextTheme === "dark" ? "#0F1122" : "#FAF9F6");
 
     try {
       window.localStorage.setItem(storageKey, nextTheme);

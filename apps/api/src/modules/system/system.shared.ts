@@ -8,7 +8,6 @@ export type {
   BackupRun,
   DashboardSummary,
   DataExport,
-  IntegrationConfig,
   RestoreRun,
   SnapshotAssetAudit,
   StorageAuditRun,
@@ -16,14 +15,6 @@ export type {
   StorageOverview,
   SystemSettings,
 } from "@wind-of-fall/contracts";
-
-export const templateVariables: Record<string, readonly string[]> = {
-  ACCOUNT_UPDATED: ["displayName", "accountStatus"],
-  CLASS_REMINDER: ["className", "sessionTitle", "startsAt"],
-  EXAM_PUBLISHED: ["examTitle", "className", "openAt", "closeAt"],
-  FORUM_MENTION: ["topicTitle", "authorName"],
-  SUPPORT_UPDATED: ["ticketId", "status", "resolution"],
-};
 
 /** Tạo cấu hình trung tâm mặc định với các danh sách độc lập cho mỗi lần khởi tạo. */
 export const defaultSettings = (): SystemSettings => ({

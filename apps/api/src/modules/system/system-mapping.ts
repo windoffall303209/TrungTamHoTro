@@ -1,8 +1,7 @@
-import { BadRequestException } from "@nestjs/common";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { includeSupportedDocumentMimeTypes } from "../../infrastructure/storage/file-transfer.js";
-import { AuditEvent, BackupRun, DataExport, defaultSettings, IntegrationConfig, RestoreRun, SystemSettings } from "./system.shared.js";
+import { AuditEvent, BackupRun, DataExport, defaultSettings, RestoreRun, SystemSettings } from "./system.shared.js";
 import type { SystemServiceContext } from "./system.context.js";
 
 /** Chọn Prisma khi DB được bật, nếu không dùng state in-memory của service. */
@@ -123,37 +122,6 @@ export function mapSettings(
     version,
     updatedBy,
     updatedAt: updatedAt.toISOString(),
-  };
-}
-
-/** Ánh xạ integration Prisma và xác minh provider thuộc danh mục hỗ trợ. */
-export function mapIntegration(
-  serviceContext: SystemServiceContext,
-  row: Prisma.IntegrationProviderGetPayload<Record<string, never>>,
-): IntegrationConfig {
-  if (!serviceContext.isProvider(row.provider))
-    throw new BadRequestException(
-      `Nhà cung cấp ${row.provider} không được hỗ trợ.`,
-    );
-  const healthStatus =
-    row.healthStatus === "HEALTHY" || row.healthStatus === "ERROR"
-      ? row.healthStatus
-      : "UNKNOWN";
-  return {
-    id: row.id,
-    provider: row.provider,
-    enabled: row.enabled,
-    isDefault: row.isDefault,
-    healthStatus,
-    maskedCredential:
-      row.provider === "JITSI"
-        ? "Không yêu cầu"
-        : row.credentialRef
-          ? "••••••••"
-          : "Chưa cấu hình",
-    webhookConfigured: Boolean(row.webhookUrl),
-    lastCheckedAt: row.lastCheckedAt?.toISOString(),
-    updatedAt: row.updatedAt.toISOString(),
   };
 }
 

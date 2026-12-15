@@ -33,7 +33,7 @@ const themeInitializer = `(() => {
     } else {
       document.documentElement.classList.remove("dark");
     }
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#080c14" : "#f8fafc");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#0F1122" : "#FAF9F6");
     const locale = localStorage.getItem("wind-edu-locale") === "en-US" ? "en-US" : "vi-VN";
     document.documentElement.lang = locale;
     document.documentElement.dataset.locale = locale;
@@ -49,7 +49,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html data-scroll-behavior="smooth" lang={locale} suppressHydrationWarning>
       <head>
-        <meta content="#f8fafc" name="theme-color" />
+        <meta content="#FAF9F6" name="theme-color" />
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeInitializer }} />
       </head>
       <body className={beVietnamPro.variable}>

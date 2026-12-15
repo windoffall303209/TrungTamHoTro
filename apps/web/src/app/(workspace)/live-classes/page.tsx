@@ -715,7 +715,7 @@ export default function LiveClassesPage() {
 
       <SectionState loading={loading} empty={false}>
         {scheduleView === "week" ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 border-t border-l border-slate-300 dark:border-slate-700">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 border-t border-l border-slate-300 dark:border-slate-700 shadow-[0_1px_2px_rgb(30_41_59/0.04),0_12px_32px_-24px_rgb(30_41_59/0.35)] dark:shadow-none">
             {weekDays.map((colDate, idx) => {
               const daySessions = items
                 .filter((entry) => isSameDay(new Date(entry.startsAt), colDate))
@@ -887,7 +887,7 @@ export default function LiveClassesPage() {
                       })}
                     </div>
                   ) : (
-                    <div className="flex-1 flex items-center justify-center py-10 px-2 text-center text-[11px] text-slate-400 dark:text-slate-500 italic">
+                    <div className="flex-1 flex items-center justify-center py-10 px-2 text-center text-[11px] text-slate-400 dark:text-slate-500 italic bg-[repeating-linear-gradient(135deg,transparent_0_9px,color-mix(in_srgb,var(--neutral-400)_10%,transparent)_9px_10px)] dark:bg-none">
                       {t("Không có lịch học")}
                     </div>
                   )}

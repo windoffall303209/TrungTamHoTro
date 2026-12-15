@@ -5,7 +5,8 @@ import { AppModule } from "../../../src/app.module.js";
 import type { AuthenticatedSession } from "../../../src/modules/auth/auth.service.js";
 import { PrismaService } from "../../../src/core/database/prisma.service.js";
 import { AssignmentService } from "../../../src/modules/assignments/assignment.service.js";
-import { LearningService } from "../../../src/modules/learning.service.js";
+import { LearningRuntimeModule } from "../../../src/core/learning/learning-runtime.module.js";
+import { LearningService } from "../../fixtures/learning.service.js";
 import { deleteTestAuditLogs } from "../../fixtures/audit-maintenance.js";
 
 /** Tạo phiên xác thực đầy đủ vai trò và quyền để chạy ma trận phân quyền liên lớp trên service thật. */
@@ -52,7 +53,10 @@ describe.skipIf(!(process.env.DB_NAME ?? "").endsWith("_test"))("nghiệm thu v�
 
   // Tạo 2 lớp độc lập A/B với giảng viên và học viên tách biệt để kiểm chứng ma trận RBAC và lịch sử điểm trên DB thật.
   beforeAll(async () => {
-    moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    moduleRef = await Test.createTestingModule({
+      imports: [AppModule, LearningRuntimeModule],
+      providers: [LearningService],
+    }).compile();
     prisma = moduleRef.get(PrismaService);
     learning = moduleRef.get(LearningService);
     academic = moduleRef.get(AssignmentService);
@@ -290,26 +294,18 @@ describe.skipIf(!(process.env.DB_NAME ?? "").endsWith("_test"))("nghiệm thu v�
     expect(assignmentAudits[0]?.context).toMatchObject({ previousScore: null, newScore: 8, reason: "Chấm lần đầu" });
     expect(assignmentAudits[1]?.context).toMatchObject({ previousScore: 8, newScore: 9.5, reason: "Cộng thêm điểm phần phân tích" });
 
-    // 2. Đề thi & phúc khảo: chấm lần đầu -> sửa điểm -> phúc khảo chấp thuận ghi đủ trước/sau; giảng viên lớp B bị chặn 404.
+    // 2. Đề thi: chấm lần đầu -> sửa điểm ghi đủ trước/sau; giảng viên lớp B bị chặn 404.
     await expect(learning.gradeAttempt(ids.attemptA, 6, "Ngoài lớp", undefined, ids.instructorB)).rejects.toMatchObject({ status: 404 });
     await learning.gradeAttempt(ids.attemptA, 6, "Chấm lần đầu", undefined, ids.instructorA);
     await learning.gradeAttempt(ids.attemptA, 7.5, "Đã rà soát lại", "Bổ sung điểm câu tự luận", ids.instructorA);
-
-    const req = await learning.requestRegrade(ids.attemptA, "Đề nghị xem lại câu 2 bài thi", ids.learnerA);
-    regradeId = req.id;
-    await expect(learning.claimRegrade(req.id, ids.instructorB)).rejects.toMatchObject({ status: 404 });
-    await learning.claimRegrade(req.id, ids.instructorA);
-    const resolved = await learning.resolveRegrade(req.id, { decision: "APPROVE", resolution: "Đồng ý cộng thêm 1.5 điểm", score: 9 }, ids.instructorA);
-    expect(resolved.status).toBe("RESOLVED");
 
     const examAudits = await prisma.auditLog.findMany({
       where: { entityType: "exam_attempt", entityId: ids.attemptA },
       orderBy: { createdAt: "asc" },
     });
-    expect(examAudits.map((row) => row.action)).toEqual(["EXAM_ATTEMPT_GRADED", "EXAM_GRADE_CORRECTED", "EXAM_GRADE_CORRECTED"]);
+    expect(examAudits.map((row) => row.action)).toEqual(["EXAM_ATTEMPT_GRADED", "EXAM_GRADE_CORRECTED"]);
     expect(examAudits[0]?.context).toMatchObject({ previousScore: null, score: 6 });
     expect(examAudits[1]?.context).toMatchObject({ previousScore: 6, score: 7.5, reason: "Bổ sung điểm câu tự luận" });
-    expect(examAudits[2]?.context).toMatchObject({ previousScore: 7.5, score: 9, reason: "Phúc khảo: Đồng ý cộng thêm 1.5 điểm" });
 
     // 3. Ma trận phân quyền liên lớp cho sổ điểm và báo cáo tiến độ.
     expect((await academic.gradebook(ids.classA, instA)).rows.map((row) => row.learnerId)).toEqual([ids.learnerA]);

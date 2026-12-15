@@ -19,6 +19,12 @@ import type {
 
 export class GenerateLectureVideoScriptDto {
   @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(120)
+  materialId?: string;
+
+  @IsOptional()
   @IsIn(["CONCISE", "DETAILED"])
   detailLevel?: LectureVideoDetailLevel;
 
@@ -121,4 +127,35 @@ export class RenderLectureVideoDto {
   @IsString({ each: true })
   @MaxLength(80, { each: true })
   attachedAssignmentIds?: string[];
+}
+
+export class AssistLectureSlideDto {
+  @IsIn(["CREATE", "REFINE"])
+  mode!: "CREATE" | "REFINE";
+
+  @IsString()
+  @MinLength(2)
+  @MaxLength(1000)
+  instruction!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(180)
+  lectureTitle?: string;
+
+  @IsOptional()
+  @IsIn(["VI", "EN"])
+  language?: LectureVideoLanguage;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(25)
+  @IsString({ each: true })
+  @MaxLength(200, { each: true })
+  existingHeadings?: string[];
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => LectureVideoSlideDto)
+  targetSlide?: LectureVideoSlideDto;
 }

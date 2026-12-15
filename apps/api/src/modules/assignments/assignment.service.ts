@@ -8,14 +8,13 @@ import type { Prisma } from "../../generated/prisma/client.js";
 import { AntivirusService } from "../../infrastructure/antivirus/antivirus.service.js";
 import { ObjectStorageService } from "../../infrastructure/storage/object-storage.service.js";
 import type { AssignmentServiceContext } from "./assignment.context.js";
-import { AcademicCalendarEvent, AssignmentSubmissionView, AssignmentView, AttachmentDocumentPreview, ClassAnnouncementView, GradebookResponse, GradingQueueGroup, MappableSubmissionRow, RubricCriterion, UploadedAssignmentFile } from "./assignment.shared.js";
+import { AcademicCalendarEvent, AssignmentSubmissionView, AssignmentView, AttachmentDocumentPreview, GradebookResponse, GradingQueueGroup, MappableSubmissionRow, RubricCriterion, UploadedAssignmentFile } from "./assignment.shared.js";
 import {
   type GradingAiContextMetadata,
   type GradingAnswerSource,
   type GradingDocumentReader,
 } from "../ai/grading/ai-grading-source.js";
 import * as access_ops from "./assignment-access.js";
-import * as announcements_ops from "./assignment-announcements.js";
 import * as assignments_ops from "./assignment.operations.js";
 import * as calendar_ops from "./assignment-calendar.js";
 import * as files_ops from "./submissions/submission-file.js";
@@ -180,40 +179,6 @@ export class AssignmentService {
     );
   }
 
-  /** Gia hạn bài đã công bố, ghi lịch sử và thông báo lại cho toàn bộ học viên đang học. */
-  async extendAssignment(
-    assignmentId: string,
-    dueAtValue: string,
-    reason: string | undefined,
-    expectedVersion: number,
-    session: AuthenticatedSession,
-  ): Promise<AssignmentView> {
-    return await assignments_ops.extendAssignment(
-      this.operationContext,
-      assignmentId,
-      dueAtValue,
-      reason,
-      expectedVersion,
-      session,
-    );
-  }
-
-  /** Đóng bài sớm bằng cập nhật có điều kiện và bảo toàn lý do trong lịch sử. */
-  async closeAssignment(
-    assignmentId: string,
-    reason: string | undefined,
-    expectedVersion: number,
-    session: AuthenticatedSession,
-  ): Promise<AssignmentView> {
-    return await assignments_ops.closeAssignment(
-      this.operationContext,
-      assignmentId,
-      reason,
-      expectedVersion,
-      session,
-    );
-  }
-
   /** Chuyển bài tập sang PUBLISHED sau khi xác nhận quyền phụ trách lớp. */
   async publishAssignment(
     assignmentId: string,
@@ -243,36 +208,6 @@ export class AssignmentService {
       files,
       expectedRevision,
       keepAttachmentIds,
-    );
-  }
-
-  /** Bổ sung tệp bằng cách dùng lại luồng submit và giữ nội dung hiện có. */
-  async addSubmissionAttachments(
-    submissionId: string,
-    files: UploadedAssignmentFile[],
-    session: AuthenticatedSession,
-  ): Promise<AssignmentSubmissionView> {
-    return await submissions_ops.addSubmissionAttachments(
-      this.operationContext,
-      submissionId,
-      files,
-      session,
-    );
-  }
-
-  /** Kiểm tra chủ sở hữu, xóa bản ghi tệp rồi dọn object khỏi storage. */
-  async removeSubmissionAttachment(
-    submissionId: string,
-    attachmentId: string,
-    expectedRevision: number,
-    session: AuthenticatedSession,
-  ): Promise<AssignmentSubmissionView> {
-    return await submissions_ops.removeSubmissionAttachment(
-      this.operationContext,
-      submissionId,
-      attachmentId,
-      expectedRevision,
-      session,
     );
   }
 
@@ -436,34 +371,6 @@ export class AssignmentService {
     classId?: string,
   ): Promise<AcademicCalendarEvent[]> {
     return await calendar_ops.calendar(this.operationContext, session, classId);
-  }
-
-  /** Trả thông báo mới nhất trong phạm vi lớp của người dùng. */
-  async listAnnouncements(
-    session: AuthenticatedSession,
-    classId?: string,
-  ): Promise<ClassAnnouncementView[]> {
-    return await announcements_ops.listAnnouncements(
-      this.operationContext,
-      session,
-      classId,
-    );
-  }
-
-  /** Kiểm tra quyền dạy rồi tạo thông báo gắn với tác giả hiện tại. */
-  async createAnnouncement(
-    classId: string,
-    title: string,
-    body: string,
-    session: AuthenticatedSession,
-  ): Promise<ClassAnnouncementView> {
-    return await announcements_ops.createAnnouncement(
-      this.operationContext,
-      classId,
-      title,
-      body,
-      session,
-    );
   }
 
   /** Tính lớp truy cập được theo vai trò quản trị, phân công giảng viên hoặc ghi danh học viên. */

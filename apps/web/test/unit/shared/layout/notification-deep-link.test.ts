@@ -9,7 +9,6 @@ describe("ánh xạ deep-link thông báo theo từng loại thực thể (D07)"
     [{ entityType: "EXAM", entityId: "exam-01", type: "EXAM_PUBLISHED" }, "/exams?examId=exam-01"],
     [{ entityType: "EXAM_ATTEMPT", entityId: "att-01", type: "REGRADE_RESOLVED" }, "/exams?attemptId=att-01"],
     [{ entityType: "ASSIGNMENT", entityId: "asg-01", type: "ASSIGNMENT_GRADED" }, "/academic?assignmentId=asg-01"],
-    [{ entityType: "CLASS_ANNOUNCEMENT", entityId: "ann-01", type: "CLASS_ANNOUNCEMENT" }, "/academic?announcementId=ann-01"],
     [{ entityType: "LIVE_SESSION", entityId: "ses-01", type: "SESSION_SCHEDULED" }, "/live-classes?sessionId=ses-01"],
     [{ entityType: "SUPPORT_TICKET", entityId: "tkt-01", type: "SUPPORT_UPDATED" }, "/support?ticketId=tkt-01"],
     [{ entityType: "CHAT_CONVERSATION", entityId: "conv-01", type: "CHAT_MESSAGE" }, "/messages?conversationId=conv-01"],

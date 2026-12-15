@@ -28,7 +28,7 @@ export class CsrfGuard implements CanActivate {
     if (SAFE_METHODS.has(request.method.toUpperCase())) return true;
     const prefix = `/${this.config.get("API_PREFIX", { infer: true }).replace(/^\/+|\/+$/g, "")}/v${this.config.get("API_VERSION", { infer: true })}`;
     const path = request.path.startsWith(prefix) ? request.path.slice(prefix.length) || "/" : request.path;
-    if (PUBLIC_MUTATIONS.has(path) || path.startsWith("/integrations/webhooks/")) return true;
+    if (PUBLIC_MUTATIONS.has(path)) return true;
     // Request không dùng cookie phiên không mang quyền của người dùng nên không cần kiểm tra CSRF tại đây.
     const token = this.auth.readToken(request.header("cookie") ?? undefined);
     if (!token) return true;

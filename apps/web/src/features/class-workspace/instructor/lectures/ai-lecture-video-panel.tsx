@@ -3,17 +3,23 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import {
   AlertCircle,
+  ArrowRight,
   CheckCircle2,
+  FileText,
   Film,
+  FolderOpen,
   Loader2,
   Plus,
   RefreshCw,
+  RotateCcw,
   Sparkles,
   Trash2,
   UploadCloud,
+  Wand2,
 } from "lucide-react";
 import { apiRequest } from "@/lib/api-client";
 import type { Material } from "@/lib/learning-types";
+import { formatFileSize, searchMaterialsPage } from "@/lib/materials";
 import { RichText } from "@/shared/ui/rich-text";
 import type { RoleCode } from "@wind-of-fall/contracts";
 
@@ -76,7 +82,23 @@ export interface AiLectureVideoPanelProps {
 
 const ACCEPTED_DOCUMENT_EXTENSIONS = ".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp";
 
-/** Bảng tạo video bài giảng Toán học từ tài liệu tải lên (Sinh kịch bản -> Duyệt/Sửa có KaTeX -> Render MP4). */
+/** Kiểm tra tài liệu trong kho lớp có đúng định dạng hỗ trợ trích xuất kịch bản video AI không. */
+function isSupportedLectureSourceMaterial(material: Material): boolean {
+  const name = (material.name ?? "").toLowerCase();
+  const mime = (material.mimeType ?? "").toLowerCase();
+  return (
+    mime === "application/pdf" ||
+    mime === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+    mime === "text/plain" ||
+    mime === "text/markdown" ||
+    mime === "image/png" ||
+    mime === "image/jpeg" ||
+    mime === "image/webp" ||
+    /\.(pdf|docx|txt|md|png|jpe?g|webp)$/.test(name)
+  );
+}
+
+/** Bảng tạo video bài giảng từ tệp tải lên hoặc tài liệu có sẵn trong lớp (Sinh kịch bản -> Duyệt/Sửa có KaTeX -> Render MP4). */
 export function AiLectureVideoPanel({
   classId,
   roleCode,
@@ -88,7 +110,11 @@ export function AiLectureVideoPanel({
   onVideoLectureCreated,
   onBusyChange,
 }: AiLectureVideoPanelProps) {
+  const [sourceMode, setSourceMode] = useState<"UPLOAD" | "EXISTING">("UPLOAD");
   const [sourceFile, setSourceFile] = useState<File | null>(null);
+  const [classMaterials, setClassMaterials] = useState<Material[]>([]);
+  const [loadingMaterials, setLoadingMaterials] = useState(false);
+  const [selectedMaterialId, setSelectedMaterialId] = useState("");
   const [voice, setVoice] = useState<AiLectureVideoVoice>("vi-VN-HoaiMyNeural");
   const [theme, setTheme] = useState<AiLectureVideoTheme>("chalkboard");
   const [detailLevel, setDetailLevel] = useState<AiLectureVideoDetailLevel>("CONCISE");
@@ -99,6 +125,15 @@ export function AiLectureVideoPanel({
   const [scriptWarnings, setScriptWarnings] = useState<string[]>([]);
   const [slides, setSlides] = useState<AiLectureVideoSlide[]>([]);
   const [errorMessage, setErrorMessage] = useState("");
+
+  // Trạng thái trợ lý AI thêm slide mới hoặc chỉnh sửa từng slide cụ thể.
+  const [aiAddOpen, setAiAddOpen] = useState(false);
+  const [aiAddPrompt, setAiAddPrompt] = useState("");
+  const [aiAddingSlide, setAiAddingSlide] = useState(false);
+  const [aiRefineIdx, setAiRefineIdx] = useState<number | null>(null);
+  const [aiRefinePrompt, setAiRefinePrompt] = useState("");
+  const [aiRefiningIdx, setAiRefiningIdx] = useState<number | null>(null);
+  const [previousSlideSnapshots, setPreviousSlideSnapshots] = useState<Record<number, AiLectureVideoSlide>>({});
 
   const [renderJob, setRenderJob] = useState<RenderJobResponse | null>(null);
   const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -117,8 +152,33 @@ export function AiLectureVideoPanel({
   }, []);
 
   useEffect(() => {
-    onBusyChange?.(generatingScript || isRendering);
-  }, [generatingScript, isRendering, onBusyChange]);
+    onBusyChange?.(generatingScript || isRendering || aiAddingSlide || aiRefiningIdx !== null);
+  }, [aiAddingSlide, aiRefiningIdx, generatingScript, isRendering, onBusyChange]);
+
+  useEffect(() => {
+    if (!classId) return;
+    const controller = new AbortController();
+    setLoadingMaterials(true);
+    void searchMaterialsPage(
+      { classId, kind: "materials", page: 1, pageSize: 50 },
+      { roleCode, signal: controller.signal },
+    )
+      .then((res) => {
+        if (!mountedRef.current) return;
+        const supported = res.items.filter(isSupportedLectureSourceMaterial);
+        setClassMaterials(supported);
+      })
+      .catch(() => {
+        // Không làm gián đoạn luồng tải tệp từ máy nếu nạp danh sách tài liệu lớp thất bại.
+      })
+      .finally(() => {
+        if (mountedRef.current) setLoadingMaterials(false);
+      });
+    return () => controller.abort();
+  }, [classId, roleCode]);
+
+  const hasSelectedSource =
+    sourceMode === "EXISTING" ? Boolean(selectedMaterialId) : Boolean(sourceFile);
 
   /** Chọn tệp tài liệu nguồn và kiểm tra dung lượng hợp lệ trước khi gửi lên AI. */
   const handleDocumentChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -130,12 +190,18 @@ export function AiLectureVideoPanel({
     }
     setErrorMessage("");
     setSourceFile(file);
+    setSelectedMaterialId("");
   };
 
-  /** Gọi API trích xuất tài liệu và sinh kịch bản slide Toán học kèm lời đọc tự nhiên. */
+  /** Gọi API trích xuất tài liệu (tải lên hoặc tài liệu có sẵn trong lớp) và sinh kịch bản slide kèm lời đọc tự nhiên. */
   const handleGenerateScript = async () => {
-    if (!sourceFile) {
-      setErrorMessage("Vui lòng chọn một tệp tài liệu Toán học (PDF, DOCX, TXT hoặc Ảnh).");
+    if (sourceMode === "EXISTING") {
+      if (!selectedMaterialId) {
+        setErrorMessage("Vui lòng chọn một tài liệu có sẵn trong lớp.");
+        return;
+      }
+    } else if (!sourceFile) {
+      setErrorMessage("Vui lòng chọn một tệp tài liệu (PDF, DOCX, TXT, Markdown hoặc Ảnh).");
       return;
     }
     setGeneratingScript(true);
@@ -143,7 +209,11 @@ export function AiLectureVideoPanel({
     setRenderJob(null);
     try {
       const form = new FormData();
-      form.append("file", sourceFile);
+      if (sourceMode === "EXISTING") {
+        form.append("materialId", selectedMaterialId);
+      } else if (sourceFile) {
+        form.append("file", sourceFile);
+      }
       form.append("detailLevel", detailLevel);
       form.append("language", voice.startsWith("en-") ? "EN" : "VI");
 
@@ -284,29 +354,224 @@ export function AiLectureVideoPanel({
     }
   };
 
+  /** Gọi AI tạo mới 1 slide theo yêu cầu giảng viên rồi chèn vào cuối danh sách. */
+  const handleAiAddSlide = async () => {
+    const prompt = aiAddPrompt.trim();
+    if (!prompt || aiAddingSlide || isRendering || slides.length >= 20) return;
+    setAiAddingSlide(true);
+    setErrorMessage("");
+    try {
+      const language = voice.startsWith("en-") ? "EN" : "VI";
+      const result = await apiRequest<{ slide: AiLectureVideoSlide; model: string }>(
+        `/instructor/classes/${encodeURIComponent(classId)}/lecture-videos/slides/ai-assist`,
+        {
+          method: "POST",
+          roleCode,
+          body: JSON.stringify({
+            mode: "CREATE",
+            instruction: prompt,
+            lectureTitle: lectureTitle.trim(),
+            language,
+            existingHeadings: slides.map((item) => item.heading).filter(Boolean),
+          }),
+        },
+      );
+      if (!mountedRef.current) return;
+      setSlides((prev) => [...prev, result.slide]);
+      setAiAddPrompt("");
+      setAiAddOpen(false);
+      onNotify("AI đã tạo thêm 1 slide mới vào kịch bản.", "success");
+    } catch (cause) {
+      if (!mountedRef.current) return;
+      const err = cause instanceof Error ? cause.message : "Không thể nhờ AI tạo slide mới.";
+      setErrorMessage(err);
+      onNotify(err, "error");
+    } finally {
+      if (mountedRef.current) setAiAddingSlide(false);
+    }
+  };
+
+  /** Gọi AI tinh chỉnh 1 slide cụ thể và lưu bản sao trước đó để giảng viên có thể hoàn tác. */
+  const handleAiRefineSlide = async (index: number) => {
+    const prompt = aiRefinePrompt.trim();
+    const target = slides[index];
+    if (!prompt || !target || aiRefiningIdx !== null || isRendering) return;
+    setAiRefiningIdx(index);
+    setErrorMessage("");
+    try {
+      const language = voice.startsWith("en-") ? "EN" : "VI";
+      const result = await apiRequest<{ slide: AiLectureVideoSlide; model: string }>(
+        `/instructor/classes/${encodeURIComponent(classId)}/lecture-videos/slides/ai-assist`,
+        {
+          method: "POST",
+          roleCode,
+          body: JSON.stringify({
+            mode: "REFINE",
+            instruction: prompt,
+            lectureTitle: lectureTitle.trim(),
+            language,
+            existingHeadings: slides.map((item) => item.heading).filter(Boolean),
+            targetSlide: {
+              heading: target.heading.trim() || `Slide ${index + 1}`,
+              formula: target.formula.trim(),
+              bullets: target.bullets.map((b) => b.trim()).filter(Boolean),
+              narration: target.narration.trim() || target.heading.trim() || `Slide ${index + 1}`,
+              ...(target.visual ? { visual: target.visual } : {}),
+              ...(target.htmlContent ? { htmlContent: target.htmlContent } : {}),
+            },
+          }),
+        },
+      );
+      if (!mountedRef.current) return;
+      setPreviousSlideSnapshots((prev) => ({ ...prev, [index]: target }));
+      setSlides((prev) => prev.map((item, i) => (i === index ? result.slide : item)));
+      setAiRefinePrompt("");
+      setAiRefineIdx(null);
+      onNotify(`AI đã cập nhật xong Slide ${index + 1}.`, "success");
+    } catch (cause) {
+      if (!mountedRef.current) return;
+      const err = cause instanceof Error ? cause.message : "Không thể nhờ AI chỉnh sửa slide.";
+      setErrorMessage(err);
+      onNotify(err, "error");
+    } finally {
+      if (mountedRef.current) setAiRefiningIdx(null);
+    }
+  };
+
+  /** Hoàn tác slide về phiên bản ngay trước lần AI chỉnh sửa gần nhất. */
+  const handleUndoAiRefine = (index: number) => {
+    const snapshot = previousSlideSnapshots[index];
+    if (!snapshot) return;
+    setSlides((prev) => prev.map((item, i) => (i === index ? snapshot : item)));
+    setPreviousSlideSnapshots((prev) => {
+      const next = { ...prev };
+      delete next[index];
+      return next;
+    });
+  };
+
   return (
     <div className="space-y-4">
       {/* Bước 1A: Chọn tài liệu và cấu hình giọng đọc / giao diện */}
       <div className="space-y-3">
-        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-          Tài liệu nguồn (PDF, DOCX, TXT, Markdown hoặc Ảnh):
-        </label>
-        <label className="border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-lg p-4 block text-center cursor-pointer hover:border-sky-500 transition">
-          <input
-            type="file"
-            accept={ACCEPTED_DOCUMENT_EXTENSIONS}
-            onChange={handleDocumentChange}
-            disabled={generatingScript || isRendering}
-            className="hidden"
-          />
-          <UploadCloud size={24} className="mx-auto text-sky-500 mb-1" />
-          <span className="block text-xs font-bold text-slate-800 dark:text-slate-200">
-            {sourceFile ? sourceFile.name : "Bấm để chọn tệp tài liệu bài giảng từ máy"}
-          </span>
-          <span className="block text-[10px] text-slate-400 mt-0.5">
-            Hỗ trợ PDF, DOCX, TXT, Markdown, PNG/JPG (tối đa 15 MB)
-          </span>
-        </label>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+            Tài liệu nguồn (PDF, DOCX, TXT, Markdown hoặc Ảnh):
+          </label>
+          <div className="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 text-[11px] font-bold">
+            <button
+              type="button"
+              disabled={generatingScript || isRendering}
+              onClick={() => {
+                setSourceMode("UPLOAD");
+                setErrorMessage("");
+              }}
+              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 transition cursor-pointer ${
+                sourceMode === "UPLOAD"
+                  ? "bg-white dark:bg-slate-900 text-sky-700 dark:text-sky-300"
+                  : "text-slate-600 dark:text-slate-300"
+              }`}
+            >
+              <UploadCloud size={12} />
+              <span>Tải từ máy</span>
+            </button>
+            <button
+              type="button"
+              disabled={generatingScript || isRendering}
+              onClick={() => {
+                setSourceMode("EXISTING");
+                setErrorMessage("");
+              }}
+              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 transition cursor-pointer ${
+                sourceMode === "EXISTING"
+                  ? "bg-white dark:bg-slate-900 text-sky-700 dark:text-sky-300"
+                  : "text-slate-600 dark:text-slate-300"
+              }`}
+            >
+              <FolderOpen size={12} />
+              <span>Tài liệu có sẵn ({classMaterials.length})</span>
+            </button>
+          </div>
+        </div>
+
+        {sourceMode === "UPLOAD" ? (
+          <label className="border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-lg p-4 block text-center cursor-pointer hover:border-sky-500 transition">
+            <input
+              type="file"
+              accept={ACCEPTED_DOCUMENT_EXTENSIONS}
+              onChange={handleDocumentChange}
+              disabled={generatingScript || isRendering}
+              className="hidden"
+            />
+            <UploadCloud size={24} className="mx-auto text-sky-500 mb-1" />
+            <span className="block text-xs font-bold text-slate-800 dark:text-slate-200">
+              {sourceFile ? sourceFile.name : "Bấm để chọn tệp tài liệu bài giảng từ máy"}
+            </span>
+            <span className="block text-[10px] text-slate-400 mt-0.5">
+              Hỗ trợ PDF, DOCX, TXT, Markdown, PNG/JPG (tối đa 15 MB)
+            </span>
+          </label>
+        ) : loadingMaterials ? (
+          <div className="rounded-lg border border-slate-200 dark:border-slate-700 p-4 flex items-center justify-center gap-2 text-xs text-slate-500">
+            <Loader2 size={14} className="animate-spin text-sky-600" />
+            <span>Đang tải danh sách tài liệu của lớp...</span>
+          </div>
+        ) : classMaterials.length === 0 ? (
+          <div className="rounded-lg border border-dashed border-slate-200 dark:border-slate-700 p-4 text-center space-y-1.5">
+            <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+              Lớp chưa có tệp tài liệu hỗ trợ (PDF, DOCX, TXT, Ảnh).
+            </p>
+            <button
+              type="button"
+              onClick={() => setSourceMode("UPLOAD")}
+              className="text-xs font-bold text-sky-600 hover:underline cursor-pointer"
+            >
+              Chuyển sang tải tệp từ máy
+            </button>
+          </div>
+        ) : (
+          <div className="max-h-40 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-700 divide-y divide-slate-100 dark:divide-slate-800">
+            {classMaterials.map((material) => {
+              const isSelected = selectedMaterialId === material.id;
+              return (
+                <button
+                  key={material.id}
+                  type="button"
+                  disabled={generatingScript || isRendering}
+                  onClick={() => {
+                    setSelectedMaterialId(material.id);
+                    setSourceFile(null);
+                    setErrorMessage("");
+                    if (!lectureTitle.trim()) {
+                      onSuggestTitle(material.name.replace(/\.[^.]+$/, ""));
+                    }
+                  }}
+                  className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 text-left transition cursor-pointer ${
+                    isSelected
+                      ? "bg-sky-50 dark:bg-sky-950/50 text-sky-900 dark:text-sky-100"
+                      : "hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-700 dark:text-slate-200"
+                  }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <FileText
+                      size={14}
+                      className={isSelected ? "text-sky-600 shrink-0" : "text-slate-400 shrink-0"}
+                    />
+                    <div className="min-w-0">
+                      <span className="block text-xs font-semibold truncate">{material.name}</span>
+                      <span className="block text-[10px] text-slate-400 truncate">
+                        {material.folder || "Tài liệu lớp"} · {formatFileSize(material.sizeBytes)}
+                      </span>
+                    </div>
+                  </div>
+                  {isSelected && (
+                    <CheckCircle2 size={15} className="text-sky-600 dark:text-sky-400 shrink-0" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <div>
@@ -361,7 +626,7 @@ export function AiLectureVideoPanel({
         <button
           type="button"
           onClick={() => void handleGenerateScript()}
-          disabled={!sourceFile || generatingScript || isRendering}
+          disabled={!hasSelectedSource || generatingScript || isRendering}
           className="w-full py-2 px-3 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer"
         >
           {generatingScript ? (
@@ -399,7 +664,7 @@ export function AiLectureVideoPanel({
       {/* Bước 1B: Duyệt và chỉnh sửa kịch bản slide có xem trước KaTeX */}
       {slides.length > 0 && (
         <div className="space-y-3 border-t border-slate-200 dark:border-slate-800 pt-3">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
                 Kịch bản bài giảng ({slides.length} slide)
@@ -413,31 +678,74 @@ export function AiLectureVideoPanel({
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{scriptSummary}</p>
               )}
             </div>
-            <button
-              type="button"
-              onClick={addSlide}
-              disabled={isRendering || slides.length >= 20}
-              className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-sky-600 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-950/40 disabled:opacity-40 cursor-pointer"
-            >
-              <Plus size={12} />
-              <span>Thêm slide</span>
-            </button>
+            <div className="ml-auto flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setAiAddOpen((prev) => !prev);
+                  setAiRefineIdx(null);
+                }}
+                disabled={isRendering || aiAddingSlide || aiRefiningIdx !== null || slides.length >= 20}
+                className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-950/70 disabled:opacity-40 cursor-pointer"
+              >
+                <Sparkles size={12} />
+                <span>AI thêm slide</span>
+              </button>
+              <button
+                type="button"
+                onClick={addSlide}
+                disabled={isRendering || aiAddingSlide || slides.length >= 20}
+                className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-sky-600 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-950/40 disabled:opacity-40 cursor-pointer"
+              >
+                <Plus size={12} />
+                <span>Thêm thủ công</span>
+              </button>
+            </div>
           </div>
 
-          <div className="max-h-[56vh] overflow-y-auto space-y-3 pr-1">
+          {aiAddOpen && (
+            <div className="flex items-center gap-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50/60 dark:bg-emerald-950/30 p-2">
+              <input
+                type="text"
+                value={aiAddPrompt}
+                onChange={(e) => setAiAddPrompt(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void handleAiAddSlide();
+                  }
+                }}
+                disabled={aiAddingSlide}
+                placeholder="Mô tả yêu cầu slide muốn thêm..."
+                className="flex-1 min-w-0 px-2.5 py-1.5 rounded-md border border-emerald-300 dark:border-emerald-800 bg-white dark:bg-slate-900 text-xs"
+              />
+              <button
+                type="button"
+                onClick={() => void handleAiAddSlide()}
+                disabled={aiAddingSlide || aiAddPrompt.trim().length < 2}
+                aria-label="Gửi yêu cầu AI thêm slide"
+                title="Gửi"
+                className="shrink-0 inline-flex items-center justify-center size-8 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50 cursor-pointer"
+              >
+                {aiAddingSlide ? <Loader2 size={14} className="animate-spin" /> : <ArrowRight size={14} />}
+              </button>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-3.5">
             {slides.map((slide, index) => (
               <div
                 key={index}
-                className="rounded-lg border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/50 p-3 space-y-2.5"
+                className="rounded-lg border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/50 p-3.5 space-y-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-[11px] font-extrabold uppercase tracking-wider text-sky-600 dark:text-sky-400">
                       Slide {index + 1}
                     </span>
                     {slide.htmlContent && (
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                        HTML5 Hoạt ảnh
+                        SVG Minh họa
                       </span>
                     )}
                     {slide.visual && slide.visual.type !== "NONE" && slide.visual.items.length > 0 && (
@@ -453,18 +761,75 @@ export function AiLectureVideoPanel({
                       </span>
                     )}
                   </div>
-                  {slides.length > 1 && (
+                  <div className="flex items-center gap-1 shrink-0">
+                    {previousSlideSnapshots[index] && (
+                      <button
+                        type="button"
+                        onClick={() => handleUndoAiRefine(index)}
+                        disabled={isRendering || aiRefiningIdx !== null}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 cursor-pointer"
+                        title="Hoàn tác về bản trước khi AI sửa"
+                      >
+                        <RotateCcw size={11} />
+                        <span>Hoàn tác</span>
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={() => removeSlide(index)}
-                      disabled={isRendering}
-                      className="text-slate-400 hover:text-rose-500 p-1 rounded cursor-pointer"
-                      title="Xóa slide"
+                      onClick={() => {
+                        setAiRefineIdx((prev) => (prev === index ? null : index));
+                        setAiRefinePrompt("");
+                        setAiAddOpen(false);
+                      }}
+                      disabled={isRendering || aiAddingSlide || aiRefiningIdx !== null}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-indigo-200 dark:border-indigo-800 bg-indigo-50/80 dark:bg-indigo-950/50 text-[10px] font-bold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-950 disabled:opacity-40 cursor-pointer"
+                      title="Nhờ AI chỉnh sửa slide này"
                     >
-                      <Trash2 size={13} />
+                      <Wand2 size={11} />
+                      <span>AI sửa</span>
                     </button>
-                  )}
+                    {slides.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeSlide(index)}
+                        disabled={isRendering || aiRefiningIdx !== null}
+                        className="text-slate-400 hover:text-rose-500 p-1 rounded cursor-pointer"
+                        title="Xóa slide"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    )}
+                  </div>
                 </div>
+
+                {aiRefineIdx === index && (
+                  <div className="flex items-center gap-1.5 rounded-md border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/40 p-1.5">
+                    <input
+                      type="text"
+                      value={aiRefinePrompt}
+                      onChange={(e) => setAiRefinePrompt(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          void handleAiRefineSlide(index);
+                        }
+                      }}
+                      disabled={aiRefiningIdx === index}
+                      placeholder="Nhập yêu cầu sửa slide..."
+                      className="flex-1 min-w-0 px-2.5 py-1 rounded-md border border-indigo-300 dark:border-indigo-800 bg-white dark:bg-slate-900 text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void handleAiRefineSlide(index)}
+                      disabled={aiRefiningIdx === index || aiRefinePrompt.trim().length < 2}
+                      aria-label="Gửi yêu cầu AI sửa slide"
+                      title="Gửi"
+                      className="shrink-0 inline-flex items-center justify-center size-7 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50 cursor-pointer"
+                    >
+                      {aiRefiningIdx === index ? <Loader2 size={13} className="animate-spin" /> : <ArrowRight size={13} />}
+                    </button>
+                  </div>
+                )}
 
                 <input
                   type="text"

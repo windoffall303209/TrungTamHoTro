@@ -141,29 +141,15 @@ export async function provisionProviderMeeting(
       .map((value) => value.trim())
       .filter(Boolean),
   );
-  const integrations = serviceContext.system
-    ? await serviceContext.system.listIntegrations()
-    : undefined;
-  const readyProviders = integrations
-    ? new Set(
-        integrations
-          .filter((item) => item.enabled && item.healthStatus === "HEALTHY")
-          .map((item) => item.provider),
-      )
-    : undefined;
-  const defaultProvider = integrations?.find(
-    (item) => item.enabled && item.isDefault && item.healthStatus === "HEALTHY",
-  )?.provider;
   const candidates = [
     ...new Set(
-      [requested, defaultProvider, ...configuredOrder].filter(
+      [requested, ...configuredOrder].filter(
         (value): value is LiveSession["provider"] => Boolean(value),
       ),
     ),
   ];
   let attempts = 0;
   for (const provider of candidates) {
-    if (readyProviders && !readyProviders.has(provider)) continue;
     // Chỉ Jitsi tạo được phòng thật mà không cần OAuth; mọi môi trường đều bỏ qua Meet/Zoom thay vì sinh URL giả.
     if (provider !== "JITSI") continue;
     for (let retry = 0; retry < retryLimit; retry += 1) {

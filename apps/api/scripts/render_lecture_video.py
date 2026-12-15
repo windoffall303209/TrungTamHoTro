@@ -1,25 +1,20 @@
 #!/usr/bin/env python3
-"""Render video bài giảng hoạt ảnh thực (MP4) bằng Playwright Video Recording trên slide HTML5/CSS3/SVG + KaTeX qua HTTP cục bộ + Gemini TTS + ASS subtitles."""
+"""Render video bài giảng hoạt ảnh thực (MP4) bằng HyperFrames (HTML5/CSS3/GSAP/SVG + KaTeX offline + TTS đa tầng)."""
 
 from __future__ import annotations
 
 import argparse
 import asyncio
 import base64
-import functools
 import html
-import http.server
 import json
 import logging
-import mimetypes
 import os
 import re
 import shutil
-import socketserver
 import subprocess
 import sys
 import tempfile
-import threading
 import time
 import urllib.error
 import urllib.request
@@ -29,7 +24,6 @@ from typing import Any
 
 import edge_tts
 from gtts import gTTS
-from playwright.sync_api import sync_playwright
 
 SUPPORTED_VOICES = {
     "vi-VN-HoaiMyNeural",
@@ -60,22 +54,6 @@ OPENAI_VOICE_MAP = {
 }
 
 SUPPORTED_THEMES = {"dark", "light", "chalkboard"}
-SLIDE_TRANSITIONS = ["fade", "slideleft", "smoothleft", "wipeleft"]
-
-CHROME_CANDIDATES = [
-    r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-    r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-    r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
-    "/usr/bin/chromium",
-    "/usr/bin/chromium-browser",
-    "/usr/bin/google-chrome",
-]
-
-# Đăng ký MIME cho font WOFF2/WOFF/TTF để máy chủ HTTP cục bộ phục vụ font KaTeX chuẩn xác.
-mimetypes.add_type("font/woff2", ".woff2")
-mimetypes.add_type("font/woff", ".woff")
-mimetypes.add_type("font/ttf", ".ttf")
 
 
 # Cấu hình logger có cấu trúc ra stderr để không làm nhiễu luồng JSON tiến độ trên stdout.
@@ -99,7 +77,7 @@ def emit_event(event_type: str, **payload: Any) -> None:
 # Phân tích và kiểm tra tham số dòng lệnh của công cụ render video bài giảng.
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Render video bài giảng hoạt ảnh HTML5/SVG thực từ kịch bản JSON (Playwright Recording + Local HTTP KaTeX + Gemini TTS + FFmpeg)."
+        description="Render video bài giảng hoạt ảnh HTML5/GSAP/SVG chuẩn từng frame từ kịch bản JSON (HyperFrames + KaTeX offline + TTS đa tầng)."
     )
     parser.add_argument("--input", required=True, help="Đường dẫn file JSON kịch bản bài giảng.")
     parser.add_argument("--output", required=True, help="Đường dẫn file MP4 đầu ra.")
@@ -111,8 +89,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--tts-engine",
         default="auto",
-        choices=["auto", "elevenlabs", "gemini", "openai", "edge", "gtts"],
-        help="Động cơ TTS: auto (ElevenLabs -> Gemini -> OpenAI -> edge-tts -> gTTS), elevenlabs, gemini, openai, edge, hoặc gtts.",
+        choices=["auto", "none", "elevenlabs", "gemini", "openai", "edge", "gtts"],
+        help="Động cơ TTS: auto (ElevenLabs -> Gemini -> OpenAI -> edge-tts -> gTTS), none (tắt TTS để test slide), elevenlabs, gemini, openai, edge, hoặc gtts.",
     )
     parser.add_argument(
         "--theme",
@@ -213,10 +191,34 @@ def resolve_katex_dir(explicit_dir: str) -> Path | None:
     return None
 
 
-# Tìm trình duyệt Chromium/Edge/Chrome sẵn có trên máy để Playwright khởi chạy nhanh.
-def detect_browser_executable() -> str | None:
-    for candidate in CHROME_CANDIDATES:
-        if Path(candidate).is_file():
+# Tìm file thực thi CLI của HyperFrames (hyperframes.mjs) đã cài trong workspace.
+def resolve_hyperframes_bin() -> Path:
+    script_dir = Path(__file__).resolve().parent
+    api_root = script_dir.parent
+    repo_root = api_root.parent.parent
+    candidates = [
+        api_root / "node_modules" / "hyperframes" / "bin" / "hyperframes.mjs",
+        repo_root / "node_modules" / "hyperframes" / "bin" / "hyperframes.mjs",
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    raise FileNotFoundError(
+        "Không tìm thấy HyperFrames CLI (node_modules/hyperframes/bin/hyperframes.mjs). Hãy chạy pnpm install."
+    )
+
+
+# Tìm bản GSAP cục bộ trong workspace để nhúng offline vào project HyperFrames.
+def resolve_gsap_script() -> Path | None:
+    script_dir = Path(__file__).resolve().parent
+    api_root = script_dir.parent
+    repo_root = api_root.parent.parent
+    candidates = [
+        api_root / "node_modules" / "gsap" / "dist" / "gsap.min.js",
+        repo_root / "node_modules" / "gsap" / "dist" / "gsap.min.js",
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
             return candidate
     return None
 
@@ -229,46 +231,6 @@ def sanitize_ai_html(raw_html: str) -> str:
     cleaned = re.sub(r"javascript\s*:", "", cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r"(?:src|href)\s*=\s*(?:\"https?://[^\"]*\"|'https?://[^']*')", 'src=""', cleaned, flags=re.IGNORECASE)
     return cleaned.strip()
-
-
-# Khởi chạy máy chủ HTTP cục bộ (127.0.0.1:0) phục vụ slide HTML và toàn bộ 60 font WOFF2 của KaTeX không bị chặn CORS.
-class LocalSlideAssetServer:
-    def __init__(self, slides_dir: Path, katex_dir: Path | None) -> None:
-        self.slides_dir = slides_dir.resolve()
-        self.katex_dir = katex_dir.resolve() if katex_dir else None
-        self.httpd: socketserver.TCPServer | None = None
-        self.thread: threading.Thread | None = None
-        self.port: int = 0
-
-    def start(self) -> int:
-        slides_dir = self.slides_dir
-        katex_dir = self.katex_dir
-
-        class Handler(http.server.SimpleHTTPRequestHandler):
-            def translate_path(self, path: str) -> str:
-                clean = path.split("?", 1)[0].split("#", 1)[0]
-                if clean.startswith("/katex/") and katex_dir is not None:
-                    rel = clean[len("/katex/"):].lstrip("/")
-                    return str((katex_dir / rel).resolve())
-                if clean.startswith("/slides/"):
-                    rel = clean[len("/slides/"):].lstrip("/")
-                    return str((slides_dir / rel).resolve())
-                return str((slides_dir / clean.lstrip("/")).resolve())
-
-            def log_message(self, format: str, *args: Any) -> None:
-                return
-
-        self.httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self.port = self.httpd.server_address[1]
-        self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
-        self.thread.start()
-        return self.port
-
-    def stop(self) -> None:
-        if self.httpd is not None:
-            self.httpd.shutdown()
-            self.httpd.server_close()
-            self.httpd = None
 
 
 # Tạo âm thanh tự nhiên bằng Gemini Native TTS (gemini-2.5-flash-preview-tts) và ghi ra file WAV 24kHz.
@@ -663,77 +625,527 @@ async def synthesize_all_audio(
     return audio_paths, active_engine
 
 
-# Dựng giao diện dự phòng có hoạt ảnh CSS mượt nếu một slide không có htmlContent tự sinh.
-def build_fallback_animated_scene(slide: dict[str, Any]) -> str:
-    bullets_html = "".join(
-        f'<li class="fb-bullet" style="animation-delay:{0.5 + idx * 0.9:.2f}s">'
-        f'<span class="fb-num">{idx + 1}</span><span>{html.escape(b)}</span></li>'
-        for idx, b in enumerate(slide["bullets"])
+# Trích xuất thẻ <svg> sạch nếu AI trả về minh họa vector độc lập; trả None nếu là HTML tự do cũ.
+def extract_clean_svg(raw_html: str) -> str | None:
+    cleaned = sanitize_ai_html(raw_html).strip()
+    if not cleaned:
+        return None
+    if re.fullmatch(r"<svg\b[\s\S]*</svg>", cleaned, flags=re.IGNORECASE):
+        return cleaned
+    return None
+
+
+# Định dạng công thức LaTeX với dấu bọc $$ an toàn cho KaTeX auto-render.
+def format_display_formula(formula: str) -> str:
+    clean = formula.strip()
+    if not clean:
+        return ""
+    if clean.startswith("$$") or clean.startswith(r"\["):
+        return clean
+    return f"$${clean}$$"
+
+
+# Chọn và dựng bố cục slide theo 6 template chuẩn sư phạm (HERO_INTRO, FLOW, COMPARE, STATS, CARDS/SPLIT_SVG, FORMULA_FOCUS).
+def render_slide_template(slide: dict[str, Any], total_slides: int) -> tuple[str, str]:
+    idx = slide["index"]
+    heading = html.escape(slide["heading"])
+    formula_wrapped = format_display_formula(slide.get("formula") or "")
+    bullets = slide.get("bullets") or []
+    visual = slide.get("visual")
+    v_type = str(visual.get("type") or "NONE").upper() if isinstance(visual, dict) else "NONE"
+    v_title = html.escape(str(visual.get("title") or "").strip()) if isinstance(visual, dict) else ""
+    v_items = visual.get("items") or [] if isinstance(visual, dict) else []
+
+    raw_html = (slide.get("htmlContent") or "").strip()
+    clean_svg = extract_clean_svg(raw_html)
+
+    # Tương thích ngược với các kịch bản cũ chứa HTML tự do (không phải SVG độc lập) trong sub-composition cô lập CSS.
+    if raw_html and clean_svg is None:
+        return "LEGACY_HTML", f'<div class="tpl-legacy anim-item">{sanitize_ai_html(raw_html)}</div>'
+
+    formula_card = (
+        f'<div class="tpl-formula anim-item"><span class="tpl-formula-badge">CÔNG THỨC</span>'
+        f'<div class="tpl-formula-math">{html.escape(formula_wrapped)}</div></div>'
+        if formula_wrapped
+        else ""
     )
-    formula_html = ""
-    if slide["formula"]:
-        wrapped = slide["formula"] if (slide["formula"].startswith("$$") or slide["formula"].startswith(r"\[")) else f"$${slide['formula']}$$"
-        formula_html = f'<div class="fb-formula">{html.escape(wrapped)}</div>'
-    return f"""
-    <div class="fb-scene">
-      <div class="fb-accent"></div>
-      <h1 class="fb-title">{html.escape(slide['heading'])}</h1>
-      {formula_html}
-      <ul class="fb-list">{bullets_html}</ul>
-    </div>
-    """
+
+    bullets_cards = "".join(
+        f'<li class="tpl-bullet anim-item"><span class="tpl-bullet-num">{b_idx:02d}</span>'
+        f'<span class="tpl-bullet-text">{html.escape(b)}</span></li>'
+        for b_idx, b in enumerate(bullets, start=1)
+    )
+
+    # Template 1: HERO_INTRO — slide mở đầu nổi bật với tiêu đề lớn và lưới mục tiêu bài học.
+    if idx == 1 and v_type == "NONE" and clean_svg is None:
+        intro_cards = "".join(
+            f'<div class="tpl-hero-card anim-item"><span class="tpl-hero-idx">{b_idx:02d}</span>'
+            f'<p class="tpl-hero-text">{html.escape(b)}</p></div>'
+            for b_idx, b in enumerate(bullets[:4], start=1)
+        )
+        return (
+            "HERO_INTRO",
+            f"""
+            <div class="tpl-hero">
+              <div class="tpl-kicker anim-item">BÀI GIẢNG TRỰC QUAN • {total_slides} PHẦN</div>
+              <h1 class="tpl-hero-title anim-item">{heading}</h1>
+              <div class="tpl-accent-line anim-item"></div>
+              {formula_card}
+              <div class="tpl-hero-grid">{intro_cards}</div>
+            </div>
+            """,
+        )
+
+    # Template 2: VISUAL_FLOW — sơ đồ quy trình các bước có mũi tên định hướng.
+    if v_type == "FLOW" and v_items:
+        nodes = []
+        for i, item in enumerate(v_items[:4], start=1):
+            label = html.escape(item.get("label") or "")
+            detail = html.escape(item.get("detail") or "")
+            arrow = '<div class="tpl-flow-arrow anim-item" aria-hidden="true">→</div>' if i < min(4, len(v_items)) else ""
+            detail_html = f'<div class="tpl-flow-detail">{detail}</div>' if detail else ""
+            nodes.append(
+                f'<div class="tpl-flow-node anim-item">'
+                f'<div class="tpl-flow-step">BƯỚC {i:02d}</div>'
+                f'<div class="tpl-flow-label">{label}</div>'
+                f"{detail_html}"
+                f"</div>{arrow}"
+            )
+        compact_bullets = "".join(
+            f'<div class="tpl-chip-bullet anim-item"><span class="tpl-dot"></span><span>{html.escape(b)}</span></div>'
+            for b in bullets[:3]
+        )
+        return (
+            "VISUAL_FLOW",
+            f"""
+            <div class="tpl-stack">
+              <div class="tpl-head anim-item">
+                <div class="tpl-accent-line"></div>
+                <h1 class="tpl-title">{heading}</h1>
+                {f'<p class="tpl-sub">{v_title}</p>' if v_title else ''}
+              </div>
+              {formula_card}
+              <div class="tpl-flow-row">{''.join(nodes)}</div>
+              {f'<div class="tpl-chip-row">{compact_bullets}</div>' if compact_bullets else ''}
+            </div>
+            """,
+        )
+
+    # Template 3: VISUAL_COMPARE — đối chiếu 2 cột rõ ràng bằng hai màu nhấn bổ trợ.
+    if v_type == "COMPARE" and v_items:
+        cols = []
+        for i, item in enumerate(v_items[:4]):
+            tone = "tone-a" if i % 2 == 0 else "tone-b"
+            label = html.escape(item.get("label") or "")
+            detail = html.escape(item.get("detail") or "")
+            cols.append(
+                f'<div class="tpl-compare-card {tone} anim-item">'
+                f'<div class="tpl-compare-head">{label}</div>'
+                f'<div class="tpl-compare-body">{detail}</div>'
+                f"</div>"
+            )
+        takeaway = (
+            f'<div class="tpl-takeaway anim-item"><span class="tpl-takeaway-tag">TRỌNG TÂM</span>'
+            f'<span>{html.escape(bullets[0])}</span></div>'
+            if bullets
+            else ""
+        )
+        return (
+            "VISUAL_COMPARE",
+            f"""
+            <div class="tpl-stack">
+              <div class="tpl-head anim-item">
+                <div class="tpl-accent-line"></div>
+                <h1 class="tpl-title">{heading}</h1>
+                {f'<p class="tpl-sub">{v_title}</p>' if v_title else ''}
+              </div>
+              {formula_card}
+              <div class="tpl-compare-grid">{''.join(cols)}</div>
+              {takeaway}
+            </div>
+            """,
+        )
+
+    # Template 4: VISUAL_STATS — nổi bật chỉ số / thuộc tính chính kèm diễn giải.
+    if v_type == "STATS" and v_items:
+        tiles = "".join(
+            f'<div class="tpl-stat-tile anim-item">'
+            f'<div class="tpl-stat-val">{html.escape(item.get("label") or "")}</div>'
+            f'<div class="tpl-stat-desc">{html.escape(item.get("detail") or "")}</div>'
+            f"</div>"
+            for item in v_items[:4]
+        )
+        return (
+            "VISUAL_STATS",
+            f"""
+            <div class="tpl-stack">
+              <div class="tpl-head anim-item">
+                <div class="tpl-accent-line"></div>
+                <h1 class="tpl-title">{heading}</h1>
+                {f'<p class="tpl-sub">{v_title}</p>' if v_title else ''}
+              </div>
+              <div class="tpl-stats-row">{tiles}</div>
+              {formula_card}
+              {f'<ul class="tpl-bullets">{bullets_cards}</ul>' if bullets_cards else ''}
+            </div>
+            """,
+        )
+
+    # Template 5: SPLIT_SVG hoặc VISUAL_CARDS — bố cục 2 cột cân đối giữa nội dung và minh họa/thẻ khái niệm.
+    if clean_svg is not None or (v_type == "CARDS" and v_items):
+        if clean_svg is not None:
+            caption_html = f'<div class="tpl-panel-caption">{v_title}</div>' if v_title else ""
+            right_panel = (
+                f'<div class="tpl-svg-frame anim-item">'
+                f"{caption_html}"
+                f'<div class="tpl-svg-canvas">{clean_svg}</div>'
+                f"</div>"
+            )
+            tpl_name = "SPLIT_SVG"
+        else:
+            cards_html = "".join(
+                f'<div class="tpl-concept-card anim-item">'
+                f'<div class="tpl-concept-title">{html.escape(item.get("label") or "")}</div>'
+                f'<div class="tpl-concept-desc">{html.escape(item.get("detail") or "")}</div>'
+                f"</div>"
+                for item in v_items[:4]
+            )
+            caption_html = f'<div class="tpl-panel-caption anim-item">{v_title}</div>' if v_title else ""
+            right_panel = (
+                f'<div class="tpl-cards-wrap">'
+                f"{caption_html}"
+                f'<div class="tpl-cards-grid">{cards_html}</div>'
+                f"</div>"
+            )
+            tpl_name = "VISUAL_CARDS"
+        return (
+            tpl_name,
+            f"""
+            <div class="tpl-stack">
+              <div class="tpl-head anim-item">
+                <div class="tpl-accent-line"></div>
+                <h1 class="tpl-title">{heading}</h1>
+              </div>
+              <div class="tpl-split">
+                <div class="tpl-split-left">
+                  {formula_card}
+                  <ul class="tpl-bullets">{bullets_cards}</ul>
+                </div>
+                <div class="tpl-split-right">{right_panel}</div>
+              </div>
+            </div>
+            """,
+        )
+
+    # Template 6: FORMULA_FOCUS — tập trung vào công thức lớn & các bước giải thích mạch lạc.
+    return (
+        "FORMULA_FOCUS",
+        f"""
+        <div class="tpl-stack">
+          <div class="tpl-head anim-item">
+            <div class="tpl-accent-line"></div>
+            <h1 class="tpl-title">{heading}</h1>
+          </div>
+          {formula_card}
+          <ul class="tpl-bullets">{bullets_cards}</ul>
+        </div>
+        """,
+    )
 
 
-# Xây dựng trang HTML5 hoạt ảnh đầy đủ (CSS variables theo theme + KaTeX qua HTTP cục bộ + thanh sóng âm & tiến trình chạy thực).
-def build_animated_slide_document(
+# Dựng file sub-composition độc lập (compositions/slide_XX.html) với CSS cô lập & GSAP paused timeline riêng.
+def build_slide_subcomposition(
+    comp_id: str,
     lecture_title: str,
     slide: dict[str, Any],
     total_slides: int,
-    theme: str,
-    slide_duration: float,
+    slide_dur: float,
     width: int,
     height: int,
-    http_port: int,
-    has_local_katex: bool,
-) -> str:
+) -> tuple[str, str]:
+    tpl_name, body_html = render_slide_template(slide, total_slides)
+    idx = slide["index"]
+    enter_dur = min(0.38, slide_dur * 0.22)
+    exit_js = ""
+    if idx < total_slides and slide_dur > 0.7:
+        exit_dur = 0.22
+        exit_at = max(enter_dur + 0.1, slide_dur - exit_dur)
+        exit_js = (
+            f'tl.to(rootEl, {{ opacity: 0, y: -10, duration: {exit_dur:.3f}, ease: "power2.in" }}, {exit_at:.3f});'
+        )
+
+    sub_html = f"""<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<style>
+  .hf-slide-root {{
+    position: relative;
+    width: {width}px;
+    height: {height}px;
+    display: flex;
+    flex-direction: column;
+    padding: 24px 48px 26px 48px;
+    color: var(--text);
+    font-family: 'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+  }}
+  .host-topbar {{
+    height: 40px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  }}
+  .host-pill {{
+    font-size: 13px; font-weight: 700; color: var(--accent);
+    background: var(--badge-bg); border: 1px solid var(--card-border);
+    padding: 5px 15px; border-radius: 999px; max-width: 72%;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }}
+  .host-right-meta {{ display: flex; align-items: center; gap: 14px; }}
+  .host-eq {{ display: inline-flex; align-items: flex-end; gap: 3px; height: 18px; }}
+  .host-eq span {{ width: 3px; border-radius: 99px; background: var(--accent); }}
+  .host-eq span:nth-child(1) {{ height: 8px; }}
+  .host-eq span:nth-child(2) {{ height: 16px; }}
+  .host-eq span:nth-child(3) {{ height: 11px; }}
+  .host-eq span:nth-child(4) {{ height: 17px; }}
+  .host-counter {{ font-size: 13px; font-weight: 800; color: var(--muted); letter-spacing: 0.1em; }}
+  .host-stage {{
+    flex: 1; min-height: 0; overflow: hidden;
+    padding: 16px 0 96px 0;
+    display: flex; flex-direction: column; justify-content: center;
+  }}
+  .tpl-stack {{ display: flex; flex-direction: column; gap: 18px; height: 100%; justify-content: center; }}
+  .tpl-head {{ display: flex; flex-direction: column; gap: 8px; }}
+  .tpl-accent-line {{ width: 64px; height: 4px; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--accent2)); }}
+  .tpl-title {{ font-size: 36px; font-weight: 800; line-height: 1.18; letter-spacing: -0.02em; color: var(--text); }}
+  .tpl-sub {{ font-size: 16px; font-weight: 600; color: var(--muted); }}
+  .tpl-hero {{ display: flex; flex-direction: column; justify-content: center; gap: 18px; height: 100%; }}
+  .tpl-kicker {{
+    align-self: flex-start; font-size: 12px; font-weight: 800; letter-spacing: 0.12em;
+    color: var(--accent); background: var(--badge-bg); border: 1px solid var(--card-border);
+    padding: 6px 14px; border-radius: 999px;
+  }}
+  .tpl-hero-title {{ font-size: 46px; font-weight: 900; line-height: 1.14; letter-spacing: -0.025em; max-width: 92%; }}
+  .tpl-hero-grid {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 4px; }}
+  .tpl-hero-card {{
+    display: flex; align-items: flex-start; gap: 14px; padding: 16px 18px; border-radius: 14px;
+    background: var(--card); border: 1px solid var(--card-border);
+  }}
+  .tpl-hero-idx {{
+    font-size: 13px; font-weight: 900; color: var(--accent); background: var(--badge-bg);
+    padding: 4px 9px; border-radius: 8px; flex-shrink: 0;
+  }}
+  .tpl-hero-text {{ font-size: 18px; font-weight: 600; line-height: 1.4; color: var(--text); }}
+  .tpl-formula {{
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    background: var(--card); border: 1.5px solid var(--card-border); border-left: 5px solid var(--accent);
+    border-radius: 14px; padding: 14px 22px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16);
+  }}
+  .tpl-formula-badge {{
+    align-self: flex-start; font-size: 11px; font-weight: 800; letter-spacing: 0.1em;
+    color: var(--accent); opacity: 0.9;
+  }}
+  .tpl-formula-math {{ font-size: 27px; font-weight: 700; text-align: center; width: 100%; }}
+  .tpl-bullets {{ list-style: none; display: flex; flex-direction: column; gap: 12px; }}
+  .tpl-bullet {{
+    display: flex; align-items: center; gap: 14px; padding: 14px 18px;
+    border-radius: 13px; background: var(--card); border: 1px solid var(--card-border);
+  }}
+  .tpl-bullet-num {{
+    width: 30px; height: 30px; border-radius: 9px; background: var(--accent); color: #0f172a;
+    font-size: 13px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }}
+  .tpl-bullet-text {{ font-size: 19px; font-weight: 500; line-height: 1.4; color: var(--text); }}
+  .tpl-flow-row {{ display: flex; align-items: stretch; gap: 10px; }}
+  .tpl-flow-node {{
+    flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px;
+    padding: 18px 16px; border-radius: 14px; background: var(--card); border: 1px solid var(--card-border);
+    border-top: 4px solid var(--accent);
+  }}
+  .tpl-flow-step {{ font-size: 11px; font-weight: 900; letter-spacing: 0.1em; color: var(--accent); }}
+  .tpl-flow-label {{ font-size: 20px; font-weight: 800; line-height: 1.25; color: var(--text); }}
+  .tpl-flow-detail {{ font-size: 15px; line-height: 1.45; color: var(--muted); }}
+  .tpl-flow-arrow {{ display: flex; align-items: center; font-size: 24px; font-weight: 900; color: var(--accent); flex-shrink: 0; }}
+  .tpl-chip-row {{ display: flex; flex-wrap: wrap; gap: 10px; }}
+  .tpl-chip-bullet {{
+    display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 10px;
+    background: var(--badge-bg); border: 1px solid var(--card-border); font-size: 15px; font-weight: 600;
+  }}
+  .tpl-dot {{ width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }}
+  .tpl-compare-grid {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }}
+  .tpl-compare-card {{
+    padding: 20px 22px; border-radius: 15px; background: var(--card); border: 1px solid var(--card-border);
+    display: flex; flex-direction: column; gap: 10px;
+  }}
+  .tpl-compare-card.tone-a {{ border-top: 4px solid var(--accent); }}
+  .tpl-compare-card.tone-b {{ border-top: 4px solid var(--accent2); }}
+  .tpl-compare-head {{ font-size: 22px; font-weight: 800; color: var(--text); }}
+  .tpl-compare-body {{ font-size: 17px; line-height: 1.5; color: var(--muted); }}
+  .tpl-takeaway {{
+    display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-radius: 12px;
+    background: var(--card-active); border: 1px solid var(--card-border); font-size: 17px; font-weight: 600;
+  }}
+  .tpl-takeaway-tag {{
+    font-size: 11px; font-weight: 900; letter-spacing: 0.08em; padding: 4px 10px; border-radius: 7px;
+    background: var(--accent); color: #0f172a; flex-shrink: 0;
+  }}
+  .tpl-stats-row {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }}
+  .tpl-stat-tile {{
+    padding: 18px 20px; border-radius: 15px; background: var(--card); border: 1px solid var(--card-border);
+    display: flex; flex-direction: column; gap: 6px;
+  }}
+  .tpl-stat-val {{ font-size: 30px; font-weight: 900; color: var(--accent); letter-spacing: -0.02em; }}
+  .tpl-stat-desc {{ font-size: 15px; line-height: 1.45; color: var(--muted); }}
+  .tpl-split {{ display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 22px; align-items: stretch; flex: 1; min-height: 0; }}
+  .tpl-split-left {{ display: flex; flex-direction: column; justify-content: center; gap: 14px; min-width: 0; }}
+  .tpl-split-right {{ display: flex; flex-direction: column; justify-content: center; min-width: 0; }}
+  .tpl-cards-wrap {{ display: flex; flex-direction: column; gap: 10px; }}
+  .tpl-panel-caption {{ font-size: 13px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }}
+  .tpl-cards-grid {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }}
+  .tpl-concept-card {{
+    padding: 16px; border-radius: 13px; background: var(--card); border: 1px solid var(--card-border);
+    display: flex; flex-direction: column; gap: 6px;
+  }}
+  .tpl-concept-title {{ font-size: 17px; font-weight: 800; color: var(--text); }}
+  .tpl-concept-desc {{ font-size: 14px; line-height: 1.45; color: var(--muted); }}
+  .tpl-svg-frame {{
+    height: 100%; max-height: 390px; display: flex; flex-direction: column; gap: 10px;
+    padding: 18px; border-radius: 16px; background: var(--card); border: 1px solid var(--card-border);
+  }}
+  .tpl-svg-canvas {{ flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }}
+  .tpl-svg-canvas svg {{ width: 100%; height: 100%; max-height: 330px; display: block; }}
+  .tpl-legacy {{ flex: 1; min-height: 0; display: flex; flex-direction: column; }}
+  .katex-display {{ margin: 0.15em 0 !important; }}
+</style>
+</head>
+<body>
+  <div id="{comp_id}-root" data-composition-id="{comp_id}" data-width="{width}" data-height="{height}" class="hf-slide-root">
+    <div class="host-topbar">
+      <div class="host-pill">{html.escape(lecture_title)}</div>
+      <div class="host-right-meta">
+        <div class="host-eq"><span></span><span></span><span></span><span></span></div>
+        <div class="host-counter">SLIDE {idx:02d} / {total_slides:02d}</div>
+      </div>
+    </div>
+    <div class="host-stage">
+      {body_html}
+    </div>
+  </div>
+  <script>
+    (function initSubComp() {{
+      const rootEl = document.getElementById("{comp_id}-root");
+      if (!rootEl) return;
+      if (typeof window.__renderMathInStage === "function") {{
+        window.__renderMathInStage(rootEl);
+      }}
+      window.__timelines = window.__timelines || {{}};
+      const tl = gsap.timeline({{ paused: true }});
+      tl.fromTo(rootEl, {{ opacity: 0, y: 14 }}, {{ opacity: 1, y: 0, duration: {enter_dur:.3f}, ease: "power3.out" }}, 0);
+      const items = rootEl.querySelectorAll(".anim-item");
+      if (items.length > 0) {{
+        const stagger = Math.min(0.24, Math.max(0.08, ({slide_dur:.3f} * 0.42) / Math.max(1, items.length)));
+        tl.fromTo(items, {{ opacity: 0, y: 16 }}, {{ opacity: 1, y: 0, duration: 0.36, stagger, ease: "power2.out" }}, 0.08);
+      }}
+      {exit_js}
+      window.__timelines["{comp_id}"] = tl;
+      tl.seek(0);
+    }})();
+  </script>
+</body>
+</html>
+"""
+    return tpl_name, sub_html
+
+
+# Xây dựng thư mục project HyperFrames hoàn chỉnh (index.html + sub-compositions cô lập CSS + timeline GSAP + audio TTS + phụ đề + KaTeX offline).
+def build_hyperframes_project(
+    lecture_title: str,
+    slides: list[dict[str, Any]],
+    audio_paths: list[Path | None],
+    audio_durations: list[float],
+    slide_durations: list[float],
+    theme: str,
+    katex_dir: Path | None,
+    width: int,
+    height: int,
+    fps: int,
+    work_dir: Path,
+    logger: logging.Logger,
+) -> tuple[Path, float]:
     palette = {
         "dark": {
             "bg": "radial-gradient(circle at 12% 10%, #1e3a5f 0%, #0f172a 55%, #070b14 100%)",
-            "card": "rgba(30, 41, 59, 0.74)",
-            "card_active": "rgba(14, 165, 233, 0.22)",
-            "card_border": "rgba(56, 189, 248, 0.34)",
+            "card": "rgba(30, 41, 59, 0.80)",
+            "card_active": "rgba(14, 165, 233, 0.20)",
+            "card_border": "rgba(56, 189, 248, 0.30)",
             "text": "#f1f5f9",
             "muted": "#94a3b8",
             "accent": "#38bdf8",
             "accent2": "#a78bfa",
             "badge_bg": "rgba(56, 189, 248, 0.16)",
+            "sub_bg": "rgba(2, 6, 23, 0.86)",
+            "sub_text": "#f8fafc",
+            "sub_border": "rgba(56, 189, 248, 0.30)",
         },
         "chalkboard": {
             "bg": "radial-gradient(circle at 18% 15%, #1d473a 0%, #133128 58%, #0b1e18 100%)",
-            "card": "rgba(20, 56, 45, 0.74)",
-            "card_active": "rgba(251, 191, 36, 0.20)",
-            "card_border": "rgba(251, 191, 36, 0.40)",
+            "card": "rgba(20, 56, 45, 0.80)",
+            "card_active": "rgba(251, 191, 36, 0.18)",
+            "card_border": "rgba(251, 191, 36, 0.36)",
             "text": "#f8fafc",
             "muted": "#cbd5e1",
             "accent": "#fbbf24",
             "accent2": "#34d399",
             "badge_bg": "rgba(251, 191, 36, 0.18)",
+            "sub_bg": "rgba(6, 20, 16, 0.88)",
+            "sub_text": "#fefce8",
+            "sub_border": "rgba(251, 191, 36, 0.34)",
         },
         "light": {
             "bg": "linear-gradient(135deg, #f8fafc 0%, #eef2ff 52%, #f0f9ff 100%)",
-            "card": "rgba(255, 255, 255, 0.94)",
+            "card": "rgba(255, 255, 255, 0.96)",
             "card_active": "rgba(14, 165, 233, 0.12)",
-            "card_border": "rgba(14, 165, 233, 0.32)",
+            "card_border": "rgba(14, 165, 233, 0.28)",
             "text": "#0f172a",
             "muted": "#475569",
             "accent": "#0284c7",
             "accent2": "#7c3aed",
             "badge_bg": "rgba(2, 132, 199, 0.12)",
+            "sub_bg": "rgba(15, 23, 42, 0.88)",
+            "sub_text": "#f8fafc",
+            "sub_border": "rgba(56, 189, 248, 0.32)",
         },
     }[theme]
 
-    if has_local_katex:
-        katex_base = f"http://127.0.0.1:{http_port}/katex"
+    project_dir = work_dir / "hf_project"
+    assets_dir = project_dir / "assets"
+    comps_dir = project_dir / "compositions"
+    assets_dir.mkdir(parents=True, exist_ok=True)
+    comps_dir.mkdir(parents=True, exist_ok=True)
+
+    # Nhúng GSAP cục bộ (ưu tiên offline) để timeline luôn ổn định và không phụ thuộc CDN.
+    gsap_src = resolve_gsap_script()
+    if gsap_src is not None:
+        shutil.copy2(gsap_src, assets_dir / "gsap.min.js")
+        gsap_tag = '<script src="assets/gsap.min.js"></script>'
+    else:
+        gsap_tag = '<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>'
+
+    # Nhúng KaTeX cục bộ (CSS, JS, auto-render và toàn bộ font WOFF2) vào assets/katex.
+    if katex_dir is not None:
+        katex_target = assets_dir / "katex"
+        katex_target.mkdir(parents=True, exist_ok=True)
+        for rel in ("katex.min.css", "katex.min.js"):
+            src_file = katex_dir / rel
+            if src_file.is_file():
+                shutil.copy2(src_file, katex_target / rel)
+        contrib_src = katex_dir / "contrib" / "auto-render.min.js"
+        if contrib_src.is_file():
+            (katex_target / "contrib").mkdir(parents=True, exist_ok=True)
+            shutil.copy2(contrib_src, katex_target / "contrib" / "auto-render.min.js")
+        fonts_src = katex_dir / "fonts"
+        if fonts_src.is_dir():
+            shutil.copytree(fonts_src, katex_target / "fonts", dirs_exist_ok=True)
+        katex_base = "assets/katex"
     else:
         katex_base = "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist"
 
@@ -743,15 +1155,88 @@ def build_animated_slide_document(
         f'<script src="{katex_base}/contrib/auto-render.min.js"></script>'
     )
 
-    inner_scene = sanitize_ai_html(slide["htmlContent"]) if slide.get("htmlContent") else build_fallback_animated_scene(slide)
-    start_pct = round(((slide["index"] - 1) / max(1, total_slides)) * 100.0, 2)
-    end_pct = round((slide["index"] / max(1, total_slides)) * 100.0, 2)
+    total_slides = len(slides)
+    total_duration = round(sum(slide_durations), 3)
 
-    return f"""<!DOCTYPE html>
+    slide_mounts: list[str] = []
+    audio_elements: list[str] = []
+    subtitle_elements: list[str] = []
+    timeline_js_lines: list[str] = []
+    chosen_templates: list[str] = []
+
+    cursor = 0.0
+    for idx, (slide, aud_path, aud_dur, slide_dur) in enumerate(
+        zip(slides, audio_paths, audio_durations, slide_durations), start=1
+    ):
+        comp_id = f"slide-{idx:02d}"
+        comp_rel_path = f"compositions/slide_{idx:02d}.html"
+        tpl_name, sub_html = build_slide_subcomposition(
+            comp_id=comp_id,
+            lecture_title=lecture_title,
+            slide=slide,
+            total_slides=total_slides,
+            slide_dur=slide_dur,
+            width=width,
+            height=height,
+        )
+        chosen_templates.append(f"#{idx}:{tpl_name}")
+        (project_dir / comp_rel_path).write_text(sub_html, encoding="utf-8")
+
+        slide_mounts.append(
+            f'    <div id="mount-{comp_id}" class="clip hf-slide-mount" data-composition-id="{comp_id}" '
+            f'data-composition-src="{comp_rel_path}" data-start="{cursor:.3f}" data-duration="{slide_dur:.3f}" data-track-index="0"></div>'
+        )
+
+        # Chỉ gắn track audio khi TTS đang bật; bỏ qua hoàn toàn khi chạy chế độ test slide không tiếng (--tts-engine none).
+        if aud_path is not None:
+            ext = aud_path.suffix or ".mp3"
+            audio_filename = f"slide_{idx:02d}{ext}"
+            shutil.copy2(aud_path, assets_dir / audio_filename)
+            audio_elements.append(
+                f'    <audio class="clip" src="assets/{audio_filename}" data-start="{cursor:.3f}" data-duration="{aud_dur:.3f}" data-volume="1" data-fade-in="0.04" data-fade-out="0.08" data-track-index="1"></audio>'
+            )
+
+        # Tạo phụ đề HTML/CSS đồng bộ từng câu đọc ngay trong composition HyperFrames.
+        cues = split_subtitle_cues(slide["narration"])
+        speech_window = max(0.8, aud_dur)
+        total_weight = sum(max(8, len(c)) for c in cues) or 1
+        local_t = cursor + 0.06
+        for cue_idx, cue in enumerate(cues, start=1):
+            cue_dur = speech_window * (max(8, len(cue)) / total_weight)
+            safe_cue_dur = max(0.35, min(cue_dur - 0.03, (cursor + slide_dur) - local_t))
+            if safe_cue_dur > 0.15:
+                sub_id = f"sub-{idx}-{cue_idx}"
+                subtitle_elements.append(
+                    f'    <div id="{sub_id}" class="clip hf-subtitle-wrap" data-start="{local_t:.3f}" data-duration="{safe_cue_dur:.3f}" data-track-index="2">'
+                    f'<span class="hf-subtitle-pill">{html.escape(cue)}</span></div>'
+                )
+                timeline_js_lines.append(
+                    f'tl.fromTo("#{sub_id}", {{ opacity: 0, y: 8 }}, {{ opacity: 1, y: 0, duration: 0.16, ease: "power2.out" }}, {local_t:.3f});'
+                )
+            local_t += cue_dur
+
+        cursor += slide_dur
+
+    timeline_js_lines.append(
+        f'tl.fromTo("#global-progress-fill", {{ width: "0%" }}, {{ width: "100%", duration: {total_duration:.3f}, ease: "none" }}, 0);'
+    )
+    timeline_js_lines.append(
+        f'tl.to("#host-orb-1", {{ x: 28, y: 20, scale: 1.08, duration: {max(1.0, total_duration / 2):.3f}, repeat: 1, yoyo: true, ease: "sine.inOut" }}, 0);'
+    )
+    timeline_js_lines.append(
+        f'tl.to("#host-orb-2", {{ x: -24, y: -18, scale: 1.06, duration: {max(1.0, total_duration / 2):.3f}, repeat: 1, yoyo: true, ease: "sine.inOut" }}, 0);'
+    )
+
+    index_html = f"""<!doctype html>
 <html lang="vi">
 <head>
-<meta charset="utf-8" />
+<meta charset="UTF-8" />
+<meta name="viewport" content="width={width}, height={height}" />
+{gsap_tag}
 {katex_head}
+<script>
+{KATEX_RENDER_JS}
+</script>
 <style>
   :root {{
     --bg: {palette['bg']};
@@ -763,7 +1248,9 @@ def build_animated_slide_document(
     --accent: {palette['accent']};
     --accent2: {palette['accent2']};
     --badge-bg: {palette['badge_bg']};
-    --slide-duration: {slide_duration:.2f}s;
+    --sub-bg: {palette['sub_bg']};
+    --sub-text: {palette['sub_text']};
+    --sub-border: {palette['sub_border']};
   }}
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
   html, body {{
@@ -774,14 +1261,11 @@ def build_animated_slide_document(
     background: var(--bg);
     color: var(--text);
   }}
-  body {{
+  #root {{
     position: relative;
-    display: flex;
-    flex-direction: column;
-    padding: 24px 44px 16px 44px;
-  }}
-  body:not(.is-playing) * {{
-    animation-play-state: paused !important;
+    width: {width}px;
+    height: {height}px;
+    overflow: hidden;
   }}
   .host-grid {{
     position: absolute; inset: 0; pointer-events: none; opacity: 0.055;
@@ -792,159 +1276,129 @@ def build_animated_slide_document(
   .host-orb-1 {{
     position: absolute; top: -110px; right: -80px; width: 420px; height: 420px; border-radius: 50%;
     background: var(--accent); opacity: 0.12; filter: blur(68px); pointer-events: none;
-    animation: hostFloat 8s ease-in-out infinite alternate;
   }}
   .host-orb-2 {{
     position: absolute; bottom: 70px; left: -110px; width: 360px; height: 360px; border-radius: 50%;
     background: var(--accent2); opacity: 0.10; filter: blur(62px); pointer-events: none;
-    animation: hostFloat 10s ease-in-out infinite alternate-reverse;
   }}
-  @keyframes hostFloat {{
-    from {{ transform: translate(0px, 0px) scale(1); }}
-    to {{ transform: translate(24px, 18px) scale(1.08); }}
+  .clip {{
+    position: absolute;
+    inset: 0;
   }}
-  .host-topbar {{
-    position: relative; z-index: 3; height: 40px; flex-shrink: 0;
-    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  .hf-slide-mount {{
+    z-index: 2;
   }}
-  .host-pill {{
-    font-size: 14px; font-weight: 700; color: var(--accent);
-    background: var(--badge-bg); border: 1px solid var(--card-border);
-    padding: 5px 15px; border-radius: 999px; max-width: 72%;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  .hf-subtitle-wrap {{
+    top: auto;
+    bottom: 24px;
+    left: 48px;
+    right: 48px;
+    height: auto;
+    z-index: 10;
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    pointer-events: none;
   }}
-  .host-right-meta {{
-    display: flex; align-items: center; gap: 14px;
-  }}
-  .host-eq {{
-    display: inline-flex; align-items: flex-end; gap: 3px; height: 18px;
-  }}
-  .host-eq span {{
-    width: 3px; border-radius: 99px; background: var(--accent);
-    animation: eqBar 1.1s ease-in-out infinite alternate;
-  }}
-  .host-eq span:nth-child(1) {{ height: 6px; animation-delay: 0.0s; }}
-  .host-eq span:nth-child(2) {{ height: 15px; animation-delay: 0.2s; }}
-  .host-eq span:nth-child(3) {{ height: 10px; animation-delay: 0.4s; }}
-  .host-eq span:nth-child(4) {{ height: 17px; animation-delay: 0.1s; }}
-  @keyframes eqBar {{
-    from {{ transform: scaleY(0.35); opacity: 0.65; }}
-    to {{ transform: scaleY(1.0); opacity: 1; }}
-  }}
-  .host-counter {{
-    font-size: 14px; font-weight: 800; color: var(--muted); letter-spacing: 0.08em;
-  }}
-  .host-stage {{
-    position: relative; z-index: 2;
-    flex: 1; min-height: 0; overflow: hidden;
-    padding: 12px 0 108px 0;
-    display: flex; flex-direction: column;
-  }}
-  .host-stage > .slide-scene, .host-stage > div {{
-    flex: 1; min-height: 0;
+  .hf-subtitle-pill {{
+    display: inline-block;
+    max-width: 88%;
+    padding: 9px 20px;
+    border-radius: 12px;
+    background: var(--sub-bg);
+    border: 1px solid var(--sub-border);
+    color: var(--sub-text);
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.38;
+    text-align: center;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
   }}
   .host-progress-track {{
-    position: relative; z-index: 3; width: 100%; height: 5px; flex-shrink: 0;
-    background: rgba(148, 163, 184, 0.24); border-radius: 999px; overflow: hidden;
+    position: absolute; left: 48px; right: 48px; bottom: 12px; z-index: 12;
+    height: 5px; background: rgba(148, 163, 184, 0.24); border-radius: 999px; overflow: hidden;
   }}
   .host-progress-fill {{
-    height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2));
-    border-radius: 999px; width: {start_pct}%;
-    animation: progressGrow var(--slide-duration) linear forwards;
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 999px;
   }}
-  @keyframes progressGrow {{
-    from {{ width: {start_pct}%; }}
-    to {{ width: {end_pct}%; }}
-  }}
-  /* Hoạt ảnh mặc định cho scene dự phòng */
-  @keyframes fbSlideUp {{
-    from {{ opacity: 0; transform: translateY(18px); }}
-    to {{ opacity: 1; transform: translateY(0); }}
-  }}
-  .fb-scene {{ display: flex; flex-direction: column; justify-content: center; gap: 16px; height: 100%; }}
-  .fb-accent {{ width: 72px; height: 4px; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--accent2)); }}
-  .fb-title {{ font-size: 36px; font-weight: 800; animation: fbSlideUp 0.6s ease both; }}
-  .fb-formula {{
-    background: var(--card); border: 1.5px solid var(--card-border); border-left: 5px solid var(--accent);
-    border-radius: 14px; padding: 16px 24px; font-size: 28px; text-align: center;
-    animation: fbSlideUp 0.7s ease 0.3s both;
-  }}
-  .fb-list {{ list-style: none; display: flex; flex-direction: column; gap: 12px; }}
-  .fb-bullet {{
-    display: flex; align-items: center; gap: 14px; font-size: 21px; padding: 14px 18px;
-    border-radius: 13px; background: var(--card); border: 1px solid var(--card-border);
-    animation: fbSlideUp 0.65s ease both;
-  }}
-  .fb-num {{
-    width: 28px; height: 28px; border-radius: 8px; background: var(--accent); color: #0f172a;
-    font-size: 14px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
-  }}
-  .katex-display {{ margin: 0.2em 0 !important; }}
 </style>
 </head>
 <body>
-  <div class="host-grid"></div>
-  <div class="host-orb-1"></div>
-  <div class="host-orb-2"></div>
-  <div class="host-topbar">
-    <div class="host-pill">{html.escape(lecture_title)}</div>
-    <div class="host-right-meta">
-      <div class="host-eq"><span></span><span></span><span></span><span></span></div>
-      <div class="host-counter">SLIDE {slide['index']:02d} / {total_slides:02d}</div>
-    </div>
+  <div id="root" data-composition-id="main" data-start="0" data-duration="{total_duration:.3f}" data-width="{width}" data-height="{height}" data-fps="{fps}">
+    <div class="host-grid"></div>
+    <div id="host-orb-1" class="host-orb-1"></div>
+    <div id="host-orb-2" class="host-orb-2"></div>
+{chr(10).join(slide_mounts)}
+{chr(10).join(audio_elements)}
+{chr(10).join(subtitle_elements)}
+    <div class="host-progress-track"><div id="global-progress-fill" class="host-progress-fill"></div></div>
   </div>
-  <div class="host-stage">
-    {inner_scene}
-  </div>
-  <div class="host-progress-track"><div class="host-progress-fill"></div></div>
-  <script>""" + SLIDE_INIT_JS + """</script>
+  <script>
+    window.__timelines = window.__timelines || {{}};
+    const tl = gsap.timeline({{ paused: true }});
+    {chr(10).join('    ' + line for line in timeline_js_lines)}
+    window.__timelines["main"] = tl;
+    tl.seek(0);
+  </script>
 </body>
 </html>
 """
 
+    (project_dir / "index.html").write_text(index_html, encoding="utf-8")
+    (project_dir / "hyperframes.json").write_text(
+        json.dumps(
+            {
+                "paths": {"blocks": "compositions", "components": "compositions/components", "assets": "assets"},
+                "media": {"autoProxy": False},
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    logger.info(
+        "Built HyperFrames project at %s (%d slides, %.2fs total, templates=%s)",
+        project_dir,
+        total_slides,
+        total_duration,
+        ", ".join(chosen_templates),
+    )
+    return project_dir, total_duration
 
-# Script JS khởi tạo KaTeX & tự bọc cụm LaTeX trần (đặt ngoài f-string để không bị lỗi escape regex).
-SLIDE_INIT_JS = r"""
-window.__slideReady = false;
-(async function initSlide() {
-  try {
-    const stage = document.querySelector('.host-stage');
-    if (stage) {
-      const latexCmdRe = /((?:[A-Za-z0-9_{}()[\]+\-*/=^]+\s*)?\\(?:in|notin|frac|sqrt|subset|subseteq|supset|cup|cap|leq|geq|neq|approx|pm|times|cdot|div|infty|sum|int|lim|to|rightarrow|Rightarrow|Leftrightarrow|forall|exists|emptyset|mathbb|alpha|beta|gamma|Delta|pi|theta)(?:\s*(?:\{[^{}]*\}|[A-Za-z0-9_^]+))*)/g;
-      const walker = document.createTreeWalker(stage, NodeFilter.SHOW_TEXT);
-      const textNodes = [];
-      let node;
-      while ((node = walker.nextNode())) {
-        const parentTag = node.parentElement ? node.parentElement.tagName.toUpperCase() : '';
-        if (parentTag === 'STYLE' || parentTag === 'SCRIPT') continue;
-        const val = node.nodeValue || '';
-        if (val.includes('\\') && !val.includes('$') && latexCmdRe.test(val)) {
-          textNodes.push(node);
-        }
-        latexCmdRe.lastIndex = 0;
-      }
-      for (const tn of textNodes) {
-        tn.nodeValue = (tn.nodeValue || '').replace(latexCmdRe, (m) => '$' + m.trim() + '$');
-      }
-      if (typeof renderMathInElement === 'function') {
-        renderMathInElement(stage, {
-          delimiters: [
-            { left: '$$', right: '$$', display: true },
-            { left: '\\[', right: '\\]', display: true },
-            { left: '$', right: '$', display: false },
-            { left: '\\(', right: '\\)', display: false }
-          ],
-          throwOnError: false
-        });
-      }
+
+# Script JS dùng chung hỗ trợ render KaTeX & tự bọc cụm LaTeX trần trong từng sub-composition.
+KATEX_RENDER_JS = r"""
+window.__renderMathInStage = function renderMathInStage(rootContainer) {
+  if (!rootContainer) return;
+  const latexCmdRe = /((?:[A-Za-z0-9_{}()[\]+\-*/=^]+\s*)?\\(?:in|notin|frac|sqrt|subset|subseteq|supset|cup|cap|leq|geq|neq|approx|pm|times|cdot|div|infty|sum|int|lim|to|rightarrow|Rightarrow|Leftrightarrow|forall|exists|emptyset|mathbb|alpha|beta|gamma|Delta|pi|theta)(?:\s*(?:\{[^{}]*\}|[A-Za-z0-9_^]+))*)/g;
+  const walker = document.createTreeWalker(rootContainer, NodeFilter.SHOW_TEXT);
+  const textNodes = [];
+  let node;
+  while ((node = walker.nextNode())) {
+    const parentTag = node.parentElement ? node.parentElement.tagName.toUpperCase() : '';
+    if (parentTag === 'STYLE' || parentTag === 'SCRIPT') continue;
+    const val = node.nodeValue || '';
+    if (val.includes('\\') && !val.includes('$') && latexCmdRe.test(val)) {
+      textNodes.push(node);
     }
-    if (document.fonts && document.fonts.ready) {
-      await document.fonts.ready;
-    }
-  } finally {
-    window.__slideReady = true;
+    latexCmdRe.lastIndex = 0;
   }
-})();
+  for (const tn of textNodes) {
+    tn.nodeValue = (tn.nodeValue || '').replace(latexCmdRe, (m) => '$' + m.trim() + '$');
+  }
+  if (typeof renderMathInElement === 'function') {
+    renderMathInElement(rootContainer, {
+      delimiters: [
+        { left: '$$', right: '$$', display: true },
+        { left: '\\[', right: '\\]', display: true },
+        { left: '$', right: '$', display: false },
+        { left: '\\(', right: '\\)', display: false }
+      ],
+      throwOnError: false
+    });
+  }
+};
 """
 
 
@@ -968,90 +1422,88 @@ def probe_duration_seconds(media_path: Path) -> float:
     return max(1.5, float(result.stdout.strip()))
 
 
-# Quay trực tiếp hoạt ảnh sống của từng slide HTML5/CSS3/SVG bằng Playwright record_video_dir qua HTTP cục bộ.
-def record_animated_slide_videos(
-    lecture_title: str,
-    slides: list[dict[str, Any]],
-    slide_durations: list[float],
-    theme: str,
-    katex_dir: Path | None,
-    width: int,
-    height: int,
-    work_dir: Path,
+# Gọi HyperFrames CLI để render toàn bộ composition (hình ảnh, GSAP, phụ đề và âm thanh TTS) ra file MP4 chuẩn từng frame.
+def render_with_hyperframes(
+    project_dir: Path,
+    output_path: Path,
+    fps: int,
     logger: logging.Logger,
-) -> list[tuple[Path, float]]:
-    recorded_clips: list[tuple[Path, float]] = []
-    total = len(slides)
-    executable_path = detect_browser_executable()
-    launch_kwargs: dict[str, Any] = {"headless": True}
-    if executable_path:
-        launch_kwargs["executable_path"] = executable_path
-        logger.info("Using system browser for live recording: %s", executable_path)
+) -> float:
+    hf_bin = resolve_hyperframes_bin()
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    cmd = [
+        "node",
+        str(hf_bin),
+        "render",
+        str(project_dir),
+        "--output",
+        str(output_path.resolve()),
+        "--fps",
+        str(fps),
+        "--quality",
+        "standard",
+        "--frames-cache-dir",
+        "off",
+    ]
+    emit_event(
+        "progress",
+        stage="rendering",
+        percent=40,
+        message="Đang render video bài giảng chuẩn từng frame bằng HyperFrames...",
+    )
+    logger.info("Running HyperFrames CLI: %s", " ".join(cmd))
 
-    server = LocalSlideAssetServer(work_dir, katex_dir)
-    http_port = server.start()
-    logger.info("Started local slide/KaTeX HTTP server on http://127.0.0.1:%d", http_port)
+    env = dict(os.environ)
+    env["HYPERFRAMES_RENDER_LOCK"] = "off"
+    proc = subprocess.Popen(
+        cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        env=env,
+    )
+    tail_lines: list[str] = []
+    last_emitted_pct = 40
+    pct_re = re.compile(r"(\d{1,3})\s*%")
 
-    try:
-        with sync_playwright() as p:
-            browser = p.chromium.launch(**launch_kwargs)
-            try:
-                for idx, (slide, duration) in enumerate(zip(slides, slide_durations), start=1):
-                    pct = 35 + int((idx / max(1, total)) * 38)
-                    emit_event(
-                        "progress",
-                        stage="slides",
-                        percent=pct,
-                        message=f"Đang quay hoạt ảnh HTML5 trực tiếp slide {idx}/{total} ({duration:.1f}s)...",
-                    )
-                    html_name = f"slide_{idx:02d}.html"
-                    html_path = work_dir / html_name
-                    html_doc = build_animated_slide_document(
-                        lecture_title=lecture_title,
-                        slide=slide,
-                        total_slides=total,
-                        theme=theme,
-                        slide_duration=duration,
-                        width=width,
-                        height=height,
-                        http_port=http_port,
-                        has_local_katex=(katex_dir is not None),
-                    )
-                    html_path.write_text(html_doc, encoding="utf-8")
+    assert proc.stdout is not None
+    for raw_line in proc.stdout:
+        line = raw_line.strip()
+        if not line:
+            continue
+        logger.debug("[hyperframes] %s", line)
+        tail_lines.append(line)
+        if len(tail_lines) > 40:
+            tail_lines.pop(0)
+        match = pct_re.search(line)
+        if match:
+            raw_pct = min(100, max(0, int(match.group(1))))
+            mapped_pct = 40 + int(raw_pct * 0.56)
+            if mapped_pct > last_emitted_pct:
+                last_emitted_pct = mapped_pct
+                emit_event(
+                    "progress",
+                    stage="rendering",
+                    percent=mapped_pct,
+                    message=f"HyperFrames đang kết xuất video ({raw_pct}%)...",
+                )
 
-                    rec_dir = work_dir / f"rec_{idx:02d}"
-                    rec_dir.mkdir(parents=True, exist_ok=True)
+    return_code = proc.wait()
+    if return_code != 0:
+        detail = "\n".join(tail_lines[-10:]) or f"HyperFrames thoát với mã {return_code}"
+        raise RuntimeError(f"HyperFrames render thất bại: {detail}")
+    if not output_path.is_file() or output_path.stat().st_size == 0:
+        raise RuntimeError("HyperFrames hoàn tất nhưng không tạo ra tệp MP4 hợp lệ.")
 
-                    t_ctx_start = time.monotonic()
-                    context = browser.new_context(
-                        viewport={"width": width, "height": height},
-                        record_video_dir=str(rec_dir),
-                        record_video_size={"width": width, "height": height},
-                        device_scale_factor=1,
-                    )
-                    page = context.new_page()
-                    page.goto(f"http://127.0.0.1:{http_port}/slides/{html_name}", wait_until="load", timeout=15000)
-                    page.wait_for_function("window.__slideReady === true", timeout=12000)
-
-                    # Kích hoạt hoạt ảnh CSS đúng sau khi KaTeX & font toán đã sẵn sàng 100%.
-                    play_offset = max(0.0, time.monotonic() - t_ctx_start)
-                    page.evaluate("document.body.classList.add('is-playing')")
-                    page.wait_for_timeout(int((duration + 0.35) * 1000))
-
-                    video_obj = page.video
-                    context.close()
-                    if video_obj is None:
-                        raise RuntimeError(f"Playwright không ghi được video cho slide #{idx}.")
-                    webm_path = Path(video_obj.path())
-                    if not webm_path.is_file() or webm_path.stat().st_size == 0:
-                        raise RuntimeError(f"Tệp video quay hoạt ảnh của slide #{idx} bị rỗng.")
-                    recorded_clips.append((webm_path, play_offset))
-            finally:
-                browser.close()
-    finally:
-        server.stop()
-
-    return recorded_clips
+    emit_event(
+        "progress",
+        stage="finalize",
+        percent=97,
+        message="Đang kiểm tra tệp MP4 đầu ra...",
+    )
+    return round(probe_duration_seconds(output_path), 2)
 
 
 # Tách lời giảng của 1 slide thành các cụm phụ đề ngắn (tối đa ~78 ký tự) theo dấu câu tự nhiên.
@@ -1079,235 +1531,7 @@ def split_subtitle_cues(text: str, max_chars: int = 78) -> list[str]:
     return cues
 
 
-# Định dạng thời gian giây sang chuẩn ASS H:MM:SS.cc.
-def format_ass_time(seconds: float) -> str:
-    sec = max(0.0, seconds)
-    hours = int(sec // 3600)
-    minutes = int((sec % 3600) // 60)
-    rem = sec % 60
-    return f"{hours}:{minutes:02d}:{rem:05.2f}"
-
-
-# Tạo file phụ đề động .ass đồng bộ từng câu đọc trên toàn bộ video (MarginV=70 thoáng trên thanh điều khiển).
-def build_ass_subtitles(
-    slides: list[dict[str, Any]],
-    slide_durations: list[float],
-    xfade_sec: float,
-    width: int,
-    height: int,
-    ass_path: Path,
-) -> None:
-    lines = [
-        "[Script Info]",
-        "ScriptType: v4.00+",
-        f"PlayResX: {width}",
-        f"PlayResY: {height}",
-        "WrapStyle: 2",
-        "ScaledBorderAndShadow: yes",
-        "",
-        "[V4+ Styles]",
-        "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-        "Style: Default,Segoe UI,28,&H00FFFFFF,&H0000FFFF,&H00000000,&HB0020617,-1,0,0,0,100,100,0,0,3,10,0,2,54,54,70,1",
-        "",
-        "[Events]",
-        "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
-    ]
-    cursor = 0.0
-    for idx, (slide, dur) in enumerate(zip(slides, slide_durations)):
-        cues = split_subtitle_cues(slide["narration"])
-        speech_window = max(0.8, dur - 0.45)
-        total_weight = sum(max(8, len(c)) for c in cues) or 1
-        local_t = cursor + 0.08
-        for cue in cues:
-            cue_dur = speech_window * (max(8, len(cue)) / total_weight)
-            start_s = format_ass_time(local_t)
-            end_s = format_ass_time(local_t + max(0.4, cue_dur - 0.04))
-            escaped = cue.replace("\\", "\\\\").replace("{", "\\{").replace("}", "\\}")
-            lines.append(f"Dialogue: 0,{start_s},{end_s},Default,,0,0,0,,{{\\fad(130,130)}}{escaped}")
-            local_t += cue_dur
-        cursor += dur - (xfade_sec if idx < len(slides) - 1 else 0.0)
-
-    ass_path.write_text("\n".join(lines), encoding="utf-8")
-
-
-# Ghép từng clip hoạt ảnh WebM + âm thanh thành MP4 rồi nối với xfade mượt và phụ đề động .ass.
-def mux_and_finalize_video(
-    slides: list[dict[str, Any]],
-    recorded_clips: list[tuple[Path, float]],
-    audio_paths: list[Path],
-    slide_durations: list[float],
-    output_path: Path,
-    width: int,
-    height: int,
-    fps: int,
-    work_dir: Path,
-    logger: logging.Logger,
-) -> float:
-    segment_paths: list[Path] = []
-    total = len(slides)
-
-    for idx, ((webm_path, play_offset), aud_path, duration) in enumerate(
-        zip(recorded_clips, audio_paths, slide_durations), start=1
-    ):
-        pct = 74 + int((idx / max(1, total)) * 14)
-        emit_event(
-            "progress",
-            stage="encode",
-            percent=pct,
-            message=f"Đang đồng bộ hình ảnh hoạt ảnh & giọng đọc slide {idx}/{total}...",
-        )
-        seg_path = work_dir / f"seg_{idx:02d}.mp4"
-        try:
-            clip_dur = probe_duration_seconds(webm_path)
-        except Exception:
-            clip_dur = duration + play_offset
-        safe_offset = min(play_offset, max(0.0, clip_dur - duration))
-        cmd = [
-            "ffmpeg",
-            "-y",
-            "-ss",
-            f"{safe_offset:.3f}",
-            "-i",
-            str(webm_path),
-            "-i",
-            str(aud_path),
-            "-vf",
-            f"fps={fps},scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,tpad=stop_mode=clone:stop_duration={duration:.3f}",
-            "-af",
-            f"aresample=44100:async=1,apad=whole_dur={duration:.3f},atrim=0:{duration:.3f},asetpts=PTS-STARTPTS",
-            "-t",
-            f"{duration:.3f}",
-            "-map",
-            "0:v:0",
-            "-map",
-            "1:a:0",
-            "-c:v",
-            "libx264",
-            "-preset",
-            "veryfast",
-            "-pix_fmt",
-            "yuv420p",
-            "-c:a",
-            "aac",
-            "-b:a",
-            "128k",
-            "-ar",
-            "44100",
-            "-ac",
-            "2",
-            str(seg_path),
-        ]
-        logger.debug("Mux segment cmd: %s", " ".join(cmd))
-        proc = subprocess.run(cmd, capture_output=True, text=True)
-        if proc.returncode != 0:
-            raise RuntimeError(f"FFmpeg lỗi khi ghép slide #{idx}: {proc.stderr[-400:]}")
-        segment_paths.append(seg_path)
-
-    # Đo lại thời lượng thực tế của từng đoạn MP4 sau mã hóa để xfade và audio concat khớp chính xác tuyệt đối.
-    actual_durations = [probe_duration_seconds(seg) for seg in segment_paths]
-
-    emit_event(
-        "progress",
-        stage="finalize",
-        percent=90,
-        message="Đang ghép chuyển cảnh mượt & chèn phụ đề động...",
-    )
-
-    xfade_sec = 0.45 if len(segment_paths) > 1 else 0.0
-    ass_path = work_dir / "subtitles.ass"
-    build_ass_subtitles(slides, actual_durations, xfade_sec, width, height, ass_path)
-    ass_filter_path = ass_path.resolve().as_posix().replace(":", "\\:")
-
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    if len(segment_paths) == 1:
-        final_cmd = [
-            "ffmpeg",
-            "-y",
-            "-i",
-            str(segment_paths[0]),
-            "-vf",
-            f"ass='{ass_filter_path}'",
-            "-c:v",
-            "libx264",
-            "-preset",
-            "veryfast",
-            "-pix_fmt",
-            "yuv420p",
-            "-c:a",
-            "copy",
-            "-movflags",
-            "+faststart",
-            str(output_path),
-        ]
-        total_duration = actual_durations[0]
-    else:
-        final_cmd = ["ffmpeg", "-y"]
-        for seg in segment_paths:
-            final_cmd.extend(["-i", str(seg)])
-
-        v_filters: list[str] = []
-        a_filters: list[str] = []
-        a_concat_inputs: list[str] = []
-        prev_v = "0:v"
-        offset = max(0.2, actual_durations[0] - xfade_sec)
-
-        for i in range(1, len(segment_paths)):
-            transition = SLIDE_TRANSITIONS[(i - 1) % len(SLIDE_TRANSITIONS)]
-            next_v = f"xv{i}"
-            v_filters.append(
-                f"[{prev_v}][{i}:v]xfade=transition={transition}:duration={xfade_sec:.3f}:offset={offset:.3f}[{next_v}]"
-            )
-            prev_v = next_v
-            offset += max(0.2, actual_durations[i] - xfade_sec)
-
-        # Cắt/mềm hóa từng đoạn âm thanh khớp đúng khung xfade rồi nối bằng concat (không bao giờ mất tiếng giữa chừng).
-        for i, seg_dur in enumerate(actual_durations):
-            target_a_dur = max(0.3, seg_dur - xfade_sec) if i < len(actual_durations) - 1 else seg_dur
-            fade_out_st = max(0.0, target_a_dur - 0.12)
-            a_filters.append(
-                f"[{i}:a]atrim=0:{target_a_dur:.3f},asetpts=PTS-STARTPTS,afade=t=in:st=0:d=0.06,afade=t=out:st={fade_out_st:.3f}:d=0.12[a{i}]"
-            )
-            a_concat_inputs.append(f"[a{i}]")
-
-        a_filters.append(f"{''.join(a_concat_inputs)}concat=n={len(segment_paths)}:v=0:a=1[aout]")
-        v_filters.append(f"[{prev_v}]ass='{ass_filter_path}'[vout]")
-        final_cmd.extend(
-            [
-                "-filter_complex",
-                ";".join(v_filters + a_filters),
-                "-map",
-                "[vout]",
-                "-map",
-                "[aout]",
-                "-c:v",
-                "libx264",
-                "-preset",
-                "veryfast",
-                "-pix_fmt",
-                "yuv420p",
-                "-c:a",
-                "aac",
-                "-b:a",
-                "128k",
-                "-ar",
-                "44100",
-                "-ac",
-                "2",
-                "-movflags",
-                "+faststart",
-                str(output_path),
-            ]
-        )
-        total_duration = sum(actual_durations) - xfade_sec * (len(segment_paths) - 1)
-
-    logger.debug("Final FFmpeg cmd: %s", " ".join(final_cmd))
-    proc = subprocess.run(final_cmd, capture_output=True, text=True)
-    if proc.returncode != 0:
-        raise RuntimeError(f"FFmpeg lỗi khi ghép chuyển cảnh và phụ đề: {proc.stderr[-500:]}")
-    return round(total_duration, 2)
-
-
-# Điều phối toàn bộ quy trình render video bài giảng hoạt ảnh HTML5 từ tham số CLI.
+# Điều phối toàn bộ quy trình render video bài giảng bằng HyperFrames từ tham số CLI.
 def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -1330,32 +1554,53 @@ def main(argv: list[str] | None = None) -> int:
         katex_dir = resolve_katex_dir(args.katex_dir)
         logger.info("Resolved KaTeX dir: %s", katex_dir)
 
-        audio_paths, used_tts_engine = asyncio.run(
-            synthesize_all_audio(script["slides"], args.voice, args.tts_engine, work_dir, logger)
+        if args.tts_engine == "none":
+            emit_event(
+                "progress",
+                stage="tts",
+                percent=32,
+                message="Đang bỏ qua TTS (chế độ test slide không âm thanh)...",
+            )
+            audio_paths: list[Path | None] = [None for _ in script["slides"]]
+            used_tts_engine = "none"
+            audio_durations = [
+                round(max(3.5, min(6.5, len(slide["narration"].split()) * 0.14)), 3)
+                for slide in script["slides"]
+            ]
+            slide_durations = [round(dur + 0.45, 3) for dur in audio_durations]
+        else:
+            raw_audio_paths, used_tts_engine = asyncio.run(
+                synthesize_all_audio(script["slides"], args.voice, args.tts_engine, work_dir, logger)
+            )
+            audio_paths = list(raw_audio_paths)
+            audio_durations = [probe_duration_seconds(aud) for aud in raw_audio_paths]
+            slide_durations = [round(dur + 0.55, 3) for dur in audio_durations]
+
+        emit_event(
+            "progress",
+            stage="slides",
+            percent=36,
+            message="Đang dựng composition HyperFrames (HTML5/GSAP + KaTeX + phụ đề)...",
         )
-        slide_durations = [probe_duration_seconds(aud) + 0.55 for aud in audio_paths]
-        recorded_clips = record_animated_slide_videos(
+        project_dir, _planned_duration = build_hyperframes_project(
             lecture_title=script["title"],
             slides=script["slides"],
+            audio_paths=audio_paths,
+            audio_durations=audio_durations,
             slide_durations=slide_durations,
             theme=args.theme,
             katex_dir=katex_dir,
             width=args.width,
             height=args.height,
+            fps=args.fps,
             work_dir=work_dir,
             logger=logger,
         )
         output_path = Path(args.output)
-        duration_sec = mux_and_finalize_video(
-            slides=script["slides"],
-            recorded_clips=recorded_clips,
-            audio_paths=audio_paths,
-            slide_durations=slide_durations,
+        duration_sec = render_with_hyperframes(
+            project_dir=project_dir,
             output_path=output_path,
-            width=args.width,
-            height=args.height,
             fps=args.fps,
-            work_dir=work_dir,
             logger=logger,
         )
         size_bytes = output_path.stat().st_size
@@ -1367,6 +1612,7 @@ def main(argv: list[str] | None = None) -> int:
             sizeBytes=size_bytes,
             slideCount=len(script["slides"]),
             ttsEngine=used_tts_engine,
+            renderEngine="hyperframes",
         )
         return 0
     except Exception as exc:

@@ -198,39 +198,36 @@ export function AuthScreen() {
 
   return (
     <main className="min-h-screen bg-[var(--canvas)] text-[var(--text-main)] lg:grid lg:grid-cols-[minmax(22rem,0.85fr)_minmax(34rem,1.15fr)]">
-      {/* Cột trái: Giới thiệu thương hiệu màu xanh da trời sang trọng */}
-      <section className="relative hidden overflow-hidden bg-[#070e1c] px-12 py-10 text-slate-100 lg:flex lg:flex-col lg:justify-between border-r border-slate-800">
-        <div className="absolute -left-20 -top-20 size-80 rounded-full bg-sky-500/15 blur-3xl pointer-events-none" />
-        <div className="absolute right-0 bottom-1/4 size-96 rounded-full bg-cyan-500/10 blur-3xl pointer-events-none" />
-
+      {/* Cột trái: Giới thiệu thương hiệu trên nền màu chủ đạo đậm (xanh lá rừng / tím chàm theo giao diện) */}
+      <section className="relative hidden overflow-hidden bg-sky-950 px-12 py-10 text-white lg:flex lg:flex-col lg:justify-between border-r border-white/10">
         <Link className="relative inline-flex items-center gap-3" href="/login">
-          <BrandLogo className="shadow-md shadow-sky-600/30" priority size={40} />
+          <BrandLogo className="shadow-md shadow-black/20" priority size={40} />
           <span>
             <strong className="block text-lg font-bold text-white tracking-tight">Wind EDU</strong>
-            <small className="text-sky-400 text-xs font-semibold">Nền tảng Giảng dạy & Học tập Số</small>
+            <small className="text-sky-200 text-xs font-semibold">Nền tảng Giảng dạy & Học tập Số</small>
           </span>
         </Link>
 
         <div className="relative max-w-lg py-12">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-950/70 border border-sky-800/80 text-sky-300 text-xs font-semibold mb-4">
-            <span className="size-1.5 rounded-full bg-sky-400 animate-pulse" />
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 border border-white/15 text-sky-100 text-xs font-semibold mb-4">
+            <span className="size-1.5 rounded-full bg-indigo-400" />
             Hệ sinh thái Giáo dục Trực tuyến
           </div>
           <h1 className="text-3xl font-extrabold leading-snug tracking-tight text-white">
             Một tài khoản,<br />
             kết nối toàn diện dạy và học.
           </h1>
-          <p className="mt-4 text-sm leading-relaxed text-slate-400">
+          <p className="mt-4 text-sm leading-relaxed text-white/75">
             Kho học liệu thông minh, đề thi tự động tạo bằng AI, phòng học trực tuyến và diễn đàn thảo luận tập trung.
           </p>
 
-          <div className="mt-8 space-y-3.5 border-t border-slate-800/80 pt-6 text-xs text-slate-300">
+          <div className="mt-8 space-y-3.5 border-t border-white/10 pt-6 text-xs text-white/85">
             <p className="flex items-center gap-2.5">
-              <BookOpenCheck className="text-sky-400 shrink-0" size={16} />
+              <BookOpenCheck className="text-sky-200 shrink-0" size={16} />
               Dữ liệu học tập và đề thi AI xuyên suốt các vai trò
             </p>
             <p className="flex items-center gap-2.5">
-              <ShieldCheck className="text-sky-400 shrink-0" size={16} />
+              <ShieldCheck className="text-sky-200 shrink-0" size={16} />
               Bảo mật đa tầng với xác thực hai bước và phân quyền chặt chẽ
             </p>
           </div>
