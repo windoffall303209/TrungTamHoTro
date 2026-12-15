@@ -22,6 +22,17 @@ export interface StoredObjectStat {
   mtimeNs?: bigint;
 }
 
+type CloudinaryResourceType = "raw" | "video";
+
+interface CloudinaryObjectTarget {
+  resourceType: CloudinaryResourceType;
+  publicId: string;
+  format: string;
+}
+
+const CLOUDINARY_KEY_PREFIX = "cloudinary:";
+const CLOUDINARY_VIDEO_KEY_PREFIX = "cloudinary:video:";
+
 @Injectable()
 /** Trừu tượng hóa kho tệp local và Cloudinary sau cùng một object-key contract. */
 export class ObjectStorageService {
@@ -60,9 +71,10 @@ export class ObjectStorageService {
 
     this.assertCloudinaryConfigured();
     const checksum = `sha256:${createHash("sha256").update(buffer).digest("hex")}`;
-    const publicId = `${this.cloudinaryFolder}/${objectKey}`;
-    const result = await this.uploadCloudinary(publicId, buffer);
-    return { objectKey: `cloudinary:${encodeURIComponent(result.public_id)}`, checksum };
+    const resourceType = this.cloudinaryResourceTypeForKey(objectKey);
+    const publicId = this.buildCloudinaryPublicId(objectKey, resourceType);
+    const result = await this.uploadCloudinary(publicId, buffer, resourceType);
+    return { objectKey: this.formatCloudinaryObjectKey(result.public_id, resourceType), checksum };
   }
 
   /** Tải tệp lên bằng luồng local hoặc Cloudinary có bộ nhớ giới hạn và tính mã kiểm tra tăng dần. */
@@ -81,11 +93,12 @@ export class ObjectStorageService {
     }
     this.assertCloudinaryConfigured();
     const checksum = await hashFile(path);
-    const publicId = `${this.cloudinaryFolder}/${objectKey}`;
+    const resourceType = this.cloudinaryResourceTypeForKey(objectKey);
+    const publicId = this.buildCloudinaryPublicId(objectKey, resourceType);
     let resolveUpload!: (result: UploadApiResponse) => void;
     let rejectUpload!: (error: Error) => void;
     const completed = new Promise<UploadApiResponse>((resolveResult, rejectResult) => { resolveUpload = resolveResult; rejectUpload = rejectResult; });
-    const stream = cloudinary.uploader.upload_chunked_stream({ public_id: publicId, resource_type: "raw", type: "authenticated", overwrite: false, unique_filename: false, chunk_size: 6 * 1024 * 1024, timeout: 120_000 }, (error, response) => {
+    const stream = cloudinary.uploader.upload_chunked_stream({ public_id: publicId, resource_type: resourceType, type: "authenticated", overwrite: false, unique_filename: false, chunk_size: 6 * 1024 * 1024, timeout: 120_000 }, (error, response) => {
       if (error) rejectUpload(new ServiceUnavailableException("Cloudinary từ chối tệp tải lên."));
       else if (response && response.done !== false) resolveUpload(response);
     });
@@ -99,7 +112,7 @@ export class ObjectStorageService {
       await transfer.catch(() => undefined);
       throw error;
     }
-    return { objectKey: `cloudinary:${encodeURIComponent(result.public_id)}`, checksum };
+    return { objectKey: this.formatCloudinaryObjectKey(result.public_id, resourceType), checksum };
   }
 
   /** Tải trực tiếp vào tệp riêng; kiểm tra mã toàn vẹn và giới hạn kích thước tùy chọn trong khi truyền. */
@@ -125,14 +138,14 @@ export class ObjectStorageService {
     }
 
     this.assertCloudinaryConfigured();
-    const publicId = this.cloudinaryPublicId(objectKey);
-    const url = cloudinary.url(publicId, { resource_type: "raw", type: "authenticated", sign_url: true, secure: true });
+    const target = this.parseCloudinaryObjectKey(objectKey);
+    const url = this.buildCloudinarySignedUrl(target);
     let response = await fetch(url, { method: "HEAD", signal: AbortSignal.timeout(30_000) }).catch(() => {
       throw new ServiceUnavailableException("Không thể kết nối Cloudinary để kiểm tra tệp.");
     });
     if (response.status === 401 || response.status === 403) {
-      const privateUrl = cloudinary.utils.private_download_url(publicId, "", {
-        resource_type: "raw",
+      const privateUrl = cloudinary.utils.private_download_url(target.publicId, target.format, {
+        resource_type: target.resourceType,
         type: "authenticated",
         expires_at: Math.floor(Date.now() / 1000) + 60,
       });
@@ -158,15 +171,15 @@ export class ObjectStorageService {
     }
 
     this.assertCloudinaryConfigured();
-    const publicId = this.cloudinaryPublicId(objectKey);
+    const target = this.parseCloudinaryObjectKey(objectKey);
     const headers: Record<string, string> = range ? { Range: `bytes=${range.start}-${range.end}` } : {};
-    const url = cloudinary.url(publicId, { resource_type: "raw", type: "authenticated", sign_url: true, secure: true });
+    const url = this.buildCloudinarySignedUrl(target);
     let response = await fetch(url, { headers, signal: AbortSignal.timeout(120_000) }).catch(() => { throw new ServiceUnavailableException("Không thể kết nối Cloudinary để tải tệp."); });
     if (response.status === 401 || response.status === 403) {
-      // Một số tài khoản Cloudinary chặn URL delivery cho PDF/raw nhưng vẫn cho phép
-      // endpoint tải riêng tư đã ký. Dùng endpoint này để không biến upload thành tệp chết.
-      const privateUrl = cloudinary.utils.private_download_url(publicId, "", {
-        resource_type: "raw",
+      // Một số tài khoản Cloudinary chặn URL delivery cho PDF/raw hoặc video authenticated
+      // nhưng vẫn cho phép endpoint tải riêng tư đã ký. Dùng endpoint này để không biến upload thành tệp chết.
+      const privateUrl = cloudinary.utils.private_download_url(target.publicId, target.format, {
+        resource_type: target.resourceType,
         type: "authenticated",
         expires_at: Math.floor(Date.now() / 1000) + 60,
       });
@@ -198,12 +211,13 @@ export class ObjectStorageService {
     }
 
     this.assertCloudinaryConfigured();
-    const result = await cloudinary.uploader.destroy(this.cloudinaryPublicId(objectKey), { resource_type: "raw", type: "authenticated", invalidate: true }) as unknown as { result: string };
+    const target = this.parseCloudinaryObjectKey(objectKey);
+    const result = await cloudinary.uploader.destroy(target.publicId, { resource_type: target.resourceType, type: "authenticated", invalidate: true }) as unknown as { result: string };
     if (result.result !== "ok" && result.result !== "not found") throw new ServiceUnavailableException("Cloudinary không thể xóa tệp.");
   }
 
-  /** Chọn upload stream thường hoặc chunked stream theo kích thước buffer. */
-  private uploadCloudinary(publicId: string, buffer: Buffer): Promise<UploadApiResponse> {
+  /** Chọn upload stream thường hoặc chunked stream theo kích thước buffer và loại resource Cloudinary. */
+  private uploadCloudinary(publicId: string, buffer: Buffer, resourceType: CloudinaryResourceType): Promise<UploadApiResponse> {
     return new Promise((resolveUpload, rejectUpload) => {
       /** Chuyển kết quả tải lên Cloudinary thành Promise thành công hoặc lỗi dịch vụ. */
       const callback = (error?: UploadApiErrorResponse, result?: UploadApiResponse): void => {
@@ -213,11 +227,39 @@ export class ObjectStorageService {
         }
         resolveUpload(result);
       };
-      const options = { public_id: publicId, resource_type: "raw" as const, type: "authenticated" as const, overwrite: false, unique_filename: false };
+      const options = { public_id: publicId, resource_type: resourceType, type: "authenticated" as const, overwrite: false, unique_filename: false };
       const stream = buffer.length > 100 * 1024 * 1024
         ? cloudinary.uploader.upload_chunked_stream({ ...options, chunk_size: 20 * 1024 * 1024 }, callback)
         : cloudinary.uploader.upload_stream(options, callback);
       stream.end(buffer);
+    });
+  }
+
+  /** Phân loại tệp `.mp4` sang `resource_type: "video"` để tận dụng giới hạn 100 MB của Cloudinary Free; tệp khác giữ `raw`. */
+  private cloudinaryResourceTypeForKey(objectKey: string): CloudinaryResourceType {
+    return objectKey.toLowerCase().endsWith(".mp4") ? "video" : "raw";
+  }
+
+  /** Tạo public ID Cloudinary; lược bỏ đuôi `.mp4` với `video` để không bị trùng phần mở rộng khi ký URL. */
+  private buildCloudinaryPublicId(objectKey: string, resourceType: CloudinaryResourceType): string {
+    const normalizedKey = resourceType === "video" ? objectKey.replace(/\.mp4$/i, "") : objectKey;
+    return `${this.cloudinaryFolder}/${normalizedKey}`;
+  }
+
+  /** Mã hóa public ID và loại resource thành object key nội bộ tương thích ngược tiền tố `cloudinary:`. */
+  private formatCloudinaryObjectKey(publicId: string, resourceType: CloudinaryResourceType): string {
+    const prefix = resourceType === "video" ? CLOUDINARY_VIDEO_KEY_PREFIX : CLOUDINARY_KEY_PREFIX;
+    return `${prefix}${encodeURIComponent(publicId)}`;
+  }
+
+  /** Tạo URL tải xuống đã ký từ Cloudinary theo đúng loại resource và định dạng tệp. */
+  private buildCloudinarySignedUrl(target: CloudinaryObjectTarget): string {
+    return cloudinary.url(target.publicId, {
+      resource_type: target.resourceType,
+      type: "authenticated",
+      sign_url: true,
+      secure: true,
+      ...(target.format ? { format: target.format } : {}),
     });
   }
 
@@ -228,11 +270,21 @@ export class ObjectStorageService {
     }
   }
 
-  /** Giải mã public ID từ object key nội bộ có tiền tố `cloudinary:`. */
-  private cloudinaryPublicId(objectKey: string): string {
-    const encoded = objectKey.slice("cloudinary:".length);
+  /** Giải mã loại resource và public ID từ object key nội bộ (`cloudinary:` hoặc `cloudinary:video:`). */
+  private parseCloudinaryObjectKey(objectKey: string): CloudinaryObjectTarget {
+    const isVideo = objectKey.startsWith(CLOUDINARY_VIDEO_KEY_PREFIX);
+    const encoded = objectKey.slice(isVideo ? CLOUDINARY_VIDEO_KEY_PREFIX.length : CLOUDINARY_KEY_PREFIX.length);
     if (!encoded) throw new BadRequestException("Khóa Cloudinary không hợp lệ.");
-    try { return decodeURIComponent(encoded); } catch { throw new BadRequestException("Khóa Cloudinary không hợp lệ."); }
+    try {
+      const publicId = decodeURIComponent(encoded);
+      if (!publicId) throw new BadRequestException("Khóa Cloudinary không hợp lệ.");
+      return isVideo
+        ? { resourceType: "video", publicId, format: "mp4" }
+        : { resourceType: "raw", publicId, format: "" };
+    } catch (error) {
+      if (error instanceof BadRequestException) throw error;
+      throw new BadRequestException("Khóa Cloudinary không hợp lệ.");
+    }
   }
 
   /** Chặn absolute path, backslash và path traversal trong object key. */
