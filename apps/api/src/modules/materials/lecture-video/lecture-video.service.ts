@@ -556,7 +556,7 @@ export class LectureVideoService {
           "--theme",
           options.theme,
           "--tts-engine",
-          "auto",
+          "none",
         ],
         {
           windowsHide: true,

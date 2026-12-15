@@ -89,8 +89,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--tts-engine",
         default="auto",
-        choices=["auto", "elevenlabs", "gemini", "openai", "edge", "gtts"],
-        help="Động cơ TTS: auto (ElevenLabs -> Gemini -> OpenAI -> edge-tts -> gTTS), elevenlabs, gemini, openai, edge, hoặc gtts.",
+        choices=["auto", "none", "elevenlabs", "gemini", "openai", "edge", "gtts"],
+        help="Động cơ TTS: auto (ElevenLabs -> Gemini -> OpenAI -> edge-tts -> gTTS), none (tắt TTS để test slide), elevenlabs, gemini, openai, edge, hoặc gtts.",
     )
     parser.add_argument(
         "--theme",
@@ -1060,7 +1060,7 @@ def build_slide_subcomposition(
 def build_hyperframes_project(
     lecture_title: str,
     slides: list[dict[str, Any]],
-    audio_paths: list[Path],
+    audio_paths: list[Path | None],
     audio_durations: list[float],
     slide_durations: list[float],
     theme: str,
@@ -1168,10 +1168,6 @@ def build_hyperframes_project(
     for idx, (slide, aud_path, aud_dur, slide_dur) in enumerate(
         zip(slides, audio_paths, audio_durations, slide_durations), start=1
     ):
-        ext = aud_path.suffix or ".mp3"
-        audio_filename = f"slide_{idx:02d}{ext}"
-        shutil.copy2(aud_path, assets_dir / audio_filename)
-
         comp_id = f"slide-{idx:02d}"
         comp_rel_path = f"compositions/slide_{idx:02d}.html"
         tpl_name, sub_html = build_slide_subcomposition(
@@ -1191,10 +1187,14 @@ def build_hyperframes_project(
             f'data-composition-src="{comp_rel_path}" data-start="{cursor:.3f}" data-duration="{slide_dur:.3f}" data-track-index="0"></div>'
         )
 
-        # Đặt audio TTS đúng mốc bắt đầu của từng slide, có fade-in/out nhẹ tránh tiếng bụp.
-        audio_elements.append(
-            f'    <audio class="clip" src="assets/{audio_filename}" data-start="{cursor:.3f}" data-duration="{aud_dur:.3f}" data-volume="1" data-fade-in="0.04" data-fade-out="0.08" data-track-index="1"></audio>'
-        )
+        # Chỉ gắn track audio khi TTS đang bật; bỏ qua hoàn toàn khi chạy chế độ test slide không tiếng (--tts-engine none).
+        if aud_path is not None:
+            ext = aud_path.suffix or ".mp3"
+            audio_filename = f"slide_{idx:02d}{ext}"
+            shutil.copy2(aud_path, assets_dir / audio_filename)
+            audio_elements.append(
+                f'    <audio class="clip" src="assets/{audio_filename}" data-start="{cursor:.3f}" data-duration="{aud_dur:.3f}" data-volume="1" data-fade-in="0.04" data-fade-out="0.08" data-track-index="1"></audio>'
+            )
 
         # Tạo phụ đề HTML/CSS đồng bộ từng câu đọc ngay trong composition HyperFrames.
         cues = split_subtitle_cues(slide["narration"])
@@ -1554,11 +1554,27 @@ def main(argv: list[str] | None = None) -> int:
         katex_dir = resolve_katex_dir(args.katex_dir)
         logger.info("Resolved KaTeX dir: %s", katex_dir)
 
-        audio_paths, used_tts_engine = asyncio.run(
-            synthesize_all_audio(script["slides"], args.voice, args.tts_engine, work_dir, logger)
-        )
-        audio_durations = [probe_duration_seconds(aud) for aud in audio_paths]
-        slide_durations = [round(dur + 0.55, 3) for dur in audio_durations]
+        if args.tts_engine == "none":
+            emit_event(
+                "progress",
+                stage="tts",
+                percent=32,
+                message="Đang bỏ qua TTS (chế độ test slide không âm thanh)...",
+            )
+            audio_paths: list[Path | None] = [None for _ in script["slides"]]
+            used_tts_engine = "none"
+            audio_durations = [
+                round(max(3.5, min(6.5, len(slide["narration"].split()) * 0.14)), 3)
+                for slide in script["slides"]
+            ]
+            slide_durations = [round(dur + 0.45, 3) for dur in audio_durations]
+        else:
+            raw_audio_paths, used_tts_engine = asyncio.run(
+                synthesize_all_audio(script["slides"], args.voice, args.tts_engine, work_dir, logger)
+            )
+            audio_paths = list(raw_audio_paths)
+            audio_durations = [probe_duration_seconds(aud) for aud in raw_audio_paths]
+            slide_durations = [round(dur + 0.55, 3) for dur in audio_durations]
 
         emit_event(
             "progress",
