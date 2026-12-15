@@ -1189,9 +1189,9 @@ function ClassFeedContent({ classItem, teacherName = "Wind Fall" }: ClassFeedVie
           aria-label={`Bài viết của ${selectedPost.authorName}`}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-3 sm:p-5"
         >
-          <div className="relative flex flex-col w-full max-w-2xl max-h-[92vh] rounded-lg bg-[#1c1d22] border border-slate-700 text-slate-100 shadow-2xl overflow-hidden">
+          <div data-theme="dark" className="relative flex flex-col w-full max-w-2xl max-h-[92vh] rounded-lg bg-slate-900 border border-slate-700 text-slate-100 shadow-2xl overflow-hidden">
             {/* Header Modal */}
-            <div className="flex items-center justify-between px-4 py-3 bg-[#26272e] border-b border-slate-700/80 shrink-0">
+            <div className="flex items-center justify-between px-4 py-3 bg-slate-800 border-b border-slate-700/80 shrink-0">
               <div className="w-8" />
               <h3 className="text-sm sm:text-base font-bold text-white text-center">
                 Bài viết của {selectedPost.authorName}
@@ -1503,7 +1503,7 @@ function ClassFeedContent({ classItem, teacherName = "Wind Fall" }: ClassFeedVie
                             event.preventDefault();
                             void handleAddReplyComment(cmt.id);
                           }}
-                          className="flex items-center gap-2 p-2 rounded-lg bg-[#26272e] border border-blue-500/50 shadow-md"
+                          className="flex items-center gap-2 p-2 rounded-lg bg-slate-800 border border-blue-500/50 shadow-md"
                         >
                           {renderAvatar(
                             currentUserName,
@@ -1580,7 +1580,7 @@ function ClassFeedContent({ classItem, teacherName = "Wind Fall" }: ClassFeedVie
                   event.preventDefault();
                   void handleAddMainComment();
                 }}
-                className="p-3 bg-[#26272e] border-t border-slate-700 flex items-center gap-2.5 shrink-0"
+                className="p-3 bg-slate-800 border-t border-slate-700 flex items-center gap-2.5 shrink-0"
               >
                 {renderAvatar(currentUserName, currentUserAvatarUrl, "size-8", "text-xs")}
                 <input
@@ -1591,7 +1591,7 @@ function ClassFeedContent({ classItem, teacherName = "Wind Fall" }: ClassFeedVie
                   placeholder="Viết câu trả lời..."
                   aria-label="Viết câu trả lời"
                   maxLength={4_000}
-                  className="flex-1 py-2 px-3.5 rounded-full bg-[#18191e] border border-slate-700 text-xs text-white placeholder:text-slate-400 focus:outline-hidden focus:border-blue-500"
+                  className="flex-1 py-2 px-3.5 rounded-full bg-slate-950 border border-slate-700 text-xs text-white placeholder:text-slate-400 focus:outline-hidden focus:border-blue-500"
                 />
                 <button
                   type="submit"
@@ -1615,7 +1615,7 @@ function ClassFeedContent({ classItem, teacherName = "Wind Fall" }: ClassFeedVie
           aria-label="Lịch sử chỉnh sửa"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4"
         >
-          <div className="relative w-full max-w-md rounded-lg bg-[#1c1d22] border border-slate-700 p-5 shadow-2xl space-y-4 text-white">
+          <div data-theme="dark" className="relative w-full max-w-md rounded-lg bg-slate-900 border border-slate-700 p-5 shadow-2xl space-y-4 text-white">
             <div className="flex items-center justify-between border-b border-slate-700 pb-3">
               <div className="flex items-center gap-2 font-bold text-sm">
                 <History size={16} className="text-blue-400" />

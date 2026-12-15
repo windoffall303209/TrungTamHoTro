@@ -36,7 +36,6 @@ import {
   RestoreRun,
   SnapshotAssetAudit,
   StorageAuditRun,
-  StorageCleanupFailure,
   StorageOverview,
   SystemSettings,
 } from "./system.shared.js";
@@ -620,35 +619,6 @@ export class SystemService {
       this.operationContext,
       actorId,
       sampleRate,
-    );
-  }
-
-  /** Liệt kê lịch sử các job nền đối soát lưu trữ mới nhất. */
-  async listStorageAudits(): Promise<StorageAuditRun[]> {
-    return await storage_audit_ops.listStorageAudits(this.operationContext);
-  }
-
-  /** Đọc tiến độ và báo cáo kết quả của một job đối soát lưu trữ. */
-  async getStorageAudit(auditId: string): Promise<StorageAuditRun> {
-    return await storage_audit_ops.getStorageAudit(this.operationContext, auditId);
-  }
-
-  /** Liệt kê metadata đã xóa mềm nhưng object cleanup thất bại để vận hành có thể retry. */
-  async listStorageCleanupFailures(): Promise<StorageCleanupFailure[]> {
-    return await storage_audit_ops.listStorageCleanupFailures(
-      this.operationContext,
-    );
-  }
-
-  /** Retry xóa đúng object đã được ghi lỗi và chỉ xóa cờ lỗi sau khi storage xác nhận thành công. */
-  async retryStorageCleanup(
-    attachmentId: string,
-    actorId: string,
-  ): Promise<{ cleaned: true }> {
-    return await storage_audit_ops.retryStorageCleanup(
-      this.operationContext,
-      attachmentId,
-      actorId,
     );
   }
 

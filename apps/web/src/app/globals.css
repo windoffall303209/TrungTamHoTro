@@ -3,78 +3,399 @@
 /* Kích hoạt biến thể dark mode chuẩn cho cả thuộc tính data-theme="dark" lẫn class="dark" */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *, .dark, .dark *));
 
+/* =============================================================================
+ * BẢNG MÀU WIND EDU
+ * Giao diện sáng: "Xanh lá & Kem ấm" (nền ngà #FAF9F6, chủ đạo #15803D, nhấn #EA580C).
+ * Giao diện tối:  "Tím chàm & Bạc hà" (chủ đạo #4F46E5, nhấn #06B6D4).
+ * Màu trạng thái cố định: đúng #16A34A, sai #DC2626, lưu ý #D97706.
+ *
+ * Code giao diện đang dùng thẳng tên màu Tailwind (slate, sky, indigo, emerald...).
+ * Thay vì sửa hàng nghìn class, mỗi họ màu Tailwind được gán sang một vai trò; giá trị
+ * của vai trò đổi theo giao diện sáng/tối (khai báo ở :root và [data-theme="dark"]):
+ *   slate, gray            -> neutral  (trung tính)
+ *   sky, blue, cyan        -> brand    (chủ đạo: xanh lá rừng / tím chàm)
+ *   indigo, violet, purple -> cta      (nhấn, đang dùng cho chức năng AI: cam đất / cyan)
+ *   emerald, green         -> success
+ *   rose, red              -> danger
+ *   amber                  -> warning
+ * Muốn một khối luôn tối (ví dụ trình xem ảnh) thì gắn data-theme="dark" cho khối đó.
+ * Bảng màu được kiểm tra tương phản WCAG 4.5:1 cho chữ thường.
+ * ============================================================================= */
+@theme inline {
+  /* slate -> neutral */
+  --color-slate-50: var(--neutral-50);
+  --color-slate-100: var(--neutral-100);
+  --color-slate-200: var(--neutral-200);
+  --color-slate-300: var(--neutral-300);
+  --color-slate-400: var(--neutral-400);
+  --color-slate-500: var(--neutral-500);
+  --color-slate-600: var(--neutral-600);
+  --color-slate-700: var(--neutral-700);
+  --color-slate-800: var(--neutral-800);
+  --color-slate-900: var(--neutral-900);
+  --color-slate-950: var(--neutral-950);
+  /* gray -> neutral */
+  --color-gray-50: var(--neutral-50);
+  --color-gray-100: var(--neutral-100);
+  --color-gray-200: var(--neutral-200);
+  --color-gray-300: var(--neutral-300);
+  --color-gray-400: var(--neutral-400);
+  --color-gray-500: var(--neutral-500);
+  --color-gray-600: var(--neutral-600);
+  --color-gray-700: var(--neutral-700);
+  --color-gray-800: var(--neutral-800);
+  --color-gray-900: var(--neutral-900);
+  --color-gray-950: var(--neutral-950);
+  /* sky -> brand */
+  --color-sky-50: var(--brand-50);
+  --color-sky-100: var(--brand-100);
+  --color-sky-200: var(--brand-200);
+  --color-sky-300: var(--brand-300);
+  --color-sky-400: var(--brand-400);
+  --color-sky-500: var(--brand-500);
+  --color-sky-600: var(--brand-600);
+  --color-sky-700: var(--brand-700);
+  --color-sky-800: var(--brand-800);
+  --color-sky-900: var(--brand-900);
+  --color-sky-950: var(--brand-950);
+  /* blue -> brand */
+  --color-blue-50: var(--brand-50);
+  --color-blue-100: var(--brand-100);
+  --color-blue-200: var(--brand-200);
+  --color-blue-300: var(--brand-300);
+  --color-blue-400: var(--brand-400);
+  --color-blue-500: var(--brand-500);
+  --color-blue-600: var(--brand-600);
+  --color-blue-700: var(--brand-700);
+  --color-blue-800: var(--brand-800);
+  --color-blue-900: var(--brand-900);
+  --color-blue-950: var(--brand-950);
+  /* cyan -> brand */
+  --color-cyan-50: var(--brand-50);
+  --color-cyan-100: var(--brand-100);
+  --color-cyan-200: var(--brand-200);
+  --color-cyan-300: var(--brand-300);
+  --color-cyan-400: var(--brand-400);
+  --color-cyan-500: var(--brand-500);
+  --color-cyan-600: var(--brand-600);
+  --color-cyan-700: var(--brand-700);
+  --color-cyan-800: var(--brand-800);
+  --color-cyan-900: var(--brand-900);
+  --color-cyan-950: var(--brand-950);
+  /* indigo -> cta */
+  --color-indigo-50: var(--cta-50);
+  --color-indigo-100: var(--cta-100);
+  --color-indigo-200: var(--cta-200);
+  --color-indigo-300: var(--cta-300);
+  --color-indigo-400: var(--cta-400);
+  --color-indigo-500: var(--cta-500);
+  --color-indigo-600: var(--cta-600);
+  --color-indigo-700: var(--cta-700);
+  --color-indigo-800: var(--cta-800);
+  --color-indigo-900: var(--cta-900);
+  --color-indigo-950: var(--cta-950);
+  /* violet -> cta */
+  --color-violet-50: var(--cta-50);
+  --color-violet-100: var(--cta-100);
+  --color-violet-200: var(--cta-200);
+  --color-violet-300: var(--cta-300);
+  --color-violet-400: var(--cta-400);
+  --color-violet-500: var(--cta-500);
+  --color-violet-600: var(--cta-600);
+  --color-violet-700: var(--cta-700);
+  --color-violet-800: var(--cta-800);
+  --color-violet-900: var(--cta-900);
+  --color-violet-950: var(--cta-950);
+  /* purple -> cta */
+  --color-purple-50: var(--cta-50);
+  --color-purple-100: var(--cta-100);
+  --color-purple-200: var(--cta-200);
+  --color-purple-300: var(--cta-300);
+  --color-purple-400: var(--cta-400);
+  --color-purple-500: var(--cta-500);
+  --color-purple-600: var(--cta-600);
+  --color-purple-700: var(--cta-700);
+  --color-purple-800: var(--cta-800);
+  --color-purple-900: var(--cta-900);
+  --color-purple-950: var(--cta-950);
+  /* emerald -> success */
+  --color-emerald-50: var(--success-50);
+  --color-emerald-100: var(--success-100);
+  --color-emerald-200: var(--success-200);
+  --color-emerald-300: var(--success-300);
+  --color-emerald-400: var(--success-400);
+  --color-emerald-500: var(--success-500);
+  --color-emerald-600: var(--success-600);
+  --color-emerald-700: var(--success-700);
+  --color-emerald-800: var(--success-800);
+  --color-emerald-900: var(--success-900);
+  --color-emerald-950: var(--success-950);
+  /* green -> success */
+  --color-green-50: var(--success-50);
+  --color-green-100: var(--success-100);
+  --color-green-200: var(--success-200);
+  --color-green-300: var(--success-300);
+  --color-green-400: var(--success-400);
+  --color-green-500: var(--success-500);
+  --color-green-600: var(--success-600);
+  --color-green-700: var(--success-700);
+  --color-green-800: var(--success-800);
+  --color-green-900: var(--success-900);
+  --color-green-950: var(--success-950);
+  /* rose -> danger */
+  --color-rose-50: var(--danger-50);
+  --color-rose-100: var(--danger-100);
+  --color-rose-200: var(--danger-200);
+  --color-rose-300: var(--danger-300);
+  --color-rose-400: var(--danger-400);
+  --color-rose-500: var(--danger-500);
+  --color-rose-600: var(--danger-600);
+  --color-rose-700: var(--danger-700);
+  --color-rose-800: var(--danger-800);
+  --color-rose-900: var(--danger-900);
+  --color-rose-950: var(--danger-950);
+  /* red -> danger */
+  --color-red-50: var(--danger-50);
+  --color-red-100: var(--danger-100);
+  --color-red-200: var(--danger-200);
+  --color-red-300: var(--danger-300);
+  --color-red-400: var(--danger-400);
+  --color-red-500: var(--danger-500);
+  --color-red-600: var(--danger-600);
+  --color-red-700: var(--danger-700);
+  --color-red-800: var(--danger-800);
+  --color-red-900: var(--danger-900);
+  --color-red-950: var(--danger-950);
+  /* amber -> warning */
+  --color-amber-50: var(--warning-50);
+  --color-amber-100: var(--warning-100);
+  --color-amber-200: var(--warning-200);
+  --color-amber-300: var(--warning-300);
+  --color-amber-400: var(--warning-400);
+  --color-amber-500: var(--warning-500);
+  --color-amber-600: var(--warning-600);
+  --color-amber-700: var(--warning-700);
+  --color-amber-800: var(--warning-800);
+  --color-amber-900: var(--warning-900);
+  --color-amber-950: var(--warning-950);
+  /* Tên ngữ nghĩa cho code mới: bg-brand-600, text-cta-600, border-neutral-200... */
+  --color-neutral-50: var(--neutral-50);
+  --color-neutral-100: var(--neutral-100);
+  --color-neutral-200: var(--neutral-200);
+  --color-neutral-300: var(--neutral-300);
+  --color-neutral-400: var(--neutral-400);
+  --color-neutral-500: var(--neutral-500);
+  --color-neutral-600: var(--neutral-600);
+  --color-neutral-700: var(--neutral-700);
+  --color-neutral-800: var(--neutral-800);
+  --color-neutral-900: var(--neutral-900);
+  --color-neutral-950: var(--neutral-950);
+  --color-brand-50: var(--brand-50);
+  --color-brand-100: var(--brand-100);
+  --color-brand-200: var(--brand-200);
+  --color-brand-300: var(--brand-300);
+  --color-brand-400: var(--brand-400);
+  --color-brand-500: var(--brand-500);
+  --color-brand-600: var(--brand-600);
+  --color-brand-700: var(--brand-700);
+  --color-brand-800: var(--brand-800);
+  --color-brand-900: var(--brand-900);
+  --color-brand-950: var(--brand-950);
+  --color-cta-50: var(--cta-50);
+  --color-cta-100: var(--cta-100);
+  --color-cta-200: var(--cta-200);
+  --color-cta-300: var(--cta-300);
+  --color-cta-400: var(--cta-400);
+  --color-cta-500: var(--cta-500);
+  --color-cta-600: var(--cta-600);
+  --color-cta-700: var(--cta-700);
+  --color-cta-800: var(--cta-800);
+  --color-cta-900: var(--cta-900);
+  --color-cta-950: var(--cta-950);
+  --color-success-50: var(--success-50);
+  --color-success-100: var(--success-100);
+  --color-success-200: var(--success-200);
+  --color-success-300: var(--success-300);
+  --color-success-400: var(--success-400);
+  --color-success-500: var(--success-500);
+  --color-success-600: var(--success-600);
+  --color-success-700: var(--success-700);
+  --color-success-800: var(--success-800);
+  --color-success-900: var(--success-900);
+  --color-success-950: var(--success-950);
+  --color-danger-50: var(--danger-50);
+  --color-danger-100: var(--danger-100);
+  --color-danger-200: var(--danger-200);
+  --color-danger-300: var(--danger-300);
+  --color-danger-400: var(--danger-400);
+  --color-danger-500: var(--danger-500);
+  --color-danger-600: var(--danger-600);
+  --color-danger-700: var(--danger-700);
+  --color-danger-800: var(--danger-800);
+  --color-danger-900: var(--danger-900);
+  --color-danger-950: var(--danger-950);
+  --color-warning-50: var(--warning-50);
+  --color-warning-100: var(--warning-100);
+  --color-warning-200: var(--warning-200);
+  --color-warning-300: var(--warning-300);
+  --color-warning-400: var(--warning-400);
+  --color-warning-500: var(--warning-500);
+  --color-warning-600: var(--warning-600);
+  --color-warning-700: var(--warning-700);
+  --color-warning-800: var(--warning-800);
+  --color-warning-900: var(--warning-900);
+  --color-warning-950: var(--warning-950);
+}
+
 :root {
   color-scheme: light;
 
-  /* Brand Accents - Vibrant Sky Blue (Xanh da trời hiện đại) */
-  --primary: #0284c7;
-  --primary-hover: #0369a1;
-  --primary-focus: rgba(2, 132, 199, 0.18);
+  /* Thang màu giao diện sáng */
+  --neutral-50: #F1F5F2;
+  --neutral-100: #E7EDE9;
+  --neutral-200: #DAE2DC;
+  --neutral-300: #C1CBC4;
+  --neutral-400: #66726B;
+  --neutral-500: #56625C;
+  --neutral-600: #45514B;
+  --neutral-700: #334155;
+  --neutral-800: #283447;
+  --neutral-900: #1E293B;
+  --neutral-950: #131B2B;
+  --brand-50: #EFF6F1;
+  --brand-100: #DCEDE1;
+  --brand-200: #BCDCC6;
+  --brand-300: #8DC29F;
+  --brand-400: #4DA06C;
+  --brand-500: #2A9152;
+  --brand-600: #15803D;
+  --brand-700: #126B33;
+  --brand-800: #11572B;
+  --brand-900: #0F4524;
+  --brand-950: #072A15;
+  --cta-50: #FDF4EC;
+  --cta-100: #FBE6D3;
+  --cta-200: #F6CBA5;
+  --cta-300: #F0A56C;
+  --cta-400: #EC7C38;
+  --cta-500: #EA580C;
+  --cta-600: #C2410C;
+  --cta-700: #9A3412;
+  --cta-800: #7C2D12;
+  --cta-900: #622510;
+  --cta-950: #3A1408;
+
+  /* Thang màu trạng thái (dùng chung hai giao diện) */
+  --success-50: #F0FDF4;
+  --success-100: #DCFCE7;
+  --success-200: #BBF7D0;
+  --success-300: #86EFAC;
+  --success-400: #4ADE80;
+  --success-500: #16A34A;
+  --success-600: #15803D;
+  --success-700: #166534;
+  --success-800: #14532D;
+  --success-900: #0F3D22;
+  --success-950: #052E16;
+  --danger-50: #FEF2F2;
+  --danger-100: #FEE2E2;
+  --danger-200: #FECACA;
+  --danger-300: #FCA5A5;
+  --danger-400: #F87171;
+  --danger-500: #D62828;
+  --danger-600: #C81E1E;
+  --danger-700: #A91B1B;
+  --danger-800: #8F1A1A;
+  --danger-900: #771D1D;
+  --danger-950: #450A0A;
+  --warning-50: #FFFBEB;
+  --warning-100: #FEF3C7;
+  --warning-200: #FDE68A;
+  --warning-300: #FCD34D;
+  --warning-400: #FBBF24;
+  --warning-500: #D97706;
+  --warning-600: #B45309;
+  --warning-700: #92400E;
+  --warning-800: #78350F;
+  --warning-900: #5C2A0B;
+  --warning-950: #451A03;
+
+  /* Màu chủ đạo và màu nhấn */
+  --primary: var(--brand-600);
+  --primary-hover: var(--brand-700);
+  --primary-focus: rgb(21 128 61 / 0.18);
   --primary-fg: #ffffff;
-  
-  --secondary: #0ea5e9;
-  --secondary-hover: #38bdf8;
+
+  --secondary: var(--cta-600);
+  --secondary-hover: var(--cta-700);
   --secondary-fg: #ffffff;
 
-  /* Surfaces & Canvas - Light Theme (Ultra Clean White & Pure Sky Canvas) */
-  --canvas: #f8fafc;
-  --canvas-subtle: #f0f9ff;
-  --surface: #ffffff;
-  --surface-hover: #f8fafc;
-  --surface-raised: #ffffff;
-  --surface-overlay: rgba(15, 23, 42, 0.5);
+  /* Nền: 60% nền ngà, 30% thẻ và khối phụ xanh xám, 10% màu nhấn */
+  --canvas: #FAF9F6;
+  --canvas-subtle: #F1F5F2;
+  --surface: #FFFFFF;
+  --surface-hover: #F6F8F6;
+  --surface-raised: #FFFFFF;
+  --surface-muted: var(--neutral-50);
+  --surface-overlay: rgb(19 27 43 / 0.5);
 
-  /* Typography / Text Colors */
-  --text-main: #0f172a;
-  --text-muted: #475569;
-  --text-dim: #94a3b8;
-  --text-subtle: #cbd5e1;
-  
-  /* Hairline Borders */
-  --border: #e2e8f0;
-  --border-strong: #cbd5e1;
-  --border-focus: #0284c7;
+  /* Chữ */
+  --text-main: var(--neutral-900);
+  --text-muted: var(--neutral-600);
+  --text-dim: var(--neutral-400);
+  --text-subtle: var(--neutral-300);
 
-  /* Top Navigation Bar */
-  --nav-bg: rgba(255, 255, 255, 0.9);
-  --nav-border: #e2e8f0;
-  --nav-text: #475569;
-  --nav-text-hover: #0284c7;
-  --nav-text-active: #0284c7;
-  --nav-active-bg: #f0f9ff;
+  /* Viền */
+  --border: var(--neutral-200);
+  --border-strong: var(--neutral-300);
+  --border-focus: var(--brand-600);
 
-  /* Sub Header Strip */
-  --subnav-bg: #ffffff;
-  --subnav-border: #f1f5f9;
+  /* Thanh điều hướng */
+  --nav-bg: rgb(250 249 246 / 0.92);
+  --nav-border: var(--neutral-200);
+  --nav-text: var(--neutral-600);
+  --nav-text-hover: var(--brand-700);
+  --nav-text-active: var(--brand-700);
+  --nav-active-bg: var(--brand-50);
 
-  /* Shadows (Minimal, ultra-soft, diffused) */
-  --shadow-card: 0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 1px 2px -1px rgba(15, 23, 42, 0.04);
-  --shadow-card-hover: 0 6px 16px -2px rgba(2, 132, 199, 0.08), 0 2px 4px -2px rgba(15, 23, 42, 0.04);
-  --shadow-popover: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 8px 10px -6px rgba(15, 23, 42, 0.04);
-  --shadow-dialog: 0 20px 40px -12px rgba(15, 23, 42, 0.16);
+  /* Dải tiêu đề phụ */
+  --subnav-bg: var(--surface);
+  --subnav-border: var(--neutral-100);
 
-  /* Semantic Alerts */
-  --success: #10b981;
-  --success-bg: #ecfdf5;
-  --success-text: #065f46;
-  --success-border: #a7f3d0;
+  /* Đổ bóng mềm, trung tính */
+  --shadow-card: 0 1px 2px 0 rgb(30 41 59 / 0.05), 0 1px 3px -1px rgb(30 41 59 / 0.04);
+  --shadow-card-hover: 0 8px 20px -6px rgb(21 128 61 / 0.12), 0 2px 4px -2px rgb(30 41 59 / 0.05);
+  --shadow-popover: 0 12px 28px -6px rgb(30 41 59 / 0.12), 0 4px 10px -4px rgb(30 41 59 / 0.06);
+  --shadow-dialog: 0 24px 48px -12px rgb(30 41 59 / 0.22);
 
-  --warning: #f59e0b;
-  --warning-bg: #fffbeb;
-  --warning-text: #92400e;
-  --warning-border: #fde68a;
+  /* Trạng thái */
+  --success: var(--success-500);
+  --success-bg: var(--success-50);
+  --success-text: var(--success-700);
+  --success-border: var(--success-200);
+  --success-soft: var(--success-50);
+  --success-deep: var(--success-700);
 
-  --danger: #ef4444;
-  --danger-bg: #fef2f2;
-  --danger-text: #991b1b;
-  --danger-border: #fecaca;
+  --warning: var(--warning-500);
+  --warning-bg: var(--warning-50);
+  --warning-text: var(--warning-700);
+  --warning-border: var(--warning-200);
+  --warning-soft: var(--warning-50);
+  --warning-deep: var(--warning-700);
 
-  --info: #0284c7;
-  --info-bg: #f0f9ff;
-  --info-text: #0369a1;
-  --info-border: #bae6fd;
+  --danger: var(--danger-500);
+  --danger-bg: var(--danger-50);
+  --danger-text: var(--danger-700);
+  --danger-border: var(--danger-200);
+  --danger-soft: var(--danger-50);
+  --danger-deep: var(--danger-700);
 
-  /* Legacy Design Token Aliases */
+  --info: var(--brand-600);
+  --info-bg: var(--brand-50);
+  --info-text: var(--brand-700);
+  --info-border: var(--brand-200);
+
+  /* Tên token cũ vẫn được code dùng (khai báo lại trong mỗi giao diện để khối lồng nhau nhận đúng giá trị) */
   --paper: var(--canvas);
   --paper-deep: var(--canvas-subtle);
   --ink: var(--text-main);
@@ -85,9 +406,9 @@
   --rule-strong: var(--border-strong);
   --accent: var(--primary);
   --accent-deep: var(--primary-hover);
-  --accent-ink: #0369a1;
-  --accent-soft: #f0f9ff;
-  --accent-soft-strong: #e0f2fe;
+  --accent-ink: var(--brand-700);
+  --accent-soft: var(--brand-50);
+  --accent-soft-strong: var(--brand-100);
   --action: var(--primary);
   --action-hover: var(--primary-hover);
   --action-ink: #ffffff;
@@ -102,78 +423,121 @@
   --dialog-shadow: var(--shadow-dialog);
 }
 
-html[data-theme="dark"], html.dark {
+/* Giao diện tối: áp cho cả trang (html) hoặc riêng một khối gắn data-theme="dark" */
+[data-theme="dark"], .dark {
   color-scheme: dark;
 
-  /* Brand Accents - Vibrant Sky Blue for Dark Theme */
-  --primary: #38bdf8;
-  --primary-hover: #7dd3fc;
-  --primary-focus: rgba(56, 189, 248, 0.25);
-  --primary-fg: #082f49;
+  /* Thang màu giao diện tối */
+  --neutral-50: #F5F6FB;
+  --neutral-100: #E8EAF4;
+  --neutral-200: #D3D7E8;
+  --neutral-300: #B8BDD6;
+  --neutral-400: #9CA2C0;
+  --neutral-500: #8188A8;
+  --neutral-600: #5B6183;
+  --neutral-700: #393E5C;
+  --neutral-800: #272B45;
+  --neutral-900: #191C31;
+  --neutral-950: #0F1122;
+  --brand-50: #EEF2FF;
+  --brand-100: #E0E7FF;
+  --brand-200: #C7D2FE;
+  --brand-300: #A5B4FC;
+  --brand-400: #818CF8;
+  --brand-500: #6366F1;
+  --brand-600: #4F46E5;
+  --brand-700: #4338CA;
+  --brand-800: #3730A3;
+  --brand-900: #312E81;
+  --brand-950: #1E1B4B;
+  --cta-50: #ECFEFF;
+  --cta-100: #CFFAFE;
+  --cta-200: #A5F3FC;
+  --cta-300: #67E8F9;
+  --cta-400: #22D3EE;
+  --cta-500: #06B6D4;
+  --cta-600: #0E7490;
+  --cta-700: #155E75;
+  --cta-800: #164E63;
+  --cta-900: #133F50;
+  --cta-950: #083344;
 
-  --secondary: #0ea5e9;
-  --secondary-hover: #38bdf8;
-  --secondary-fg: #ffffff;
+  /* Màu chủ đạo và màu nhấn */
+  --primary: var(--brand-400);
+  --primary-hover: var(--brand-300);
+  --primary-focus: rgb(129 140 248 / 0.28);
+  --primary-fg: var(--brand-950);
 
-  /* Surfaces & Canvas - Dark Theme (Deep Obsidian Cosmic Azure) */
-  --canvas: #070b14;
-  --canvas-subtle: #0d1527;
-  --surface: #0f1a2e;
-  --surface-hover: #15243f;
-  --surface-raised: #162847;
-  --surface-overlay: rgba(3, 7, 18, 0.82);
+  --secondary: var(--cta-400);
+  --secondary-hover: var(--cta-300);
+  --secondary-fg: var(--cta-950);
 
-  /* Typography / Text Colors */
-  --text-main: #f8fafc;
-  --text-muted: #94a3b8;
-  --text-dim: #64748b;
-  --text-subtle: #334155;
+  /* Nền */
+  --canvas: #0F1122;
+  --canvas-subtle: #141629;
+  --surface: #191C31;
+  --surface-hover: #1F2339;
+  --surface-raised: #22263D;
+  --surface-muted: var(--canvas-subtle);
+  --surface-overlay: rgb(5 6 15 / 0.82);
 
-  /* Hairline Borders */
-  --border: #1a2942;
-  --border-strong: #253b5c;
-  --border-focus: #38bdf8;
+  /* Chữ */
+  --text-main: var(--neutral-100);
+  --text-muted: var(--neutral-400);
+  --text-dim: var(--neutral-500);
+  --text-subtle: var(--neutral-700);
 
-  /* Top Navigation Bar */
-  --nav-bg: rgba(11, 19, 36, 0.88);
-  --nav-border: #1a2942;
-  --nav-text: #94a3b8;
-  --nav-text-hover: #38bdf8;
-  --nav-text-active: #38bdf8;
-  --nav-active-bg: rgba(56, 189, 248, 0.12);
+  /* Viền */
+  --border: var(--neutral-800);
+  --border-strong: var(--neutral-700);
+  --border-focus: var(--brand-400);
 
-  /* Sub Header Strip */
-  --subnav-bg: #0b1324;
-  --subnav-border: #16243b;
+  /* Thanh điều hướng */
+  --nav-bg: rgb(15 17 34 / 0.88);
+  --nav-border: var(--neutral-800);
+  --nav-text: var(--neutral-400);
+  --nav-text-hover: var(--brand-400);
+  --nav-text-active: var(--brand-400);
+  --nav-active-bg: rgb(99 102 241 / 0.14);
 
-  /* Shadows (Dark mode azure glows) */
-  --shadow-card: 0 1px 3px 0 rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.04);
-  --shadow-card-hover: 0 6px 20px -2px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(56, 189, 248, 0.25);
-  --shadow-popover: 0 12px 30px -5px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.08);
-  --shadow-dialog: 0 25px 50px -10px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(255, 255, 255, 0.1);
+  /* Dải tiêu đề phụ */
+  --subnav-bg: #12142a;
+  --subnav-border: var(--neutral-800);
 
-  /* Semantic Alerts */
-  --success: #10b981;
-  --success-bg: rgba(16, 185, 129, 0.12);
-  --success-text: #6ee7b7;
-  --success-border: rgba(16, 185, 129, 0.28);
+  /* Đổ bóng tối, viền sáng rất nhẹ */
+  --shadow-card: 0 1px 3px 0 rgb(0 0 0 / 0.4), 0 0 0 1px rgb(255 255 255 / 0.04);
+  --shadow-card-hover: 0 8px 22px -4px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(129 140 248 / 0.22);
+  --shadow-popover: 0 12px 30px -5px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.07);
+  --shadow-dialog: 0 25px 50px -10px rgb(0 0 0 / 0.85), 0 0 0 1px rgb(255 255 255 / 0.08);
 
-  --warning: #f59e0b;
-  --warning-bg: rgba(245, 158, 11, 0.12);
-  --warning-text: #fcd34d;
-  --warning-border: rgba(245, 158, 11, 0.28);
+  /* Trạng thái */
+  --success: #22c55e;
+  --success-bg: rgb(34 197 94 / 0.12);
+  --success-text: var(--success-300);
+  --success-border: rgb(34 197 94 / 0.28);
+  --success-soft: rgb(34 197 94 / 0.12);
+  --success-deep: var(--success-300);
 
-  --danger: #ef4444;
-  --danger-bg: rgba(239, 68, 68, 0.12);
-  --danger-text: #fca5a5;
-  --danger-border: rgba(239, 68, 68, 0.28);
+  --warning: var(--warning-400);
+  --warning-bg: rgb(251 191 36 / 0.12);
+  --warning-text: var(--warning-300);
+  --warning-border: rgb(251 191 36 / 0.28);
+  --warning-soft: rgb(251 191 36 / 0.12);
+  --warning-deep: var(--warning-300);
 
-  --info: #38bdf8;
-  --info-bg: rgba(56, 189, 248, 0.12);
-  --info-text: #7dd3fc;
-  --info-border: rgba(56, 189, 248, 0.28);
+  --danger: var(--danger-400);
+  --danger-bg: rgb(248 113 113 / 0.12);
+  --danger-text: var(--danger-300);
+  --danger-border: rgb(248 113 113 / 0.28);
+  --danger-soft: rgb(248 113 113 / 0.12);
+  --danger-deep: var(--danger-300);
 
-  /* Legacy Design Token Aliases */
+  --info: var(--brand-400);
+  --info-bg: rgb(99 102 241 / 0.12);
+  --info-text: var(--brand-300);
+  --info-border: rgb(99 102 241 / 0.28);
+
+  /* Tên token cũ vẫn được code dùng (khai báo lại trong mỗi giao diện để khối lồng nhau nhận đúng giá trị) */
   --paper: var(--canvas);
   --paper-deep: var(--canvas-subtle);
   --ink: var(--text-main);
@@ -184,12 +548,12 @@ html[data-theme="dark"], html.dark {
   --rule-strong: var(--border-strong);
   --accent: var(--primary);
   --accent-deep: var(--primary-hover);
-  --accent-ink: #7dd3fc;
-  --accent-soft: rgba(56, 189, 248, 0.12);
-  --accent-soft-strong: rgba(56, 189, 248, 0.22);
+  --accent-ink: var(--brand-300);
+  --accent-soft: rgb(99 102 241 / 0.14);
+  --accent-soft-strong: rgb(99 102 241 / 0.24);
   --action: var(--primary);
   --action-hover: var(--primary-hover);
-  --action-ink: #082f49;
+  --action-ink: var(--brand-950);
   --nav: var(--surface);
   --nav-text: var(--text-main);
   --nav-hover: var(--canvas-subtle);
@@ -293,4 +657,65 @@ body {
   border-radius: 0.5rem;
   padding: 0.75rem 1rem;
   overflow-x: auto;
+}
+
+/* ===== Trang trí giao diện sáng: nền loang màu, lưới chấm mờ, sticker vẽ tay ===== */
+/* Nền loang: xanh lá thương hiệu (góc trái), cam đất (góc phải), vàng nghệ (đáy trang). */
+.wind-backdrop {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background:
+    radial-gradient(56rem 30rem at -6% -10%, color-mix(in srgb, var(--brand-600) 12%, transparent), transparent 70%),
+    radial-gradient(46rem 28rem at 106% -6%, color-mix(in srgb, var(--cta-500) 10%, transparent), transparent 70%),
+    radial-gradient(64rem 30rem at 50% 115%, color-mix(in srgb, var(--warning-500) 8%, transparent), transparent 70%);
+}
+/* Lưới chấm kiểu giấy kẻ, mờ dần về phía cuối trang. */
+.wind-backdrop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(color-mix(in srgb, var(--neutral-900) 12%, transparent) 1px, transparent 1.5px);
+  background-size: 22px 22px;
+  -webkit-mask-image: radial-gradient(120% 85% at 50% 0%, #000 25%, transparent 85%);
+  mask-image: radial-gradient(120% 85% at 50% 0%, #000 25%, transparent 85%);
+}
+[data-theme="dark"] .wind-backdrop,
+.dark .wind-backdrop {
+  display: none;
+}
+
+/* Sticker: viền trắng cắt bế + bóng đổ nhẹ. Lớp viền ghi đè màu của từng hình bên trong. */
+.wind-sticker {
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 1px 1px rgb(30 41 59 / 0.12)) drop-shadow(0 5px 8px rgb(30 41 59 / 0.1));
+}
+.wind-sticker-outline,
+.wind-sticker-outline * {
+  fill: #fff;
+  stroke: #fff;
+  stroke-width: 7px;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* Hiệu ứng trôi nhẹ lên xuống; tắt khi người dùng chọn giảm chuyển động. */
+@keyframes wind-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+.wind-float {
+  animation: wind-float 6.5s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wind-float {
+    animation: none;
+  }
 }

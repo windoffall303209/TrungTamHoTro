@@ -286,7 +286,7 @@ export function LearnerEssaySubmissionModal({
               role="dialog"
               aria-modal="true"
               aria-labelledby="confirm-essay-submit-title"
-              className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-6 text-center shadow-2xl space-y-4 dark:border-slate-800 dark:bg-[#1a1b22]"
+              className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-6 text-center shadow-2xl space-y-4 dark:border-slate-800 dark:bg-slate-900"
             >
               <h3 id="confirm-essay-submit-title" className="text-lg font-bold text-slate-900 dark:text-slate-100">
                 Xác nhận nộp bài tự luận

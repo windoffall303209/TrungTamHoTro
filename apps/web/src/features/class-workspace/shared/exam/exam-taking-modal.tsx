@@ -785,14 +785,14 @@ export function ExamTakingModal({
 
   return (
     // Giao diện phòng làm bài toàn màn hình thay cho popup nổi
-    <div className="fixed inset-0 z-[99999] flex flex-col w-screen h-dvh bg-slate-50 dark:bg-[#0f1118] select-none overflow-hidden">
-      <div className="relative flex flex-col w-full h-full bg-white dark:bg-[#13141a] overflow-hidden text-slate-900 dark:text-slate-100">
+    <div className="fixed inset-0 z-[99999] flex flex-col w-screen h-dvh bg-slate-50 dark:bg-slate-950 select-none overflow-hidden">
+      <div className="relative flex flex-col w-full h-full bg-white dark:bg-slate-950 overflow-hidden text-slate-900 dark:text-slate-100">
         
         {/* ================= GIAO DIỆN KHI ĐÃ NỘP BÀI THÀNH CÔNG (RESULT SUMMARY VIEW) ================= */}
         {isSubmitted && scoreResult ? (
           <div className="flex flex-col size-full overflow-hidden">
             {/* Header Kết Quả Thi: Không có đồng hồ đếm ngược, hiển thị huy hiệu Đã nộp bài */}
-            <header className="flex items-center justify-between px-6 py-4 bg-slate-50 dark:bg-[#1a1b22] border-b border-slate-200 dark:border-slate-800 shrink-0">
+            <header className="flex items-center justify-between px-6 py-4 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shrink-0">
               <div className="flex items-center gap-3">
                 <div className="size-9 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 grid place-items-center">
                   <CheckCircle2 size={20} />
@@ -845,9 +845,9 @@ export function ExamTakingModal({
             {/* Thân Kết Quả Thi: Bảng điểm trung tâm + Thống kê chi tiết + Xem lại từng câu */}
             <div className="flex-1 overflow-y-auto p-5 sm:p-7 space-y-6">
               {/* Thẻ Điểm Số Lớn (Hero Score Card) */}
-              <div className="relative overflow-hidden rounded-lg border border-slate-200/80 dark:border-slate-800 bg-gradient-to-br from-blue-50/80 via-indigo-50/40 to-white dark:from-blue-950/20 dark:via-indigo-950/10 dark:to-[#16171f] p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6">
+              <div className="relative overflow-hidden rounded-lg border border-slate-200/80 dark:border-slate-800 bg-sky-50/70 dark:bg-slate-900 p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6">
                 <div className="flex items-center gap-5 text-center sm:text-left">
-                  <div className="size-24 rounded-lg bg-gradient-to-tr from-amber-400 to-amber-500 text-white grid place-items-center shadow-lg shadow-amber-500/20 shrink-0">
+                  <div className="size-24 rounded-lg bg-amber-500 text-white grid place-items-center shadow-lg shadow-amber-500/20 shrink-0">
                     <Trophy size={48} />
                   </div>
                   <div className="space-y-1.5">
@@ -1130,7 +1130,7 @@ export function ExamTakingModal({
             </div>
 
             {/* Footer màn hình kết quả: Nút Rời phòng thi lớn */}
-            <footer className="p-4 bg-slate-50 dark:bg-[#1a1b22] border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-3 shrink-0">
+            <footer className="p-4 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-3 shrink-0">
               <button
                 type="button"
                 onClick={onClose}
@@ -1144,7 +1144,7 @@ export function ExamTakingModal({
           /* ================= GIAO DIỆN LÀM BÀI THI (TAKING EXAM VIEW) ================= */
           <>
             {/* Header Phòng Thi: Đồng hồ đếm ngược chỉ tồn tại trong giai đoạn đang làm bài */}
-            <header className="flex items-center justify-between px-5 py-3.5 bg-slate-50 dark:bg-[#1a1b22] border-b border-slate-200 dark:border-slate-800 shrink-0">
+            <header className="flex items-center justify-between px-5 py-3.5 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shrink-0">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="px-2.5 py-1 rounded-lg bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 text-xs font-bold uppercase tracking-wider">
                   {isInstructorPreview ? "Làm thử" : "Bài kiểm tra"}
@@ -1337,7 +1337,7 @@ export function ExamTakingModal({
               </div>
 
               {/* CỘT PHẢI: Bảng Ô Số Thứ Tự Các Câu Hỏi + Khung Gia Sư AI Dẫn Dắt (khi giảng viên bật) */}
-              <div className={`${examAiTutorEnabled ? "lg:col-span-6 overflow-hidden" : "lg:col-span-4 overflow-y-auto"} flex flex-col min-h-0 p-4 sm:p-5 bg-white dark:bg-[#16171f] space-y-3`}>
+              <div className={`${examAiTutorEnabled ? "lg:col-span-6 overflow-hidden" : "lg:col-span-4 overflow-y-auto"} flex flex-col min-h-0 p-4 sm:p-5 bg-white dark:bg-slate-900 space-y-3`}>
                 <div className="flex items-center justify-between gap-2 shrink-0">
                   <h3 className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                     Danh sách câu hỏi
@@ -1372,7 +1372,7 @@ export function ExamTakingModal({
                         "bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-200 border-2 border-amber-500 font-bold";
                     }
                     if (isCurrent) {
-                      bgClass += " ring-2 ring-sky-500 ring-offset-1 dark:ring-offset-[#13141a]";
+                      bgClass += " ring-2 ring-sky-500 ring-offset-1 dark:ring-offset-slate-950";
                     }
 
                     return (
@@ -1436,7 +1436,7 @@ export function ExamTakingModal({
       {/* ================= TRẠNG THÁI CHỜ / XÁC NHẬN BẮT ĐẦU LÀM BÀI HOẶC HẾT LƯỢT ================= */}
       {(isInstructorPreview ? isLoadingQuestions || questions.length === 0 : !startConfirmed || isLoadingQuestions || questions.length === 0) && !isSubmitted && (
         <div className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/75 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md rounded-lg bg-white dark:bg-[#1a1b22] border border-slate-200 dark:border-slate-800 p-6 shadow-2xl text-center space-y-4">
+          <div className="w-full max-w-md rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl text-center space-y-4">
             {isLoadingQuestions ? (
               <div className="py-8 space-y-4">
                 <div className="size-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto" />
@@ -1553,7 +1553,7 @@ export function ExamTakingModal({
       {/* ================= MODAL CẢNH BÁO KHI ẤN DẤU X THOÁT BÀI LÀM ================= */}
       {exitConfirmOpen && (
         <div className="fixed inset-0 z-[100001] flex items-center justify-center bg-black/80 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md rounded-lg bg-white dark:bg-[#1a1b22] border border-slate-200 dark:border-slate-800 p-6 shadow-2xl text-center space-y-4">
+          <div className="w-full max-w-md rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl text-center space-y-4">
             <div className="size-14 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 grid place-items-center mx-auto">
               <AlertTriangle size={32} />
             </div>
@@ -1593,7 +1593,7 @@ export function ExamTakingModal({
       {/* ================= MODAL XÁC NHẬN NỘP BÀI THI ================= */}
       {confirmSubmitModalOpen && (
         <div className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/75 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md rounded-lg bg-white dark:bg-[#1a1b22] border border-slate-200 dark:border-slate-800 p-6 shadow-2xl text-center space-y-4">
+          <div className="w-full max-w-md rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl text-center space-y-4">
             <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
               Xác nhận nộp bài thi
             </h3>

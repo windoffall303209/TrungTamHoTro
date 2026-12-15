@@ -1,15 +1,11 @@
 import { LearningRuntimeService } from "../core/learning/learning-runtime.service.js";
-import { CourseService } from "./courses/course.service.js";
 import { ClassService } from "./classes/class.service.js";
 import { MaterialService } from "./materials/material.service.js";
 import { QuestionService } from "./questions/question.service.js";
 import { ExamService } from "./exams/exam.service.js";
 import { GradingService } from "./grading/grading.service.js";
-import { ReportService } from "./reports/report.service.js";
-import { ForumService } from "./forum/forum.service.js";
 import { LiveSessionService } from "./live-sessions/live-session.service.js";
 import { NotificationService } from "./notifications/notification.service.js";
-import { SupportService } from "./support/support.service.js";
 import { Injectable, Optional } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { Environment } from "../core/config/environment.js";
@@ -18,20 +14,10 @@ import { AntivirusService } from "../infrastructure/antivirus/antivirus.service.
 import { ObjectStorageService } from "../infrastructure/storage/object-storage.service.js";
 import { SystemService } from "./system/system.service.js";
 export * from "../core/learning/learning.shared.js";
-export type { ForumPostPageResult } from "./forum/forum.operations.js";
 
 /** Giữ API gọi chung cho mã cũ. Mỗi nghiệp vụ lấy kiểu và cách xử lý từ service phụ trách. */
 @Injectable()
 export class LearningService {
-  // Khóa học và phiên bản chương trình
-  readonly listCourses: CourseService["listCourses"];
-  readonly listCoursesPage: CourseService["listCoursesPage"];
-  readonly createCourse: CourseService["createCourse"];
-  readonly updateCourse: CourseService["updateCourse"];
-  readonly listCourseVersions: CourseService["listCourseVersions"];
-  readonly publishCourse: CourseService["publishCourse"];
-  readonly archiveCourse: CourseService["archiveCourse"];
-
   // Lớp học, giảng viên, học viên và danh bạ
   readonly listClasses: ClassService["listClasses"];
   readonly getClassById: ClassService["getClassById"];
@@ -111,21 +97,6 @@ export class LearningService {
   readonly getAttemptReview: GradingService["getAttemptReview"];
   readonly gradeAttempt: GradingService["gradeAttempt"];
 
-  // Thống kê và xuất báo cáo đề thi
-  readonly getExamAnalytics: ReportService["getExamAnalytics"];
-  readonly exportExamAnalytics: ReportService["exportExamAnalytics"];
-
-  // Chủ đề và bài viết của diễn đàn
-  readonly listTopics: ForumService["listTopics"];
-  readonly listTopicsPage: ForumService["listTopicsPage"];
-  readonly createTopic: ForumService["createTopic"];
-  readonly moderateTopic: ForumService["moderateTopic"];
-  readonly listPosts: ForumService["listPosts"];
-  readonly listPostsPage: ForumService["listPostsPage"];
-  readonly createPost: ForumService["createPost"];
-  readonly updatePost: ForumService["updatePost"];
-  readonly deletePost: ForumService["deletePost"];
-
   // Buổi học trực tuyến và bản ghi
   readonly listSessions: LiveSessionService["listSessions"];
   readonly listSessionsPage: LiveSessionService["listSessionsPage"];
@@ -145,19 +116,6 @@ export class LearningService {
   readonly markAllNotificationsRead: NotificationService["markAllNotificationsRead"];
   readonly markNotificationRead: NotificationService["markNotificationRead"];
   readonly listRoleNotifications: NotificationService["listRoleNotifications"];
-  readonly markRoleNotificationRead: NotificationService["markRoleNotificationRead"];
-
-  // Phiếu hỗ trợ, trao đổi và tệp bằng chứng
-  readonly listTickets: SupportService["listTickets"];
-  readonly listTicketsPage: SupportService["listTicketsPage"];
-  readonly createTicket: SupportService["createTicket"];
-  readonly addSupportAttachment: SupportService["addSupportAttachment"];
-  readonly readSupportAttachment: SupportService["readSupportAttachment"];
-  readonly readSupportAttachmentStream: SupportService["readSupportAttachmentStream"];
-  readonly updateTicket: SupportService["updateTicket"];
-  readonly closeTicketByReporter: SupportService["closeTicketByReporter"];
-  readonly listTicketComments: SupportService["listTicketComments"];
-  readonly addTicketComment: SupportService["addTicketComment"];
 
   /** Dùng chung một runtime khi khởi tạo thủ công và giữ đúng this của từng service. */
   constructor(
@@ -167,28 +125,15 @@ export class LearningService {
     @Optional() antivirus?: AntivirusService,
     @Optional() system?: SystemService,
     @Optional() runtime?: LearningRuntimeService,
-    @Optional() courseService?: CourseService,
     @Optional() classService?: ClassService,
     @Optional() materialService?: MaterialService,
     @Optional() questionService?: QuestionService,
     @Optional() examService?: ExamService,
     @Optional() gradingService?: GradingService,
-    @Optional() reportService?: ReportService,
-    @Optional() forumService?: ForumService,
     @Optional() liveSessionService?: LiveSessionService,
     @Optional() notificationService?: NotificationService,
-    @Optional() supportService?: SupportService,
   ) {
     const sharedRuntime = runtime ?? new LearningRuntimeService(prisma, config, objectStorage, antivirus, system);
-
-    const course = courseService ?? new CourseService(sharedRuntime);
-    this.listCourses = course.listCourses.bind(course);
-    this.listCoursesPage = course.listCoursesPage.bind(course);
-    this.createCourse = course.createCourse.bind(course);
-    this.updateCourse = course.updateCourse.bind(course);
-    this.listCourseVersions = course.listCourseVersions.bind(course);
-    this.publishCourse = course.publishCourse.bind(course);
-    this.archiveCourse = course.archiveCourse.bind(course);
 
     const classes = classService ?? new ClassService(sharedRuntime);
     this.listClasses = classes.listClasses.bind(classes);
@@ -269,21 +214,6 @@ export class LearningService {
     this.getAttemptReview = grading.getAttemptReview.bind(grading);
     this.gradeAttempt = grading.gradeAttempt.bind(grading);
 
-    const report = reportService ?? new ReportService(sharedRuntime);
-    this.getExamAnalytics = report.getExamAnalytics.bind(report);
-    this.exportExamAnalytics = report.exportExamAnalytics.bind(report);
-
-    const forum = forumService ?? new ForumService(sharedRuntime);
-    this.listTopics = forum.listTopics.bind(forum);
-    this.listTopicsPage = forum.listTopicsPage.bind(forum);
-    this.createTopic = forum.createTopic.bind(forum);
-    this.moderateTopic = forum.moderateTopic.bind(forum);
-    this.listPosts = forum.listPosts.bind(forum);
-    this.listPostsPage = forum.listPostsPage.bind(forum);
-    this.createPost = forum.createPost.bind(forum);
-    this.updatePost = forum.updatePost.bind(forum);
-    this.deletePost = forum.deletePost.bind(forum);
-
     const liveSession = liveSessionService ?? new LiveSessionService(sharedRuntime);
     this.listSessions = liveSession.listSessions.bind(liveSession);
     this.listSessionsPage = liveSession.listSessionsPage.bind(liveSession);
@@ -303,18 +233,5 @@ export class LearningService {
     this.markAllNotificationsRead = notification.markAllNotificationsRead.bind(notification);
     this.markNotificationRead = notification.markNotificationRead.bind(notification);
     this.listRoleNotifications = notification.listRoleNotifications.bind(notification);
-    this.markRoleNotificationRead = notification.markRoleNotificationRead.bind(notification);
-
-    const support = supportService ?? new SupportService(sharedRuntime);
-    this.listTickets = support.listTickets.bind(support);
-    this.listTicketsPage = support.listTicketsPage.bind(support);
-    this.createTicket = support.createTicket.bind(support);
-    this.addSupportAttachment = support.addSupportAttachment.bind(support);
-    this.readSupportAttachment = support.readSupportAttachment.bind(support);
-    this.readSupportAttachmentStream = support.readSupportAttachmentStream.bind(support);
-    this.updateTicket = support.updateTicket.bind(support);
-    this.closeTicketByReporter = support.closeTicketByReporter.bind(support);
-    this.listTicketComments = support.listTicketComments.bind(support);
-    this.addTicketComment = support.addTicketComment.bind(support);
   }
 }

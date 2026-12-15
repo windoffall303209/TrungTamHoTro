@@ -17,6 +17,7 @@ import { useRouter } from "next/navigation";
 import { AccessDenied } from "@/shared/auth/access-denied";
 import { ClassAvatar } from "@/shared/ui/class-avatar";
 import { SectionState } from "@/shared/ui/section-state";
+import { WelcomeBanner } from "@/shared/ui/welcome-banner";
 import { useServerPagination, type PaginatedResponse } from "@/lib/use-server-pagination";
 import { Button, Field, inputClass, Modal, Pagination, StatusBadge, withInputError } from "@/shared/ui/ui";
 import {
@@ -55,7 +56,12 @@ const blankClass = {
 };
 
 const MAX_CLASS_AVATAR_BYTES = 3 * 1024 * 1024;
-const DEFAULT_CLASS_GRADIENT = "from-sky-600 to-sky-700";
+/** Lời nhắn dưới lời chào theo vai trò đang đăng nhập. */
+function welcomeMessageFor(roleCode: string): string {
+  if (roleCode === "LEARNER") return "Chọn một lớp bên dưới để tiếp tục bài học hôm nay. Học một chút mỗi ngày nhé!";
+  if (roleCode === "INSTRUCTOR") return "Chọn lớp để đăng bài, giao bài tập và chấm điểm cho học viên.";
+  return "Theo dõi, kích hoạt và điều hành các lớp học của trung tâm tại đây.";
+}
 
 /** Kiểm tra một giá trị khối có nằm trong 12 khối chuẩn K-12 hay không. */
 function isStandardGrade(value?: string | null): boolean {
@@ -317,8 +323,10 @@ export default function CoursesPage() {
   return (
     <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-5">
       <div className="min-w-0 w-full space-y-4">
+        <WelcomeBanner name={session.user?.name} message={welcomeMessageFor(session.roleCode)} />
+
         {/* Thanh tìm kiếm, lọc và nút Mở lớp học phẳng */}
-        <div className="flex flex-wrap lg:flex-nowrap items-center gap-2.5 pb-3 border-b border-slate-200 dark:border-slate-800">
+        <div className="flex flex-wrap lg:flex-nowrap items-center gap-2.5">
           <div className="relative flex-1 min-w-[200px]">
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
             <input
@@ -428,7 +436,7 @@ export default function CoursesPage() {
                 </p>
               </div>
             ) : (
-              <div className="divide-y divide-slate-200 dark:divide-slate-800 border-b border-slate-200 dark:border-slate-800">
+              <div className="overflow-hidden rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-slate-900/60 shadow-[0_1px_2px_rgb(30_41_59/0.04),0_12px_32px_-24px_rgb(30_41_59/0.35)] dark:shadow-none divide-y divide-slate-100 dark:divide-slate-800">
                 {classes.map((item) => {
                   const metaParts = [
                     item.grade ? formatGradeLabel(item.grade) : null,
@@ -438,13 +446,12 @@ export default function CoursesPage() {
                     <div
                       key={item.id}
                       onClick={() => router.push(`/courses/classes/${item.id}`)}
-                      className="group cursor-pointer py-3.5 px-2 -mx-2 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-900/60 transition-colors flex flex-col md:flex-row md:items-center justify-between gap-3"
+                      className="group relative cursor-pointer py-3.5 px-4 sm:px-5 hover:bg-sky-50/60 dark:hover:bg-slate-800/50 transition-colors flex flex-col md:flex-row md:items-center justify-between gap-3 before:absolute before:inset-y-2.5 before:left-0 before:w-1 before:rounded-r-full before:bg-sky-500 before:opacity-0 before:transition-opacity hover:before:opacity-100"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <ClassAvatar
                           avatarUrl={item.avatarUrl}
                           name={item.name || item.code}
-                          gradient={DEFAULT_CLASS_GRADIENT}
                           sizeClass="size-10"
                           iconSize={18}
                         />

@@ -651,14 +651,14 @@ export default function UsersPage() {
         </div>
       </div>
 
-      <div className="overflow-x-auto border-b border-slate-200 dark:border-slate-800">
+      <div className="overflow-x-auto rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-slate-900/60 shadow-[0_1px_2px_rgb(30_41_59/0.04),0_12px_32px_-24px_rgb(30_41_59/0.35)] dark:shadow-none">
         <table className="w-full min-w-[720px] text-left">
-          <thead className="border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <thead className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
             <tr>
-              <th className="py-2.5 pr-4">Người dùng</th>
+              <th className="py-2.5 pl-5 pr-4">Người dùng</th>
               <th className="py-2.5 px-4">Vai trò</th>
               <th className="py-2.5 px-4">Trạng thái</th>
-              <th className="py-2.5 pl-4 text-right">Thao tác</th>
+              <th className="py-2.5 pl-4 pr-5 text-right">Thao tác</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
@@ -682,8 +682,8 @@ export default function UsersPage() {
               </tr>
             ) : (
               users.map((user) => (
-                <tr className="hover:bg-slate-50/70 dark:hover:bg-slate-900/40 transition-colors" key={user.id}>
-                  <td className="py-3 pr-4">
+                <tr className="hover:bg-sky-50/50 dark:hover:bg-slate-800/40 transition-colors" key={user.id}>
+                  <td className="py-3 pl-5 pr-4">
                     <div className="flex items-center gap-3">
                       <div className="grid size-8 shrink-0 place-items-center rounded-full bg-sky-50 dark:bg-sky-950/60 text-xs font-extrabold text-sky-700 dark:text-sky-300">
                         {user.displayName
@@ -709,7 +709,7 @@ export default function UsersPage() {
                   <td className="py-3 px-4">
                     <StatusBadge status={user.status} />
                   </td>
-                  <td className="py-3 pl-4">
+                  <td className="py-3 pl-4 pr-5">
                     <div className="flex justify-end gap-1">
                       {canUpdate && canEditUser(user) ? (
                         <Button

@@ -11,6 +11,7 @@ import {
 import type { AccountProfile } from "@/lib/app-types";
 import { Button, Field, inputClass, withInputError } from "@/shared/ui/ui";
 import { UserAvatar } from "@/shared/ui/user-avatar";
+import { Sticker } from "@/shared/ui/sticker";
 
 export interface AccountProfileErrors {
   displayName?: string;
@@ -65,7 +66,19 @@ export function AccountProfileTab({
       noValidate
       onSubmit={(event) => void onSaveProfile(event)}
     >
-      <div className="flex flex-col sm:flex-row items-center gap-5 p-4 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/60">
+      <div className="relative overflow-hidden flex flex-col sm:flex-row items-center gap-5 p-4 rounded-xl bg-gradient-to-r from-sky-50 via-white to-indigo-50 dark:from-slate-800/50 dark:via-slate-800/50 dark:to-slate-800/50 border border-sky-100 dark:border-slate-700/60">
+        {/* Sticker trang trí góc phải */}
+        <div aria-hidden="true" className="pointer-events-none absolute right-4 top-3 hidden sm:flex items-start gap-1">
+          <span className="size-6 -rotate-12 translate-y-6">
+            <Sticker className="wind-float size-full [animation-delay:-2s]" name="sparkle" />
+          </span>
+          <span className="size-12 rotate-6">
+            <Sticker className="wind-float size-full" name="leaf" />
+          </span>
+          <span className="size-8 rotate-12 translate-y-8">
+            <Sticker className="wind-float size-full [animation-delay:-3.5s]" name="star" />
+          </span>
+        </div>
         <UserAvatar
           avatarUrl={avatarPreview || profile.avatarUrl}
           className="size-24 text-2xl ring-4 ring-blue-500/20"
@@ -237,7 +250,7 @@ export function AccountProfileTab({
 
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-slate-100 dark:border-slate-800">
         <div>
-          <p className="text-xs text-slate-600">
+          <p className="text-xs text-slate-600 dark:text-slate-400">
             Tham gia hệ thống từ:{" "}
             <strong className="text-slate-700 dark:text-slate-300">
               {profile.createdAt ? formatDateTime(profile.createdAt) : "—"}

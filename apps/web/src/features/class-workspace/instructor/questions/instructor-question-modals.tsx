@@ -254,7 +254,7 @@ export function CreationHubModal({
               <button
                 type="button"
                 onClick={onChooseDocumentParseAssignment}
-                className="p-4 rounded-lg border border-blue-300 dark:border-blue-700 hover:border-blue-500 bg-linear-to-r from-blue-50/80 to-indigo-50/80 dark:from-blue-950/40 dark:to-indigo-950/40 text-left transition space-y-2 cursor-pointer group shadow-sm sm:col-span-2"
+                className="p-4 rounded-lg border border-blue-300 dark:border-blue-700 hover:border-blue-500 bg-sky-50/80 dark:bg-sky-950/40 text-left transition space-y-2 cursor-pointer group shadow-sm sm:col-span-2"
               >
                 <div className="flex items-center gap-2">
                   <div className="w-9 h-9 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold group-hover:scale-105 transition-transform">

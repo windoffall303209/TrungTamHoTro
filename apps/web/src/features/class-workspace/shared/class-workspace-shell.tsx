@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import { ArrowLeft, Share2 } from "lucide-react";
 import { ClassAvatar } from "@/shared/ui/class-avatar";
+import { Sticker } from "@/shared/ui/sticker";
 
 /** Khôi phục tab từ URL rồi đến phiên của từng lớp và vai trò, mặc định mở bảng tin. */
 export function useClassWorkspaceTab<T extends string>(
@@ -87,9 +88,13 @@ export function ClassWorkspaceShell<T extends string>({
 }: ClassWorkspaceShellProps<T>) {
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8 py-4">
-      {/* Thanh tiêu đề lớp học phẳng 1 hàng gọn, thống nhất giữa 3 vai trò */}
-      <div className="mb-4 flex flex-col gap-2.5 border-b border-slate-200 dark:border-slate-800 pb-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2.5 flex-wrap min-w-0">
+      {/* Thanh tiêu đề lớp học: dải gradient nhẹ kèm sticker trang trí, thống nhất giữa 3 vai trò */}
+      <div className="relative mb-5 flex flex-col gap-2.5 overflow-hidden rounded-2xl border border-sky-100 dark:border-slate-800 bg-gradient-to-r from-sky-50 via-white to-indigo-50 dark:from-slate-900 dark:via-slate-900 dark:to-slate-900 px-3 py-2.5 sm:px-4 sm:flex-row sm:items-center sm:justify-between shadow-[0_1px_2px_rgb(30_41_59/0.04),0_10px_28px_-20px_rgb(21_128_61/0.35)] dark:shadow-none">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 w-2/5 bg-[radial-gradient(color-mix(in_srgb,var(--brand-600)_16%,transparent)_1px,transparent_1.5px)] bg-[length:14px_14px] [mask-image:linear-gradient(to_left,#000,transparent)] dark:opacity-40"
+        />
+        <div className="relative flex items-center gap-2.5 flex-wrap min-w-0">
           <button
             type="button"
             onClick={onBack}
@@ -121,8 +126,21 @@ export function ClassWorkspaceShell<T extends string>({
           </div>
         </div>
 
+        {/* Cụm sticker nhỏ: mũ tốt nghiệp, ngôi sao, tia lấp lánh */}
+        <div aria-hidden="true" className="relative hidden xl:flex items-center gap-1 ml-auto mr-3 shrink-0">
+          <span className="size-5 -rotate-12">
+            <Sticker className="wind-float size-full [animation-delay:-2.5s]" name="sparkle" />
+          </span>
+          <span className="size-10 -rotate-6">
+            <Sticker className="wind-float size-full" name="cap" />
+          </span>
+          <span className="size-7 rotate-12 -translate-y-1.5">
+            <Sticker className="wind-float size-full [animation-delay:-4s]" name="star" />
+          </span>
+        </div>
+
         {(onCopyLink || headerActions) ? (
-          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          <div className="relative flex items-center gap-2 shrink-0 flex-wrap">
             {onCopyLink ? (
               <button
                 type="button"
