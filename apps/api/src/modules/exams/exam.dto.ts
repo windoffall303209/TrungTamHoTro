@@ -25,13 +25,6 @@ export class EditExamQuestionDto {
   @IsInt() @Min(1) expectedVersion!: number;
 }
 
-/** Ghi nhận xác nhận duyệt câu hỏi khi gửi đề. */
-export class SubmitExamDto {
-  @IsOptional() @IsBoolean() confirmQuestions?: boolean;
-  @IsOptional() @IsBoolean() forcePublish?: boolean;
-  @IsOptional() @IsInt() @Min(1) expectedVersion?: number;
-}
-
 /** Điểm tối đa của một câu trong đề. */
 export class ExamScoreAllocationDto {
   @IsString() @IsNotEmpty() @MaxLength(191) questionId!: string;

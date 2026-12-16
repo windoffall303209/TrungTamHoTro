@@ -1,6 +1,5 @@
 import {
   IsArray,
-  IsIn,
   IsNotEmpty,
   IsNumber,
   IsOptional,
@@ -24,22 +23,6 @@ export class GradeAttemptDto {
   @IsString()
   @MaxLength(500)
   correctionReason?: string;
-  @IsOptional()
-  @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => QuestionGradeDto)
-  questionScores?: QuestionGradeDto[];
-}
-
-export class RequestRegradeDto {
-  @IsString() @MinLength(10) reason!: string;
-}
-
-export class ResolveRegradeDto {
-  @IsIn(["APPROVE", "REJECT"]) decision!: "APPROVE" | "REJECT";
-  @IsString() @MinLength(5) @MaxLength(1_000) resolution!: string;
-  @IsOptional() @IsNumber() @Min(0) score?: number;
-  @IsOptional() @IsString() @MinLength(3) feedback?: string;
   @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })

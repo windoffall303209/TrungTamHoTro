@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "../../../src/app.module.js";
 import { PrismaService } from "../../../src/core/database/prisma.service.js";
-import { LearningService } from "../../../src/modules/learning.service.js";
+import { LearningRuntimeModule } from "../../../src/core/learning/learning-runtime.module.js";
+import { LearningService } from "../../fixtures/learning.service.js";
 import { deleteTestAuditLogs } from "../../fixtures/audit-maintenance.js";
 
 describe.skipIf(!(process.env.DB_NAME ?? "").endsWith("_test"))("đóng và mở lại lớp đồng thời (D06)", () => {
@@ -15,7 +16,10 @@ describe.skipIf(!(process.env.DB_NAME ?? "").endsWith("_test"))("đóng và mở
 
   // Tạo một lớp đã đóng sẵn để kiểm thử mở lại đồng thời và đối chiếu readiness.
   beforeAll(async () => {
-    moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    moduleRef = await Test.createTestingModule({
+      imports: [AppModule, LearningRuntimeModule],
+      providers: [LearningService],
+    }).compile();
     prisma = moduleRef.get(PrismaService);
     learning = moduleRef.get(LearningService);
     const source = await prisma.learningClass.findFirstOrThrow();

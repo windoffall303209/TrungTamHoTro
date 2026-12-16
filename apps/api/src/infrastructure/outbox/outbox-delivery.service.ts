@@ -88,12 +88,6 @@ export class OutboxDeliveryService implements OnModuleInit, OnModuleDestroy {
     if (this.timer) clearInterval(this.timer);
   }
 
-  /** Trả số delivery theo trạng thái để vận hành theo dõi tồn đọng và lỗi. */
-  async stats(): Promise<Record<string, number>> {
-    const groups = await this.prisma.outboxDelivery.groupBy({ by: ["status"], _count: { _all: true } });
-    return Object.fromEntries(groups.map((group) => [group.status, group._count._all]));
-  }
-
   /**
    * Claim tối đa một lô bằng `FOR UPDATE SKIP LOCKED` trên PostgreSQL (hoặc CAS fallback khi unit test mock),
    * tải trước người nhận theo lô và gửi song song có giới hạn concurrency.

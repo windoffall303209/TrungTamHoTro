@@ -33,9 +33,7 @@ import { AskMaterialAiTutorDto } from "../ai/tutors/tutor.dto.js";
 import { CreateMaterialDto, UpdateMaterialDto, UploadMaterialDto } from "./material.dto.js";
 import type {
   MaterialAccessAction,
-  MaterialSearchResult,
-  MaterialSummaryBucket,
-  UploadedMaterialFile,
+  MaterialSearchResult, UploadedMaterialFile
 } from "../../core/learning/learning.shared.js";
 import type { AttachmentDocumentPreview } from "../assignments/assignment.shared.js";
 import type { LearningMaterial, MaterialAiTutorAskResult, MaterialAiTutorState } from "../../shared/types/learning.types.js";
@@ -53,26 +51,12 @@ export class MaterialController {
     @Optional() private readonly materialTutor?: AiMaterialTutorService,
   ) {}
 
-  @Get("materials") @RequirePermissions("material:view")
-  /** Liệt kê học liệu theo vai trò, người dùng và từ khóa. */
-  listMaterials(@CurrentSession() session: AuthenticatedSession, @Query("query") query?: string, @Query("page") page?: string): Promise<LearningMaterial[]> { return this.materials.listMaterials(session.roleCode, query, session.user.id, Number(page)); }
-
   @Get("instructor/material-upload-policy") @RequirePermissions("material:manage")
   @Header("Cache-Control", "no-store")
   /** Trả về chính sách tệp đã áp dụng khi máy chủ nhận học liệu. */
   getMaterialUploadPolicy(): Promise<{ maxFileSizeMb: number; allowedMimeTypes: string[] }> { return this.materials.getMaterialUploadPolicy(); }
 
-  @Get(["learner/materials/summary", "materials/summary"]) @RequirePermissions("material:view")
-  /** Tổng hợp nhanh số lượng học liệu theo lớp, thư mục và loại nội dung để hiển thị cây điều hướng. */
-  getMaterialSummary(
-    @CurrentSession() session: AuthenticatedSession,
-    @Query("classId") rawClassId?: string,
-  ): Promise<MaterialSummaryBucket[]> {
-    const classId = parseOptionalQueryString(rawClassId, "classId", 255);
-    return this.materials.getMaterialSummary(session.user.id, session.roleCode, classId);
-  }
-
-  @Get(["learner/materials/search", "materials/search"]) @RequirePermissions("material:view")
+  @Get("materials/search") @RequirePermissions("material:view")
   /** Tìm học liệu học viên được truy cập với bộ lọc và phân trang đã chuẩn hóa trong service. */
   searchMaterials(
     @CurrentSession() session: AuthenticatedSession,

@@ -1,7 +1,8 @@
 import { Test, type TestingModule } from "@nestjs/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "../../../src/app.module.js";
-import { LearningService } from "../../../src/modules/learning.service.js";
+import { LearningRuntimeModule } from "../../../src/core/learning/learning-runtime.module.js";
+import { LearningService } from "../../fixtures/learning.service.js";
 import { parseExamPageQuery } from "../../../src/modules/exams/exam-page.js";
 
 describe("Giới hạn query phân trang đề", () => {
@@ -20,7 +21,10 @@ describe.skipIf(!enabled)("Phân trang đề trên PostgreSQL test", () => {
   let moduleRef: TestingModule;
   let service: LearningService;
   beforeAll(async () => {
-    moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    moduleRef = await Test.createTestingModule({
+      imports: [AppModule, LearningRuntimeModule],
+      providers: [LearningService],
+    }).compile();
     service = moduleRef.get(LearningService);
   });
   afterAll(async () => { await moduleRef?.close(); });

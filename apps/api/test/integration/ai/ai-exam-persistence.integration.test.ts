@@ -3,7 +3,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AppModule } from "../../../src/app.module.js";
 import { PrismaService } from "../../../src/core/database/prisma.service.js";
-import { LearningService } from "../../../src/modules/learning.service.js";
+import { LearningRuntimeModule } from "../../../src/core/learning/learning-runtime.module.js";
+import { LearningService } from "../../fixtures/learning.service.js";
 import { AiGenerationRequestService } from "../../../src/modules/ai/generation/ai-generation-request.service.js";
 import type { GeneratedExamDraft } from "../../../src/modules/ai/providers/ai-provider.service.js";
 import type { AiGeneratedExamResult } from "../../../src/shared/types/learning.types.js";
@@ -19,7 +20,10 @@ describe.skipIf(!enabled)("AI exam persistence on dedicated PostgreSQL", () => {
 
   // Tạo dữ liệu quan hệ riêng cho kiểm thử, không sửa khóa học hoặc cấu hình nhà cung cấp có sẵn.
   beforeAll(async () => {
-    moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    moduleRef = await Test.createTestingModule({
+      imports: [AppModule, LearningRuntimeModule],
+      providers: [LearningService],
+    }).compile();
     prisma = moduleRef.get(PrismaService);
     learning = moduleRef.get(LearningService);
     await prisma.user.create({ data: { id: fixture, username: fixture, email: `${fixture}@example.test`, displayName: "AI persistence fixture" } });

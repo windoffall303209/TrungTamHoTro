@@ -3,10 +3,13 @@ import { randomUUID } from "node:crypto";
 import { filter, firstValueFrom, timeout, type Subscription } from "rxjs";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AppModule } from "../../../src/app.module.js";
-import { REQUIRED_PERMISSIONS_KEY } from "../../../src/core/decorators/require-permissions.decorator.js";
+import type { AuthenticatedSession } from "../../../src/modules/auth/auth.service.js";
+import { ChatService } from "../../../src/modules/chat/chat.service.js";
+import { NotificationService } from "../../../src/modules/notifications/notification.service.js";
+import { ForbiddenException } from "@nestjs/common";
 import { DatabaseEventsService } from "../../../src/core/database/database-events.service.js";
 import { PrismaService } from "../../../src/core/database/prisma.service.js";
-import { SystemController } from "../../../src/modules/system/system.controller.js";
+import { RealtimeController } from "../../../src/modules/notifications/realtime.controller.js";
 
 describe.skipIf(!(process.env.DB_NAME ?? "").endsWith("_test"))("operational job refresh events", () => {
   let moduleRef: TestingModule;
@@ -24,8 +27,11 @@ describe.skipIf(!(process.env.DB_NAME ?? "").endsWith("_test"))("operational job
     bus = moduleRef.get(DatabaseEventsService);
     await prisma.operationalJob.create({ data: { id: `${id}-source`, kind: "BACKUP", type: "FULL", status: "COMPLETED", requestedBy: "fixture" } });
     await firstValueFrom(bus.watch().pipe(filter((event) => event.kind === "resync"), timeout(5000)));
-    subscription = moduleRef.get(SystemController).watchOperations().subscribe({
-      next: (event) => { if ("data" in event) received.push(event.data); }, error: (error: unknown) => errors.push(error),
+    const controller = new RealtimeController(moduleRef.get(ChatService), moduleRef.get(NotificationService), bus);
+    const session = { user: { id }, permissions: ["system:configure"] } as AuthenticatedSession;
+    expect(() => controller.watch({ ...session, permissions: [] }, undefined, "true")).toThrow(ForbiddenException);
+    subscription = controller.watch(session, undefined, "true").subscribe({
+      next: (event) => { if ("data" in event && event.data.channel === "operations") received.push(event.data.value); }, error: (error: unknown) => errors.push(error),
     });
     await vi.waitFor(() => expect(received).toHaveLength(1));
   });
@@ -41,9 +47,6 @@ describe.skipIf(!(process.env.DB_NAME ?? "").endsWith("_test"))("operational job
   });
 
   it("requires system permission and emits no sensitive job data after committed changes", async () => {
-    const handler: unknown = Object.getOwnPropertyDescriptor(SystemController.prototype, "watchOperations")?.value;
-    if (typeof handler !== "function") throw new Error("Missing operations SSE handler");
-    expect(Reflect.getMetadata(REQUIRED_PERMISSIONS_KEY, handler)).toEqual(["system:configure"]);
     await expect(prisma.$transaction(async (tx) => {
       await tx.operationalJob.create({ data: { id, kind: "BACKUP", type: "FULL", status: "PENDING", requestedBy: "fixture" } });
       throw new Error("rollback job");

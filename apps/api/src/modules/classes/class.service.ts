@@ -66,20 +66,6 @@ export class ClassService {
     return await classes_ops.createClass(this.runtime.context, input, actorId);
   }
 
-  /** Cập nhật thông tin và cài đặt lớp học. */
-  async updateClass(
-    classId: string,
-    input: {
-      name?: string;
-      capacity?: number;
-      allowPeerGradeViewing?: boolean;
-      allowLearnerFeedPosting?: boolean;
-    },
-    actorId: string,
-  ): Promise<LearningClass> {
-    return await classes_ops.updateClass(this.runtime.context, classId, input, actorId);
-  }
-
   /** Cho phép giảng viên phụ trách hoặc quản lý cập nhật toàn bộ cài đặt lớp học. */
   async updateClassSettings(
     classId: string,
