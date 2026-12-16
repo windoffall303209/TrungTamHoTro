@@ -29,11 +29,3 @@ export class SubmitAssignmentDto {
   @MaxLength(191, { each: true })
   keepAttachmentIds?: string[];
 }
-
-/** Khóa phiên bản cho thao tác sửa tệp bài nộp. */
-export class SubmissionRevisionQueryDto {
-  @Transform(({ value }) => Number(value))
-  @IsInt()
-  @Min(1)
-  expectedRevision!: number;
-}

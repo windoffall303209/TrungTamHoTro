@@ -13,20 +13,6 @@ import type { SystemServiceContext } from "./system.context.js";
 
 const backupLogger = new Logger("SystemBackups");
 
-/** Liệt kê các job sao lưu từ DB hoặc dữ liệu nhớ demo. */
-export async function listBackups(
-  serviceContext: SystemServiceContext,
-): Promise<BackupRun[]> {
-  const prisma = serviceContext.database();
-  if (prisma) {
-    const rows = await prisma.operationalJob.findMany({ where: { kind: "BACKUP" },
-      orderBy: { createdAt: "desc" },
-    });
-    return rows.map((row) => serviceContext.mapBackup(row));
-  }
-  return structuredClone(serviceContext.backups);
-}
-
 /** Xếp sao lưu vào hàng đợi bền vững để request không phải chờ tác vụ nặng. */
 export async function runBackup(
   serviceContext: SystemServiceContext,
@@ -335,18 +321,4 @@ export async function restoreBackup(
     },
     actorId,
   );
-}
-
-/** Liệt kê lịch sử kiểm tra phục hồi sao lưu. */
-export async function listRestores(
-  serviceContext: SystemServiceContext,
-): Promise<RestoreRun[]> {
-  const prisma = serviceContext.database();
-  if (prisma) {
-    const rows = await prisma.operationalJob.findMany({ where: { kind: "RESTORE" },
-      orderBy: { createdAt: "desc" },
-    });
-    return rows.map((row) => serviceContext.mapRestore(row));
-  }
-  return structuredClone(serviceContext.restores);
 }

@@ -1,6 +1,6 @@
 import { ForbiddenException } from "@nestjs/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LearningService } from "../../../src/modules/learning.service.js";
+import { LearningService } from "../../fixtures/learning.service.js";
 
 describe("Phân quyền deny-by-default cho buổi học trực tuyến và học liệu", () => {
   beforeEach(() => {

@@ -734,7 +734,6 @@ describe("Gia sư AI dẫn dắt theo câu hỏi (AiExamTutorService & SystemSer
     const controller = new ExamController(
       exams,
       aiProviders,
-      {} as never,
       tutor,
     );
     const instructorSession = {

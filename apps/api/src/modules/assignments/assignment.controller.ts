@@ -5,11 +5,9 @@ import { RequireAuthentication, RequirePermissions } from "../../core/decorators
 import { AssignmentService, type AssignmentView } from "./assignment.service.js";
 import {
   AcademicQueryDto,
-  CloseAssignmentDto,
   AssignmentVisibilityDto,
   WorkVersionDto,
   CreateAssignmentDto,
-  ExtendAssignmentDto,
   UpdateAssignmentDto,
 } from "./assignment.dto.js";
 
@@ -82,39 +80,6 @@ export class AssignmentController {
   @Delete("instructor/assignments/:id") @HttpCode(204) @RequirePermissions("exam:manage")
   deleteAssignment(@Param("id") id: string, @Body() input: WorkVersionDto, @CurrentSession() session: AuthenticatedSession): Promise<void> {
     return this.academic.deleteClassWork("ASSIGNMENT", id, input.expectedVersion, session);
-  }
-
-  @Patch("instructor/assignments/:assignmentId/extend")
-  @RequirePermissions("exam:manage")
-  /** Gia hạn bài đã công bố và phát thông báo thay đổi. */
-  extendAssignment(
-    @Param("assignmentId") assignmentId: string,
-    @Body() input: ExtendAssignmentDto,
-    @CurrentSession() session: AuthenticatedSession,
-  ): Promise<AssignmentView> {
-    return this.academic.extendAssignment(
-      assignmentId,
-      input.dueAt,
-      input.reason,
-      input.expectedVersion,
-      session,
-    );
-  }
-
-  @Post("instructor/assignments/:assignmentId/close")
-  @RequirePermissions("exam:manage")
-  /** Đóng bài sớm với lý do bắt buộc. */
-  closeAssignment(
-    @Param("assignmentId") assignmentId: string,
-    @Body() input: CloseAssignmentDto,
-    @CurrentSession() session: AuthenticatedSession,
-  ): Promise<AssignmentView> {
-    return this.academic.closeAssignment(
-      assignmentId,
-      input.reason,
-      input.expectedVersion,
-      session,
-    );
   }
 
   @Post("instructor/assignments/:assignmentId/publish")

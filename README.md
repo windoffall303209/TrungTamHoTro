@@ -20,7 +20,7 @@ Bắt đầu ở `apps/api/src/modules/<nghiệp vụ>/`. Đọc `*.controller.t
 | Chấm bài tự luận và bảng điểm | `modules/grading/assignment-grading.controller.ts` |
 | Đối soát tác vụ AI | `modules/ai/operations/` |
 
-`modules/learning.module.ts` ghép các module nghiệp vụ. `core/learning/learning-runtime.module.ts` cung cấp một runtime dùng chung để các service đọc cùng trạng thái trong chế độ bộ nhớ. Controller mới nên nhận trực tiếp service phụ trách qua constructor. `modules/learning.service.ts` duy trì cách gọi cũ.
+`modules/learning.module.ts` ghép các module nghiệp vụ. `core/learning/learning-runtime.module.ts` cung cấp một runtime dùng chung để các service đọc cùng trạng thái trong chế độ bộ nhớ. Controller mới nên nhận trực tiếp service phụ trách qua constructor. `apps/api/test/fixtures/learning.service.ts` chỉ dùng trong các kiểm thử cần nhiều service.
 
 Các bài kiểm thử nằm trong `apps/api/test/{unit,integration,e2e}`, chia tiếp theo nghiệp vụ. Dữ liệu và hàm hỗ trợ kiểm thử nằm trong `test/fixtures`.
 
@@ -106,9 +106,9 @@ Các tác vụ sinh đề, OCR, hỏi đáp, bộ ôn tập và chấm bài dùn
 
 - Tài khoản nhiều vai trò, ma trận quyền, impact preview và bàn giao công việc trước khi đổi quyền.
 - Tài khoản do quản trị hệ thống hoặc quản lý trung tâm cấp (quản lý không cấp được vai trò quản trị); xác minh email, phiên server-side, CSRF, TOTP MFA và mã khôi phục.
-- Báo cáo, export tệp thật, backup, restore drill/operational và background worker có lease/retry.
+- Worker tiếp tục xử lý các tác vụ đã xếp hàng. Các API quản trị sao lưu, khôi phục và xuất dữ liệu đã được gỡ.
 - Legal hold có vòng đời tạo, xem và giải tỏa; danh mục `AI_RESULTS` quản lý kết quả AI đã hoàn tất.
-- Audit log, health overview, metrics, outbox, cảnh báo và hàng đợi đối soát AI metadata-only.
+- Ghi nhật ký kiểm toán, đo lường hệ thống, gửi thông báo qua outbox và đối soát AI. Các API xem nhật ký và thống kê trong /system đã được gỡ.
 
 ### Song ngữ Việt–Anh
 

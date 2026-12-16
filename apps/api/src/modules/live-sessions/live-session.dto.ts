@@ -1,18 +1,14 @@
 import {
   IsDateString,
   IsIn,
-  IsInt,
   IsNotEmpty,
   IsOptional,
   IsString,
-  IsUrl,
-  Max,
   MaxLength,
-  Min,
   MinLength,
   ValidateIf,
 } from "class-validator";
-import { Transform, Type } from "class-transformer";
+import { Transform } from "class-transformer";
 
 /** Dữ liệu lên lịch buổi học trực tuyến và gắn liên kết Google Meet. */
 export class CreateSessionDto {
@@ -66,15 +62,4 @@ export class TransitionSessionDto {
     | "LIVE"
     | "COMPLETED"
     | "CANCELLED";
-}
-
-export class AttachRecordingDto {
-  @IsUrl({ require_tld: false }) recordingUrl!: string;
-}
-
-export class CompleteRecordingDto {
-  @IsIn(["READY", "FAILED"]) status!: "READY" | "FAILED";
-  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(3650) retentionDays =
-    90;
-  @IsOptional() @IsString() @MinLength(5) @MaxLength(500) errorMessage?: string;
 }

@@ -94,7 +94,3 @@ export class CloseClassDto {
     | "STANDARD_RETENTION"
     | "LONG_TERM_RETENTION";
 }
-
-export class ReopenClassDto {
-  @IsOptional() @IsString() @MaxLength(500) reason?: string;
-}
