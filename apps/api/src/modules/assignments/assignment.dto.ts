@@ -54,23 +54,6 @@ export class AssignmentVisibilityDto extends WorkVersionDto {
   @IsBoolean() hidden!: boolean;
 }
 
-export class ExtendAssignmentDto {
-  @IsDateString() dueAt!: string;
-  @IsOptional() @IsString() @MaxLength(1000) reason?: string;
-  @IsInt() @Min(1) expectedVersion!: number;
-}
-
-/** Hợp đồng đóng bài sớm kèm khóa phiên bản. */
-export class CloseAssignmentDto {
-  @IsOptional() @IsString() @MaxLength(1000) reason?: string;
-  @IsInt() @Min(1) expectedVersion!: number;
-}
-
-export class CreateAnnouncementDto {
-  @IsString() @MinLength(3) @MaxLength(255) title!: string;
-  @IsString() @MinLength(5) @MaxLength(10_000) body!: string;
-}
-
 export class AcademicQueryDto {
   @IsOptional() @IsString() @MaxLength(191) classId?: string;
 }

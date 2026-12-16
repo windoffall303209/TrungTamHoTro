@@ -153,31 +153,42 @@ export function AddLectureModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-3 bg-slate-900/60 dark:bg-black/80 backdrop-blur-xs">
+    <div className="fixed inset-0 z-50 flex flex-col bg-white dark:bg-slate-900">
       <div
         role="dialog"
         aria-modal="true"
         aria-label={`Thêm bài giảng mới vào lớp ${className}`}
-        className={`relative w-full ${
-          lectureMethod === "AI_VIDEO" ? "max-w-6xl h-[94vh] max-h-[94vh]" : "max-w-4xl max-h-[92vh]"
-        } overflow-hidden rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col animate-in fade-in zoom-in-95 duration-200`}
+        className="relative flex flex-col w-screen h-dvh overflow-hidden bg-white dark:bg-slate-900 animate-in fade-in duration-150"
       >
-        <button
-          type="button"
-          onClick={onClose}
-          disabled={aiVideoBusy}
-          aria-label="Đóng hộp thoại"
-          className="absolute top-3 right-3 z-10 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 p-1.5 rounded-lg transition cursor-pointer"
-        >
-          <X size={18} />
-        </button>
+        <header className="flex items-center justify-between gap-3 px-5 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/95 shrink-0">
+          <div className="min-w-0">
+            <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100 truncate">
+              Tạo bài giảng mới — {className}
+            </h2>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Toàn màn hình tối ưu không gian soạn thảo kịch bản, công thức và thông tin đính kèm
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={aiVideoBusy}
+            aria-label="Đóng hộp thoại"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 transition cursor-pointer shrink-0"
+          >
+            <X size={16} />
+            <span>Đóng</span>
+          </button>
+        </header>
 
         <div
-          className={`flex-1 overflow-y-auto p-5 grid gap-6 ${
-            lectureMethod === "AI_VIDEO" ? "md:grid-cols-[1.45fr_1fr]" : "md:grid-cols-2"
+          className={`flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 grid gap-6 ${
+            lectureMethod === "AI_VIDEO"
+              ? "lg:grid-cols-[minmax(0,2.35fr)_minmax(320px,0.75fr)]"
+              : "md:grid-cols-2 max-w-6xl w-full mx-auto"
           }`}
         >
-          <div className="space-y-4 border-r border-slate-100 dark:border-slate-800 pr-0 md:pr-6">
+          <div className="space-y-4 lg:border-r border-slate-100 dark:border-slate-800 pr-0 lg:pr-6 min-w-0">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-sky-600 block">
               Bước 1: Chọn cách thêm bài giảng
             </span>

@@ -85,14 +85,15 @@ describe("durable document extraction", () => {
     expect(rows.get(id)).toMatchObject(stored);
   });
 
-  it("keeps uncertain failures locked and rejects malformed provider output", async () => {
+  it("rejects malformed provider output without caching it and reopens a retry for the owner", async () => {
     const { prisma, rows } = extractionDatabase();
     const store = new AiDocumentExtractionStore(prisma);
     const extract = vi.fn().mockResolvedValue([{ page: 9, text: "Partial" }]);
     await expect(store.generate(key, "teacher", extract)).rejects.toMatchObject({ status: 503 });
-    expect(rows.get(id)).toMatchObject({ state: "UNCERTAIN", leaseToken: null, leaseExpiresAt: null });
-    await expect(store.generate(key, "teacher", extract)).rejects.toMatchObject({ status: 409 });
-    expect(extract).toHaveBeenCalledTimes(1);
+    expect(rows.get(id)).toMatchObject({ state: "RETRY_AUTHORIZED", leaseToken: null, leaseExpiresAt: null });
+    await expect(store.generate(key, "teacher", extract)).rejects.toMatchObject({ status: 503 });
+    expect(extract).toHaveBeenCalledTimes(2);
+    expect(rows.get(id)).toMatchObject({ state: "RETRY_AUTHORIZED" });
   });
 
   it("preserves READY when its database acknowledgement is lost", async () => {

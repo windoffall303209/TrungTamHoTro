@@ -1,34 +1,28 @@
 import { expect, test } from "@playwright/test";
 import { gotoWorkspace, loginAsSeed } from "./navigation";
-import { eligibleExamQuestions } from "../../src/lib/exam-question-selection";
-import type { LearningClass, Question } from "../../src/lib/learning-types";
 
-test("chuyển trang đề bằng API và mở liên kết đến đúng trang", async ({ page }) => {
+// Màn hình /exams, /academic, /materials, /class-operations riêng đã được gộp vào trang lớp học ngày 12/12/2026.
+test("tab Bài tập của lớp tải đề qua API phân trang theo lớp và hiển thị đúng dữ liệu", async ({ page }) => {
   await loginAsSeed(page, "manager");
-  const initial = page.waitForResponse((response) => response.url().includes("/exams/page?"));
-  await gotoWorkspace(page, "/exams");
-  const first = (await (await initial).json()).data;
-  expect(first.total).toBeGreaterThan(10);
-  expect(first.items).toHaveLength(10);
+  const initial = page.waitForResponse((response) => response.url().includes("/exams/page?")
+    && new URL(response.url()).searchParams.get("classId") === "class-web-01");
+  await gotoWorkspace(page, "/courses/classes/class-web-01?tab=assignments");
+  const first = (await (await initial).json()).data as { page: number; pageSize: number; total: number; items: Array<{ id: string; title: string; classId: string }> };
+  expect(first.page).toBe(1);
+  expect(first.total).toBeGreaterThan(0);
+  expect(first.items.length).toBeLessThanOrEqual(first.pageSize);
+  expect(first.items.every((item) => item.classId === "class-web-01")).toBe(true);
+  for (const item of first.items.slice(0, 3)) {
+    await expect(page.getByText(item.title, { exact: true }).first()).toBeVisible();
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-  const next = page.waitForResponse((response) => response.url().includes("/exams/page?") && new URL(response.url()).searchParams.get("page") === "2");
-  const secondPageButton = page.getByRole("button", { name: "Trang 2", exact: true });
-  await secondPageButton.click();
-  const second = (await (await next).json()).data;
-  expect(second.page).toBe(2);
-  expect(second.items.some((item: { id: string }) => first.items.some((prior: { id: string }) => prior.id === item.id))).toBe(false);
-  const target = second.items[0].id;
-  await expect(page.locator(`[id="exam-${target}"]`)).toBeVisible();
-  await gotoWorkspace(page, `/exams?examId=${encodeURIComponent(target)}`);
-  await expect(page.locator(`[id="exam-${target}"]`)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Trang 2", exact: true })).toHaveAttribute("aria-current", "page");
 });
 
 for (const [account, routes] of Object.entries({
   admin: ["/admin/users", "/admin/settings"],
-  manager: ["/courses", "/class-operations"],
-  instructor: ["/exams", "/academic", "/materials"],
-  learner: ["/exams", "/academic", "/courses"],
+  manager: ["/courses", "/courses/classes/class-web-01"],
+  instructor: ["/courses", "/live-classes", "/messages"],
+  learner: ["/courses", "/live-classes", "/messages"],
 })) {
   test(`giao diện có dữ liệu thật theo vai trò ${account}`, async ({
     page,
@@ -38,7 +32,8 @@ for (const [account, routes] of Object.entries({
     page.on("pageerror", (error) => errors.push(error.message));
     for (const route of routes) {
       await gotoWorkspace(page, route);
-      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      // Trang quản trị không còn tiêu đề h1 riêng nên chỉ yêu cầu vùng nội dung chính hiển thị.
+      await expect(page.getByRole("main")).toBeVisible();
       await expect
         .poll(() => page.locator('[aria-label="Đang đồng bộ dữ liệu"]').count())
         .toBe(0);
@@ -55,75 +50,3 @@ for (const [account, routes] of Object.entries({
     expect(errors).toEqual([]);
   });
 }
-
-test("phục hồi bản nháp sau chuyển trang/tải lại và tạo đề thật", async ({
-  page,
-}) => {
-  await loginAsSeed(page, "instructor");
-  await gotoWorkspace(page, "/exams?create=manual");
-  await expect(
-    page.getByRole("dialog", { name: "Tạo đề thủ công" }),
-  ).toBeVisible();
-  const title = `Kiểm thử phục hồi ${Date.now()}`;
-  await page.getByRole("textbox", { name: "Tên đề", exact: true }).fill(title);
-  await gotoWorkspace(page, "/academic");
-  await page.reload();
-  await gotoWorkspace(page, "/exams?create=manual");
-  await expect(
-    page.getByRole("textbox", { name: "Tên đề", exact: true }),
-  ).toHaveValue(title);
-
-  const classResponse = await page.request.get(
-    "http://localhost:4400/api/v1/classes",
-    { headers: { "x-role-code": "INSTRUCTOR" } },
-  );
-  const questionResponse = await page.request.get(
-    "http://localhost:4400/api/v1/instructor/question-bank/questions?status=PUBLISHED",
-    { headers: { "x-role-code": "INSTRUCTOR" } },
-  );
-  expect(classResponse.ok()).toBe(true);
-  expect(questionResponse.ok()).toBe(true);
-  const classes: LearningClass[] = (await classResponse.json()).data;
-  const questions: Question[] = (await questionResponse.json()).data;
-  const selected = classes.find(
-    (item) =>
-      item.status === "ACTIVE" &&
-      eligibleExamQuestions(questions, classes, item.id).length > 0,
-  );
-  expect(selected).toBeDefined();
-  await page
-    .getByRole("combobox", { name: "Tìm và chọn lớp ra đề" })
-    .fill(selected!.code);
-  await page.getByRole("listbox").getByRole("option").first().click();
-  await page.getByRole("checkbox").first().check();
-  const start = new Date(Date.now() + 3_600_000);
-  const end = new Date(Date.now() + 7_200_000);
-  await page
-    .getByLabel("Mở đề", { exact: true })
-    .fill(
-      new Date(start.getTime() - start.getTimezoneOffset() * 60_000)
-        .toISOString()
-        .slice(0, 16),
-    );
-  await page
-    .getByLabel("Đóng đề", { exact: true })
-    .fill(
-      new Date(end.getTime() - end.getTimezoneOffset() * 60_000)
-        .toISOString()
-        .slice(0, 16),
-    );
-  const response = page.waitForResponse(
-    (item) =>
-      item.url().endsWith("/instructor/exams") &&
-      item.request().method() === "POST",
-  );
-  await page.getByRole("button", { name: "Tạo đề thi", exact: true }).click();
-  expect((await response).ok()).toBe(true);
-  await expect(
-    page.getByRole("dialog", { name: "Tạo đề thủ công" }),
-  ).not.toBeVisible();
-  await gotoWorkspace(page, "/exams?create=manual");
-  await expect(
-    page.getByRole("textbox", { name: "Tên đề", exact: true }),
-  ).toHaveValue("");
-});

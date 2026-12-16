@@ -43,13 +43,15 @@ describe("AI grading durable claim", () => {
     expect(saved.suggestionId).not.toBe((await store.find(identity))?.id);
   });
 
-  it("never retries an ambiguous provider failure", async () => {
+  it("reopens a single retry after a provider failure instead of repeating it automatically", async () => {
     const store = testStore();
-    const generate = vi.fn().mockRejectedValue(new Error("response lost"));
+    const generate = vi.fn().mockRejectedValueOnce(new Error("response lost")).mockResolvedValueOnce(result);
     await expect(store.generate(identity, generate)).rejects.toThrow("response lost");
-    expect((await store.find(identity))?.state).toBe("UNCERTAIN");
-    await expect(store.generate(identity, generate)).rejects.toMatchObject({ status: 409 });
     expect(generate).toHaveBeenCalledTimes(1);
+    expect((await store.find(identity))?.state).toBe("RETRY_AUTHORIZED");
+    await expect(store.generate(identity, generate)).resolves.toMatchObject({ contextHash: result.contextHash });
+    expect(generate).toHaveBeenCalledTimes(2);
+    expect((await store.find(identity))?.state).toBe("READY");
   });
 
   it("lets exactly one caller consume an admin-authorized retry", async () => {
@@ -82,7 +84,7 @@ describe("AI grading durable claim", () => {
   it("rejects a mismatched result without making it replayable", async () => {
     const store = testStore();
     await expect(store.generate(identity, () => Promise.resolve({ ...result, contextHash: "wrong" }))).rejects.toMatchObject({ status: 409 });
-    expect(await store.find(identity)).toMatchObject({ state: "UNCERTAIN", result: null });
+    expect(await store.find(identity)).toMatchObject({ state: "RETRY_AUTHORIZED", result: null });
   });
 
   it("does not fall back to memory when the database claim fails", async () => {

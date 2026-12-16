@@ -19,6 +19,7 @@ export class UploadMaterialDto {
   @IsOptional() @IsIn(["PUBLISHED", "HIDDEN"]) visibility?: "PUBLISHED" | "HIDDEN";
 }
 
+// cho các tài liệu đã có
 export class UpdateMaterialDto {
   @IsOptional() @IsString() name?: string;
   @IsOptional() @IsString() classId?: string;

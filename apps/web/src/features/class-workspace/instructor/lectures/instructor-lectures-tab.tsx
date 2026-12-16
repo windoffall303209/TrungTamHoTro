@@ -19,6 +19,7 @@ import {
   getResourceKindLabel,
 } from "@/shared/ui/resource-source-icon";
 import { formatVietnamDateTime } from "@/lib/date-time";
+import { LectureThumbnailPreview } from "@/features/class-workspace/shared/lecture-thumbnail-preview";
 import { filterClassResources, type LectureItem } from "@/features/class-workspace/instructor/instructor-class-workspace.helpers";
 
 export interface InstructorLecturesTabProps {
@@ -128,15 +129,18 @@ export const InstructorLecturesTab = memo(function InstructorLecturesTab({
                         : "border-l-transparent hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
                     }`}
                   >
-                    <div className="flex items-center gap-2.5 min-w-0 flex-1 pr-3">
-                      <ResourceSourceIcon
+                    <div className="flex items-center gap-3 min-w-0 flex-1 pr-3">
+                      <LectureThumbnailPreview
+                        materialId={lec.id}
+                        title={lec.title}
+                        sourceType={lec.sourceType}
                         platform={lec.platform}
                         sourceUrl={lec.sourceUrl}
                         youtubeId={lec.youtubeId}
                         fileName={lec.fileName || lec.title}
                         mimeType={lec.mimeType}
                         fileType={lec.fileType}
-                        sizeClass="size-8"
+                        size="sm"
                       />
                       <div className="min-w-0 flex-1 space-y-0.5">
                         <div className="flex items-center gap-2">
@@ -165,7 +169,21 @@ export const InstructorLecturesTab = memo(function InstructorLecturesTab({
         {/* CỘT 2: CHI TIẾT BÀI GIẢNG */}
         <div className="w-full lg:w-[360px] xl:w-[400px] shrink-0 py-4 lg:pl-5 space-y-5 flex flex-col justify-between min-w-0">
           {activeLectureItem ? (
-            <div className="space-y-5 min-w-0">
+            <div className="space-y-4 min-w-0">
+              <LectureThumbnailPreview
+                materialId={activeLectureItem.id}
+                title={activeLectureItem.title}
+                sourceType={activeLectureItem.sourceType}
+                platform={activeLectureItem.platform}
+                sourceUrl={activeLectureItem.sourceUrl}
+                youtubeId={activeLectureItem.youtubeId}
+                fileName={activeLectureItem.fileName || activeLectureItem.title}
+                mimeType={activeLectureItem.mimeType}
+                fileType={activeLectureItem.fileType}
+                size="lg"
+                onClick={() => onOpenLecturePage(activeLectureItem)}
+              />
+
               <div className="space-y-2 min-w-0">
                 <h4 className="text-base font-bold text-slate-900 dark:text-slate-100 leading-snug">
                   {activeLectureItem.title}

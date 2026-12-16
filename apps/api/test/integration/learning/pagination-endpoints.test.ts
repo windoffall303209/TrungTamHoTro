@@ -197,6 +197,8 @@ describe("API phân trang học liệu, câu hỏi, khóa học và lớp học 
       courseId: "course-web",
       code: "CLS-10A1-PAGE",
       name: "Lop 10A1 chuyen Toan",
+      grade: "10",
+      subject: "Toán học",
       term: "2026-2027",
       startAt: "2026-10-10T00:00:00.000Z",
       endAt: "2027-05-10T00:00:00.000Z",
@@ -281,7 +283,7 @@ describe("API phân trang học liệu, câu hỏi, khóa học và lớp học 
     expect(sessionsPage.items.every((item) => item.hostUrl === "")).toBe(true);
 
     const system = new SystemService();
-    await system.updateIntegration("int-1", false, "usr-admin");
+    await system.updateSettings({ centerName: "Wind EDU Test" }, "usr-admin");
     const auditPage = await system.listAuditPage({ page: 1, pageSize: 5 });
     expect(auditPage.total).toBeGreaterThanOrEqual(1);
     expect(auditPage.items.length).toBeLessThanOrEqual(5);

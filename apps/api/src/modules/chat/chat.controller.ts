@@ -5,14 +5,12 @@ import {
   Get,
   Header,
   Headers,
-  Optional,
   Param,
   Patch,
   Post,
   Query,
   Req,
   Res,
-  Sse,
   StreamableFile,
   UploadedFiles,
   UseInterceptors,
@@ -21,7 +19,7 @@ import type { Request, Response } from "express";
 import { rethrowWithRangeHeaders, sendRangedStreamableFile } from "../../infrastructure/storage/http-range-stream.js";
 import { FilesInterceptor } from "@nestjs/platform-express";
 import { ApiTags } from "@nestjs/swagger";
-import { AuthService, type AuthenticatedSession } from "../auth/auth.service.js";
+import type { AuthenticatedSession } from "../auth/auth.service.js";
 import { CurrentSession } from "../../core/decorators/current-session.decorator.js";
 import { RequireAuthentication } from "../../core/decorators/require-permissions.decorator.js";
 import { MuteConversationDto, OpenDirectConversationDto, SendChatMessageDto } from "./chat.dto.js";
@@ -31,12 +29,9 @@ import type {
   ChatDirectoryEntry,
   ChatMessagePage,
   ChatMessageView,
-  ChatStreamEvent,
 } from "./chat.types.js";
-import { defer, finalize, type Observable } from "rxjs";
 import { isInlineSafeMime, USER_FILE_CSP } from "../../shared/validation/file-signature.js";
 import { fileContentDisposition, normalizeMultipartFileName } from "../../infrastructure/storage/file-transfer.js";
-import { MetricsService } from "../../infrastructure/monitoring/metrics.service.js";
 
 @ApiTags("Chat")
 @Controller("chat")
@@ -45,8 +40,6 @@ import { MetricsService } from "../../infrastructure/monitoring/metrics.service.
 export class ChatController {
   constructor(
     private readonly chat: ChatService,
-    @Optional() private readonly metrics?: MetricsService,
-    @Optional() private readonly auth?: AuthService,
   ) {}
 
   /** Tìm người dùng trong phạm vi quan hệ lớp hiện tại. */
@@ -85,21 +78,6 @@ export class ChatController {
       before,
       limit ? Number(limit) : 40,
     );
-  }
-
-  /** Giữ kết nối SSE để nhận tin mới và đồng bộ nhiều thiết bị không cần polling trang. */
-  @Sse("conversations/:conversationId/events")
-  events(
-    @Param("conversationId") conversationId: string,
-    @CurrentSession() session: AuthenticatedSession,
-    @Headers("last-event-id") lastEventId?: string,
-  ): Observable<ChatStreamEvent> {
-    return defer(() => {
-      const release = this.metrics?.trackSseConnection("chat");
-      const stream$ = this.chat.watchMessages(conversationId, session, lastEventId);
-      const guarded$ = this.auth ? this.auth.guardSseStream(session, stream$) : stream$;
-      return guarded$.pipe(finalize(() => release?.()));
-    });
   }
 
   /** Tìm nội dung trong một hội thoại thuộc phạm vi truy cập. */

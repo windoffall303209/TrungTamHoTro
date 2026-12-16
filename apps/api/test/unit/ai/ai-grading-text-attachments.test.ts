@@ -156,13 +156,14 @@ describe("TXT attachment grading context", () => {
     if (["mixed format", "over limit"].includes(change)) expect(storage.get).not.toHaveBeenCalled();
   });
 
-  it("rejects quotes stitched across different sources and does not retry the paid call", async () => {
+  it("rejects quotes stitched across different sources and only calls the provider again on an explicit retry", async () => {
     const { service, ai, row, files } = fixture();
     ai.suggestGrading.mockResolvedValue({ criteria: [{ evidence: [`${row.content}\n\n${files.get("file1")!.toString()}`] }] });
     await expect(service.suggest("submission", 2, "VI", session)).rejects.toMatchObject({ status: 503 });
-    expect((await service.inspect("submission", 2, "VI", session)).state).toBe("UNCERTAIN");
-    await expect(service.suggest("submission", 2, "VI", session)).rejects.toMatchObject({ status: 409 });
     expect(ai.suggestGrading).toHaveBeenCalledTimes(1);
+    expect((await service.inspect("submission", 2, "VI", session)).state).toBe("NOT_REQUESTED");
+    await expect(service.suggest("submission", 2, "VI", session)).rejects.toMatchObject({ status: 503 });
+    expect(ai.suggestGrading).toHaveBeenCalledTimes(2);
   });
 
   it("checks the aggregate limit before generation instead of discarding a file", async () => {
@@ -239,7 +240,7 @@ describe("TXT attachment grading context", () => {
     expect(storage.get).toHaveBeenCalledTimes(0);
   });
 
-  it("inspects PDF-only UNCERTAIN suggestion from OCR cache with zero storage reads and TXT UNCERTAIN with single download", async () => {
+  it("inspects PDF-only and TXT suggestions reopened after a provider failure without reading storage again", async () => {
     const { row, files, storage, academic, ai } = fixture();
     row.attachments = [row.attachments[0]!];
     row.attachments[0]!.originalName = "answer.pdf";
@@ -258,16 +259,16 @@ describe("TXT attachment grading context", () => {
     expect(storage.get).toHaveBeenCalledTimes(1);
 
     storage.get.mockClear();
-    expect((await pdfService.inspect("submission", 2, "VI", session)).state).toBe("UNCERTAIN");
+    expect((await pdfService.inspect("submission", 2, "VI", session)).state).toBe("NOT_REQUESTED");
     expect(storage.get).toHaveBeenCalledTimes(0);
 
-    // Trường hợp tệp TXT đang ở UNCERTAIN: chỉ đọc mỗi tệp đúng một lần, không đọc hai lần như trước.
+    // Trường hợp tệp TXT sau lỗi provider: bản ghi về RETRY_AUTHORIZED nên kiểm tra trạng thái không cần tải lại tệp.
     const txtFixture = fixture();
     txtFixture.ai.suggestGrading.mockRejectedValueOnce(new Error("provider timeout"));
     await expect(txtFixture.service.suggest("submission", 2, "VI", session)).rejects.toThrow("provider timeout");
     txtFixture.storage.get.mockClear();
-    expect((await txtFixture.service.inspect("submission", 2, "VI", session)).state).toBe("UNCERTAIN");
-    expect(txtFixture.storage.get).toHaveBeenCalledTimes(2);
+    expect((await txtFixture.service.inspect("submission", 2, "VI", session)).state).toBe("NOT_REQUESTED");
+    expect(txtFixture.storage.get).toHaveBeenCalledTimes(0);
   });
 
   it("rejects attachment metadata change during suggest without a second object storage download", async () => {

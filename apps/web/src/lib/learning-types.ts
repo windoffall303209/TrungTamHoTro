@@ -16,7 +16,6 @@ export type {
   ChatMemberView,
   ChatMessagePage,
   ChatMessageView as ChatMessage,
-  ClassAnnouncementView as ClassAnnouncement,
   ClassFeedAttachmentView as ClassFeedAttachment,
   ClassFeedAuthorRole,
   ClassFeedCommentsPage,

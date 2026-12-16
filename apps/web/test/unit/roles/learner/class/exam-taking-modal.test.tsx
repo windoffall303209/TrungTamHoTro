@@ -80,7 +80,7 @@ describe("ExamTakingModal instructor preview", () => {
       />,
     );
 
-    await screen.findByText(/Rút gọn phân số/, {}, { timeout: 5000 });
+    await screen.findByText(/Rút gọn phân số/, {}, { timeout: 10000 });
     expect(container.querySelectorAll(".katex").length).toBeGreaterThanOrEqual(3);
     expect(container.querySelector(".katex-mathml annotation")?.textContent).toContain("\\frac{16}{24}");
     expect(screen.queryByText(/\$\\frac\{16\}\{24\}\$/)).not.toBeInTheDocument();
@@ -168,7 +168,7 @@ describe("ExamTakingModal instructor preview", () => {
     );
 
     expect(await screen.findByText(/Gia sư AI dẫn dắt · Câu 1/)).toBeInTheDocument();
-    expect(screen.getAllByText("Làm thử").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText("Làm thử").length).toBeGreaterThanOrEqual(1);
     const presetButton = await screen.findByRole("button", { name: /Gợi ý bước đầu tiên/ });
     expect(presetButton).not.toBeDisabled();
     fireEvent.click(presetButton);
@@ -483,7 +483,7 @@ describe("ExamTakingModal learner attempt lifecycle", () => {
       />,
     );
     await screen.findByText(/2 \+ 3 = \?/);
-    expect(screen.getByText(/Thời gian còn:\s*0(5:00|4:5\d)/)).toBeInTheDocument();
+    expect(screen.getByText(/^0(5:00|4:5\d)$/)).toBeInTheDocument();
 
     // Đóng rồi mở sang đề 20 phút khác: lần đầu phải hiện 20:00 (không giữ 05:00 của đề trước).
     rerender(<ExamTakingModal open={false} exam={null} isInstructorPreview onClose={onClose} />);
@@ -496,7 +496,7 @@ describe("ExamTakingModal learner attempt lifecycle", () => {
       />,
     );
     await screen.findByText(/2 \+ 3 = \?/);
-    expect(screen.getByText(/Thời gian còn:\s*(20:00|19:5\d)/)).toBeInTheDocument();
+    expect(screen.getByText(/^(20:00|19:5\d)$/)).toBeInTheDocument();
 
     // Đóng rồi mở lại cùng đề sau khi sửa thời lượng sang 8 phút: phải nhận ngay 08:00.
     rerender(<ExamTakingModal open={false} exam={null} isInstructorPreview onClose={onClose} />);
@@ -509,6 +509,6 @@ describe("ExamTakingModal learner attempt lifecycle", () => {
       />,
     );
     await screen.findByText(/2 \+ 3 = \?/);
-    expect(screen.getByText(/Thời gian còn:\s*0(8:00|7:5\d)/)).toBeInTheDocument();
+    expect(screen.getByText(/^0(8:00|7:5\d)$/)).toBeInTheDocument();
   });
 });

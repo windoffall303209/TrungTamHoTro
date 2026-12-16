@@ -12,15 +12,17 @@ test("mở hồ sơ tài khoản và không có lỗi accessibility nghiêm tr�
   expect(dashboardAudit.violations.filter((violation) => ["critical", "serious"].includes(violation.impact ?? ""))).toEqual([]);
 
   await page.goto("/account");
-  await expect(page.getByRole("heading", { name: /Thông tin cá nhân|Bảo mật tài khoản/ })).toBeVisible();
-  await expect(page.getByRole("textbox", { name: /^Email/ })).toHaveValue("learner@wind.edu.vn");
+  // Trang tài khoản không còn tiêu đề riêng (bỏ header thừa ngày 12/12); mở thẳng tab Thông tin cá nhân.
+  await expect(page.getByRole("heading", { name: "Ảnh đại diện" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: /^Tên tài khoản đăng nhập/ })).toHaveValue("learner@wind.edu.vn");
   const accountAudit = await new AxeBuilder({ page }).exclude("[data-nextjs-dev-tools-button]").analyze();
   expect(accountAudit.violations.filter((violation) => ["critical", "serious"].includes(violation.impact ?? ""))).toEqual([]);
 });
 
 test("dữ liệu rỗng hiển thị đúng và điều hướng dùng được bằng bàn phím trên mobile", async ({ page }, testInfo) => {
   await loginAsSeed(page, "empty.learner");
-  await expect(page.getByRole("heading", { name: "Lớp của tôi" })).toBeVisible();
+  // Trang lớp học mở đầu bằng lời chào theo tên người dùng.
+  await expect(page.getByRole("heading", { level: 1, name: /^Chào/ })).toBeVisible();
   await expect(page.getByText("Chưa có dữ liệu phù hợp")).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(page.locator(":focus")).not.toHaveJSProperty("tagName", "BODY");

@@ -20,13 +20,6 @@ export function formatFileSize(bytes: number | null | undefined, fallback = "—
   return `${(bytes / GB_BYTES).toFixed(2)} GB`;
 }
 
-export interface MaterialSummaryBucket {
-  classId: string;
-  folder: string;
-  kind: "materials" | "lectures";
-  count: number;
-}
-
 export interface MaterialSearchParams {
   query?: string;
   classId?: string;
@@ -42,22 +35,6 @@ export interface MaterialSearchParams {
 /** Chỉ giữ học liệu thuộc đúng lớp học hiện tại. */
 export function isMaterialForClass(material: Pick<Material, "classId">, classId: string): boolean {
   return material.classId === classId;
-}
-
-/** Tải thống kê tổng hợp số lượng học liệu theo lớp, thư mục và loại nội dung từ DB. */
-export async function loadMaterialSummary(
-  options: RequestInit & { classId?: string; roleCode?: RoleCode } = {},
-): Promise<MaterialSummaryBucket[]> {
-  const { classId, ...requestOptions } = options;
-  const search = new URLSearchParams();
-  if (classId) search.set("classId", classId);
-  const queryString = search.toString();
-  const data = await apiRequest<MaterialSummaryBucket[]>(
-    `/materials/summary${queryString ? `?${queryString}` : ""}`,
-    requestOptions,
-  );
-  if (!Array.isArray(data)) throw new Error("Phản hồi thống kê học liệu không hợp lệ.");
-  return data;
 }
 
 /** Truy vấn một trang học liệu theo bộ lọc lớp, thư mục chính xác và loại nội dung. */

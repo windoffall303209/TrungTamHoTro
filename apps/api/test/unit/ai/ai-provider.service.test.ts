@@ -55,7 +55,7 @@ describe("AI provider configuration and image scanning", () => {
     expect(JSON.stringify(body)).toContain("specific steps and an example or direction to improve");
     expect(JSON.stringify(body)).toContain("exact, verbatim");
     expect(JSON.stringify(body)).toContain("transparent breakdown of earned and missing marks");
-    expect(JSON.stringify(body)).toContain("Vietnamese followed by English");
+    expect(JSON.stringify(body)).toContain("Automatically detect and match the primary language");
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 

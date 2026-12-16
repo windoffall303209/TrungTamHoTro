@@ -2,7 +2,8 @@ import { Test, type TestingModule } from "@nestjs/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "../../../src/app.module.js";
 import { PrismaService } from "../../../src/core/database/prisma.service.js";
-import { LearningService } from "../../../src/modules/learning.service.js";
+import { LearningRuntimeModule } from "../../../src/core/learning/learning-runtime.module.js";
+import { LearningService } from "../../fixtures/learning.service.js";
 
 describe.skipIf(!(process.env.DB_NAME ?? "").endsWith("_test"))("class readiness consolidated query", () => {
   let moduleRef: TestingModule;
@@ -11,7 +12,10 @@ describe.skipIf(!(process.env.DB_NAME ?? "").endsWith("_test"))("class readiness
 
   // Dùng DB test thật để đối chiếu SQL tổng hợp với các bộ lọc Prisma trước tối ưu.
   beforeAll(async () => {
-    moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    moduleRef = await Test.createTestingModule({
+      imports: [AppModule, LearningRuntimeModule],
+      providers: [LearningService],
+    }).compile();
     prisma = moduleRef.get(PrismaService);
     learning = moduleRef.get(LearningService);
   });

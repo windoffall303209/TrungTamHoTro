@@ -86,12 +86,13 @@ describe("private grading OCR reader", () => {
     expect(aiDocumentExtraction.findUnique).not.toHaveBeenCalled();
     expect(ai.resolveTask).not.toHaveBeenCalled();
   });
-  it("keeps ambiguous OCR locked and does not retry", async () => {
+  it("does not repeat a failed OCR call within one read and lets the teacher retry explicitly", async () => {
     const { reader, ai } = fixture();
     ai.extractDocumentPages.mockRejectedValue(new Error("lost response"));
     await expect(reader.read("submission", "teacher", file, true)).rejects.toThrow("lost response");
-    await expect(reader.read("submission", "teacher", file, true)).rejects.toMatchObject({ status: 409 });
     expect(ai.extractDocumentPages).toHaveBeenCalledTimes(1);
+    await expect(reader.read("submission", "teacher", file, true)).rejects.toThrow("lost response");
+    expect(ai.extractDocumentPages).toHaveBeenCalledTimes(2);
   });
   it("does not reserve OCR when grading model configuration is missing", async () => {
     const { reader, ai, rows } = fixture();

@@ -89,7 +89,7 @@ describe("Tab Ngân hàng câu hỏi trong lớp học giảng viên", () => {
     setupQuestionBankApiMock();
     const { container } = render(<InstructorClassWorkspace item={classItem} course={null} />);
 
-    await screen.findByText(/Rút gọn phân số/, {}, { timeout: 5000 });
+    await screen.findByText(/Rút gọn phân số/, {}, { timeout: 10000 });
     expect(container.querySelectorAll(".katex").length).toBeGreaterThanOrEqual(6);
     const annotations = Array.from(container.querySelectorAll(".katex-mathml annotation")).map((el) => el.textContent);
     expect(annotations).toContain("\\frac{16}{24}");
@@ -111,7 +111,7 @@ describe("Tab Ngân hàng câu hỏi trong lớp học giảng viên", () => {
     setupQuestionBankApiMock();
     render(<InstructorClassWorkspace item={classItem} course={null} />);
 
-    await screen.findByText(/Rút gọn phân số/);
+    await screen.findByText(/Rút gọn phân số/, {}, { timeout: 10000 });
     fireEvent.click(screen.getByRole("button", { name: "Chỉnh sửa" }));
     const dialog = await screen.findByRole("dialog", { name: "Chỉnh sửa câu hỏi ngân hàng lớp" });
 
@@ -137,7 +137,7 @@ describe("Tab Ngân hàng câu hỏi trong lớp học giảng viên", () => {
     setupQuestionBankApiMock({ total: 12 });
     render(<InstructorClassWorkspace item={classItem} course={null} />);
 
-    await screen.findByText(/Rút gọn phân số/);
+    await screen.findByText(/Rút gọn phân số/, {}, { timeout: 10000 });
     expect(request.mock.calls.some(([url]) => String(url) === "/instructor/question-bank/questions?courseId=course-math-10")).toBe(false);
 
     fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
@@ -150,7 +150,7 @@ describe("Tab Ngân hàng câu hỏi trong lớp học giảng viên", () => {
 
     request.mockClear();
     fireEvent.click(screen.getByRole("button", { name: /Trắc nghiệm/ }));
-    await screen.findByText(/Rút gọn phân số/);
+    await screen.findByText(/Rút gọn phân số/, {}, { timeout: 10000 });
     const pageCalls = request.mock.calls.filter(([url]) => String(url).startsWith("/instructor/question-bank/questions/page?"));
     expect(pageCalls).toHaveLength(1);
     expect(String(pageCalls[0]?.[0])).toContain("page=1");

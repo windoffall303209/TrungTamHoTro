@@ -183,7 +183,6 @@ model User {
   accountTokens            AccountToken[]
   createdAssignments       Assignment[]        @relation("AssignmentCreator")
   assignmentSubmissions    AssignmentSubmission[] @relation("AssignmentLearner")
-  classAnnouncements       ClassAnnouncement[] @relation("AnnouncementAuthor")
   classFeedPosts           ClassFeedPost[] @relation("ClassFeedPostAuthor")
   classFeedComments        ClassFeedComment[] @relation("ClassFeedCommentAuthor")
   classFeedRepliesTo       ClassFeedComment[] @relation("ClassFeedCommentReplyTo")
@@ -368,7 +367,6 @@ model LearningClass {
   exams         Exam[]
   sessions      LiveSession[]
   assignments   Assignment[]
-  announcements ClassAnnouncement[]
   feedPosts     ClassFeedPost[]
   createdAt     DateTime          @default(now()) @map("created_at")
   updatedAt     DateTime          @updatedAt @map("updated_at")
@@ -483,21 +481,6 @@ model AssignmentSubmissionAttachment {
 
   @@index([submissionId, createdAt])
   @@map("assignment_submission_attachments")
-}
-
-model ClassAnnouncement {
-  id          String        @id @default(cuid())
-  classId     String        @map("class_id")
-  authorId    String        @map("author_id")
-  title       String        @db.VarChar(255)
-  body        String        @db.Text
-  publishedAt DateTime      @default(now()) @map("published_at")
-  class       LearningClass @relation(fields: [classId], references: [id], onDelete: Cascade)
-  author      User          @relation("AnnouncementAuthor", fields: [authorId], references: [id], onDelete: Restrict)
-
-  @@index([classId, publishedAt])
-  @@index([authorId])
-  @@map("class_announcements")
 }
 
 model ClassInstructor {
@@ -890,21 +873,6 @@ model AiGenerationBinding {
   @@index([canonicalRequestId], map: "ai_generation_bindings_canonical_idx")
   @@index([ownerId, payloadHash], map: "ai_generation_bindings_owner_hash_idx")
   @@map("ai_generation_bindings")
-}
-
-model IntegrationProvider {
-  id            String    @id @default(cuid())
-  provider      String    @unique @db.VarChar(50)
-  enabled       Boolean   @default(false)
-  credentialRef String?   @map("credential_ref") @db.VarChar(255)
-  webhookUrl    String?   @map("webhook_url") @db.VarChar(1000)
-  isDefault     Boolean   @default(false) @map("is_default")
-  healthStatus  String    @default("UNKNOWN") @map("health_status") @db.VarChar(30)
-  lastCheckedAt DateTime? @map("last_checked_at")
-  updatedAt     DateTime  @updatedAt @map("updated_at")
-
-  @@index([isDefault, enabled])
-  @@map("integration_providers")
 }
 
 model OperationalJob {

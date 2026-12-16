@@ -2,7 +2,6 @@ import {
   BadRequestException,
   Body,
   Controller,
-  Delete,
   Get,
   Header,
   Param,
@@ -106,23 +105,6 @@ export class QuestionController {
   /** Cập nhật nội dung/đáp án và kích hoạt lại quy trình duyệt khi cần. */
   updateQuestion(@Param("questionId") questionId: string, @Body() input: UpdateQuestionDto, @CurrentSession() session: AuthenticatedSession): Promise<LearningQuestion> { assertInstructorMutation(session); return this.questions.updateQuestion(questionId, input, session.user.id); }
 
-  @Post("instructor/question-bank/questions/:questionId/image") @RequirePermissions("question:manage")
-  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: 8 * 1024 * 1024, files: 1 } }))
-  /** Nhận ảnh minh họa câu hỏi, chuẩn hóa tên và để service kiểm tra định dạng thực. */
-  uploadQuestionImage(
-    @Param("questionId") questionId: string,
-    @CurrentSession() session: AuthenticatedSession,
-    @UploadedFile() file?: { originalname: string; mimetype: string; size: number; buffer: Buffer },
-  ): Promise<LearningQuestion> {
-    assertInstructorMutation(session);
-    if (!file) throw new BadRequestException("Cần chọn một ảnh cho câu hỏi.");
-    return this.questions.uploadQuestionImage(questionId, { originalName: normalizeMultipartFileName(file.originalname), mimeType: file.mimetype, size: file.size, buffer: file.buffer }, session.user.id);
-  }
-
-  @Delete("instructor/question-bank/questions/:questionId/image") @RequirePermissions("question:manage")
-  /** Gỡ ảnh minh họa và dọn object liên quan. */
-  removeQuestionImage(@Param("questionId") questionId: string, @CurrentSession() session: AuthenticatedSession): Promise<LearningQuestion> { assertInstructorMutation(session); return this.questions.removeQuestionImage(questionId, session.user.id); }
-
   @Get("question-bank/questions/:questionId/image") @RequirePermissions("exam:view") @Header("Content-Security-Policy", USER_FILE_CSP)
   /** Kiểm tra quyền theo ngữ cảnh đề/câu hỏi rồi stream ảnh nội tuyến. */
   async readQuestionImage(@Param("questionId") questionId: string, @CurrentSession() session: AuthenticatedSession): Promise<StreamableFile> {
@@ -140,36 +122,9 @@ export class QuestionController {
   async scanQuestionImage(
     @CurrentSession() session: AuthenticatedSession,
     @UploadedFile() file?: { originalname: string; mimetype: string; size: number; buffer: Buffer },
-    @Body("providerId") rawProviderId?: unknown,
   ): Promise<QuestionScanResult> {
     assertInstructorMutation(session);
     if (!file) throw new BadRequestException("Cần chọn ảnh đề thi để quét.");
-    // Provider giảng viên chọn phải thuộc danh sách đang bật và có khóa; bỏ trống thì dùng phân công SCAN_IMAGE của admin.
-    const providerId = typeof rawProviderId === "string" && rawProviderId.trim() ? rawProviderId.trim().slice(0, 191) : undefined;
-    if (providerId && !(await this.aiProviders.list()).some((item) => item.id === providerId && item.enabled && item.hasApiKey))
-      throw new BadRequestException("Nhà cung cấp AI đã chọn không còn khả dụng.");
-    return this.aiProviders.scanImage({ providerId, fileName: normalizeMultipartFileName(file.originalname), mimeType: file.mimetype, buffer: file.buffer });
-  }
-
-  @Get("instructor/question-bank/ai-providers") @RequirePermissions("question:manage")
-  /** Chỉ trả các AI provider đang bật và đã có khóa; tự động fallback sang provider khả dụng nếu chưa gán tác vụ riêng. */
-  async listQuestionScanProviders(@CurrentSession() session: AuthenticatedSession, @Query("task") task?: string): Promise<Awaited<ReturnType<AiProviderService["list"]>>> {
-    assertInstructorMutation(session);
-    const allProviders = (await this.aiProviders.list()).filter((item) => item.enabled && item.hasApiKey);
-    const config = (await this.aiProviders.getTaskConfigs())[task === "GENERATE_EXAM" ? "GENERATE_EXAM" : "SCAN_IMAGE"];
-    if (config) {
-      const matched = allProviders.filter((item) => item.id === config.providerId).map((item) => ({ ...item, model: config.model }));
-      if (matched.length) return matched;
-    }
-    const defaultProvider = allProviders.find((item) => item.isDefault) ?? allProviders[0];
-    return defaultProvider ? [defaultProvider] : allProviders;
-  }
-
-  @Get("instructor/question-bank/ai-providers/:providerId/models") @RequirePermissions("question:manage")
-  /** Trả danh sách model thuộc provider để giảng viên chọn riêng cho lần tạo hoặc quét hiện tại. */
-  async listQuestionProviderModels(@Param("providerId") providerId: string, @CurrentSession() session: AuthenticatedSession): ReturnType<AiProviderService["listModels"]> {
-    assertInstructorMutation(session);
-    const configs = Object.values(await this.aiProviders.getTaskConfigs());
-    return configs.filter((item) => item.providerId === providerId).map((item) => ({ value: item.model, label: item.model, description: "Do quản trị viên cấu hình." }));
+    return this.aiProviders.scanImage({ fileName: normalizeMultipartFileName(file.originalname), mimeType: file.mimetype, buffer: file.buffer });
   }
 }

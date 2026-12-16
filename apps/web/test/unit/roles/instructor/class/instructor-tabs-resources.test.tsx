@@ -4,6 +4,11 @@ import type { LectureItem, MaterialDisplayItem } from "@/features/class-workspac
 import { InstructorLecturesTab } from "@/features/class-workspace/instructor/lectures/instructor-lectures-tab";
 import { InstructorMaterialsTab } from "@/features/class-workspace/instructor/materials/instructor-materials-tab";
 
+// Ảnh thu nhỏ bài giảng đọc vai trò từ AppProvider; kiểm thử tab chỉ cần phiên giảng viên tối thiểu.
+vi.mock("@/providers/app-provider", () => ({
+  useApp: () => ({ session: { roleCode: "INSTRUCTOR" }, notify: vi.fn() }),
+}));
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

@@ -2,7 +2,8 @@ import { Test, TestingModule } from "@nestjs/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "../../../src/app.module.js";
 import { PrismaService } from "../../../src/core/database/prisma.service.js";
-import { LearningService } from "../../../src/modules/learning.service.js";
+import { LearningRuntimeModule } from "../../../src/core/learning/learning-runtime.module.js";
+import { LearningService } from "../../fixtures/learning.service.js";
 
 const enabled = (process.env.DB_NAME ?? "").endsWith("_test") && process.env.DATABASE_CONNECT_ON_START === "true";
 describe.skipIf(!enabled)("PostgreSQL paginated material search", () => {
@@ -13,7 +14,10 @@ describe.skipIf(!enabled)("PostgreSQL paginated material search", () => {
   let classId: string;
   const prefix = `search-${process.pid}-${Date.now()}`;
   beforeAll(async () => {
-    module = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    module = await Test.createTestingModule({
+      imports: [AppModule, LearningRuntimeModule],
+      providers: [LearningService],
+    }).compile();
     prisma = module.get(PrismaService);
     await prisma.$connect();
     learning = module.get(LearningService);

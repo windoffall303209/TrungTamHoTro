@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AppModule } from "../../../src/app.module.js";
 import { PrismaService } from "../../../src/core/database/prisma.service.js";
-import { LearningService } from "../../../src/modules/learning.service.js";
+import { LearningRuntimeModule } from "../../../src/core/learning/learning-runtime.module.js";
+import { LearningService } from "../../fixtures/learning.service.js";
 import type { LearningQuestion } from "../../../src/shared/types/learning.types.js";
 
 describe.skipIf(!(process.env.DB_NAME ?? "").endsWith("_test"))("question import consolidated reads", () => {
@@ -16,7 +17,10 @@ describe.skipIf(!(process.env.DB_NAME ?? "").endsWith("_test"))("question import
 
   // Dùng phân công seed sẵn có, chỉ tạo các câu hỏi có marker riêng để dọn sau test.
   beforeAll(async () => {
-    moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    moduleRef = await Test.createTestingModule({
+      imports: [AppModule, LearningRuntimeModule],
+      providers: [LearningService],
+    }).compile();
     prisma = moduleRef.get(PrismaService);
     service = moduleRef.get(LearningService);
     const assignment = await prisma.classInstructor.findFirstOrThrow({ include: { class: true } });

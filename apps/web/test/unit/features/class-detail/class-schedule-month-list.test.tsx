@@ -14,7 +14,7 @@ describe("ClassScheduleMonthList", () => {
     ]} onJoin={onJoin} />);
 
     expect(screen.getByText("Buổi đầu")).toBeVisible();
-    expect(screen.getAllByText("Thời gian: 19:30 - 21:00")).toHaveLength(3);
+    expect(screen.getAllByText("19:30 - 21:00")).toHaveLength(3);
     expect(screen.getByText("Hôm nay")).toHaveClass("text-emerald-800");
     expect(screen.getByText("Đã diễn ra")).toHaveClass("text-slate-600");
     expect(screen.getByText("Sắp diễn ra")).toHaveClass("text-blue-800");

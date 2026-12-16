@@ -37,7 +37,7 @@ test("delivers messages between independent instructor and learner sessions", as
       headers, data: { clientMessageId: crypto.randomUUID(), content: text },
     });
     expect(created.ok()).toBe(true);
-    await expect(page.getByText(text, { exact: true }).first()).toBeVisible();
+    await expect(page.getByText(text, { exact: true }).filter({ visible: true }).first()).toBeVisible();
   } finally { await senderContext.close(); }
 });
 
@@ -106,7 +106,7 @@ test("workspace and chat share one SSE and do not poll while idle", async ({ pag
     headers, data: { clientMessageId: crypto.randomUUID(), content: liveText },
   });
   expect(live.ok()).toBe(true);
-  await expect(page.getByText(liveText, { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(liveText, { exact: true }).filter({ visible: true }).first()).toBeVisible();
   const before = await page.evaluate(() => (window as unknown as { realtimeProbe: { opens: number } }).realtimeProbe.opens);
   await page.context().setOffline(true);
   await expect.poll(() => page.evaluate(() => (window as unknown as { realtimeProbe: { active: number } }).realtimeProbe.active), { timeout: 15000 }).toBe(0);
@@ -120,5 +120,5 @@ test("workspace and chat share one SSE and do not poll while idle", async ({ pag
   await expect.poll(() => page.evaluate(() => (window as unknown as { realtimeProbe: { opens: number } }).realtimeProbe.opens), { timeout: 15000 }).toBeGreaterThan(before);
   await expect.poll(() => page.evaluate(() => (window as unknown as { realtimeProbe: { channels: string[] } }).realtimeProbe.channels)).toEqual(expect.arrayContaining(["notifications", "chat-list"]));
   expect(await page.evaluate(() => (window as unknown as { realtimeProbe: { peak: number } }).realtimeProbe.peak)).toBe(1);
-  await expect(page.getByText(missedText, { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(missedText, { exact: true }).filter({ visible: true }).first()).toBeVisible();
 });

@@ -3,7 +3,7 @@ import { plainToInstance } from "class-transformer";
 import { validate } from "class-validator";
 import { describe, expect, it } from "vitest";
 import { SubmitAttemptDto } from "../../../src/modules/exams/attempts/attempt.dto.js";
-import { LearningService } from "../../../src/modules/learning.service.js";
+import { LearningService } from "../../fixtures/learning.service.js";
 
 describe("Nộp bài kèm toàn bộ đáp án trong một request", () => {
   it("lưu gộp đáp án rồi chấm như khi lưu từng câu", async () => {

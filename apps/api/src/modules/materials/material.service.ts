@@ -117,7 +117,24 @@ export class MaterialService {
     );
   }
 
+  /** Quét và thay trực tiếp tệp hiện tại của học liệu, xóa ngay tệp cũ sau khi lưu xong. */
+  async replaceMaterialFile(
+    materialId: string,
+    input: Pick<LearningMaterial, "folder" | "tags">,
+    upload: UploadedMaterialFile,
+    actorId: string,
+  ): Promise<LearningMaterial> {
+    return await materials_ops.replaceMaterialFile(
+      this.runtime.context,
+      materialId,
+      input,
+      upload,
+      actorId,
+    );
+  }
+
   /** Phát URL truy cập học liệu ký HMAC có thời hạn sau khi kiểm tra quyền. */
+  //xem trước và tải về tài liệu
   async createMaterialAccess(
     materialId: string,
     role: string,
@@ -222,22 +239,6 @@ export class MaterialService {
       materialId,
       actorId,
       actorRole,
-    );
-  }
-
-  /** Quét và thay trực tiếp tệp hiện tại của học liệu, xóa ngay tệp cũ sau khi lưu xong. */
-  async replaceMaterialFile(
-    materialId: string,
-    input: Pick<LearningMaterial, "folder" | "tags">,
-    upload: UploadedMaterialFile,
-    actorId: string,
-  ): Promise<LearningMaterial> {
-    return await materials_ops.replaceMaterialFile(
-      this.runtime.context,
-      materialId,
-      input,
-      upload,
-      actorId,
     );
   }
 }

@@ -242,6 +242,7 @@ describe.skipIf(!enabled)("Bảng điểm tổng hợp theo từng bài (điểm
     const cell = row?.cells?.find((item) => item.assessmentId === examId);
     expect(cell).toEqual({
       assessmentId: examId,
+      attemptId: `att-2-${suffix}`,
       score: 9.5,
       status: "GRADED",
       attemptCount: 3,

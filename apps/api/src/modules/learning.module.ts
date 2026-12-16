@@ -11,9 +11,8 @@ import { AiModule } from "./ai/ai.module.js";
 import { SystemModule } from "./system/system.module.js";
 import { AssignmentModule } from "./assignments/assignment.module.js";
 import { ClassFeedModule } from "./class-feed/class-feed.module.js";
-import { LearningService } from "./learning.service.js";
 
-/** Ghép các module đào tạo và giữ điểm gọi chung cho mã sử dụng LearningService. */
+/** Đăng ký các module nghiệp vụ đang phục vụ lớp học. */
 @Module({
   imports: [
     LearningRuntimeModule,
@@ -29,7 +28,6 @@ import { LearningService } from "./learning.service.js";
     AssignmentModule,
     ClassFeedModule,
   ],
-  providers: [LearningService],
   exports: [
     LearningRuntimeModule,
     ClassModule,
@@ -40,7 +38,6 @@ import { LearningService } from "./learning.service.js";
     LiveSessionModule,
     NotificationModule,
     AiModule,
-    LearningService,
   ],
 })
 export class LearningModule {}

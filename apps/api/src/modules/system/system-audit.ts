@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { redactSensitive as redactSensitiveText } from "../../shared/utils/redaction.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import type { Prisma } from "../../generated/prisma/client.js";
-import { IntegrationConfig } from "./system.shared.js";
 import type { SystemServiceContext } from "./system.context.js";
 
 /** Ghi audit vào DB và che dữ liệu nhạy cảm trước khi lưu. */
@@ -50,13 +49,6 @@ export function stringArray(value: unknown, fallback: string[]): string[] {
 /** Che giá trị password/token/secret/credential/JWT trong chuỗi audit bằng bộ lọc dùng chung. */
 export function redactSensitive(value: string): string {
   return redactSensitiveText(value);
-}
-
-/** Type guard cho danh mục provider phòng học được hỗ trợ. */
-export function isProvider(
-  value: string,
-): value is IntegrationConfig["provider"] {
-  return value === "GOOGLE_MEET" || value === "ZOOM" || value === "JITSI";
 }
 
 /** Ghi audit vào đầu state in-memory cho chế độ không kết nối DB. */

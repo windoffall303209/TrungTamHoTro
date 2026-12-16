@@ -79,16 +79,12 @@ export class LearningService {
   readonly getGeneratedExamByRequest: ExamService["getGeneratedExamByRequest"];
   readonly createGeneratedExam: ExamService["createGeneratedExam"];
 
-  // Chấm điểm và phúc khảo bài thi
-  readonly requestRegrade: GradingService["requestRegrade"];
-  readonly releaseRegrade: GradingService["releaseRegrade"];
-  readonly claimRegrade: GradingService["claimRegrade"];
-  readonly resolveRegrade: GradingService["resolveRegrade"];
+  // Chấm điểm bài thi
   readonly listAttempts: GradingService["listAttempts"];
   readonly getAttemptReview: GradingService["getAttemptReview"];
   readonly gradeAttempt: GradingService["gradeAttempt"];
 
-  // Buổi học trực tuyến và bản ghi
+  // Buổi học trực tuyến
   readonly listSessions: LiveSessionService["listSessions"];
   readonly listSessionsPage: LiveSessionService["listSessionsPage"];
   readonly createSession: LiveSessionService["createSession"];
@@ -96,11 +92,6 @@ export class LearningService {
   readonly cancelSession: LiveSessionService["cancelSession"];
   readonly transitionSession: LiveSessionService["transitionSession"];
   readonly joinSession: LiveSessionService["joinSession"];
-  readonly attachRecording: LiveSessionService["attachRecording"];
-  readonly completeRecording: LiveSessionService["completeRecording"];
-  readonly getSessionSummary: LiveSessionService["getSessionSummary"];
-  readonly createRecordingAccess: LiveSessionService["createRecordingAccess"];
-  readonly resolveRecordingAccess: LiveSessionService["resolveRecordingAccess"];
 
   // Thông báo của người dùng
   readonly listNotifications: NotificationService["listNotifications"];
@@ -181,10 +172,6 @@ export class LearningService {
     this.createGeneratedExam = exam.createGeneratedExam.bind(exam);
 
     const grading = new GradingService(sharedRuntime);
-    this.requestRegrade = grading.requestRegrade.bind(grading);
-    this.releaseRegrade = grading.releaseRegrade.bind(grading);
-    this.claimRegrade = grading.claimRegrade.bind(grading);
-    this.resolveRegrade = grading.resolveRegrade.bind(grading);
     this.listAttempts = grading.listAttempts.bind(grading);
     this.getAttemptReview = grading.getAttemptReview.bind(grading);
     this.gradeAttempt = grading.gradeAttempt.bind(grading);
@@ -197,11 +184,6 @@ export class LearningService {
     this.cancelSession = liveSession.cancelSession.bind(liveSession);
     this.transitionSession = liveSession.transitionSession.bind(liveSession);
     this.joinSession = liveSession.joinSession.bind(liveSession);
-    this.attachRecording = liveSession.attachRecording.bind(liveSession);
-    this.completeRecording = liveSession.completeRecording.bind(liveSession);
-    this.getSessionSummary = liveSession.getSessionSummary.bind(liveSession);
-    this.createRecordingAccess = liveSession.createRecordingAccess.bind(liveSession);
-    this.resolveRecordingAccess = liveSession.resolveRecordingAccess.bind(liveSession);
 
     const notification = new NotificationService(sharedRuntime);
     this.listNotifications = notification.listNotifications.bind(notification);

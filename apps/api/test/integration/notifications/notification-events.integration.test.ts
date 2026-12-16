@@ -5,7 +5,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AppModule } from "../../../src/app.module.js";
 import { DatabaseEventsService } from "../../../src/core/database/database-events.service.js";
 import { PrismaService } from "../../../src/core/database/prisma.service.js";
-import { NotificationController } from "../../../src/modules/notifications/notification.controller.js";
+import { ChatService } from "../../../src/modules/chat/chat.service.js";
+import { RealtimeController } from "../../../src/modules/notifications/realtime.controller.js";
 import { NotificationService } from "../../../src/modules/notifications/notification.service.js";
 import type { LearningNotification } from "../../../src/shared/types/learning.types.js";
 import type { AuthenticatedSession } from "../../../src/modules/auth/auth.service.js";
@@ -29,9 +30,9 @@ describe.skipIf(!(process.env.DB_NAME ?? "").endsWith("_test"))("notification ev
     learning = moduleRef.get(NotificationService);
     await prisma.user.createMany({ data: recipients.map((id) => ({ id, username: id, displayName: id })) });
     await firstValueFrom(bus.watch().pipe(filter((event) => event.kind === "resync"), timeout(5000)));
-    const controller = new NotificationController(learning, bus);
-    for (const [index, id] of recipients.entries()) subscriptions.push(controller.watchRoleNotifications({ user: { id } } as AuthenticatedSession)
-      .subscribe({ next: (event) => { if ("data" in event) snapshots[index]!.push(event.data); }, error: (error: unknown) => errors.push(error) }));
+    const controller = new RealtimeController(moduleRef.get(ChatService), learning, bus);
+    for (const [index, id] of recipients.entries()) subscriptions.push(controller.watch({ user: { id } } as AuthenticatedSession)
+      .subscribe({ next: (event) => { if ("data" in event && event.data.channel === "notifications") snapshots[index]!.push(event.data.value); }, error: (error: unknown) => errors.push(error) }));
     await vi.waitFor(() => expect(snapshots.map((rows) => rows.length)).toEqual([1, 1]));
   });
 

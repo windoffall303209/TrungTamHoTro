@@ -26,7 +26,7 @@ suite("audit_logs chỉ cho phép ghi thêm", () => {
     await moduleRef.close();
   });
 
-  it("chặn sửa, xóa và TRUNCATE nhật ký nhưng vẫn cho FK SET NULL khi xóa người dùng", async () => {
+  it("chặn sửa, xóa và TRUNCATE nhật ký và chặn xóa người dùng còn nhật ký (FK RESTRICT)", async () => {
     await prisma.user.create({ data: { id: userId, username: `audit-${suffix}`, displayName: "Người kiểm thử audit", status: "ACTIVE" } });
     const log = await prisma.auditLog.create({ data: { actorId: userId, action: "AUDIT_APPEND_ONLY_TEST", entityType: "test", entityId: `audit-${suffix}`, context: { value: 1 } } });
 
@@ -34,8 +34,9 @@ suite("audit_logs chỉ cho phép ghi thêm", () => {
     await expect(prisma.auditLog.delete({ where: { id: log.id } })).rejects.toThrow(/chỉ cho phép ghi thêm/);
     await expect(prisma.$executeRawUnsafe('TRUNCATE "audit_logs"')).rejects.toThrow(/TRUNCATE/);
 
-    await prisma.user.delete({ where: { id: userId } });
+    // Khóa ngoại audit_logs.actor_id dùng ON DELETE RESTRICT để không xung đột với trigger append-only.
+    await expect(prisma.user.delete({ where: { id: userId } })).rejects.toThrow(/audit_logs_actor_id_fkey/);
     const kept = await prisma.auditLog.findUniqueOrThrow({ where: { id: log.id } });
-    expect(kept).toMatchObject({ actorId: null, action: "AUDIT_APPEND_ONLY_TEST", entityId: `audit-${suffix}` });
+    expect(kept).toMatchObject({ actorId: userId, action: "AUDIT_APPEND_ONLY_TEST", entityId: `audit-${suffix}` });
   });
 });

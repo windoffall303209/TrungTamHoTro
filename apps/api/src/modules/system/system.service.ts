@@ -1,7 +1,5 @@
 import { Injectable, Optional } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import type { Readable } from "node:stream";
-import type { ByteRange } from "../../infrastructure/storage/http-range-stream.js";
 import type { Environment } from "../../core/config/environment.js";
 import type { PaginatedResult } from "../../shared/pagination/pagination.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
@@ -16,12 +14,9 @@ import * as monitoring_ops from "./system-monitoring.js";
 import * as notifications_ops from "./system-notifications.js";
 import * as backups_ops from "./system-backups.js";
 import * as settings_ops from "./system-settings.js";
-import * as export_download_ops from "./exports/system-export-download.js";
 import * as export_format_ops from "./exports/system-export-format.js";
 import * as exports_ops from "./exports/system-exports.js";
-import * as integrations_ops from "./system-integrations.js";
 import * as mapping_ops from "./system-mapping.js";
-import * as storage_audit_ops from "./system-storage-audit.js";
 import * as worker_ops from "./jobs/system-worker.js";
 import type { SystemServiceContext } from "./system.context.js";
 import {
@@ -32,10 +27,7 @@ import {
   DashboardSummary,
   DataExport,
   defaultSettings,
-  IntegrationConfig,
   RestoreRun,
-  SnapshotAssetAudit,
-  StorageAuditRun,
   StorageOverview,
   SystemSettings,
 } from "./system.shared.js";
@@ -50,22 +42,6 @@ export class SystemService {
 
   private maintenanceCache?: { value: boolean; expiresAt: number };
   private maintenanceRead?: Promise<boolean>;
-
-  private integrations: IntegrationConfig[] = [
-    "GOOGLE_MEET",
-    "ZOOM",
-    "JITSI",
-  ].map((provider, index) => ({
-    id: `int-${index + 1}`,
-    provider: provider as IntegrationConfig["provider"],
-    enabled: provider === "JITSI",
-    isDefault: provider === "JITSI",
-    healthStatus: provider === "JITSI" ? "HEALTHY" : "UNKNOWN",
-    maskedCredential: provider === "JITSI" ? "Không yêu cầu" : "Chưa cấu hình",
-    webhookConfigured: false,
-    lastCheckedAt: provider === "JITSI" ? new Date().toISOString() : undefined,
-    updatedAt: new Date().toISOString(),
-  }));
 
   private backups: BackupRun[] = [
     {
@@ -121,9 +97,6 @@ export class SystemService {
       set settings(value: SystemServiceContext["settings"]) {
         owner.settings = value;
       },
-      get integrations(): SystemServiceContext["integrations"] {
-        return owner.integrations;
-      },
       get backups(): SystemServiceContext["backups"] {
         return owner.backups;
       },
@@ -152,7 +125,6 @@ export class SystemService {
         return owner.objectStorage;
       },
       getSettings: (...args) => owner.getSettings(...args),
-      listIntegrations: (...args) => owner.listIntegrations(...args),
       requestRestore: (...args) => owner.requestRestore(...args),
       processQueuedBackup: (...args) => owner.processQueuedBackup(...args),
       processQueuedExport: (...args) => owner.processQueuedExport(...args),
@@ -166,7 +138,6 @@ export class SystemService {
       getStorageOverview: (...args) => owner.getStorageOverview(...args),
       database: (...args) => owner.database(...args),
       mapSettings: (...args) => owner.mapSettings(...args),
-      mapIntegration: (...args) => owner.mapIntegration(...args),
       encryptionSecret: () => owner.encryptionSecret(),
       mapBackup: (...args) => owner.mapBackup(...args),
       mapRestore: (...args) => owner.mapRestore(...args),
@@ -182,8 +153,6 @@ export class SystemService {
       booleanValue: (...args) => owner.booleanValue(...args),
       stringArray: (...args) => owner.stringArray(...args),
       redactSensitive: (...args) => owner.redactSensitive(...args),
-      isProvider: (value: string): value is IntegrationConfig["provider"] =>
-        owner.isProvider(value),
       log: (...args) => owner.log(...args),
     };
   }
@@ -230,82 +199,6 @@ export class SystemService {
     }
   }
 
-  /** Liệt kê provider phòng học đã cấu hình và trạng thái health. */
-  async listIntegrations(): Promise<IntegrationConfig[]> {
-    return await integrations_ops.listIntegrations(this.operationContext);
-  }
-
-  /** Bật/tắt tích hợp, không cho bật provider thiếu credential cần thiết và ghi audit. */
-  async updateIntegration(
-    integrationId: string,
-    enabled: boolean,
-    actorId: string,
-  ): Promise<IntegrationConfig> {
-    return await integrations_ops.updateIntegration(
-      this.operationContext,
-      integrationId,
-      enabled,
-      actorId,
-    );
-  }
-
-  /** Tạo/cập nhật cấu hình provider bằng tham chiếu credential, không lưu secret thô. */
-  async configureIntegration(
-    input: {
-      provider: IntegrationConfig["provider"];
-      credentialReference?: string;
-      webhookUrl?: string;
-    },
-    actorId: string,
-  ): Promise<IntegrationConfig> {
-    return await integrations_ops.configureIntegration(
-      this.operationContext,
-      input,
-      actorId,
-    );
-  }
-
-  /** Kiểm tra điều kiện kết nối và cập nhật trạng thái/lần kiểm tra của tích hợp. */
-  async testIntegration(
-    integrationId: string,
-    actorId: string,
-  ): Promise<IntegrationConfig> {
-    return await integrations_ops.testIntegration(
-      this.operationContext,
-      integrationId,
-      actorId,
-    );
-  }
-
-  /** Đặt một provider enabled làm mặc định và gỡ cờ mặc định của các provider khác nguyên tử. */
-  async setDefaultIntegration(
-    integrationId: string,
-    actorId: string,
-  ): Promise<IntegrationConfig> {
-    return await integrations_ops.setDefaultIntegration(
-      this.operationContext,
-      integrationId,
-      actorId,
-    );
-  }
-
-  /** Tạo URL phòng thử ngắn hạn sau khi integration vượt kiểm tra readiness. */
-  async createTestMeeting(
-    integrationId: string,
-    actorId: string,
-  ): Promise<{ provider: string; attendeeUrl: string; expiresAt: string }> {
-    return await integrations_ops.createTestMeeting(
-      this.operationContext,
-      integrationId,
-      actorId,
-    );
-  }
-
-  /** Liệt kê các job sao lưu từ DB hoặc dữ liệu nhớ demo. */
-  async listBackups(): Promise<BackupRun[]> {
-    return await backups_ops.listBackups(this.operationContext);
-  }
-
   /** Xếp sao lưu vào hàng đợi bền vững để request không phải chờ tác vụ nặng. */
   async runBackup(
     type: BackupRun["type"],
@@ -331,18 +224,6 @@ export class SystemService {
     );
   }
 
-  /** Xác thực người duyệt độc lập rồi chạy drill hoặc phục hồi vào database staging mới. */
-  async approveRestore(
-    restoreId: string,
-    approverId: string,
-  ): Promise<RestoreRun> {
-    return await backups_ops.approveRestore(
-      this.operationContext,
-      restoreId,
-      approverId,
-    );
-  }
-
   /** Giữ API service cũ ở dạng drill một bước chỉ để tương thích test không kết nối DB. */
   async restoreBackup(
     backupId: string,
@@ -355,11 +236,6 @@ export class SystemService {
       approvedBy,
       actorId,
     );
-  }
-
-  /** Liệt kê lịch sử kiểm tra phục hồi sao lưu. */
-  async listRestores(): Promise<RestoreRun[]> {
-    return await backups_ops.listRestores(this.operationContext);
   }
 
   /** Xếp export vào hàng đợi bền vững; worker mới tạo tệp và xác minh checksum. */
@@ -463,43 +339,6 @@ export class SystemService {
     return worker_ops.jobError(error, fallback);
   }
 
-  /** Đọc lại tệp export còn hạn và kiểm tra checksum ngay trước khi tải xuống. */
-  async downloadExport(
-    exportId: string,
-    actorId: string,
-  ): Promise<{ buffer: Buffer; filename: string; mimeType: string }> {
-    return await export_download_ops.downloadExport(
-      this.operationContext,
-      exportId,
-      actorId,
-    );
-  }
-
-  /** Mở luồng tải tệp export còn hạn có hỗ trợ HTTP Range và xác minh checksum theo stream. */
-  async downloadExportStream(
-    exportId: string,
-    actorId: string,
-    rangeHeader?: string,
-  ): Promise<{
-    stream: Readable;
-    totalSize: number;
-    range?: ByteRange;
-    filename: string;
-    mimeType: string;
-  }> {
-    return await export_download_ops.downloadExportStream(
-      this.operationContext,
-      exportId,
-      actorId,
-      rangeHeader,
-    );
-  }
-
-  /** Liệt kê các lần xuất dữ liệu hệ thống. */
-  async listExports(): Promise<DataExport[]> {
-    return await export_download_ops.listExports(this.operationContext);
-  }
-
   /** Render mẫu PUBLISHED mới nhất cho runtime; dùng tiêu đề fallback nếu thiếu mẫu hoặc biến. */
   async renderPublishedNotification(
     eventCode: string,
@@ -570,13 +409,6 @@ export class SystemService {
     return this.config?.get("AUTH_ENCRYPTION_SECRET", { infer: true }) ?? "development-auth-encryption-key-change-me";
   }
 
-  /** Ánh xạ integration Prisma và xác minh provider thuộc danh mục hỗ trợ. */
-  private mapIntegration(
-    row: Prisma.IntegrationProviderGetPayload<Record<string, never>>,
-  ): IntegrationConfig {
-    return mapping_ops.mapIntegration(this.operationContext, row);
-  }
-
   /** Ánh xạ job sao lưu, bao gồm metadata và thông tin lỗi đã lưu. */
   private mapBackup(
     row: Prisma.OperationalJobGetPayload<Record<string, never>>,
@@ -603,23 +435,6 @@ export class SystemService {
     row: Prisma.AuditLogGetPayload<Record<string, never>>,
   ): AuditEvent {
     return mapping_ops.mapAudit(this.operationContext, row);
-  }
-
-  /** Trả báo cáo đối soát snapshot/asset mới nhất đã hoàn tất từ hàng đợi nền, không quét đồng bộ trong request HTTP. */
-  async snapshotAssetAudit(): Promise<SnapshotAssetAudit> {
-    return await storage_audit_ops.getLatestSnapshotAssetAudit(this.operationContext);
-  }
-
-  /** Xếp job nền đối soát lưu trữ phân trang (HEAD/metadata + lấy mẫu checksum) vào hàng đợi. */
-  async queueStorageAudit(
-    actorId: string,
-    sampleRate?: number,
-  ): Promise<StorageAuditRun> {
-    return await storage_audit_ops.queueStorageAudit(
-      this.operationContext,
-      actorId,
-      sampleRate,
-    );
   }
 
   /** Thu thập từng dòng export với nhãn thực thể để CSV và JSON cùng một phạm vi. */
@@ -695,11 +510,6 @@ export class SystemService {
   /** Che giá trị password/token/secret/credential trong chuỗi audit. */
   private redactSensitive(value: string): string {
     return audit_ops.redactSensitive(value);
-  }
-
-  /** Type guard cho danh mục provider phòng học được hỗ trợ. */
-  private isProvider(value: string): value is IntegrationConfig["provider"] {
-    return audit_ops.isProvider(value);
   }
 
   /** Ghi audit vào đầu state in-memory cho chế độ không kết nối DB. */

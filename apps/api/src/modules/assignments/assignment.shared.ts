@@ -6,7 +6,6 @@ export type {
   AssignmentSubmissionView,
   AssignmentView,
   AttachmentDocumentPreview,
-  ClassAnnouncementView,
   GradebookAssessmentCell,
   GradebookAssessmentColumn,
   GradebookResponse,

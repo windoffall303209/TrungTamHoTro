@@ -37,26 +37,29 @@ test("học viên làm bài, lưu đáp án, nộp và nhận điểm thật", a
       scoreAllocations: [{ questionId: question.id, score: 10 }],
     } });
     expect(created.ok()).toBe(true);
+    // Tạo đề qua API đã kiểm tra hợp lệ và công bố ngay (route /publish riêng đã gỡ).
     const exam = (await created.json()).data;
-    const published = await instructor.post(`${apiBase}/instructor/exams/${exam.id}/publish`, {
-      headers: teacherHeaders, data: { confirmQuestions: true, expectedVersion: exam.version },
-    });
-    expect(published.ok()).toBe(true);
-    expect((await published.json()).data.status).toBe("PUBLISHED");
-    await page.goto("/exams");
-    const card = page.getByText(title, { exact: true }).locator("xpath=ancestor::*[self::article or self::tr][1]");
-    await expect(card).toContainText(title);
-    await expect(card.getByRole("button", { name: /Bắt đầu làm bài|Tiếp tục làm bài/, exact: true })).toBeVisible({ timeout: 20_000 });
-    await card.getByRole("button", { name: /Bắt đầu làm bài|Tiếp tục làm bài/, exact: true }).click();
+    expect(exam.status).toBe("PUBLISHED");
+    // Đề thi nay nằm trong tab Bài tập của lớp (trang /exams riêng đã gỡ ngày 12/12/2026).
+    await page.goto(`/courses/classes/${encodeURIComponent(selected!.id)}?tab=assignments`);
+    await page.getByText(title, { exact: true }).first().click();
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    await page.getByRole("button", { name: "Làm bài", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Xác nhận bắt đầu làm bài" })).toBeVisible();
+    await page.getByRole("button", { name: "Bắt đầu làm bài", exact: true }).click();
     const saved = page.waitForResponse((response) => response.url().endsWith("/answers") && response.request().method() === "PATCH");
-    await page.getByRole("radio", { name: question.correctAnswers[0], exact: true }).check();
+    // Lựa chọn đáp án hiện là khối bấm được (chưa có vai trò radio), nên chọn theo nội dung đáp án.
+    await page.getByText(question.correctAnswers[0]!, { exact: true }).click();
     expect((await saved).ok()).toBe(true);
     const submitted = page.waitForResponse((response) => response.url().endsWith("/submit") && response.request().method() === "POST");
     await page.getByRole("button", { name: "Nộp bài", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Xác nhận nộp bài thi" })).toBeVisible();
+    await page.getByRole("button", { name: "Nộp bài ngay", exact: true }).click();
     const result = await submitted;
     expect(result.ok()).toBe(true);
     expect((await result.json()).data.score).toBe(10);
-    await expect(page.getByText(/Biên nhận nộp bài:/)).toBeVisible();
+    await expect(page.getByText("Bài làm đã được ghi nhận và có kết quả chấm điểm.")).toBeVisible();
+    await expect(page.getByText("Kết quả bài thi", { exact: true })).toBeVisible();
   } finally {
     await instructor.dispose();
   }

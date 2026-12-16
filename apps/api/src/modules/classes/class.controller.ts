@@ -51,25 +51,11 @@ export class ClassController {
     return this.learning.getClassById(classId, session.roleCode, session.user.id);
   }
 
-  @Get("instructor/classes") @RequirePermissions("class:view")
-  /** Liệt kê riêng các lớp giảng viên hiện tại được phân công. */
-  listInstructorClasses(@CurrentSession() session: AuthenticatedSession): Promise<LearningClass[]> {
-    if (session.roleCode !== "INSTRUCTOR") throw new ForbiddenException("Chỉ giảng viên mới được xem danh sách lớp giảng dạy.");
-    return this.learning.listClasses("INSTRUCTOR", session.user.id);
-  }
-
   @Get("instructor/classes/:classId/learners") @RequirePermissions("session:manage")
   /** Trả danh sách học viên của lớp sau khi xác minh giảng viên phụ trách. */
   listInstructorClassLearners(@Param("classId") classId: string, @CurrentSession() session: AuthenticatedSession): Promise<DirectoryUser[]> {
     if (session.roleCode !== "INSTRUCTOR") throw new ForbiddenException("Chỉ giảng viên mới được xem danh sách học viên lớp phụ trách.");
     return this.learning.listInstructorClassLearners(classId, session.user.id);
-  }
-
-  @Get("learner/classes") @RequirePermissions("class:view")
-  /** Liệt kê các lớp học viên hiện tại đã ghi danh. */
-  listLearnerClasses(@CurrentSession() session: AuthenticatedSession): Promise<LearningClass[]> {
-    if (session.roleCode !== "LEARNER") throw new ForbiddenException("Chỉ học viên mới được xem danh sách lớp đã ghi danh.");
-    return this.learning.listClasses("LEARNER", session.user.id);
   }
 
   @Get("classes/:classId/capabilities") @RequirePermissions("class:view")
@@ -79,10 +65,6 @@ export class ClassController {
   @Post("manager/classes") @RequirePermissions("class:manage")
   /** Mở lớp nháp từ phiên bản khóa học được chọn. */
   createClass(@Body() input: CreateClassDto, @CurrentSession() session: AuthenticatedSession): Promise<LearningClass> { return this.learning.createClass(input, session.user.id); }
-
-  @Patch("manager/classes/:classId") @RequirePermissions("class:manage")
-  /** Cập nhật thông tin và cài đặt lớp học. */
-  updateClass(@Param("classId") classId: string, @Body() input: UpdateClassDto, @CurrentSession() session: AuthenticatedSession): Promise<LearningClass> { return this.learning.updateClass(classId, input, session.user.id); }
 
   @Patch("classes/:classId/settings") @RequireAuthentication()
   /** Cho phép giảng viên phụ trách hoặc quản lý cập nhật toàn bộ cài đặt lớp học. */

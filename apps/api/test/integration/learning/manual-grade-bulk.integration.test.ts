@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "../../../src/app.module.js";
 import { PrismaService } from "../../../src/core/database/prisma.service.js";
-import { LearningService } from "../../../src/modules/learning.service.js";
+import { LearningRuntimeModule } from "../../../src/core/learning/learning-runtime.module.js";
+import { LearningService } from "../../fixtures/learning.service.js";
 import { deleteTestAuditLogs } from "../../fixtures/audit-maintenance.js";
 
 describe.skipIf(!(process.env.DB_NAME ?? "").endsWith("_test"))("manual grade bulk upsert on PostgreSQL", () => {
@@ -17,7 +18,10 @@ describe.skipIf(!(process.env.DB_NAME ?? "").endsWith("_test"))("manual grade bu
 
   // Tạo đề riêng 50 câu tự luận, một đáp án đã lưu và 49 câu chưa trả lời.
   beforeAll(async () => {
-    moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    moduleRef = await Test.createTestingModule({
+      imports: [AppModule, LearningRuntimeModule],
+      providers: [LearningService],
+    }).compile();
     prisma = moduleRef.get(PrismaService);
     learning = moduleRef.get(LearningService);
     const assignment = await prisma.classInstructor.findFirstOrThrow({ include: { class: true } });

@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { Test } from "@nestjs/testing";
 import { BadRequestException, NotFoundException } from "@nestjs/common";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -7,19 +5,9 @@ import { AppModule } from "../../../src/app.module.js";
 import { PrismaService } from "../../../src/core/database/prisma.service.js";
 import { LearningRuntimeModule } from "../../../src/core/learning/learning-runtime.module.js";
 import { LearningService } from "../../fixtures/learning.service.js";
+import { deleteTestAuditLogs } from "../../fixtures/audit-maintenance.js";
 
 const suffix = `${process.pid}-${Date.now().toString(36)}`;
-const migrationSqlPath = resolve(
-  process.cwd(),
-  "prisma/migrations/20261116050000_require_material_class_and_drop_editors/migration.sql",
-);
-
-/** Trích xuất khối kiểm tra DO $$ ... $$ từ file migration thực tế để kiểm thử trên dữ liệu thật. */
-function extractPreConstraintMigrationBlock(sql: string): string {
-  const match = sql.match(/DO \$\$[\s\S]*?END \$\$;/);
-  if (!match) throw new Error("Không tìm thấy khối DO $$ ... END $$; trong migration.");
-  return match[0];
-}
 
 describe("material governance and folder integration", () => {
   let prisma: PrismaService;
@@ -69,6 +57,8 @@ describe("material governance and folder integration", () => {
       await prisma.classInstructor.deleteMany({ where: { classId } });
       await prisma.learningClass.deleteMany({ where: { id: classId } });
     }
+    // audit_logs.actor_id dùng ON DELETE RESTRICT nên dọn nhật ký của tài khoản kiểm thử trước khi xóa tài khoản.
+    if (createdUserIds.length) await deleteTestAuditLogs(prisma, { actorId: { in: createdUserIds } });
     for (const userId of createdUserIds) {
       await prisma.userRole.deleteMany({ where: { userId } });
       await prisma.user.deleteMany({ where: { id: userId } });
@@ -209,77 +199,5 @@ describe("material governance and folder integration", () => {
     // Di chuyển sang lớp B được phân công phải thành công và giữ folder "Chung"
     const moved = await learning.updateMaterial(okMat.id, { classId: classB.id }, "usr-instructor", "INSTRUCTOR");
     expect(moved).toMatchObject({ classId: classB.id, folder: "Chung", scope: "CLASS" });
-  });
-
-  it("migration script assigns uniquely determinable class_id=NULL records and halts with report when ambiguous", async () => {
-    const sqlBlock = extractPreConstraintMigrationBlock(readFileSync(migrationSqlPath, "utf8"));
-    const poolClient = await prisma.$transaction(async (tx) => {
-      // Tạm mở ràng buộc trong giao dịch test cô lập (sẽ rollback) để kiểm chứng khối migration thực tế.
-      await tx.$executeRawUnsafe(`ALTER TABLE "materials" ALTER COLUMN "class_id" DROP NOT NULL`);
-
-      const uniqueCourseId = `crs-uniq-${suffix}`;
-      const uniqueClassId = `cls-uniq-${suffix}`;
-      const uniqMatId = `mat-uniq-${suffix}`;
-      await tx.course.create({
-        data: { id: uniqueCourseId, code: `UNIQ-${suffix}`.slice(0, 40), name: "Môn duy nhất", description: "Mô tả", outcomes: ["O1"], ownerId: "usr-manager", status: "PUBLISHED" },
-      });
-      await tx.learningClass.create({
-        data: { id: uniqueClassId, courseId: uniqueCourseId, courseVersion: 1, code: `UNIQ-C-${suffix}`.slice(0, 40), name: "Lớp duy nhất", term: "2027", startAt: new Date("2027-01-01T00:00:00.000Z"), endAt: new Date("2027-06-01T00:00:00.000Z"), capacity: 20 },
-      });
-      await tx.$executeRawUnsafe(
-        `INSERT INTO materials (id, class_id, course_id, owner_id, name, object_key, mime_type, size_bytes, folder, tags, scope, visibility, updated_at)
-         VALUES ($1, NULL, $2, 'usr-instructor', 'Tài liệu duy nhất.pdf', $3, 'application/pdf', 100, 'Tài liệu', '[]'::jsonb, 'SHARED', 'PUBLISHED', NOW())`,
-        uniqMatId,
-        uniqueCourseId,
-        `test/uniq/${suffix}.pdf`,
-      );
-
-      // Chạy khối migration thật: bản ghi duy nhất phải được tự gán vào uniqueClassId
-      await tx.$executeRawUnsafe(sqlBlock);
-      const assigned = await tx.material.findUniqueOrThrow({ where: { id: uniqMatId } });
-      expect(assigned.classId).toBe(uniqueClassId);
-      expect(assigned.scope).toBe("CLASS");
-
-      // Chèn một bản ghi mơ hồ (khóa học có 0 lớp / không xác định được duy nhất) và kiểm tra migration phải DỪNG kèm báo cáo bản ghi
-      const ambigCourseId = `crs-ambig-${suffix}`;
-      const ambigMatId = `mat-ambig-${suffix}`;
-      await tx.course.create({
-        data: { id: ambigCourseId, code: `AMBIG-${suffix}`.slice(0, 40), name: "Môn mơ hồ", description: "Mô tả", outcomes: ["O1"], ownerId: "usr-manager", status: "PUBLISHED" },
-      });
-      await tx.$executeRawUnsafe(
-        `INSERT INTO materials (id, class_id, course_id, owner_id, name, object_key, mime_type, size_bytes, folder, tags, scope, visibility, updated_at)
-         VALUES ($1, NULL, $2, 'usr-instructor', 'Học liệu mơ hồ cần xử lý tay.pdf', $3, 'application/pdf', 100, 'Tài liệu', '[]'::jsonb, 'SHARED', 'PUBLISHED', NOW())`,
-        ambigMatId,
-        ambigCourseId,
-        `test/ambig/${suffix}.pdf`,
-      );
-
-      await tx.$executeRawUnsafe(`SAVEPOINT before_ambiguous_migration`);
-      let migrationError = "";
-      try {
-        await tx.$executeRawUnsafe(sqlBlock);
-      } catch (err) {
-        migrationError = err instanceof Error ? err.message : String(err);
-        await tx.$executeRawUnsafe(`ROLLBACK TO SAVEPOINT before_ambiguous_migration`);
-      }
-      expect(migrationError).toContain("Dừng migration");
-      expect(migrationError).toContain(ambigMatId);
-      expect(migrationError).toContain("Học liệu mơ hồ cần xử lý tay.pdf");
-
-      // Không tự xóa tệp / bản ghi dù migration bị dừng
-      const stillExists = await tx.material.findUnique({ where: { id: ambigMatId } });
-      expect(stillExists).not.toBeNull();
-      expect(stillExists?.classId).toBeNull();
-
-      // Hoàn tác toàn bộ thay đổi giả lập trong test
-      throw new Error("__ROLLBACK_TEST_TRANSACTION__");
-    }).catch((error: unknown) => {
-      if (error instanceof Error && error.message.includes("__ROLLBACK_TEST_TRANSACTION__")) {
-        return "rolled_back";
-      }
-      throw error;
-    });
-
-    expect(poolClient).toBe("rolled_back");
   });
 });

@@ -177,6 +177,7 @@ export async function searchAccessibleMaterials(
   learnerId: string,
   role: string,
 ): Promise<MaterialSearchResult> {
+  // Phân trang
   const page =
     Number.isSafeInteger(input.page) &&
     (input.page ?? 0) > 0 &&
@@ -203,6 +204,8 @@ export async function searchAccessibleMaterials(
       "Search filters must not exceed 255 characters.",
     );
   const prisma = serviceContext.database();
+  
+  // Ghép truy vấn
   if (prisma) {
     const tags = buildMaterialTagsSql();
     const lecturePredicate = buildMaterialLectureSql(tags);
@@ -247,6 +250,8 @@ export async function searchAccessibleMaterials(
         Prisma.sql`(m.name ILIKE ${contains(query)} OR m.folder ILIKE ${contains(query)} OR EXISTS (SELECT 1 FROM ${tags} AS t(value) WHERE t.value ILIKE ${contains(query)}))`,
       );
     }
+
+    // truy vấn để trả về phân trang theo yêu cầu tìm kiếm
     const where = conditions.length
       ? Prisma.join(conditions, " AND ")
       : Prisma.sql`TRUE`;
@@ -265,6 +270,8 @@ export async function searchAccessibleMaterials(
         return { rows, total: Number(counts[0]?.count ?? 0n) };
       }
     );
+
+    // lọc lại
     const items = rows.map((row) => ({
       ...serviceContext.mapMaterial(row),
       tags: visibleMaterialTags(serviceContext.toStringArray(row.tags), role, row.visibility),
@@ -277,6 +284,8 @@ export async function searchAccessibleMaterials(
       totalPages: Math.max(1, Math.ceil(total / pageSize)),
     };
   }
+
+  //Test, skip
   const normalized = query?.toLowerCase() ?? "";
   const tag = input.tag?.trim().toLowerCase() ?? "";
   const folder = input.folder?.toLowerCase();
@@ -336,6 +345,7 @@ export async function createMaterial(
     throw new BadRequestException("Chỉ được tạo bài giảng bằng liên kết trong lớp.");
   if (isLectureLink && input.sizeBytes !== Buffer.byteLength(lectureUrl!, "utf8"))
     throw new BadRequestException("Dung lượng metadata liên kết không khớp URL.");
+  
   // Dung lượng tính quota do máy chủ xác định: tệp lấy số byte thực đã ghi, liên kết tính theo độ dài URL,
   // metadata không kèm tệp tính 0 — client không thể khai khống sizeBytes để làm cạn quota toàn hệ thống.
   const sizeBytes = upload ? upload.size : isLectureLink ? Buffer.byteLength(lectureUrl!, "utf8") : 0;
@@ -355,6 +365,8 @@ export async function createMaterial(
     throw new BadRequestException(
       "Loại MIME không được chính sách lưu trữ cho phép.",
     );
+
+  // Kiểm tra trạng thái lớp
   if (prisma) {
     const classItem = await prisma.learningClass.findUnique({
       where: { id: normalizedClassId },
@@ -373,6 +385,8 @@ export async function createMaterial(
       );
     if (classItem.status === "CLOSED")
       throw new ConflictException("Lớp đã lưu trữ và chỉ cho phép đọc.");
+    
+    // quét virus
     const quarantineReason = upload
       ? await serviceContext.scanUpload(upload)
       : undefined;
@@ -385,18 +399,21 @@ export async function createMaterial(
       BigInt(policy.storageQuotaMb) * 1_000_000n
     )
       throw new BadRequestException("Kho lưu trữ đã vượt quota hệ thống.");
+   
+    // chuẩn bị ghi vào db, chờ xác thực
     const materialId = id("material");
     const stored = upload
       ? await serviceContext.storeUpload(
-          normalizedClassId,
+          normalizedClassId, // chuẩn hóa để tránh trùng file
           materialId,
           upload,
           Boolean(quarantineReason),
         )
-      : {
+      : { //
           objectKey: `metadata/${normalizedClassId}/${materialId}`,
           checksum: undefined,
         };
+      // nếu k có vấn đề => ghi vào db file đang chờ xác thực
     try {
       return prisma.$transaction(async (transaction) => {
         const material = await transaction.material.create({
@@ -418,6 +435,7 @@ export async function createMaterial(
             quarantineReason,
           },
         });
+        // với các file có nghi vấn virus
         if (quarantineReason) {
           await transaction.notification.create({
             data: {
@@ -434,10 +452,13 @@ export async function createMaterial(
         return serviceContext.mapMaterial(material);
       });
     } catch (error) {
+      // nếu có vấn đề => xóa luôn file đó ở hàng chờ
       if (upload) await serviceContext.removeStoredFile(stored.objectKey);
       throw error;
     }
   }
+
+  // Test, skip
   const classItem = serviceContext.findClass(normalizedClassId);
   if (!classItem.instructorIds.includes(actorId))
     throw new NotFoundException(
@@ -500,112 +521,6 @@ function assertInstructorVisibility(
     );
 }
 
-/** Cập nhật metadata/visibility/vị trí lớp-thư mục của học liệu theo quyền class_instructors. */
-export async function updateMaterial(
-  serviceContext: LearningServiceContext,
-  materialId: string,
-  input: Partial<Pick<LearningMaterial, "folder" | "tags" | "visibility" | "scope">> & {
-    classId?: string | null;
-    name?: string;
-  },
-  actorId: string,
-  actorRole: string,
-): Promise<LearningMaterial> {
-  void actorRole;
-  if ((input.scope as string | undefined) === "SHARED")
-    throw new BadRequestException("Không hỗ trợ học liệu dùng chung ngoài lớp.");
-  if (input.classId !== undefined && (!input.classId || !input.classId.trim()))
-    throw new BadRequestException("Học liệu bắt buộc phải thuộc một lớp học.");
-  const targetClassIdInput = input.classId?.trim();
-  const prisma = serviceContext.database();
-  if (prisma) {
-    const current = await prisma.material.findUnique({
-      where: { id: materialId },
-      include: { class: { include: { instructors: true } } },
-    });
-    if (!current || !canEditMaterial(current, actorId))
-      throw new NotFoundException("Không tìm thấy học liệu.");
-    const updatedLectureUrl = input.tags === undefined ? undefined : validateLectureLinkTags(input.tags, current.mimeType === LECTURE_LINK_MIME);
-    if (updatedLectureUrl && current.mimeType !== LECTURE_LINK_MIME)
-      throw new BadRequestException("Không thể gắn liên kết bài giảng vào học liệu dạng tệp.");
-    if (current.class?.status === "CLOSED")
-      throw new ConflictException("Lớp đã lưu trữ và chỉ cho phép đọc.");
-    const nextVisibility = input.visibility === "DRAFT" ? "PUBLISHED" : input.visibility;
-    assertInstructorVisibility(current, nextVisibility);
-    const targetClass =
-      targetClassIdInput && targetClassIdInput !== current.classId
-        ? await prisma.learningClass.findUnique({
-            where: { id: targetClassIdInput },
-            include: { instructors: true },
-          })
-        : null;
-    if (
-      targetClassIdInput &&
-      targetClassIdInput !== current.classId &&
-      (!targetClass ||
-        !targetClass.instructors.some(
-          (item) =>
-            item.instructorId === actorId &&
-            (item.role === "PRIMARY" || item.role === "CO_INSTRUCTOR"),
-        ))
-    )
-      throw new NotFoundException("Giảng viên không được phân công vào lớp học này.");
-    if (targetClass?.status === "CLOSED")
-      throw new ConflictException("Lớp đã lưu trữ và chỉ cho phép đọc.");
-    return prisma.$transaction(async (transaction) => {
-      const updated = await transaction.material.update({
-        where: { id: materialId },
-        data: {
-          name: input.name ? input.name.trim() : undefined,
-          folder: DEFAULT_SHARED_FOLDER,
-          classId: targetClassIdInput,
-          courseId: targetClass?.courseId,
-          tags: input.tags,
-          sizeBytes: updatedLectureUrl ? BigInt(Buffer.byteLength(updatedLectureUrl, "utf8")) : undefined,
-          visibility: nextVisibility,
-          scope: "CLASS",
-          version: { increment: 1 },
-        },
-      });
-      return serviceContext.mapMaterial(updated);
-    });
-  }
-  const item = serviceContext.materials.find(
-    (material) => material.id === materialId,
-  );
-  if (!item) throw new NotFoundException("Không tìm thấy học liệu.");
-  const sourceClass = serviceContext.classes.find((cls) => cls.id === item.classId);
-  if (!sourceClass || !sourceClass.instructorIds.includes(actorId))
-    throw new NotFoundException("Không tìm thấy học liệu.");
-  const updatedLectureUrl = input.tags === undefined ? undefined : validateLectureLinkTags(input.tags, item.mimeType === LECTURE_LINK_MIME);
-  if (updatedLectureUrl && item.mimeType !== LECTURE_LINK_MIME)
-    throw new BadRequestException("Không thể gắn liên kết bài giảng vào học liệu dạng tệp.");
-  if (sourceClass.status === "CLOSED")
-    throw new ConflictException("Lớp đã lưu trữ và chỉ cho phép đọc.");
-  const nextVisibility = input.visibility === "DRAFT" ? "PUBLISHED" : input.visibility;
-  assertInstructorVisibility(item, nextVisibility);
-  const targetClass =
-    targetClassIdInput && targetClassIdInput !== item.classId
-      ? serviceContext.findClass(targetClassIdInput)
-      : undefined;
-  if (targetClass && !targetClass.instructorIds.includes(actorId))
-    throw new NotFoundException("Giảng viên không được phân công vào lớp học này.");
-  if (targetClass?.status === "CLOSED")
-    throw new ConflictException("Lớp đã lưu trữ và chỉ cho phép đọc.");
-  if (targetClass) {
-    item.classId = targetClass.id;
-    item.courseId = targetClass.courseId;
-  }
-  item.scope = "CLASS";
-  if (input.name) item.name = input.name.trim();
-  item.folder = DEFAULT_SHARED_FOLDER;
-  if (input.tags) item.tags = input.tags;
-  if (updatedLectureUrl) item.sizeBytes = Buffer.byteLength(updatedLectureUrl, "utf8");
-  if (nextVisibility) item.visibility = nextVisibility;
-  item.version += 1;
-  return { ...item, tags: [...item.tags] };
-}
-
 /** Quét và thay trực tiếp tệp hiện tại của học liệu, xóa ngay tệp cũ sau khi lưu xong. */
 export async function replaceMaterialFile(
   serviceContext: LearningServiceContext,
@@ -630,12 +545,16 @@ export async function replaceMaterialFile(
     throw new BadRequestException(
       "Loại MIME không được chính sách lưu trữ cho phép.",
     );
+  
+  // quét virus
   const quarantineReason = await serviceContext.scanUpload(upload);
   if (prisma) {
+    // xác định tài liệu đang thay thế
     const current = await prisma.material.findUnique({
       where: { id: materialId },
       include: { class: { include: { instructors: true } } },
     });
+    // kiểm tra các thông tin liệu có được thay thế như trạng thái lớp, dung lượng tài liệu 
     if (!current || !canEditMaterial(current, actorId))
       throw new NotFoundException("Không tìm thấy học liệu.");
     if (current.class?.status === "CLOSED")
@@ -651,6 +570,8 @@ export async function replaceMaterialFile(
       BigInt(policy.storageQuotaMb) * 1_000_000n
     )
       throw new BadRequestException("Kho lưu trữ đã vượt quota hệ thống.");
+    
+    // đưa vào hàng chờ xác nhận thay thế
     const nextVersion = current.version + 1;
     const previousObjectKey = current.objectKey;
     const stored = await serviceContext.storeUpload(
@@ -660,6 +581,7 @@ export async function replaceMaterialFile(
       Boolean(quarantineReason),
     );
     let material: LearningMaterial;
+    // nếu không có vấn đề gì -> thay thế
     try {
       const updated = await prisma.material.update({
         where: { id: materialId },
@@ -683,9 +605,11 @@ export async function replaceMaterialFile(
       });
       material = serviceContext.mapMaterial(updated);
     } catch (error) {
+      // nếu có vấn đề => xóa tài liệu thay thế đang ở hàng chờ
       await serviceContext.removeStoredFile(stored.objectKey);
       throw error;
     }
+    // xóa file cũ
     if (
       previousObjectKey &&
       previousObjectKey !== stored.objectKey &&
@@ -703,6 +627,8 @@ export async function replaceMaterialFile(
     }
     return material;
   }
+
+  // Test, skip
   const current = serviceContext.materials.find(
     (item) => item.id === materialId,
   );
@@ -760,6 +686,120 @@ export async function replaceMaterialFile(
       });
   }
   return { ...current, tags: [...current.tags] };
+}
+
+/** Cập nhật metadata/visibility/vị trí lớp-thư mục của học liệu theo quyền class_instructors. */
+export async function updateMaterial(
+  serviceContext: LearningServiceContext,
+  materialId: string,
+  input: Partial<Pick<LearningMaterial, "folder" | "tags" | "visibility" | "scope">> & {
+    classId?: string | null;
+    name?: string;
+  },
+  actorId: string,
+  actorRole: string,
+): Promise<LearningMaterial> {
+  void actorRole;
+  if ((input.scope as string | undefined) === "SHARED")
+    throw new BadRequestException("Không hỗ trợ học liệu dùng chung ngoài lớp.");
+  if (input.classId !== undefined && (!input.classId || !input.classId.trim()))
+    throw new BadRequestException("Học liệu bắt buộc phải thuộc một lớp học.");
+  const targetClassIdInput = input.classId?.trim();
+  const prisma = serviceContext.database();
+
+  // ktra tài liệu hiện tại có quyền truy cập?
+  if (prisma) {
+    const current = await prisma.material.findUnique({
+      where: { id: materialId },
+      include: { class: { include: { instructors: true } } },
+    });
+    if (!current || !canEditMaterial(current, actorId))
+      throw new NotFoundException("Không tìm thấy học liệu.");
+    const updatedLectureUrl = input.tags === undefined ? undefined : validateLectureLinkTags(input.tags, current.mimeType === LECTURE_LINK_MIME);
+    if (updatedLectureUrl && current.mimeType !== LECTURE_LINK_MIME)
+      throw new BadRequestException("Không thể gắn liên kết bài giảng vào học liệu dạng tệp.");
+    if (current.class?.status === "CLOSED")
+      throw new ConflictException("Lớp đã lưu trữ và chỉ cho phép đọc.");
+  
+    // ktra trạng thái hiển thị mới
+    const nextVisibility = input.visibility === "DRAFT" ? "PUBLISHED" : input.visibility;
+    assertInstructorVisibility(current, nextVisibility);
+    const targetClass =
+      targetClassIdInput && targetClassIdInput !== current.classId
+        ? await prisma.learningClass.findUnique({
+            where: { id: targetClassIdInput },
+            include: { instructors: true },
+          })
+        : null;
+    if (
+      targetClassIdInput &&
+      targetClassIdInput !== current.classId &&
+      (!targetClass ||
+        !targetClass.instructors.some(
+          (item) =>
+            item.instructorId === actorId &&
+            (item.role === "PRIMARY" || item.role === "CO_INSTRUCTOR"),
+        ))
+    )
+      throw new NotFoundException("Giảng viên không được phân công vào lớp học này.");
+    if (targetClass?.status === "CLOSED")
+      throw new ConflictException("Lớp đã lưu trữ và chỉ cho phép đọc.");
+
+    // cập nhật ttin đã sửa đổi
+    return prisma.$transaction(async (transaction) => {
+      const updated = await transaction.material.update({
+        where: { id: materialId },
+        data: {
+          name: input.name ? input.name.trim() : undefined,
+          folder: DEFAULT_SHARED_FOLDER,
+          classId: targetClassIdInput,
+          courseId: targetClass?.courseId,
+          tags: input.tags,
+          sizeBytes: updatedLectureUrl ? BigInt(Buffer.byteLength(updatedLectureUrl, "utf8")) : undefined,
+          visibility: nextVisibility,
+          scope: "CLASS",
+          version: { increment: 1 },
+        },
+      });
+      return serviceContext.mapMaterial(updated);
+    });
+  }
+
+  // Test, skip
+  const item = serviceContext.materials.find(
+    (material) => material.id === materialId,
+  );
+  if (!item) throw new NotFoundException("Không tìm thấy học liệu.");
+  const sourceClass = serviceContext.classes.find((cls) => cls.id === item.classId);
+  if (!sourceClass || !sourceClass.instructorIds.includes(actorId))
+    throw new NotFoundException("Không tìm thấy học liệu.");
+  const updatedLectureUrl = input.tags === undefined ? undefined : validateLectureLinkTags(input.tags, item.mimeType === LECTURE_LINK_MIME);
+  if (updatedLectureUrl && item.mimeType !== LECTURE_LINK_MIME)
+    throw new BadRequestException("Không thể gắn liên kết bài giảng vào học liệu dạng tệp.");
+  if (sourceClass.status === "CLOSED")
+    throw new ConflictException("Lớp đã lưu trữ và chỉ cho phép đọc.");
+  const nextVisibility = input.visibility === "DRAFT" ? "PUBLISHED" : input.visibility;
+  assertInstructorVisibility(item, nextVisibility);
+  const targetClass =
+    targetClassIdInput && targetClassIdInput !== item.classId
+      ? serviceContext.findClass(targetClassIdInput)
+      : undefined;
+  if (targetClass && !targetClass.instructorIds.includes(actorId))
+    throw new NotFoundException("Giảng viên không được phân công vào lớp học này.");
+  if (targetClass?.status === "CLOSED")
+    throw new ConflictException("Lớp đã lưu trữ và chỉ cho phép đọc.");
+  if (targetClass) {
+    item.classId = targetClass.id;
+    item.courseId = targetClass.courseId;
+  }
+  item.scope = "CLASS";
+  if (input.name) item.name = input.name.trim();
+  item.folder = DEFAULT_SHARED_FOLDER;
+  if (input.tags) item.tags = input.tags;
+  if (updatedLectureUrl) item.sizeBytes = Buffer.byteLength(updatedLectureUrl, "utf8");
+  if (nextVisibility) item.visibility = nextVisibility;
+  item.version += 1;
+  return { ...item, tags: [...item.tags] };
 }
 
 /** Xóa tại chỗ các phần tử khớp vì mảng bộ nhớ của service chỉ có getter. */

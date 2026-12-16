@@ -14,6 +14,7 @@ import { PrismaService } from "../../../src/core/database/prisma.service.js";
 import { EmailDeliveryService, type SendEmailInput } from "../../../src/infrastructure/email/email-delivery.service.js";
 import { ObjectStorageService } from "../../../src/infrastructure/storage/object-storage.service.js";
 import type { Environment } from "../../../src/core/config/environment.js";
+import { deleteTestAuditLogs } from "../../fixtures/audit-maintenance.js";
 
 const suffix = `${process.pid}-${Date.now().toString(36)}`;
 const username = `verify-${suffix}`.slice(0, 32);
@@ -64,7 +65,12 @@ describe("Xác minh email qua API", () => {
   // Chỉ xóa kho tệp tạm của lần chạy này, kể cả khi kiểm thử thất bại trước bước xóa ảnh đại diện.
   afterAll(async () => {
     try {
-      if (prisma) await prisma.user.deleteMany({ where: { email: { in: [email, correctedEmail, legacyOldEmail, legacyNewEmail] } } });
+      if (prisma) {
+        const emails = [email, correctedEmail, legacyOldEmail, legacyNewEmail];
+        // audit_logs.actor_id dùng ON DELETE RESTRICT nên dọn nhật ký của tài khoản kiểm thử trước khi xóa tài khoản.
+        await deleteTestAuditLogs(prisma, { actor: { is: { email: { in: emails } } } });
+        await prisma.user.deleteMany({ where: { email: { in: emails } } });
+      }
     } finally {
       if (app) await app.close();
       if (storageRoot && dirname(resolve(storageRoot)) === resolve(tmpdir()) && resolve(storageRoot).startsWith(join(resolve(tmpdir()), "wind-auth-storage-"))) await rm(storageRoot, { recursive: true, force: true });

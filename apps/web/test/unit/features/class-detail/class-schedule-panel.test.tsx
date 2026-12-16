@@ -194,7 +194,7 @@ describe("ClassSchedulePanel", () => {
       expect(screen.getAllByRole("button", { name: "Vào phòng" })).toHaveLength(1);
       expect(screen.queryByRole("button", { name: "Bắt đầu" })).not.toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole("button", { name: /Dạng tháng/i }));
+      fireEvent.click(screen.getByRole("button", { name: "Tháng" }));
       expect(screen.getByRole("button", { name: "Chưa tới giờ" })).toBeDisabled();
       expect(screen.getAllByRole("button", { name: "Vào phòng" })).toHaveLength(1);
     },

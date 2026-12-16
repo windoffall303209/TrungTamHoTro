@@ -2,7 +2,6 @@ import {
   BadRequestException,
   Body,
   Controller,
-  Delete,
   Get,
   Header,
   Headers,
@@ -29,7 +28,7 @@ import {
   type AttachmentDocumentPreview,
   type UploadedAssignmentFile,
 } from "../assignment.service.js";
-import { SubmissionRevisionQueryDto, SubmitAssignmentDto } from "./submission.dto.js";
+import { SubmitAssignmentDto } from "./submission.dto.js";
 import { USER_FILE_CSP } from "../../../shared/validation/file-signature.js";
 
 /** Nhận bài, quản lý tệp đính kèm và danh sách bài nộp. */
@@ -61,48 +60,6 @@ export class SubmissionController {
       await this.uploads(files),
       input.expectedRevision,
       input.keepAttachmentIds,
-    );
-  }
-
-  @Post("learner/assignment-submissions/:submissionId/attachments")
-  @RequirePermissions("exam:view")
-  @UseInterceptors(SubmissionUploadInterceptor)
-  /** Bổ sung tệp vào bài nộp qua đĩa tạm (không đệm toàn tệp trong RAM). */
-  async addAttachments(
-    @Param("submissionId") submissionId: string,
-    @CurrentSession() session: AuthenticatedSession,
-    @UploadedFiles()
-    files: Array<{
-      originalname: string;
-      mimetype: string;
-      size: number;
-      buffer?: Buffer;
-      path?: string;
-    }> = [],
-  ): Promise<AssignmentSubmissionView> {
-    return this.academic.addSubmissionAttachments(
-      submissionId,
-      await this.uploads(files),
-      session,
-    );
-  }
-
-  @Delete(
-    "learner/assignment-submissions/:submissionId/attachments/:attachmentId",
-  )
-  @RequirePermissions("exam:view")
-  /** Xóa một tệp đính kèm và để service dọn object lưu trữ. */
-  removeAttachment(
-    @Param("submissionId") submissionId: string,
-    @Param("attachmentId") attachmentId: string,
-    @Query() query: SubmissionRevisionQueryDto,
-    @CurrentSession() session: AuthenticatedSession,
-  ): Promise<AssignmentSubmissionView> {
-    return this.academic.removeSubmissionAttachment(
-      submissionId,
-      attachmentId,
-      query.expectedRevision,
-      session,
     );
   }
 

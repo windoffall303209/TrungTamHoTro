@@ -73,46 +73,11 @@ describe("AccountPage request lifecycle", () => {
     });
   }
 
-  it("giữ dữ liệu lần tải mới khi hai lần làm mới được kích hoạt liên tiếp", async () => {
-    render(<AccountPage />);
-    await waitFor(() => expect(profiles).toHaveLength(1));
-    await finishLoad(0, "Initial");
-    expect(screen.getByDisplayValue("Initial")).toBeInTheDocument();
-
-    const refresh = screen.getByRole("button", { name: /Làm mới dữ liệu/ });
-    act(() => {
-      fireEvent.click(refresh);
-      fireEvent.click(refresh);
-    });
-    await waitFor(() => expect(profiles).toHaveLength(3));
-    await finishLoad(2, "Latest");
-    expect(screen.getByDisplayValue("Latest")).toBeInTheDocument();
-
-    await finishLoad(1, "Stale");
-    expect(screen.getByDisplayValue("Latest")).toBeInTheDocument();
-    expect(screen.queryByDisplayValue("Stale")).not.toBeInTheDocument();
-    expect(notifyMock).not.toHaveBeenCalled();
-  });
-
   it("không phát thông báo khi request thất bại sau khi đã rời trang", async () => {
     const page = render(<AccountPage />);
     await waitFor(() => expect(profiles).toHaveLength(1));
     page.unmount();
     await act(async () => { profiles[0]!.reject(new Error("request expired")); });
-    expect(notifyMock).not.toHaveBeenCalled();
-  });
-
-  it("bỏ qua lỗi của request cũ sau khi lần tải mới thành công", async () => {
-    render(<AccountPage />);
-    await waitFor(() => expect(profiles).toHaveLength(1));
-    await finishLoad(0, "Initial");
-    const refresh = screen.getByRole("button", { name: /Làm mới dữ liệu/ });
-    act(() => { fireEvent.click(refresh); fireEvent.click(refresh); });
-    await waitFor(() => expect(profiles).toHaveLength(3));
-
-    await finishLoad(2, "Latest");
-    await act(async () => { profiles[1]!.reject(new Error("stale failure")); });
-    expect(screen.getByDisplayValue("Latest")).toBeInTheDocument();
     expect(notifyMock).not.toHaveBeenCalled();
   });
 
@@ -624,7 +589,6 @@ describe("AccountPage request lifecycle", () => {
       "error",
     );
     expect(replaceMock).toHaveBeenCalledWith("/account?tab=profile", { scroll: false });
-    expect(screen.getByRole("heading", { name: "Thông tin cá nhân" })).toBeInTheDocument();
     expect(screen.getByText("Bạn cần xác minh địa chỉ email trước khi bật xác thực hai bước (2FA).")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Xác minh" })).toBeInTheDocument();
     expect(apiMock).not.toHaveBeenCalledWith("/account/mfa/setup", expect.anything());

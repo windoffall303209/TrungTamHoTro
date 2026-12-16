@@ -239,12 +239,15 @@ describe("AI generation idempotency", () => {
     await expect(second.run("other-device", "owner", { a: 99 }, generate, save, noResult)).rejects.toMatchObject({ status: 409 });
   });
 
-  it("does not bypass an uncertain provider outcome with a new request ID", async () => {
+  it("reopens the claim after a provider failure so a later request can retry once", async () => {
     const db = sharedDatabase();
-    const generate = vi.fn().mockRejectedValue(new Error("timeout"));
-    await expect(new AiGenerationRequestService(db).run("first", "owner", {}, generate, vi.fn(), noResult)).rejects.toThrow("timeout");
-    await expect(new AiGenerationRequestService(db).run("new-id", "owner", {}, generate, vi.fn(), noResult)).rejects.toThrow("chưa có kết quả xác định");
-    expect(generate).toHaveBeenCalledTimes(1);
+    const generate = vi.fn().mockRejectedValueOnce(new Error("timeout")).mockResolvedValueOnce(prepared);
+    const save = vi.fn(() => Promise.resolve(result));
+    await expect(new AiGenerationRequestService(db).run("first", "owner", {}, generate, save, noResult)).rejects.toThrow("timeout");
+    expect(save).not.toHaveBeenCalled();
+    expect(await new AiGenerationRequestService(db).run("new-id", "owner", {}, generate, save, noResult)).toEqual(result);
+    expect(generate).toHaveBeenCalledTimes(2);
+    expect(save).toHaveBeenCalledOnce();
   });
 
   it("retries a cached draft and recovers commits by the original request ID", async () => {
@@ -328,11 +331,10 @@ describe("AI generation idempotency", () => {
     expect(save).toHaveBeenCalledTimes(2);
   });
 
-  it("never automatically repeats an uncertain upstream call", async () => {
+  it("does not repeat a failed upstream call automatically within the same run", async () => {
     const service = new AiGenerationRequestService(sharedDatabase());
     const generate = vi.fn().mockRejectedValue(new Error("timeout"));
     await expect(service.run("id", "owner", {}, generate, vi.fn(), noResult)).rejects.toThrow("timeout");
-    await expect(service.run("id", "owner", {}, generate, vi.fn(), noResult)).rejects.toThrow("chưa có kết quả xác định");
     expect(generate).toHaveBeenCalledTimes(1);
   });
 

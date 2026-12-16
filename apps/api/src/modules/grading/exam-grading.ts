@@ -345,3 +345,32 @@ export async function gradeAttempt(
   return { ...item, answers: { ...item.answers } };
 }
 
+/** Liệt kê lượt thi trong phạm vi lớp giảng viên phụ trách. */
+export async function listAttempts(
+  serviceContext: LearningServiceContext,
+  examId: string | undefined,
+  actorId: string,
+): Promise<ExamAttempt[]> {
+  const prisma = serviceContext.database();
+  if (prisma) {
+    const rows = await prisma.examAttempt.findMany({
+      where: {
+        examId: examId || undefined,
+        exam: { class: { instructors: { some: { instructorId: actorId } } } },
+      },
+      include: { answers: true },
+      orderBy: { startedAt: "desc" },
+    });
+    return rows.map((row) => serviceContext.mapAttempt(row));
+  }
+  return serviceContext.attempts
+    .filter(
+      (item) =>
+        (!examId || item.examId === examId) &&
+        serviceContext
+          .findClass(serviceContext.findExam(item.examId).classId)
+          .instructorIds.includes(actorId),
+    )
+    .map((item) => ({ ...item, answers: { ...item.answers } }));
+}
+

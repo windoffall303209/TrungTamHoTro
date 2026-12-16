@@ -15,9 +15,9 @@ import { MaterialUploadInterceptor } from "../../../core/interceptors/material-u
 import { normalizeMultipartFileName } from "../../../infrastructure/storage/file-transfer.js";
 import type { AuthenticatedSession } from "../../auth/auth.service.js";
 import { assertInstructorMutation } from "../../exams/exam.policy.js";
-import { GenerateLectureVideoScriptDto, RenderLectureVideoDto } from "./lecture-video.dto.js";
+import { AssistLectureSlideDto, GenerateLectureVideoScriptDto, RenderLectureVideoDto } from "./lecture-video.dto.js";
 import { LectureVideoService } from "./lecture-video.service.js";
-import type { LectureVideoJobView, LectureVideoScriptResult } from "./lecture-video.types.js";
+import type { LectureVideoJobView, LectureVideoScriptResult, LectureVideoSlide } from "./lecture-video.types.js";
 
 @ApiTags("Material")
 @Controller("instructor/classes/:classId/lecture-videos")
@@ -28,7 +28,7 @@ export class LectureVideoController {
   @Post("script")
   @RequirePermissions("material:manage")
   @UseInterceptors(MaterialUploadInterceptor)
-  /** Tải lên tài liệu (PDF/DOCX/TXT/Ảnh) để AI trích xuất và sinh kịch bản slide bài giảng Toán học. */
+  /** Tải lên tài liệu mới hoặc chọn tài liệu có sẵn trong lớp để AI trích xuất và sinh kịch bản slide. */
   async generateScript(
     @Param("classId") classId: string,
     @Body() input: GenerateLectureVideoScriptDto,
@@ -36,20 +36,77 @@ export class LectureVideoController {
     @UploadedFile() file?: { originalname: string; mimetype: string; size: number; path: string },
   ): Promise<LectureVideoScriptResult> {
     assertInstructorMutation(session);
-    if (!file) {
-      throw new BadRequestException("Cần chọn một tệp tài liệu để tạo kịch bản video bài giảng.");
+    const existingMaterialId = input.materialId?.trim();
+    if (!file && !existingMaterialId) {
+      throw new BadRequestException(
+        "Cần tải lên một tệp tài liệu hoặc chọn tài liệu có sẵn trong lớp để tạo kịch bản video bài giảng.",
+      );
+    }
+    if (existingMaterialId && !file) {
+      return this.lectureVideos.generateScriptFromExistingMaterial({
+        classId,
+        actorId: session.user.id,
+        roleCode: session.roleCode,
+        materialId: existingMaterialId,
+        detailLevel: input.detailLevel ?? "CONCISE",
+        language: input.language ?? "VI",
+      });
     }
     return this.lectureVideos.generateScriptFromDocument({
       classId,
       actorId: session.user.id,
       file: {
-        originalName: normalizeMultipartFileName(file.originalname),
-        mimeType: file.mimetype,
-        size: file.size,
-        path: file.path,
+        originalName: normalizeMultipartFileName(file!.originalname),
+        mimeType: file!.mimetype,
+        size: file!.size,
+        path: file!.path,
       },
       detailLevel: input.detailLevel ?? "CONCISE",
       language: input.language ?? "VI",
+    });
+  }
+
+  @Post("slides/ai-assist")
+  @RequirePermissions("material:manage")
+  /** Nhờ AI tạo mới 1 slide hoặc chỉnh sửa 1 slide cụ thể theo yêu cầu của giảng viên. */
+  async assistSlide(
+    @Param("classId") classId: string,
+    @Body() input: AssistLectureSlideDto,
+    @CurrentSession() session: AuthenticatedSession,
+  ): Promise<{ slide: LectureVideoSlide; model: string }> {
+    assertInstructorMutation(session);
+    const targetSlide = input.targetSlide
+      ? {
+          heading: input.targetSlide.heading.trim(),
+          formula: (input.targetSlide.formula ?? "").trim(),
+          bullets: (input.targetSlide.bullets ?? []).map((item) => item.trim()).filter(Boolean),
+          narration: input.targetSlide.narration.trim(),
+          ...(input.targetSlide.visual &&
+          input.targetSlide.visual.type !== "NONE" &&
+          (input.targetSlide.visual.items?.length ?? 0) > 0
+            ? {
+                visual: {
+                  type: input.targetSlide.visual.type,
+                  title: (input.targetSlide.visual.title ?? "").trim(),
+                  items: (input.targetSlide.visual.items ?? [])
+                    .map((item) => ({ label: item.label.trim(), detail: (item.detail ?? "").trim() }))
+                    .filter((item) => item.label.length > 0),
+                },
+              }
+            : {}),
+          ...(input.targetSlide.htmlContent?.trim() ? { htmlContent: input.targetSlide.htmlContent.trim() } : {}),
+        }
+      : undefined;
+
+    return this.lectureVideos.assistSlide({
+      classId,
+      actorId: session.user.id,
+      mode: input.mode,
+      instruction: input.instruction.trim(),
+      lectureTitle: (input.lectureTitle ?? "").trim(),
+      language: input.language ?? "VI",
+      existingHeadings: (input.existingHeadings ?? []).map((h) => h.trim()).filter(Boolean),
+      targetSlide,
     });
   }
 

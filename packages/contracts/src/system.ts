@@ -36,18 +36,6 @@ export interface StorageOverview {
   }>;
 }
 
-export interface IntegrationConfig {
-  id: string;
-  provider: "GOOGLE_MEET" | "ZOOM" | "JITSI";
-  enabled: boolean;
-  isDefault: boolean;
-  healthStatus: "UNKNOWN" | "HEALTHY" | "ERROR";
-  maskedCredential: string;
-  webhookConfigured: boolean;
-  lastCheckedAt?: IsoDateTimeString;
-  updatedAt: IsoDateTimeString;
-}
-
 export type OperationalJobStatus = "PENDING" | "RUNNING" | "COMPLETED" | "FAILED";
 
 export interface BackupRun {

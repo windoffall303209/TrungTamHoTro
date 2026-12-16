@@ -547,7 +547,8 @@ describe("Tab Bài tập trong không gian lớp học giảng viên", () => {
     });
 
     // Mở trang chi tiết bài giảng vừa tạo -> hiển thị đầy đủ cả 2 bài tập đính kèm
-    fireEvent.click(await screen.findByRole("button", { name: /Xem bài giảng/ }));
+    // Ảnh thu nhỏ của bài giảng cũng là nút "Xem bài giảng <tên>", nên chọn đúng nút trong khung chi tiết.
+    fireEvent.click(await screen.findByRole("button", { name: /^Xem bài giảng$/ }));
     expect(await screen.findByRole("button", { name: /Đề kiểm tra chương một/ })).toBeVisible();
     expect(await screen.findByRole("button", { name: /Bài tập tự luận chương 1/ })).toBeVisible();
     expect(screen.queryByText("Chưa có bài tập đính kèm.")).not.toBeInTheDocument();

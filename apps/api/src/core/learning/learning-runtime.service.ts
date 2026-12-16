@@ -28,7 +28,6 @@ import * as notification_ops from "../../modules/notifications/notification.oper
 import * as providers_ops from "./learning-providers.js";
 import * as question_rules_ops from "../../modules/questions/question.policy.js";
 import * as questions_ops from "../../modules/questions/question.operations.js";
-import * as recordings_ops from "../../modules/live-sessions/recording.js";
 import * as result_mapping_ops from "../../modules/grading/result.mapper.js";
 import * as session_mapping_ops from "../../modules/live-sessions/live-session.mapper.js";
 import * as storage_ops from "../../modules/materials/material-storage.js";
@@ -175,7 +174,6 @@ export class LearningRuntimeService {
       listNotifications: (recipientId) => notification_ops.listNotifications(ctx, recipientId),
       markNotificationRead: (notificationId, recipientId) =>
         notification_ops.markNotificationRead(ctx, notificationId, recipientId),
-      isRecordingAvailable: (session) => recordings_ops.isRecordingAvailable(session),
       database: () => mapping_ops.database(ctx),
       mapCourse: (row) => mapping_ops.mapCourse(ctx, row),
       mapClass: (row) => mapping_ops.mapClass(row),

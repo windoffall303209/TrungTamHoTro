@@ -70,7 +70,7 @@ describe("Document answer integrity", () => {
     expect(generate).toHaveBeenCalledTimes(1);
     expect(updateMany).toHaveBeenCalledTimes(1);
     const callArg = updateMany.mock.calls[0]?.[0] as { data: Record<string, unknown> };
-    expect(callArg.data).toMatchObject({ state: "UNCERTAIN", version: { increment: 1 } });
+    expect(callArg.data).toMatchObject({ state: "RETRY_AUTHORIZED", version: { increment: 1 } });
   });
 
   it.each([answer, { ...answer, answer: "Insufficient evidence", insufficientContext: true, citations: [] }])("replays valid answers and removes undeclared fields", async (result) => {

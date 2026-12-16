@@ -150,7 +150,6 @@ describe("F03 Observability metrics (status, cardinality, pool, SSE, AI, worker)
       classEnrollment: { count: vi.fn().mockResolvedValue(120), findMany: findManyGuard },
       exam: { count: vi.fn().mockResolvedValue(14), findMany: findManyGuard },
       assignment: { count: vi.fn().mockResolvedValue(22), findMany: findManyGuard },
-      supportTicket: { count: vi.fn().mockResolvedValue(4), findMany: findManyGuard },
       outboxDelivery: {
         groupBy: vi.fn().mockResolvedValue([{ status: "PENDING", _count: { _all: 2 } }]),
         findMany: findManyGuard,
@@ -163,7 +162,6 @@ describe("F03 Observability metrics (status, cardinality, pool, SSE, AI, worker)
         ]),
         findMany: findManyGuard,
       },
-      aiStudyDraft: { groupBy: vi.fn().mockResolvedValue([{ state: "READY", _count: { _all: 9 } }]) },
       aiGradingSuggestion: { groupBy: vi.fn().mockResolvedValue([{ state: "READY", _count: { _all: 6 } }]) },
       aiDocumentAnswer: { groupBy: vi.fn().mockResolvedValue([{ state: "READY", _count: { _all: 15 } }]) },
       aiGenerationRequest: { groupBy: vi.fn().mockResolvedValue([{ state: "COMPLETED", _count: { _all: 3 } }]) },
@@ -187,7 +185,8 @@ describe("F03 Observability metrics (status, cardinality, pool, SSE, AI, worker)
       activeEnrollments: 120,
       exams: 14,
       assignments: 22,
-      openTickets: 4,
+      // Chức năng phiếu hỗ trợ đã bỏ; khóa openTickets được giữ cho tương thích và luôn bằng 0.
+      openTickets: 0,
     });
     expect(summary.jobs).toMatchObject({ pending: 1, running: 1, failed: 2 });
     expect(summary.storage).toEqual({

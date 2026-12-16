@@ -148,13 +148,13 @@ describe("instructor class workspace helpers", () => {
       title: "Bài giảng.mp4",
       fileType: "mp4",
       size: "1.0 MB",
-      uploadedAt: new Date(material.createdAt).toLocaleDateString("vi-VN"),
+      uploadedAt: "16:30 20/10/2026",
       folder: "Tuần 1",
       visibility: "PUBLISHED",
     });
     expect(toMaterialDisplayItem({ ...material, visibility: "HIDDEN" }).visibility).toBe("HIDDEN");
     expect(toMaterialDisplayItem({ ...material, name: "filename", folder: "", sizeBytes: 0, createdAt: "broken-date" })).toMatchObject({
-      fileType: "mp4", size: "—", uploadedAt: "—", folder: "Tài liệu chung", visibility: "PUBLISHED",
+      fileType: "mp4", size: "—", uploadedAt: "broken-date", folder: "Tài liệu chung", visibility: "PUBLISHED",
     });
     expect(
       toMaterialDisplayItem({

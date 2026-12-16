@@ -5,26 +5,28 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "../../../src/app.module.js";
 import { PrismaService } from "../../../src/core/database/prisma.service.js";
 import { CreateSessionDto, UpdateSessionDto } from "../../../src/modules/live-sessions/live-session.dto.js";
-import { LearningService } from "../../../src/modules/learning.service.js";
-import { SystemService } from "../../../src/modules/system/system.service.js";
+import { LearningRuntimeModule } from "../../../src/core/learning/learning-runtime.module.js";
+import { LearningService } from "../../fixtures/learning.service.js";
+import { deleteTestAuditLogs } from "../../fixtures/audit-maintenance.js";
 
 const suffix = `${process.pid}-${Date.now().toString(36)}`;
 
 describe("Live sessions with direct Google Meet URLs", () => {
   let prisma: PrismaService;
   let learning: LearningService;
-  let system: SystemService;
   const createdClassIds: string[] = [];
   const createdUserIds: string[] = [];
+  // Buổi học tạo trong lớp mẫu class-web-01 phải được xóa, nếu không lần chạy lại trong vòng 1 giờ sẽ bị báo trùng lịch.
+  const createdSeedClassSessionIds: string[] = [];
   let instructorRoleId = "";
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
-      imports: [AppModule],
+      imports: [AppModule, LearningRuntimeModule],
+      providers: [LearningService],
     }).compile();
     prisma = moduleRef.get(PrismaService);
     learning = moduleRef.get(LearningService);
-    system = moduleRef.get(SystemService);
 
     const role = await prisma.role.findUniqueOrThrow({
       where: { code: "INSTRUCTOR" },
@@ -50,12 +52,17 @@ describe("Live sessions with direct Google Meet URLs", () => {
   });
 
   afterAll(async () => {
+    if (createdSeedClassSessionIds.length) {
+      await prisma.liveSession.deleteMany({ where: { id: { in: createdSeedClassSessionIds } } });
+    }
     if (createdClassIds.length) {
       await prisma.learningClass.deleteMany({
         where: { id: { in: createdClassIds } },
       });
     }
     if (createdUserIds.length) {
+      // audit_logs.actor_id dùng ON DELETE RESTRICT nên dọn nhật ký của tài khoản kiểm thử trước.
+      await deleteTestAuditLogs(prisma, { actorId: { in: createdUserIds } });
       await prisma.user.deleteMany({
         where: { id: { in: createdUserIds } },
       });
@@ -125,12 +132,6 @@ describe("Live sessions with direct Google Meet URLs", () => {
     await learning.assignInstructor(classItem.id, "usr-instructor", "PRIMARY", "usr-manager");
     await learning.assignInstructor(classItem.id, coInstructorId, "CO_INSTRUCTOR", "usr-manager");
     await learning.enrollLearner(classItem.id, "usr-learner", "usr-manager");
-
-    expect(
-      (await system.listIntegrations()).some(
-        (entry) => entry.provider === "JITSI" && entry.enabled,
-      ),
-    ).toBe(true);
 
     const sessionStart = new Date(Date.now() + 5 * 86_400_000).toISOString();
     const sessionEnd = new Date(
@@ -275,6 +276,7 @@ describe("Live sessions with direct Google Meet URLs", () => {
       "usr-instructor",
       "INSTRUCTOR",
     );
+    createdSeedClassSessionIds.push(liveCreated.id);
     await learning.transitionSession(liveCreated.id, "LIVE", "usr-instructor");
 
     const managerJoin = await learning.joinSession(

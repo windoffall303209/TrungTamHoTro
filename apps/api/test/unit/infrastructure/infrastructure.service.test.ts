@@ -147,6 +147,101 @@ describe("Infrastructure services", () => {
     } finally { fetchMock.mockRestore(); }
   });
 
+  it("tải tệp mp4 lên Cloudinary bằng resource_type video và đọc/xóa đúng định dạng", async () => {
+    const uploadStreamSpy = vi.spyOn(cloudinary.uploader, "upload_stream").mockImplementation(((
+      options: { public_id?: string },
+      callback?: (error?: UploadApiErrorResponse, result?: unknown) => void,
+    ) => {
+      const stream = new PassThrough();
+      stream.on("finish", () => {
+        callback?.(undefined, { public_id: options.public_id ?? "" });
+      });
+      return stream;
+    }) as typeof cloudinary.uploader.upload_stream);
+    const uploadChunkedSpy = vi.spyOn(cloudinary.uploader, "upload_chunked_stream").mockImplementation(((
+      options: { public_id?: string } | undefined,
+      callback?: (error?: UploadApiErrorResponse, result?: unknown) => void,
+    ) => {
+      const stream = new PassThrough();
+      stream.on("finish", () => {
+        callback?.(undefined, { public_id: options?.public_id ?? "", done: true });
+      });
+      return stream;
+    }) as typeof cloudinary.uploader.upload_chunked_stream);
+    const destroySpy = vi.spyOn(cloudinary.uploader, "destroy").mockResolvedValue({ result: "ok" } as never);
+    const urlSpy = vi.spyOn(cloudinary, "url");
+    const privateUrlSpy = vi.spyOn(cloudinary.utils, "private_download_url");
+    const fetchMock = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(null, { status: 200, headers: { "content-length": "12" } }))
+      .mockResolvedValueOnce(new Response(new ReadableStream({ cancel: vi.fn() }), { status: 403 }))
+      .mockResolvedValueOnce(new Response(Buffer.from("mp4-contents"), { status: 200 }));
+
+    try {
+      const storage = new ObjectStorageService(config({
+        STORAGE_PROVIDER: "cloudinary",
+        CLOUDINARY_FOLDER: "wind-edu",
+        CLOUDINARY_CLOUD_NAME: "fake",
+        CLOUDINARY_API_KEY: "fake",
+        CLOUDINARY_API_SECRET: "fake",
+      }));
+
+      const uploadedBuffer = await storage.put("files/class-01/lecture-01.MP4", Buffer.from("mp4-contents"));
+      expect(uploadedBuffer.objectKey).toBe("cloudinary:video:wind-edu%2Ffiles%2Fclass-01%2Flecture-01");
+      expect(uploadStreamSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          public_id: "wind-edu/files/class-01/lecture-01",
+          resource_type: "video",
+          type: "authenticated",
+        }),
+        expect.any(Function),
+      );
+
+      await withTemporaryFile(async (source) => {
+        await streamToFile(Readable.from([Buffer.from("mp4-contents")]), source);
+        const uploadedFile = await storage.putFile("files/class-01/lecture-02.mp4", source);
+        expect(uploadedFile.objectKey).toBe("cloudinary:video:wind-edu%2Ffiles%2Fclass-01%2Flecture-02");
+        expect(uploadChunkedSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            public_id: "wind-edu/files/class-01/lecture-02",
+            resource_type: "video",
+            type: "authenticated",
+          }),
+          expect.any(Function),
+        );
+      });
+
+      const info = await storage.stat(uploadedBuffer.objectKey);
+      expect(info.size).toBe(12);
+      expect(urlSpy).toHaveBeenCalledWith(
+        "wind-edu/files/class-01/lecture-01",
+        expect.objectContaining({ resource_type: "video", type: "authenticated", format: "mp4", sign_url: true, secure: true }),
+      );
+
+      const downloaded = await storage.get(uploadedBuffer.objectKey);
+      expect(downloaded.toString("utf8")).toBe("mp4-contents");
+      expect(privateUrlSpy).toHaveBeenCalledWith(
+        "wind-edu/files/class-01/lecture-01",
+        "mp4",
+        expect.objectContaining({ resource_type: "video", type: "authenticated" }),
+      );
+
+      await storage.remove(uploadedBuffer.objectKey);
+      expect(destroySpy).toHaveBeenCalledWith(
+        "wind-edu/files/class-01/lecture-01",
+        expect.objectContaining({ resource_type: "video", type: "authenticated", invalidate: true }),
+      );
+
+      await expect(storage.get("cloudinary:video:")).rejects.toThrow("Khóa Cloudinary không hợp lệ.");
+    } finally {
+      uploadStreamSpy.mockRestore();
+      uploadChunkedSpy.mockRestore();
+      destroySpy.mockRestore();
+      urlSpy.mockRestore();
+      privateUrlSpy.mockRestore();
+      fetchMock.mockRestore();
+    }
+  });
+
   it("từ chối Cloudinary và Resend khi credential chưa được cấu hình", async () => {
     const storage = new ObjectStorageService(config({ STORAGE_PROVIDER: "cloudinary", STORAGE_ROOT: "unused", CLOUDINARY_FOLDER: "wind-edu" }));
     const email = new EmailDeliveryService(config({ RESEND_API_KEY: "", RESEND_FROM: "" }));
