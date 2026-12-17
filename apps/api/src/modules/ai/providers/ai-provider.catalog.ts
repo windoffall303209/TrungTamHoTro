@@ -348,19 +348,29 @@ export function isFailoverEligibleError(error: unknown): boolean {
   if (status === 429 || status >= 500) return true;
   if (status === 400) {
     const msg = error.message || "";
-    return msg.includes("(401)") || msg.includes("(403)") || msg.includes("từ chối API key");
+    return (
+      msg.includes("(401)") ||
+      msg.includes("(403)") ||
+      msg.includes("(404)") ||
+      msg.includes("từ chối API key")
+    );
   }
   return false;
 }
 
-/** Kiểm tra lỗi thuộc nhóm khóa hết hạn mức hoặc khóa bị từ chối để đặt thời gian tạm nghỉ cho khóa đó. */
+/** Kiểm tra lỗi thuộc nhóm khóa hết hạn mức, bị từ chối hoặc không có quyền gọi model (404) để đặt thời gian tạm nghỉ cho khóa đó. */
 export function shouldCooldownSlot(error: unknown): boolean {
   if (!(error instanceof HttpException)) return false;
   const status = error.getStatus();
   if (status === 429) return true;
   if (status === 400) {
     const msg = error.message || "";
-    return msg.includes("(401)") || msg.includes("(403)") || msg.includes("từ chối API key");
+    return (
+      msg.includes("(401)") ||
+      msg.includes("(403)") ||
+      msg.includes("(404)") ||
+      msg.includes("từ chối API key")
+    );
   }
   return false;
 }
