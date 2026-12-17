@@ -341,12 +341,6 @@ export function ManagerClassModals({
                   <li key={blocker}>{blocker}</li>
                 ))}
               </ul>
-              <a
-                href={`/class-lifecycle?classId=${encodeURIComponent(item.id)}`}
-                className="mt-3 inline-block text-xs font-semibold text-amber-900 underline underline-offset-2 dark:text-amber-200"
-              >
-                Xem chi tiết và xử lý điều kiện đóng lớp
-              </a>
             </div>
           ) : null}
           {closeReadinessError && (

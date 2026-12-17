@@ -338,7 +338,7 @@ export function MaterialAiTutorPanel({
   return (
     <section
       aria-label={isLecture ? "Trợ lý AI bài giảng" : "Trợ lý AI học liệu"}
-      className="flex h-[calc(100dvh-160px)] min-h-[600px] flex-col overflow-hidden"
+      className="flex h-[520px] lg:h-full min-h-0 flex-1 flex-col overflow-hidden"
     >
       {/* Thanh tiêu đề tối giản */}
       <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200/80 dark:border-slate-800 min-w-0">
