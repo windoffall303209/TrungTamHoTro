@@ -19,6 +19,7 @@ import time
 import urllib.error
 import urllib.request
 import wave
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -101,7 +102,19 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--katex-dir", default="", help="Thư mục dist của katex nội bộ (tùy chọn).")
     parser.add_argument("--width", type=int, default=1280, help="Chiều rộng video (mặc định: 1280).")
     parser.add_argument("--height", type=int, default=720, help="Chiều cao video (mặc định: 720).")
-    parser.add_argument("--fps", type=int, default=30, help="Khung hình mỗi giây (mặc định: 30).")
+    parser.add_argument("--fps", type=int, default=15, help="Khung hình mỗi giây (mặc định: 15 để tối ưu tốc độ render slide).")
+    parser.add_argument(
+        "--quality",
+        default="draft",
+        choices=["draft", "standard", "looks", "high", "delivery"],
+        help="Chất lượng mã hóa HyperFrames (mặc định: draft để render nhanh hơn gấp 2-3 lần).",
+    )
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=0,
+        help="Số worker render song song của HyperFrames (0 = tự động theo số nhân CPU, tối đa 6).",
+    )
     parser.add_argument("--verbose", action="store_true", help="Hiển thị log chi tiết ra stderr.")
     parser.add_argument("--debug", action="store_true", help="Bật chế độ debug và giữ lại thư mục tạm.")
     return parser.parse_args(argv)
@@ -510,7 +523,98 @@ def synthesize_gemini_tts_with_retry(
     raise RuntimeError("Không thể tổng hợp giọng đọc bằng Gemini TTS.")
 
 
-# Sinh toàn bộ file âm thanh TTS theo nhà cung cấp đã chọn (ElevenLabs / Gemini / OpenAI -> dự phòng edge/gTTS).
+# Tổng hợp giọng đọc cho 1 slide theo nhà cung cấp ưu tiên và tự động dự phòng khi lỗi.
+async def synthesize_single_slide_audio(
+    idx: int,
+    total: int,
+    slide: dict[str, Any],
+    voice: str,
+    tts_engine: str,
+    initial_engine: str,
+    eleven_keys: list[str],
+    gemini_keys: list[str],
+    openai_keys: list[str],
+    work_dir: Path,
+    logger: logging.Logger,
+    locked_to_gemini: bool,
+) -> tuple[Path, str]:
+    active_engine = initial_engine
+    out_path: Path | None = None
+    pct = 8 + int((idx / max(1, total)) * 24)
+
+    if active_engine == "elevenlabs":
+        mp3_path = work_dir / f"slide_{idx:02d}.mp3"
+        try:
+            await asyncio.to_thread(
+                synthesize_elevenlabs_tts, slide["narration"], voice, eleven_keys, idx, mp3_path, logger
+            )
+            out_path = mp3_path
+        except Exception as exc:
+            if tts_engine == "elevenlabs":
+                raise
+            logger.warning("ElevenLabs TTS failed on slide %d/%d (%s); falling back.", idx, total, exc)
+            active_engine = "gemini" if gemini_keys else ("openai" if openai_keys else "gtts")
+
+    if out_path is None and active_engine == "openai":
+        mp3_path = work_dir / f"slide_{idx:02d}.mp3"
+        try:
+            await asyncio.to_thread(
+                synthesize_openai_tts, slide["narration"], voice, openai_keys, idx, mp3_path, logger
+            )
+            out_path = mp3_path
+        except Exception as exc:
+            if tts_engine == "openai":
+                raise
+            logger.warning("OpenAI TTS failed on slide %d/%d (%s); falling back.", idx, total, exc)
+            active_engine = "gemini" if gemini_keys else "gtts"
+
+    if out_path is None and active_engine == "gemini":
+        wav_path = work_dir / f"slide_{idx:02d}.wav"
+        try:
+            await asyncio.to_thread(
+                synthesize_gemini_tts_with_retry,
+                slide["narration"],
+                voice,
+                gemini_keys,
+                idx,
+                total,
+                pct,
+                wav_path,
+                logger,
+                locked_to_gemini,
+            )
+            out_path = wav_path
+            if len(gemini_keys) == 1 and idx < total:
+                await asyncio.sleep(0.6)
+        except Exception as exc:
+            if tts_engine == "gemini":
+                raise RuntimeError(f"Gemini TTS lỗi ở slide {idx}/{total}: {exc}") from exc
+            logger.warning("Gemini TTS fallback on slide %d/%d: %s — using gTTS.", idx, total, exc)
+            active_engine = "gtts"
+
+    if out_path is None and active_engine == "edge":
+        mp3_path = work_dir / f"slide_{idx:02d}.mp3"
+        try:
+            communicate = edge_tts.Communicate(slide["narration"], voice=voice)
+            await asyncio.wait_for(communicate.save(str(mp3_path)), timeout=12)
+            out_path = mp3_path
+        except Exception as exc:
+            if tts_engine == "edge":
+                raise
+            logger.warning("edge-tts failed (%s); falling back to gTTS.", exc)
+            active_engine = "gtts"
+
+    if out_path is None:
+        mp3_path = work_dir / f"slide_{idx:02d}.mp3"
+        await asyncio.to_thread(synthesize_gtts, slide["narration"], voice, mp3_path)
+        out_path = mp3_path
+
+    if not out_path.is_file() or out_path.stat().st_size == 0:
+        raise RuntimeError(f"Không tạo được âm thanh cho slide #{idx}.")
+    return out_path, active_engine
+
+
+# Sinh toàn bộ file âm thanh TTS song song theo nhà cung cấp đã chọn để rút ngắn thời gian chờ.
 async def synthesize_all_audio(
     slides: list[dict[str, Any]],
     voice: str,
@@ -518,7 +622,6 @@ async def synthesize_all_audio(
     work_dir: Path,
     logger: logging.Logger,
 ) -> tuple[list[Path], str]:
-    audio_paths: list[Path] = []
     total = len(slides)
     eleven_keys = load_env_key_list("ELEVENLABS_TTS_API_KEYS")
     gemini_keys = load_gemini_tts_keys()
@@ -545,84 +648,49 @@ async def synthesize_all_audio(
         else:
             active_engine = "edge"
 
-    gemini_succeeded_once = False
-    for idx, slide in enumerate(slides, start=1):
-        pct = 8 + int((idx / max(1, total)) * 24)
-        emit_event(
-            "progress",
-            stage="tts",
-            percent=pct,
-            message=f"Đang tạo giọng đọc ({active_engine}) slide {idx}/{total}...",
-        )
-        out_path: Path | None = None
+    # Giới hạn đồng thời theo nhà cung cấp: Gemini theo số key (tránh 429 RPM), các engine khác tối đa 4 luồng.
+    concurrency = min(4, max(1, len(gemini_keys))) if active_engine == "gemini" else min(4, max(1, total))
+    semaphore = asyncio.Semaphore(concurrency)
+    completed = 0
+    last_used_engine = active_engine
 
-        if active_engine == "elevenlabs":
-            mp3_path = work_dir / f"slide_{idx:02d}.mp3"
-            try:
-                synthesize_elevenlabs_tts(slide["narration"], voice, eleven_keys, idx, mp3_path, logger)
-                out_path = mp3_path
-            except Exception as exc:
-                if tts_engine == "elevenlabs":
-                    raise
-                logger.warning("ElevenLabs TTS failed on slide %d/%d (%s); falling back.", idx, total, exc)
-                active_engine = "gemini" if gemini_keys else ("openai" if openai_keys else "gtts")
+    emit_event(
+        "progress",
+        stage="tts",
+        percent=10,
+        message=f"Đang tạo giọng đọc ({active_engine}) song song {concurrency} luồng cho {total} slide...",
+    )
 
-        if out_path is None and active_engine == "openai":
-            mp3_path = work_dir / f"slide_{idx:02d}.mp3"
-            try:
-                synthesize_openai_tts(slide["narration"], voice, openai_keys, idx, mp3_path, logger)
-                out_path = mp3_path
-            except Exception as exc:
-                if tts_engine == "openai":
-                    raise
-                logger.warning("OpenAI TTS failed on slide %d/%d (%s); falling back.", idx, total, exc)
-                active_engine = "gemini" if gemini_keys else "gtts"
+    async def run_one(idx: int, slide: dict[str, Any]) -> Path:
+        nonlocal completed, last_used_engine
+        async with semaphore:
+            path, used = await synthesize_single_slide_audio(
+                idx=idx,
+                total=total,
+                slide=slide,
+                voice=voice,
+                tts_engine=tts_engine,
+                initial_engine=active_engine,
+                eleven_keys=eleven_keys,
+                gemini_keys=gemini_keys,
+                openai_keys=openai_keys,
+                work_dir=work_dir,
+                logger=logger,
+                locked_to_gemini=(active_engine == "gemini" and completed > 0),
+            )
+            completed += 1
+            last_used_engine = used
+            pct = 8 + int((completed / max(1, total)) * 24)
+            emit_event(
+                "progress",
+                stage="tts",
+                percent=pct,
+                message=f"Đã tạo giọng đọc ({used}) {completed}/{total} slide...",
+            )
+            return path
 
-        if out_path is None and active_engine == "gemini":
-            wav_path = work_dir / f"slide_{idx:02d}.wav"
-            try:
-                synthesize_gemini_tts_with_retry(
-                    slide["narration"],
-                    voice,
-                    gemini_keys,
-                    idx,
-                    total,
-                    pct,
-                    wav_path,
-                    logger,
-                    locked_to_gemini=gemini_succeeded_once,
-                )
-                gemini_succeeded_once = True
-                out_path = wav_path
-                if len(gemini_keys) == 1 and idx < total:
-                    time.sleep(1.2)
-            except Exception as exc:
-                if tts_engine == "gemini":
-                    raise RuntimeError(f"Gemini TTS lỗi ở slide {idx}/{total}: {exc}") from exc
-                logger.warning("Gemini TTS fallback on slide %d/%d: %s — using gTTS for remaining slides.", idx, total, exc)
-                active_engine = "gtts"
-
-        if out_path is None and active_engine == "edge":
-            mp3_path = work_dir / f"slide_{idx:02d}.mp3"
-            try:
-                communicate = edge_tts.Communicate(slide["narration"], voice=voice)
-                await asyncio.wait_for(communicate.save(str(mp3_path)), timeout=12)
-                out_path = mp3_path
-            except Exception as exc:
-                if tts_engine == "edge":
-                    raise
-                logger.warning("edge-tts failed (%s); falling back to gTTS.", exc)
-                active_engine = "gtts"
-
-        if out_path is None:
-            mp3_path = work_dir / f"slide_{idx:02d}.mp3"
-            synthesize_gtts(slide["narration"], voice, mp3_path)
-            out_path = mp3_path
-
-        if not out_path.is_file() or out_path.stat().st_size == 0:
-            raise RuntimeError(f"Không tạo được âm thanh cho slide #{idx}.")
-        audio_paths.append(out_path)
-    return audio_paths, active_engine
+    audio_paths = list(await asyncio.gather(*(run_one(idx, slide) for idx, slide in enumerate(slides, start=1))))
+    return audio_paths, last_used_engine
 
 
 # Trích xuất thẻ <svg> sạch nếu AI trả về minh họa vector độc lập; trả None nếu là HTML tự do cũ.
@@ -1422,15 +1490,26 @@ def probe_duration_seconds(media_path: Path) -> float:
     return max(1.5, float(result.stdout.strip()))
 
 
+# Tính số worker HyperFrames tối ưu theo số nhân CPU (mặc định tối thiểu 2, tối đa 6).
+def resolve_worker_count(explicit_workers: int) -> int:
+    if explicit_workers > 0:
+        return min(12, explicit_workers)
+    cpu_count = os.cpu_count() or 4
+    return min(6, max(2, cpu_count // 2))
+
+
 # Gọi HyperFrames CLI để render toàn bộ composition (hình ảnh, GSAP, phụ đề và âm thanh TTS) ra file MP4 chuẩn từng frame.
 def render_with_hyperframes(
     project_dir: Path,
     output_path: Path,
     fps: int,
+    quality: str,
+    workers: int,
     logger: logging.Logger,
 ) -> float:
     hf_bin = resolve_hyperframes_bin()
     output_path.parent.mkdir(parents=True, exist_ok=True)
+    effective_workers = resolve_worker_count(workers)
     cmd = [
         "node",
         str(hf_bin),
@@ -1441,7 +1520,9 @@ def render_with_hyperframes(
         "--fps",
         str(fps),
         "--quality",
-        "standard",
+        quality,
+        "--workers",
+        str(effective_workers),
         "--frames-cache-dir",
         "off",
     ]
@@ -1449,7 +1530,7 @@ def render_with_hyperframes(
         "progress",
         stage="rendering",
         percent=40,
-        message="Đang render video bài giảng chuẩn từng frame bằng HyperFrames...",
+        message=f"Đang render video bài giảng bằng HyperFrames ({fps} FPS, {effective_workers} luồng, {quality})...",
     )
     logger.info("Running HyperFrames CLI: %s", " ".join(cmd))
 
@@ -1573,7 +1654,8 @@ def main(argv: list[str] | None = None) -> int:
                 synthesize_all_audio(script["slides"], args.voice, args.tts_engine, work_dir, logger)
             )
             audio_paths = list(raw_audio_paths)
-            audio_durations = [probe_duration_seconds(aud) for aud in raw_audio_paths]
+            with ThreadPoolExecutor(max_workers=min(4, max(1, len(raw_audio_paths)))) as pool:
+                audio_durations = list(pool.map(probe_duration_seconds, raw_audio_paths))
             slide_durations = [round(dur + 0.55, 3) for dur in audio_durations]
 
         emit_event(
@@ -1601,6 +1683,8 @@ def main(argv: list[str] | None = None) -> int:
             project_dir=project_dir,
             output_path=output_path,
             fps=args.fps,
+            quality=args.quality,
+            workers=args.workers,
             logger=logger,
         )
         size_bytes = output_path.stat().st_size
