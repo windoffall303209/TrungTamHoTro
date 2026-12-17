@@ -10,6 +10,7 @@ import type {
 
 export const providerCatalog: Record<Exclude<AiProviderType, "CUSTOM">, AiModelOption[]> = {
   GEMINI: [
+    { value: "hydro", label: "Hydro", description: "Mô hình Gemini Hydro." },
     { value: "gemini-3.7-flash", label: "Gemini 3.7 Flash", description: "Ổn định · cân bằng chất lượng và tốc độ." },
     { value: "gemini-3.6-flash", label: "Gemini 3.6 Flash", description: "Ổn định · phù hợp tác vụ đa phương thức hằng ngày." },
     { value: "gemini-3.5-flash", label: "Gemini 3.5 Flash", description: "Thông lượng cao cho tác vụ phổ thông." },
@@ -301,7 +302,7 @@ export function assertModelIdentifier(provider: AiProviderType, model: string): 
   if (
     !/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$/.test(model) ||
     model.includes("..") ||
-    (provider === "GEMINI" && !/^(gemini|gemma)-/i.test(model))
+    (provider === "GEMINI" && !/^(gemini-|gemma-|hydro$)/i.test(model))
   ) {
     throw new BadRequestException("Định danh model không hợp lệ cho nhà cung cấp đã chọn.");
   }
