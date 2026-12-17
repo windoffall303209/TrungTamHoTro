@@ -43,18 +43,12 @@ export function LectureRightSidebar<T extends LectureRightSidebarEntry>({
   );
 
   return (
-    <aside
-      className={`w-full shrink-0 transition-all lg:border-l lg:border-slate-200 dark:lg:border-slate-800 lg:pl-5 ${
-        activeTab === "ai"
-          ? "lg:w-[460px] xl:w-[500px] 2xl:w-[560px]"
-          : "lg:w-72 xl:w-80"
-      }`}
-    >
-      <div className="space-y-3">
+    <aside className="w-full shrink-0 lg:w-[380px] xl:w-[420px] 2xl:w-[460px] lg:sticky lg:top-[4.5rem] lg:h-[calc(100dvh-5.5rem)] lg:border-l lg:border-slate-200 dark:lg:border-slate-800 lg:pl-5 flex flex-col">
+      <div className="flex min-h-0 flex-1 flex-col gap-3">
         <div
           role="tablist"
           aria-label="Chế độ cột bên phải trang xem bài giảng"
-          className="flex items-center gap-1 border-b border-slate-200 dark:border-slate-800"
+          className="flex shrink-0 items-center gap-1 border-b border-slate-200 dark:border-slate-800"
         >
           <button
             type="button"
@@ -108,15 +102,15 @@ export function LectureRightSidebar<T extends LectureRightSidebarEntry>({
             youtubeId={activeYoutubeId}
           />
         ) : (
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs text-slate-500">
+          <div className="flex min-h-0 flex-1 flex-col gap-1.5">
+            <div className="flex shrink-0 items-center justify-between text-xs text-slate-500">
               <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
                 Danh sách bài giảng
               </span>
               <span className="tabular-nums">{playlist.length} bài giảng</span>
             </div>
 
-            <div className="space-y-1 max-h-[600px] overflow-y-auto pr-0.5">
+            <div className="min-h-0 flex-1 space-y-1 max-h-[420px] lg:max-h-none overflow-y-auto pr-0.5">
                 {playlist.map((lec) => {
                   const isPlaying = lec.id === activeLecture.id;
                   const ytId = lec.youtubeId || getLectureYoutubeId(lec.sourceUrl);
